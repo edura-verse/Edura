@@ -4,7 +4,7 @@ import { recordAudit } from '../../../platform/audit/audit.js';
 import { PERMISSIONS } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { Db } from '../../../platform/db/db.js';
-import { hashPassword } from '../../identity/application/password.js';
+import { assertPasswordPolicy, hashPassword } from '../../identity/application/password.js';
 import { credentials, users } from '../../identity/infrastructure/schema.js';
 import { institutions, memberships, platformAuditLog } from '../infrastructure/schema.js';
 
@@ -30,6 +30,7 @@ export class TenancyService {
   /** Platform-only: creates an institution, its Owner role, and the first owner membership. */
   async createInstitution(input: CreateInstitutionInput, platformActor: string) {
     const email = input.owner.email.trim().toLowerCase();
+    assertPasswordPolicy(input.owner.password, email);
     const passwordHash = await hashPassword(input.owner.password);
     return this.db.withPlatform(
       { actor: platformActor, action: 'institution.create', reason: `create ${input.slug}` },

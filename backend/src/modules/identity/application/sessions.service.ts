@@ -132,15 +132,6 @@ export class SessionService implements SessionResolver {
     return ctx;
   }
 
-  markMfaVerified(sessionId: string): Promise<void> {
-    return this.db.global(async (tx) => {
-      await tx
-        .update(sessions)
-        .set({ mfaVerifiedAt: new Date() })
-        .where(eq(sessions.id, sessionId));
-    });
-  }
-
   revoke(sessionId: string, reason: string): Promise<void> {
     return this.db.global(async (tx) => {
       await tx

@@ -1,8 +1,9 @@
-import { Body, Controller, ForbiddenException, Get, Inject, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { recordAudit } from '../audit/audit.js';
 import { Db } from '../db/db.js';
+import { AppError } from '../errors/app-error.js';
 import { Auth, type AuthContext, RequirePermission } from './access.js';
 import { isPermission, PERMISSIONS } from './permissions.js';
 import { rolePermissions, roles } from './schema.js';
@@ -51,10 +52,10 @@ export class RolesController {
   async create(@Auth() auth: AuthContext, @Body() raw: unknown) {
     const body = createRole.parse(raw);
     const wanted = [...new Set(body.permissions)];
-    if (!wanted.every(isPermission)) throw new ForbiddenException('unknown_permission');
+    if (!wanted.every(isPermission)) throw new AppError('ROLE_UNKNOWN_PERMISSION');
     // Cannot grant a permission you do not hold.
     if (!wanted.every((p) => auth.permissions.has(p)))
-      throw new ForbiddenException('cannot_grant_unheld_permission');
+      throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
     const institutionId = auth.institutionId as string;
     return this.db.withTenant(this.ctx(auth), async (tx) => {
       const [role] = await tx

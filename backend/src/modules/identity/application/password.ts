@@ -14,3 +14,13 @@ export const dummyHash = (): Promise<string> => {
   dummy ??= hashPassword('not-a-real-password');
   return dummy;
 };
+
+/** Length is what matters (NIST SP 800-63B): no composition rules, but no short or absurd passwords. */
+export function assertPasswordPolicy(password: string, email?: string): void {
+  const len = [...password].length;
+  if (len < 10) throw new Error('password must be at least 10 characters');
+  if (len > 256) throw new Error('password must be at most 256 characters');
+  if (email && password.toLowerCase() === email.toLowerCase()) {
+    throw new Error('password must not equal the email address');
+  }
+}

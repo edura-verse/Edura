@@ -13,13 +13,13 @@ import { Db } from '../src/platform/db/db.js';
 export const TEST_ENCRYPTION_KEY = 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=';
 export const PASSWORD = 'correct horse battery staple';
 
-export function testEnv(): Env {
+export function testEnv(overrides: Record<string, string> = {}): Env {
   return loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: process.env.TEST_DATABASE_URL,
-    PLATFORM_DATABASE_URL: process.env.TEST_PLATFORM_DATABASE_URL,
     WEB_ORIGINS: 'http://localhost:3000',
     APP_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    ...overrides,
   });
 }
 

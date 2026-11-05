@@ -13,6 +13,7 @@ import { ENV } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
 import { HealthController } from './platform/http/health.controller.js';
+import { RateLimits } from './platform/http/rate-limits.js';
 
 @Module({})
 export class AppModule {
@@ -23,7 +24,11 @@ export class AppModule {
       controllers: [HealthController, AuthController, RolesController],
       providers: [
         { provide: ENV, useValue: env },
-        { provide: Db, useFactory: () => createDb(env.DATABASE_URL, env.PLATFORM_DATABASE_URL) },
+        {
+          provide: Db,
+          useFactory: () => createDb(env.DATABASE_URL, undefined, env.DATABASE_SSL),
+        },
+        RateLimits,
         TenancyService,
         SessionService,
         AuthService,

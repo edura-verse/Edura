@@ -1,0 +1,87 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { type FormEvent, useState } from 'react';
+
+// Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
+const MESSAGES: Record<string, string> = {
+  AUTH_INVALID_CREDENTIALS: 'The email, password or code is incorrect.',
+  RATE_LIMITED: 'Too many attempts. Please wait a few minutes and try again.',
+  ORIGIN_NOT_ALLOWED: 'This page is not allowed to sign in. Reload and try again.',
+};
+
+export function LoginForm() {
+  const router = useRouter();
+  const [needsCode, setNeedsCode] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const form = new FormData(e.currentTarget);
+    const code = String(form.get('code') ?? '').trim();
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: String(form.get('email') ?? ''),
+          password: String(form.get('password') ?? ''),
+          ...(code ? { code } : {}),
+        }),
+      });
+      if (res.ok) {
+        router.replace('/');
+        router.refresh();
+        return;
+      }
+      const body = (await res.json().catch(() => ({}))) as { code?: string };
+      if (body.code === 'AUTH_MFA_CODE_REQUIRED') {
+        setNeedsCode(true);
+        setError('Enter the 6-digit code from your authenticator app.');
+      } else {
+        setError(MESSAGES[body.code ?? ''] ?? 'Sign in failed. Please try again.');
+      }
+    } catch {
+      setError('Could not reach the server. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="form">
+      <label>
+        Email
+        <input name="email" type="email" autoComplete="username" required />
+      </label>
+      <label>
+        Password
+        <input name="password" type="password" autoComplete="current-password" required />
+      </label>
+      {needsCode && (
+        <label>
+          One-time code
+          <input
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="\d{6}"
+            required
+          />
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn" disabled={busy}>
+        {busy ? 'Signing in…' : 'Sign in'}
+      </button>
+    </form>
+  );
+}

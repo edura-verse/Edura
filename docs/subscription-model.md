@@ -1,86 +1,156 @@
-# Subscription and Billing Model
+# Subscription, Pricing and Billing Model
 
-Status: **Draft for review.** Plan names, limits and prices are **placeholders, not commercial decisions**. The engine is designed so they are data, not code.
+Status: **Pricing decided by the owner (2026-11-05). Student billing rules in §4 are PROPOSED and need your approval before any billing code is written.** This is the single source of truth for pricing and billing rules; other documents link here instead of repeating them.
 
-## 1. Two separate money flows (do not conflate)
+## 1. Decided pricing (all amounts in PKR)
 
-| Flow                  | Who pays whom          | Module          | MVP approach                                                                                                                                                   |
-| --------------------- | ---------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **SaaS subscription** | Institution → Platform | `subscriptions` | Plans + entitlements + lifecycle fully built. Collection via provider port; **MVP default = manual invoicing** (platform staff records bank/transfer payment). |
-| **Fee collection**    | Guardian → Institution | `fees`          | Vouchers + manual payment recording in MVP; online provider adapters in Phase 2 (institution's own merchant account; platform does not hold the funds).        |
+| Charge                                | Initial value                                                | Nature                                          |
+| ------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
+| Enrollment fee                        | **PKR 20** per newly enrolled student                        | One-time, never recurring                       |
+| Monthly student subscription          | **PKR 30** per billable student per month                    | Recurring                                       |
+| Allowed range for the monthly rate    | **PKR 25 – 30** (min and max are themselves configurable)    | Guardrail checked on every pricing change       |
+| **First month for a new student**     | **PKR 50 = PKR 20 enrollment + PKR 30 regular**              | Shown as two separate invoice lines             |
+| Every following month                 | PKR 30                                                       | Regular line only                               |
 
-**Decided (owner, 2026-11-05): manual bank-QR / bank-transfer payments for both flows.** SaaS invoices show Edura's bank account and QR; the institution owner submits proof; platform staff verify and record (see PRD §0). Trial requires no card. Currency PKR for Pakistani institutions.
+> Interpretation note: the owner's text first said "PKR 50 enrollment" and then clarified "1st month 50 rupees of that newly enrolled student: 20 enrollment fees and 30 regular fees". This document follows the clarification (enrollment PKR 20; first-month total PKR 50). If PKR 50 was meant as the enrollment fee alone, only the configured value changes, not the design.
 
-**Why manual first:** Stripe's global availability list (stripe.com/global, checked 2026-11-05) does **not** include Pakistan, so a Pakistan-incorporated platform may not be able to use Stripe directly. Merchant-of-record services (Paddle, Lemon Squeezy, Polar) are candidates, but their payout eligibility for Pakistani bank accounts must be confirmed with each provider; sources conflicted. This is an open business decision (see PRD, Q3). Because billing sits behind a `BillingProvider` port, the engine does not change when the provider does.
+Worked examples (amounts are produced by the engine from configuration, never typed into code):
 
-## 2. Plan structure (illustrative)
+| Scenario                                         | Lines                                                                | Invoice total |
+| ------------------------------------------------ | -------------------------------------------------------------------- | ------------: |
+| Institution enrolls 100 students (first invoice) | Enrollment 100 × 20 = 2,000 · Monthly 100 × 30 = 3,000               |     PKR 5,000 |
+| Next month, same 100 students                    | Monthly 100 × 30 = 3,000                                             |     PKR 3,000 |
+| Month with 100 existing + 10 new students        | Monthly 110 × 30 = 3,300 · Enrollment 10 × 20 = 200                  |     PKR 3,500 |
+| Rate lowered to 25 from next month, 100 students | Monthly 100 × 25 = 2,500 (earlier invoices unchanged)                |     PKR 2,500 |
 
-| Entitlement                                                          | Trial    | Basic    | Standard            | Professional     | Enterprise |
-| -------------------------------------------------------------------- | -------- | -------- | ------------------- | ---------------- | ---------- |
-| `limit.active_students`                                              | 100      | e.g. 300 | e.g. 1,500          | e.g. 5,000       | custom     |
-| `limit.staff`                                                        | 10       | e.g. 30  | e.g. 150            | e.g. 500         | custom     |
-| `limit.campuses`                                                     | 1        | 1        | e.g. 3              | e.g. 10          | custom     |
-| `limit.storage_gb`                                                   | 2        | e.g. 10  | e.g. 50             | e.g. 250         | custom     |
-| `meter.sms`                                                          | none     | add-on   | allowance           | larger allowance | custom     |
-| `feature.analytics`                                                  | basic    | basic    | advanced            | advanced         | full       |
-| `feature.branding`                                                   | standard | standard | custom logo/colours | custom domain    | full       |
-| `feature.live_classes`, `feature.custom_roles`, `feature.api_access` | off      | off      | selectable          | on               | on         |
+## 2. Configurable pricing engine
 
-Billing intervals: monthly, annual (discounted), custom contract. Pricing metric options (decision needed): per active student per month, tiered flat bands, or hybrid (base + per-student above allowance). The data model supports all three (`plans`, `plan_entitlements`, `usage_records`).
+Nothing in application code contains 20, 30, 25 or "PKR". Everything below is database data, editable by the platform owner through the platform-admin portal (M9), validated server-side.
 
-Tables: `plans`, `plan_entitlements(kind: flag|limit|metered, enforcement: hard|soft)`, `entitlement_overrides` (negotiated deals), `subscriptions`, `subscription_events`, `usage_records`, `saas_invoices(+lines)`, `saas_payments`, `webhook_inbox` (see `database-design.md` §2.3).
+| Setting (per pricing schedule)                              | Initial                  | Notes                                                                                   |
+| ----------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| `currency`                                                  | `PKR`                    | ISO 4217; amounts stored as integer minor units (paisa)                                 |
+| `enrollment_fee_minor`                                      | 2000                     | PKR 20.00                                                                               |
+| `monthly_rate_minor`                                        | 3000                     | PKR 30.00; must be within `[min, max]`                                                  |
+| `monthly_rate_min_minor` / `monthly_rate_max_minor`         | 2500 / 3000              | Changing the bounds is itself a recorded pricing change                                 |
+| `effective_from` (date)                                     | rollout date             | Pricing never applies retroactively                                                     |
+| `billing_frequency`                                         | `monthly`                | `quarterly` / `annual` reserved, not implemented                                        |
+| `billing_cycle`                                             | calendar month           | Cycle anchor and invoice day are in `institution_billing_settings` (§5)                  |
+| `student_counting_rule`                                     | `any_day` (proposed)     | See §4                                                                                  |
 
-## 3. Lifecycle
+Rules:
+
+1. **Append-only history.** A pricing change inserts a new `pricing_schedules` row (`effective_from`, `created_by`, `reason`, `created_at`); rows are never updated or deleted. The active schedule for a date is the latest row with `effective_from <= date`. A change also writes a platform audit record.
+2. **Validation at write time.** Monthly rate must be inside the bounds of the same row; bounds and fees must be non-negative integers; `effective_from` must not be in the past (default: first day of the next billing cycle).
+3. **Optional per-institution override** (`institution_pricing_overrides`: rate within the bounds, effective-dated, reason, append-only) for negotiated or discounted institutions.
+4. **Adjustments and discounts** (`billing_adjustments`): fixed credit or percentage, scope (institution, period, line type), reason, approver; appear as their own invoice lines.
+5. **Price resolution.** Monthly rate = override else schedule in effect on the **first day of the billed month**. Enrollment fee = schedule in effect on the **student's enrollment date**, captured on the student's billing record at enrollment.
+6. **Historical invoices are immutable.** Each invoice line stores a snapshot: `line_type`, `quantity`, `unit_price_minor`, `currency`, `pricing_schedule_id`, `period`, description. Later price changes never touch issued invoices; corrections are credit notes or adjustment lines on a new invoice.
+7. **Enrollment and subscription charges are separate line types** (`ENROLLMENT_FEE`, `MONTHLY_SUBSCRIPTION`, plus `ADJUSTMENT`, `CREDIT`), always visible as separate lines, even in the first month.
+
+### Tables (global scope, no tenant RLS; platform role only)
+
+`pricing_schedules`, `institution_pricing_overrides`, `institution_billing_settings`, `billing_adjustments`, `student_billing_ledger`, `billing_runs`, `billing_run_students`, `saas_invoices`, `saas_invoice_lines`, `saas_payment_records`, `subscriptions`, `subscription_events`, `entitlements` (+ overrides). Column-level detail lives in `database-design.md` §2.3.
+
+## 3. Student billing data model (auditable history)
+
+- **`student_billing_ledger`**: one row per `(institution_id, student_id)`, unique. Holds `first_enrolled_on`, `enrollment_fee_minor` (snapshot), `enrollment_fee_line_id` once billed. The unique key makes it structurally impossible to charge the enrollment fee twice for one student at one institution (class, section, campus and academic-year changes never touch this row).
+- **Status periods** are derived from the existing `student_status_history` and `enrollments` tables (`active`, `inactive`, `suspended`, `withdrawn`, with dates); nothing billing-specific is hand-edited.
+- **`billing_runs`** (one per institution per period, unique, idempotent) and **`billing_run_students`** (one row per student counted, with the reason, e.g. `active_any_day`, `new_enrollment`, and the rule version) are the evidence behind every invoice. Re-running a period cannot duplicate an invoice.
+- Staff cannot edit counted students; corrections happen by fixing the underlying student status (with audit) and issuing a credit or a supplementary invoice.
+
+## 4. Student billing rules: PROPOSED, awaiting owner approval
+
+Research basis: per-student pricing is the norm in school software; "active" is normally defined by enrollment status rather than the number of records, and students archived or inactive drop out of the next cycle; mid-cycle treatment varies by vendor and is not standardised (vendor pages: [Capterra](https://www.capterra.com/resources/school-management-software-cost/), [Thinkwave](https://blog.thinkwave.com/?p=710), [CounselMore](https://helpdesk.counselmore.com/can-i-turn-student-records-off-and-on); vendor-authored, indicative only). With a rate of PKR 25–30, precision is worth less than predictability, so the proposal is **simple whole-month billing with no proration** in v1.
+
+**Counting rule `any_day` (proposed default):** a student is *billable for a calendar month* if they have any day in that month with status `active` or `suspended`. Billing runs on the 1st of the following month for the month just closed.
+
+| # | Scenario | Proposed rule | Enrollment fee (PKR 20)? |
+| - | -------- | ------------- | ------------------------ |
+| 1 | **Newly enrolled student** (first ever enrollment at this institution on Edura) | Billable from the month of enrollment, full month, no proration. First invoice shows `ENROLLMENT_FEE` and `MONTHLY_SUBSCRIPTION` as separate lines (PKR 20 + PKR 30). | Yes, once |
+| 2 | **Previously enrolled student** (already has a ledger row) | Billed monthly like any active student. | Never again |
+| 3 | **Active student** | Billable for every month with at least one active day. | n/a |
+| 4 | **Withdrawn student** | Billable for the month of withdrawal (they were active on at least one day), not for later months. No refund of months already invoiced (v1). | n/a |
+| 5 | **Suspended student** (disciplinary/administrative; record kept) | **Billable** (seat and records are retained). Configurable if you prefer otherwise. | n/a |
+| 6 | **Transfer between campuses of the same institution** | No fee, no change; one student, billed once under the institution (campus recorded for reporting only). Class, section and academic-year promotions are equally free. | No |
+| 7 | **Temporarily inactive enrollment** (approved leave, long absence) | **Not billable** for months with no active/suspended day; billable again from the month they return. Returning is not a new enrollment. | No |
+| 8 | **Re-admission after withdrawal** | Reactivates the same student record (same ledger row). Default: no new fee, ever. Alternative: charge again if the gap exceeds N months. | No (default) |
+| 9 | **Transfer to a different institution** | Different customer: the student is a new enrollment at the new institution (fee applies there). Students are not shared across institutions. | Yes (at new institution) |
+| 10 | **Existing students imported at onboarding** | Each counts as newly enrolled on Edura (PKR 20 once each). | Yes, once |
+| 11 | **Duplicate student records** | Duplicate-detection warning at creation (same name + date of birth + guardian); the platform never merges records automatically. | Only if truly new |
+| 12 | **Mid-month enrollment** | Full month charged, no proration (v1). | Yes |
+
+**Decisions needed from you (defaults shown):**
+
+1. Counting rule: `any_day` (default) vs a snapshot on the first or last day of the month vs daily proration. Snapshot rules can be gamed (enroll or withdraw around the snapshot); proration adds complexity. Nothing but `any_day` is built until you choose.
+2. Suspended students billable? (default: yes)
+3. Re-admission: never charge again (default) or charge again after N months?
+4. Onboarding import counts as new enrollments? (default: yes)
+5. Invoice in arrears on the 1st for the closed month (default) or in advance? Due days (default 10)?
+6. Free trial or free first month for a new institution? (default: none; the engine supports it as an adjustment if you want it)
+
+## 5. Invoice generation rules (`institution_billing_settings`, platform-configurable)
+
+| Setting          | Default                              |
+| ---------------- | ------------------------------------ |
+| Cycle            | Calendar month                       |
+| Invoice day      | 1st of the following month (arrears) |
+| Due days         | 10                                   |
+| Currency         | PKR                                  |
+| Numbering        | Sequential platform sequence per year, gapless within a run |
+| Statuses         | `draft` → `issued` → `partially_paid` / `paid` / `overdue` / `void` (status changes come from recorded payments; there is no collection step at this stage) |
+| Corrections      | Credit note or adjustment line on the next invoice; issued invoices are immutable |
+| PDF              | Generated and stored; shows each line type separately |
+
+## 6. Payments: collection is deferred
+
+Out of scope until the owner supplies and approves a method after the application is stable: payment QR codes, any payment provider, collection workflows, payer proof upload, credentials. **No QR code, bank or provider is assumed or requested now.**
+
+In scope now (internal records only):
+
+- Platform staff **record** a payment received against a SaaS invoice (amount, date, free-text method label, reference, who recorded it). Records are append-only; invoice status is derived from them; receipts and payment history are viewable.
+- Institution finance staff do the same for guardian fee vouchers (`fees` module).
+
+The payment boundary is `PaymentCollectionPort` (ADR-0005, interface in `backend/src/platform/payments/payment-collection.port.ts`). It defines how instructions, evidence, verification and notifications would plug in later (QR display, payment instructions, reference recording, proof upload, admin verification, confirmation, status update, history). No adapter exists, and none is registered in dependency injection, so there is nothing fake to reach in production.
+
+## 7. Subscription lifecycle and suspension
+
+Pricing is per student, so there are no plan tiers or student limits. What remains of "plans" is **entitlements**: per-institution feature flags (for example analytics level, custom branding, live classes) with platform defaults and overrides, plus protective infrastructure quotas (storage, upload size) that exist to protect the platform, not to bill.
 
 ```mermaid
 stateDiagram-v2
   [*] --> pending_approval: institution registers
-  pending_approval --> trialing: platform approves
+  pending_approval --> active: platform approves
   pending_approval --> rejected
-  trialing --> active: first payment / plan chosen
-  trialing --> expired: trial ends unpaid
-  active --> past_due: renewal payment fails
-  past_due --> active: payment succeeds
+  active --> past_due: invoice unpaid past due date
+  past_due --> active: payment recorded
   past_due --> suspended: grace period ends
-  expired --> suspended: after trial grace
-  suspended --> active: payment / reactivation
-  active --> cancelled: cancel at period end
-  suspended --> cancelled: retention window passes w/o payment
+  suspended --> active: payment recorded / reactivation
+  active --> cancelled: owner cancels (effective end of month)
+  suspended --> cancelled: retention window passes without payment
   cancelled --> deletion_scheduled: retention policy window ends
   deletion_scheduled --> active: reactivation before deletion date
   deletion_scheduled --> [*]: data deleted (audited)
 ```
 
-| State                                           | Access                                                                                                                                                                                                                                                         | Data                                                                           |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| trialing                                        | Full (Trial entitlements)                                                                                                                                                                                                                                      | Kept                                                                           |
-| active                                          | Per plan                                                                                                                                                                                                                                                       | Kept                                                                           |
-| past_due (grace, default 14 days, configurable) | Full + banner to owner/admins                                                                                                                                                                                                                                  | Kept                                                                           |
-| expired / suspended                             | **Read-only for institution admins and data export**; teachers/students/guardians see a notice; no messaging/notifications sent except billing notices; **attendance entry remains allowed for N days (default 7)** so classrooms are not disrupted by billing | Kept                                                                           |
-| cancelled                                       | Admin export only                                                                                                                                                                                                                                              | Kept for the retention window                                                  |
-| deletion_scheduled                              | None (except reactivation/export)                                                                                                                                                                                                                              | Deleted at the scheduled date after export offer and notices at −30/−7/−1 days |
+| State              | Access                                                                                          | Data                    |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ----------------------- |
+| active             | Full                                                                                            | Kept                    |
+| past_due (grace, default 14 days) | Full + banner to owners/admins                                                    | Kept                    |
+| suspended          | Read-only for institution admins and data export; attendance entry stays allowed for 7 days so classrooms are not disrupted | Kept |
+| cancelled          | Admin export only                                                                               | Kept for retention window |
+| deletion_scheduled | Reactivation or export only                                                                     | Deleted at the scheduled date after notices at −30/−7/−1 days |
 
-Retention window: platform default 90 days after suspension/cancellation, configurable per plan/contract, **never silent**: owner receives notices by email, export is available throughout, deletion is audited and irreversible only after the final notice. Backups age out by the backup retention schedule (documented in `cloud.md`).
+Retention window default 90 days after suspension or cancellation, configurable; never silent; export available throughout; deletion is audited. Expiry never destroys data silently.
 
-## 4. Rules
+## 8. Acceptance criteria
 
-- **Entitlement check** is a single function `entitlements.check(institution, key, intent)` called at write paths (e.g. enrolling a student calls `limit.active_students`). Hard limits reject with a typed error; soft limits allow and flag for upsell/overage. Reads are never blocked by limits.
-- **Upgrade**: effective immediately, prorated charge for the remainder of the period (or at next invoice per provider capability).
-- **Downgrade**: effective at period end. If current usage exceeds the new plan's limits, the downgrade is allowed but **new additions are blocked** until under the limit; existing data is never deleted or hidden because of a downgrade. Feature flags turned off keep their data readable.
-- **Trial**: default 30 days (configurable), no card required (manual payments, Q3), reminders at −7/−2 days.
-- **Usage metering**: `active_students` counted by daily snapshot (a student is active if enrolment status = active on that date; billing uses max or P95 for the period, decision needed); SMS/WhatsApp counted per delivery event; storage by nightly rollup. Metering failures never block product use.
-- **Provider webhooks**: signature-verified, stored in `webhook_inbox` (unique event id) and processed idempotently; unknown events are ignored but logged; out-of-order events resolved by event timestamp/version.
-- **Invoices**: sequential platform numbering, currency per contract, tax fields (VAT/GST) populated by provider (merchant of record) or by us for manual invoices; PDF stored in object storage.
-- **History**: every transition appends `subscription_events` (who/why/when); platform audit records manual overrides.
-- **Platform admin controls**: approve/reject/suspend institutions, extend trial, grant entitlement overrides, issue credit, manually record payment, view usage vs limits and MRR/churn.
-
-## 5. Acceptance criteria (subscriptions)
-
-1. A trial expires on schedule and moves the institution to read-only without data loss.
-2. Payment failure enters `past_due`, sends configured notices, and suspends only after the grace period.
-3. Hard-limit breach (e.g. 301st student on a 300 plan) is rejected server-side with a typed error; lowering the plan below current usage blocks additions but deletes nothing.
-4. Upgrade proration and downgrade-at-period-end produce the expected invoice lines (golden-file tests).
-5. Duplicate or replayed provider webhooks do not duplicate payments or transitions.
-6. Entitlement overrides take precedence and expire on time.
-7. Suspended-institution data remains retrievable by the owner export until the deletion date; deletion produces an audit record and removes all tenant objects, rows and cache/storage keys (verified by test).
-8. One tenant's usage or limit changes never affect another tenant.
+1. All prices are PKR; the initial configuration is enrollment 2000, monthly 3000, bounds 2500–3000 (minor units). No price constant exists in application code (checked by a test that scans source for them).
+2. A new student's first invoice has separate `ENROLLMENT_FEE` (PKR 20) and `MONTHLY_SUBSCRIPTION` (PKR 30) lines totalling PKR 50; later invoices contain only the monthly line. The 100-student example produces PKR 5,000 then PKR 3,000.
+3. A pricing change inserts a new effective-dated row, is rejected if the rate is outside the bounds or effective in the past, and is visible in the pricing history with who and why.
+4. Issued invoices keep their original `unit_price_minor` after any later price, bounds or override change (golden-file test).
+5. The enrollment fee is billed once per student per institution; class, section, campus and year changes, withdrawal-and-return, and re-runs of a billing period never create a second fee or a second invoice.
+6. Each scenario in §4, once approved, has a test fixture with the expected counted students and totals.
+7. `billing_run_students` explains every student counted in every invoice.
+8. A suspended or cancelled institution keeps its data until the audited deletion date.
+9. One institution's billing data is invisible to others; platform pricing changes affect only periods after `effective_from`.

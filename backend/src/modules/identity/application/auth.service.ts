@@ -1,7 +1,8 @@
-import { ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { Db } from '../../../platform/db/db.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import {
   type MembershipSummary,
   TenancyService,
@@ -46,15 +47,15 @@ export class AuthService {
     // Always verify something, so timing does not reveal whether the account exists.
     const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
     if (!row || !row.hash || !ok || row.user.status !== 'active') {
-      throw new UnauthorizedException('invalid_credentials');
+      throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
 
     // Enrolled users must present a TOTP or recovery code; wrong codes look like wrong passwords.
     let mfaVerifiedAt: Date | undefined;
     if (await this.mfa.hasFactor(row.user.id)) {
-      if (!input.code && !input.recoveryCode) throw new UnauthorizedException('mfa_required');
+      if (!input.code && !input.recoveryCode) throw new AppError('AUTH_MFA_CODE_REQUIRED');
       if (!(await this.mfa.verifyLogin(row.user.id, input))) {
-        throw new UnauthorizedException('invalid_credentials');
+        throw new AppError('AUTH_INVALID_CREDENTIALS');
       }
       mfaVerifiedAt = new Date();
     }
@@ -63,7 +64,7 @@ export class AuthService {
     let chosen: MembershipSummary | undefined;
     if (input.institutionSlug) {
       chosen = memberships.find((m) => m.slug === input.institutionSlug);
-      if (!chosen) throw new ForbiddenException('not_a_member');
+      if (!chosen) throw new AppError('TENANT_NOT_A_MEMBER');
     } else if (memberships.length === 1) {
       chosen = memberships[0];
     }
@@ -87,7 +88,7 @@ export class AuthService {
   ) {
     const memberships = await this.tenancy.listActiveMemberships(auth.userId);
     const chosen = memberships.find((m) => m.institutionId === institutionId);
-    if (!chosen) throw new ForbiddenException('not_a_member');
+    if (!chosen) throw new AppError('TENANT_NOT_A_MEMBER');
     const session = await this.sessions.create({
       userId: auth.userId,
       institutionId: chosen.institutionId,
@@ -98,6 +99,22 @@ export class AuthService {
     await this.sessions.revoke(auth.sessionId, 'switched_institution');
     await this.auditLogin(chosen.institutionId, auth.userId);
     return { ...session, active: chosen, memberships };
+  }
+
+  /** After MFA enrolment: issue a fresh verified session, revoke the old one and all others. */
+  async rotateAfterMfa(
+    auth: { userId: string; sessionId: string; institutionId?: string; membershipId?: string },
+    meta: ClientMeta,
+  ) {
+    const session = await this.sessions.create({
+      userId: auth.userId,
+      institutionId: auth.institutionId,
+      membershipId: auth.membershipId,
+      mfaVerifiedAt: new Date(),
+      ...meta,
+    });
+    await this.sessions.revokeAllForUser(auth.userId, 'mfa_enrolled', session.sessionId);
+    return session;
   }
 
   private auditLogin(institutionId: string, userId: string) {

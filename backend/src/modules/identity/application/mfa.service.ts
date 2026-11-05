@@ -1,25 +1,23 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { createHmac, randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import type { AuthContext } from '../../../platform/authz/access.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db } from '../../../platform/db/db.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { mfaFactors, recoveryCodes, users } from '../infrastructure/schema.js';
-import { SessionService } from './sessions.service.js';
 import { base32, newSecret, otpauthUri, verifyTotp } from './totp.js';
 
 const RECOVERY_CODE_COUNT = 10;
 
-// ponytail: unsalted SHA-256 over 50-bit random codes; add a server-side pepper if the DB threat model needs it.
-const hashCode = (code: string): string =>
-  createHash('sha256')
-    .update(code.toUpperCase().replaceAll(/[^A-Z2-7]/g, ''))
-    .digest('hex');
+// 75-bit random codes, stored as HMAC-SHA256 under a key derived from APP_ENCRYPTION_KEY: a stolen
+// database alone cannot be used to brute-force them offline.
+const normalise = (code: string): string => code.toUpperCase().replaceAll(/[^A-Z2-7]/g, '');
 
 const newRecoveryCode = (): string => {
-  const c = base32(randomBytes(7)).slice(0, 10);
-  return `${c.slice(0, 5)}-${c.slice(5)}`;
+  const c = base32(randomBytes(10)).slice(0, 15);
+  return `${c.slice(0, 5)}-${c.slice(5, 10)}-${c.slice(10)}`;
 };
 
 @Injectable()
@@ -27,8 +25,13 @@ export class MfaService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(SecretBox) private readonly box: SecretBox,
-    @Inject(SessionService) private readonly sessions: SessionService,
   ) {}
+
+  private hashCode(code: string): string {
+    return createHmac('sha256', this.box.derive('recovery-code-v1'))
+      .update(normalise(code))
+      .digest('hex');
+  }
 
   async hasFactor(userId: string): Promise<boolean> {
     const [f] = await this.db.global((tx) =>
@@ -42,7 +45,7 @@ export class MfaService {
 
   /** Starts (or restarts, if never confirmed) enrolment. The secret is shown once. */
   async setup(userId: string): Promise<{ secret: string; otpauthUri: string }> {
-    if (await this.hasFactor(userId)) throw new ConflictException('mfa_already_enabled');
+    if (await this.hasFactor(userId)) throw new AppError('AUTH_MFA_ALREADY_ENABLED');
     const [u] = await this.db.global((tx) =>
       tx
         .select({ email: users.email, name: users.displayName })
@@ -50,7 +53,7 @@ export class MfaService {
         .where(eq(users.id, userId)),
     );
     const secret = newSecret();
-    const secretEnc = this.box.encrypt(secret);
+    const secretEnc = this.box.encrypt(secret, userId);
     await this.db.global((tx) =>
       tx
         .insert(mfaFactors)
@@ -68,9 +71,14 @@ export class MfaService {
     const [f] = await this.db.global((tx) =>
       tx.select().from(mfaFactors).where(eq(mfaFactors.userId, auth.userId)),
     );
-    if (!f || f.confirmedAt) throw new ConflictException('mfa_not_started');
-    const step = verifyTotp(this.box.decrypt(f.secretEnc), code, Date.now(), f.lastUsedStep);
-    if (step === null) throw new UnauthorizedException('invalid_code');
+    if (!f || f.confirmedAt) throw new AppError('AUTH_MFA_NOT_STARTED');
+    const step = verifyTotp(
+      this.box.decrypt(f.secretEnc, auth.userId),
+      code,
+      Date.now(),
+      f.lastUsedStep,
+    );
+    if (step === null) throw new AppError('AUTH_MFA_INVALID_CODE');
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
     await this.db.global(async (tx) => {
       await tx
@@ -80,9 +88,8 @@ export class MfaService {
       await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, auth.userId));
       await tx
         .insert(recoveryCodes)
-        .values(codes.map((c) => ({ userId: auth.userId, codeHash: hashCode(c) })));
+        .values(codes.map((c) => ({ userId: auth.userId, codeHash: this.hashCode(c) })));
     });
-    await this.sessions.markMfaVerified(auth.sessionId);
     if (auth.institutionId) {
       await this.db.withTenant({ tenantId: auth.institutionId, actorUserId: auth.userId }, (tx) =>
         recordAudit(tx, {
@@ -106,7 +113,7 @@ export class MfaService {
       );
       if (!f?.confirmedAt) return false;
       const step = verifyTotp(
-        this.box.decrypt(f.secretEnc),
+        this.box.decrypt(f.secretEnc, userId),
         input.code,
         Date.now(),
         f.lastUsedStep,
@@ -130,7 +137,7 @@ export class MfaService {
           .where(
             and(
               eq(recoveryCodes.userId, userId),
-              eq(recoveryCodes.codeHash, hashCode(input.recoveryCode as string)),
+              eq(recoveryCodes.codeHash, this.hashCode(input.recoveryCode as string)),
               isNull(recoveryCodes.usedAt),
             ),
           )

@@ -4,7 +4,7 @@ services:
     image: postgres:18
     environment:
       POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"] # loopback only
     volumes: ["pgdata:/var/lib/postgresql"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -22,14 +22,17 @@ services:
       PLATFORM_DATABASE_URL: postgres://app_platform:app_platform_dev@postgres:5432/edura
     command: sh -c "node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js"
 
+  # The API gets ONLY the restricted runtime role. It never receives the migrator, admin or
+  # cross-tenant platform credentials.
   api:
     build: { context: ., dockerfile: backend/Dockerfile }
     depends_on: { migrate: { condition: service_completed_successfully } }
-    ports: ["4000:4000"]
+    ports: ["127.0.0.1:4000:4000"] # loopback only
     environment:
-      <<: *db
       NODE_ENV: development
       PORT: "4000"
+      HOST: 0.0.0.0 # inside the container; the published port above is loopback-only
+      DATABASE_URL: postgres://app_runtime:app_runtime_dev@postgres:5432/edura
       WEB_ORIGINS: http://localhost:3000
       APP_ENCRYPTION_KEY: ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=
 

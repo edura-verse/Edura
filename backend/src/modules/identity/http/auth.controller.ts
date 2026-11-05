@@ -1,23 +1,23 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpException,
-  Inject,
-  Post,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, Public, SessionOnly } from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { AuthService } from '../application/auth.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import { SessionService } from '../application/sessions.service.js';
-import { RateLimiter } from './rate-limit.js';
+
+/** One definition for set AND clear: a `__Host-` cookie is ignored by browsers unless Secure. */
+export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
+  ({
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+  }) as const;
 
 const loginBody = z.object({
   email: z.string().email().max(254),
@@ -34,13 +34,11 @@ const switchBody = z.object({ institutionId: z.string().uuid() });
 
 @Controller('auth')
 export class AuthController {
-  private readonly byIdentity = new RateLimiter(10, 15 * 60_000);
-  private readonly byIp = new RateLimiter(60, 15 * 60_000);
-
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(MfaService) private readonly mfa: MfaService,
+    @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -54,11 +52,17 @@ export class AuthController {
   ) {
     const body = loginBody.parse(raw);
     const idKey = `${req.ip}|${body.email.toLowerCase()}`;
-    if (!this.byIp.take(req.ip) || !this.byIdentity.take(idKey)) {
-      throw new HttpException('rate_limited', 429);
+    const ipLimit = this.limits.loginIp.check(req.ip);
+    const idLimit = this.limits.loginIdentity.check(idKey);
+    if (!ipLimit.allowed || !idLimit.allowed) {
+      throw new AppError(
+        'RATE_LIMITED',
+        undefined,
+        Math.max(ipLimit.retryAfterS, idLimit.retryAfterS),
+      );
     }
     const r = await this.auth.login(body, { ip: req.ip, userAgent: req.headers['user-agent'] });
-    this.byIdentity.reset(idKey);
+    this.limits.loginIdentity.reset(idKey);
     this.setCookie(reply, r.token);
     return {
       user: { id: r.user.id, displayName: r.user.displayName },
@@ -90,7 +94,7 @@ export class AuthController {
   @HttpCode(204)
   async logout(@Auth() auth: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
     await this.sessions.revoke(auth.sessionId, 'logout');
-    void reply.clearCookie(this.env.SESSION_COOKIE_NAME, { path: '/' });
+    void reply.clearCookie(this.env.SESSION_COOKIE_NAME, sessionCookieOptions(this.env));
   }
 
   @SessionOnly()
@@ -98,7 +102,7 @@ export class AuthController {
   @HttpCode(204)
   async logoutAll(@Auth() auth: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
     await this.sessions.revokeAllForUser(auth.userId, 'logout_all');
-    void reply.clearCookie(this.env.SESSION_COOKIE_NAME, { path: '/' });
+    void reply.clearCookie(this.env.SESSION_COOKIE_NAME, sessionCookieOptions(this.env));
   }
 
   @SessionOnly()
@@ -124,17 +128,29 @@ export class AuthController {
   @SessionOnly()
   @Post('mfa/confirm')
   @HttpCode(200)
-  async mfaConfirm(@Auth() auth: AuthContext, @Body() raw: unknown) {
+  async mfaConfirm(
+    @Auth() auth: AuthContext,
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     const { code } = confirmBody.parse(raw);
-    return { recoveryCodes: await this.mfa.confirm(auth, code) };
+    const limit = this.limits.mfaConfirm.check(auth.userId);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    const recoveryCodes = await this.mfa.confirm(auth, code);
+    this.limits.mfaConfirm.reset(auth.userId);
+    // Privilege change => new session token; every other session of this user is revoked.
+    const rotated = await this.auth.rotateAfterMfa(auth, {
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    this.setCookie(reply, rotated.token);
+    return { recoveryCodes };
   }
 
   private setCookie(reply: FastifyReply, token: string): void {
     void reply.setCookie(this.env.SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: this.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
+      ...sessionCookieOptions(this.env),
       maxAge: 24 * 60 * 60,
     });
   }

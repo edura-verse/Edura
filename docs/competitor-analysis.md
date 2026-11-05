@@ -26,7 +26,7 @@ Legend: ● core · ◐ partial/add-on/needs integration · ○ not a focus · ?
 | Student information (profiles, admissions)       | ○                    | ○             | ○                      | ●             | ●                 | ● MVP                                |
 | Attendance (daily + subject)                     | ◐ plugin             | ◐             | ○                      | ●             | ●                 | ● MVP                                |
 | Timetable                                        | ○                    | ○             | ○                      | ●             | ●                 | ● MVP                                |
-| Fee vouchers + payments                          | ○                    | ○             | ○                      | ?             | ●                 | ● MVP (manual) / Phase 2 (online)    |
+| Fee vouchers + payments                          | ○                    | ○             | ○                      | ?             | ●                 | ● MVP (staff-recorded payments) / Future (online collection)    |
 | Parent portal                                    | ◐                    | ◐ (observers) | ◐ (guardian summaries) | ●             | ◐                 | ● MVP                                |
 | Messaging with time rules                        | ◐                    | ◐             | ◐                      | ◐             | ◐                 | ● MVP-late (server-enforced windows) |
 | Multi-tenant SaaS                                | ◐ (hosted/Workplace) | ● hosted      | ●                      | ● hosted      | ◐                 | ● core                               |

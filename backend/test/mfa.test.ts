@@ -71,7 +71,7 @@ describe('MFA (owners require it)', () => {
   it('an owner without MFA can sign in but only reach enrolment, not tenant routes', async () => {
     const { cookie } = await login();
     expect((await get('/v1/roles', cookie)).statusCode).toBe(403);
-    expect((await get('/v1/roles', cookie)).json().code).toBe('mfa_required');
+    expect((await get('/v1/roles', cookie)).json().code).toBe('AUTH_MFA_VERIFICATION_REQUIRED');
     const me = (await get('/v1/auth/me', cookie)).json();
     expect(me).toMatchObject({ mfaRequired: true, mfaVerified: false });
 
@@ -90,8 +90,16 @@ describe('MFA (owners require it)', () => {
     expect(ok.statusCode).toBe(200);
     recovery = ok.json().recoveryCodes;
     expect(recovery).toHaveLength(10);
-    expect((await get('/v1/roles', cookie)).statusCode).toBe(200); // session now verified
-    expect((await post('/v1/auth/mfa/setup', cookie)).statusCode).toBe(409); // cannot re-enrol silently
+    expect(recovery.every((c: string) => /^[A-Z2-7]{5}-[A-Z2-7]{5}-[A-Z2-7]{5}$/.test(c))).toBe(
+      true,
+    );
+
+    // Privilege change rotates the session: the old token dies, a fresh verified one is issued.
+    expect((await get('/v1/roles', cookie)).statusCode).toBe(401);
+    const fresh = `edura_session=${ok.cookies.find((c) => c.name === 'edura_session')?.value}`;
+    expect(fresh).not.toBe(cookie);
+    expect((await get('/v1/roles', fresh)).statusCode).toBe(200);
+    expect((await post('/v1/auth/mfa/setup', fresh)).statusCode).toBe(409); // cannot re-enrol silently
   });
 
   it('stores the secret encrypted', async () => {
@@ -105,11 +113,11 @@ describe('MFA (owners require it)', () => {
   it('login now demands a code; wrong codes look like wrong passwords', async () => {
     const none = await login();
     expect(none.res.statusCode).toBe(401);
-    expect(none.res.json().code).toBe('mfa_required');
+    expect(none.res.json().code).toBe('AUTH_MFA_CODE_REQUIRED');
     expect(none.cookie).toBe('');
     const bad = await login({ code: '123456' });
     expect(bad.res.statusCode).toBe(401);
-    expect(bad.res.json().code).toBe('invalid_credentials');
+    expect(bad.res.json().code).toBe('AUTH_INVALID_CREDENTIALS');
   });
 
   it('accepts a valid TOTP once; the same code cannot be replayed', async () => {

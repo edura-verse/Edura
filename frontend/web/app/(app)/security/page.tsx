@@ -1,0 +1,15 @@
+import { requireSession } from '../../../lib/session';
+import { MfaSetup } from './mfa-setup';
+
+export default async function SecurityPage() {
+  const session = await requireSession();
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <h1>Security</h1>
+        <p>Protect your account with a one-time code from an authenticator app.</p>
+      </div>
+      <MfaSetup enabled={session.mfaVerified} />
+    </div>
+  );
+}
