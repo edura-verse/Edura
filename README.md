@@ -1,0 +1,17 @@
+# Edura
+
+Multi-tenant Education Management SaaS for schools, colleges and academies, launching in Pakistan. Private repository (`education-platform`), proprietary.
+
+**Status: Stage 1/2 (discovery and architecture). No application code exists yet.**
+
+| Document                                                     | Contents                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| [docs/product-requirements.md](docs/product-requirements.md) | Vision, personas, feature matrix (MVP / Phase 2 / Future), acceptance criteria, open questions |
+| [docs/competitor-analysis.md](docs/competitor-analysis.md)   | Moodle, Canvas, Google Classroom, PowerSchool, Fedena; differentiation                         |
+| [docs/architecture.md](docs/architecture.md)                 | Final repo structure, backend/tenant design, conventions, testing strategy                     |
+| [docs/database-design.md](docs/database-design.md)           | Entities, relationships, constraints, RLS rules                                                |
+| [docs/security.md](docs/security.md)                         | AuthN/AuthZ, roles, privacy, threats                                                           |
+| [docs/subscription-model.md](docs/subscription-model.md)     | Plans, entitlements, lifecycle, retention                                                      |
+| [docs/roadmap.md](docs/roadmap.md)                           | Milestones, estimates, risks, dependencies                                                     |
+| [cloud.md](cloud.md)                                         | Hosting, CI/CD, backups, DR, monitoring, costs                                                 |
+| [docs/decisions/](docs/decisions/)                           | Architecture decision records                                                                  |
