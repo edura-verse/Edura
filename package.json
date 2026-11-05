@@ -1,0 +1,23 @@
+{
+  "name": "edura",
+  "private": true,
+  "version": "0.0.0",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "db:migrate": "pnpm --filter @edura/backend db:migrate",
+    "dev:api": "pnpm --filter @edura/backend dev",
+    "dev:web": "pnpm --filter @edura/web dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.5"
+  }
+}

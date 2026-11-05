@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793897020344,
+      "tag": "0000_m1_identity_tenancy",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793897033189,
+      "tag": "0001_m1_rls_and_grants",
+      "breakpoints": true
+    }
+  ]
+}

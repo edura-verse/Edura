@@ -1,0 +1,153 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import type { AuthContext, SessionResolver } from '../../../platform/authz/access.js';
+import { Db } from '../../../platform/db/db.js';
+import { TenancyService } from '../../tenancy/application/tenancy.service.js';
+import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
+import { sessions, users } from '../infrastructure/schema.js';
+
+// ponytail: fixed lifetimes; make per-institution (within platform bounds) when settings land.
+const IDLE_MS = 8 * 60 * 60 * 1000;
+const ABSOLUTE_MS = 24 * 60 * 60 * 1000;
+const TOUCH_AFTER_MS = 60 * 1000;
+
+export const hashToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');
+
+export interface NewSession {
+  userId: string;
+  institutionId?: string;
+  membershipId?: string;
+  ip?: string;
+  userAgent?: string;
+}
+
+@Injectable()
+export class SessionService implements SessionResolver {
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(TenancyService) private readonly tenancy: TenancyService,
+  ) {}
+
+  /** Returns the raw token once; only its SHA-256 is stored. */
+  async create(input: NewSession): Promise<{ token: string; sessionId: string }> {
+    const token = randomBytes(32).toString('base64url');
+    const now = Date.now();
+    const [row] = await this.db.global((tx) =>
+      tx
+        .insert(sessions)
+        .values({
+          tokenHash: hashToken(token),
+          userId: input.userId,
+          activeInstitutionId: input.institutionId,
+          membershipId: input.membershipId,
+          ip: input.ip,
+          userAgent: input.userAgent?.slice(0, 300),
+          idleExpiresAt: new Date(now + IDLE_MS),
+          absoluteExpiresAt: new Date(now + ABSOLUTE_MS),
+        })
+        .returning({ id: sessions.id }),
+    );
+    if (!row) throw new Error('session insert failed');
+    return { token, sessionId: row.id };
+  }
+
+  async resolve(token: string): Promise<AuthContext | null> {
+    const [s] = await this.db.global((tx) =>
+      tx
+        .select({ session: sessions, userStatus: users.status })
+        .from(sessions)
+        .innerJoin(users, eq(users.id, sessions.userId))
+        .where(eq(sessions.tokenHash, hashToken(token))),
+    );
+    if (!s) return null;
+    const now = new Date();
+    const { session } = s;
+    if (
+      session.revokedAt ||
+      s.userStatus !== 'active' ||
+      session.idleExpiresAt <= now ||
+      session.absoluteExpiresAt <= now
+    ) {
+      return null;
+    }
+
+    let ctx: AuthContext = {
+      sessionId: session.id,
+      userId: session.userId,
+      permissions: new Set(),
+    };
+    if (session.activeInstitutionId && session.membershipId) {
+      // Re-verify on every request: membership still active, institution still active.
+      const live = await this.db.withUser(session.userId, async (tx) => {
+        const [m] = await tx
+          .select({ slug: institutions.slug })
+          .from(memberships)
+          .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
+          .where(
+            and(
+              eq(memberships.id, session.membershipId as string),
+              eq(memberships.userId, session.userId),
+              eq(memberships.institutionId, session.activeInstitutionId as string),
+              eq(memberships.status, 'active'),
+              eq(institutions.status, 'active'),
+            ),
+          );
+        return m;
+      });
+      if (!live) return null;
+      ctx = {
+        ...ctx,
+        institutionId: session.activeInstitutionId,
+        institutionSlug: live.slug,
+        membershipId: session.membershipId,
+        permissions: await this.tenancy.permissionsFor(
+          session.activeInstitutionId,
+          session.userId,
+          session.membershipId,
+        ),
+      };
+    }
+
+    if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_AFTER_MS) {
+      await this.db.global((tx) =>
+        tx
+          .update(sessions)
+          .set({
+            lastSeenAt: now,
+            idleExpiresAt: new Date(
+              Math.min(now.getTime() + IDLE_MS, session.absoluteExpiresAt.getTime()),
+            ),
+          })
+          .where(eq(sessions.id, session.id)),
+      );
+    }
+    return ctx;
+  }
+
+  revoke(sessionId: string, reason: string): Promise<void> {
+    return this.db.global(async (tx) => {
+      await tx
+        .update(sessions)
+        .set({ revokedAt: new Date(), revokedReason: reason })
+        .where(and(eq(sessions.id, sessionId), isNull(sessions.revokedAt)));
+    });
+  }
+
+  /** "Log out everywhere", password change, membership removal. Optionally keep one session. */
+  revokeAllForUser(userId: string, reason: string, exceptSessionId?: string): Promise<void> {
+    return this.db.global(async (tx) => {
+      await tx
+        .update(sessions)
+        .set({ revokedAt: new Date(), revokedReason: reason })
+        .where(
+          and(
+            eq(sessions.userId, userId),
+            isNull(sessions.revokedAt),
+            exceptSessionId ? ne(sessions.id, exceptSessionId) : sql`true`,
+          ),
+        );
+    });
+  }
+}

@@ -1,0 +1,11 @@
+packages:
+  - backend
+  - frontend/*
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild
+  - "@biomejs/biome"
+  - "@node-rs/argon2"
+  - "@embedded-postgres/linux-x64"
+  - sharp
+  - unrs-resolver

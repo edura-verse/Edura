@@ -1,0 +1,88 @@
+import { ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { recordAudit } from '../../../platform/audit/audit.js';
+import { Db } from '../../../platform/db/db.js';
+import {
+  type MembershipSummary,
+  TenancyService,
+} from '../../tenancy/application/tenancy.service.js';
+import { credentials, users } from '../infrastructure/schema.js';
+import { dummyHash, verifyPassword } from './password.js';
+import { SessionService } from './sessions.service.js';
+
+export interface ClientMeta {
+  ip?: string;
+  userAgent?: string;
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(TenancyService) private readonly tenancy: TenancyService,
+    @Inject(SessionService) private readonly sessions: SessionService,
+  ) {}
+
+  async login(
+    input: { email: string; password: string; institutionSlug?: string },
+    meta: ClientMeta,
+  ) {
+    const email = input.email.trim().toLowerCase();
+    const [row] = await this.db.global((tx) =>
+      tx
+        .select({ user: users, hash: credentials.passwordHash })
+        .from(users)
+        .leftJoin(credentials, eq(credentials.userId, users.id))
+        .where(eq(users.email, email)),
+    );
+    // Always verify something, so timing does not reveal whether the account exists.
+    const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
+    if (!row || !row.hash || !ok || row.user.status !== 'active') {
+      throw new UnauthorizedException('invalid_credentials');
+    }
+
+    const memberships = await this.tenancy.listActiveMemberships(row.user.id);
+    let chosen: MembershipSummary | undefined;
+    if (input.institutionSlug) {
+      chosen = memberships.find((m) => m.slug === input.institutionSlug);
+      if (!chosen) throw new ForbiddenException('not_a_member');
+    } else if (memberships.length === 1) {
+      chosen = memberships[0];
+    }
+
+    const session = await this.sessions.create({
+      userId: row.user.id,
+      institutionId: chosen?.institutionId,
+      membershipId: chosen?.membershipId,
+      ...meta,
+    });
+    if (chosen) await this.auditLogin(chosen.institutionId, row.user.id);
+    return { ...session, user: row.user, memberships, active: chosen };
+  }
+
+  /** Picks the active institution from the user's own verified memberships; rotates the session. */
+  async switchInstitution(
+    auth: { userId: string; sessionId: string },
+    institutionId: string,
+    meta: ClientMeta,
+  ) {
+    const memberships = await this.tenancy.listActiveMemberships(auth.userId);
+    const chosen = memberships.find((m) => m.institutionId === institutionId);
+    if (!chosen) throw new ForbiddenException('not_a_member');
+    const session = await this.sessions.create({
+      userId: auth.userId,
+      institutionId: chosen.institutionId,
+      membershipId: chosen.membershipId,
+      ...meta,
+    });
+    await this.sessions.revoke(auth.sessionId, 'switched_institution');
+    await this.auditLogin(chosen.institutionId, auth.userId);
+    return { ...session, active: chosen, memberships };
+  }
+
+  private auditLogin(institutionId: string, userId: string) {
+    return this.db.withTenant({ tenantId: institutionId, actorUserId: userId }, (tx) =>
+      recordAudit(tx, { institutionId, actorUserId: userId, action: 'auth.session_started' }),
+    );
+  }
+}

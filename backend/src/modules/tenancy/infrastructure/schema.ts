@@ -1,0 +1,61 @@
+import { sql } from 'drizzle-orm';
+import { check, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { users } from '../../identity/infrastructure/schema.js';
+
+export const institutions = pgTable(
+  'institutions',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    slug: text('slug').notNull().unique(),
+    legalName: text('legal_name').notNull(),
+    type: text('type').notNull().default('school'),
+    country: text('country').notNull().default('PK'),
+    status: text('status').notNull().default('pending'),
+    // Reserved so a large tenant can later be routed to a dedicated database.
+    dataPlane: text('data_plane').notNull().default('shared'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('institutions_slug_format', sql`${t.slug} ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`),
+    check(
+      'institutions_status_valid',
+      sql`${t.status} in ('pending', 'active', 'suspended', 'archived', 'deletion_scheduled')`,
+    ),
+    check(
+      'institutions_type_valid',
+      sql`${t.type} in ('school', 'college', 'academy', 'tuition_center', 'institute', 'other')`,
+    ),
+  ],
+);
+
+export const memberships = pgTable(
+  'memberships',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    institutionId: uuid('institution_id')
+      .notNull()
+      .references(() => institutions.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('memberships_tenant_id_key').on(t.institutionId, t.id),
+    unique('memberships_tenant_user_key').on(t.institutionId, t.userId),
+    check(
+      'memberships_status_valid',
+      sql`${t.status} in ('invited', 'active', 'suspended', 'removed')`,
+    ),
+  ],
+);
+
+export const platformAuditLog = pgTable('platform_audit_log', {
+  id: uuid('id').primaryKey().default(sql`uuidv7()`),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  reason: text('reason').notNull(),
+  targetInstitutionId: uuid('target_institution_id'),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
