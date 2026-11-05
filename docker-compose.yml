@@ -1,0 +1,36 @@
+# Local development stack. Values are fake and for local use only.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+
+  # One-shot: creates roles/database (as admin) then applies migrations (as app_migrator).
+  migrate:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment: &db
+      ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres
+      MIGRATOR_DATABASE_URL: postgres://app_migrator:app_migrator_dev@postgres:5432/edura
+      DATABASE_URL: postgres://app_runtime:app_runtime_dev@postgres:5432/edura
+      PLATFORM_DATABASE_URL: postgres://app_platform:app_platform_dev@postgres:5432/edura
+    command: sh -c "node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js"
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    ports: ["4000:4000"]
+    environment:
+      <<: *db
+      NODE_ENV: development
+      PORT: "4000"
+      WEB_ORIGINS: http://localhost:3000
+
+volumes:
+  pgdata:
