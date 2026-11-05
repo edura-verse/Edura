@@ -31,6 +31,7 @@ services:
       NODE_ENV: development
       PORT: "4000"
       WEB_ORIGINS: http://localhost:3000
+      APP_ENCRYPTION_KEY: ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=
 
 volumes:
   pgdata:

@@ -19,6 +19,7 @@ export interface NewSession {
   userId: string;
   institutionId?: string;
   membershipId?: string;
+  mfaVerifiedAt?: Date;
   ip?: string;
   userAgent?: string;
 }
@@ -42,6 +43,7 @@ export class SessionService implements SessionResolver {
           userId: input.userId,
           activeInstitutionId: input.institutionId,
           membershipId: input.membershipId,
+          mfaVerifiedAt: input.mfaVerifiedAt,
           ip: input.ip,
           userAgent: input.userAgent?.slice(0, 300),
           idleExpiresAt: new Date(now + IDLE_MS),
@@ -77,6 +79,8 @@ export class SessionService implements SessionResolver {
       sessionId: session.id,
       userId: session.userId,
       permissions: new Set(),
+      mfaVerified: Boolean(session.mfaVerifiedAt),
+      mfaRequired: false,
     };
     if (session.activeInstitutionId && session.membershipId) {
       // Re-verify on every request: membership still active, institution still active.
@@ -97,16 +101,18 @@ export class SessionService implements SessionResolver {
         return m;
       });
       if (!live) return null;
+      const access = await this.tenancy.accessFor(
+        session.activeInstitutionId,
+        session.userId,
+        session.membershipId,
+      );
       ctx = {
         ...ctx,
         institutionId: session.activeInstitutionId,
         institutionSlug: live.slug,
         membershipId: session.membershipId,
-        permissions: await this.tenancy.permissionsFor(
-          session.activeInstitutionId,
-          session.userId,
-          session.membershipId,
-        ),
+        permissions: access.permissions,
+        mfaRequired: access.mfaRequired,
       };
     }
 
@@ -124,6 +130,15 @@ export class SessionService implements SessionResolver {
       );
     }
     return ctx;
+  }
+
+  markMfaVerified(sessionId: string): Promise<void> {
+    return this.db.global(async (tx) => {
+      await tx
+        .update(sessions)
+        .set({ mfaVerifiedAt: new Date() })
+        .where(eq(sessions.id, sessionId));
+    });
   }
 
   revoke(sessionId: string, reason: string): Promise<void> {

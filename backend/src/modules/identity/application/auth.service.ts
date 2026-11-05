@@ -7,6 +7,7 @@ import {
   TenancyService,
 } from '../../tenancy/application/tenancy.service.js';
 import { credentials, users } from '../infrastructure/schema.js';
+import { MfaService } from './mfa.service.js';
 import { dummyHash, verifyPassword } from './password.js';
 import { SessionService } from './sessions.service.js';
 
@@ -21,10 +22,17 @@ export class AuthService {
     @Inject(Db) private readonly db: Db,
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(MfaService) private readonly mfa: MfaService,
   ) {}
 
   async login(
-    input: { email: string; password: string; institutionSlug?: string },
+    input: {
+      email: string;
+      password: string;
+      institutionSlug?: string;
+      code?: string;
+      recoveryCode?: string;
+    },
     meta: ClientMeta,
   ) {
     const email = input.email.trim().toLowerCase();
@@ -41,6 +49,16 @@ export class AuthService {
       throw new UnauthorizedException('invalid_credentials');
     }
 
+    // Enrolled users must present a TOTP or recovery code; wrong codes look like wrong passwords.
+    let mfaVerifiedAt: Date | undefined;
+    if (await this.mfa.hasFactor(row.user.id)) {
+      if (!input.code && !input.recoveryCode) throw new UnauthorizedException('mfa_required');
+      if (!(await this.mfa.verifyLogin(row.user.id, input))) {
+        throw new UnauthorizedException('invalid_credentials');
+      }
+      mfaVerifiedAt = new Date();
+    }
+
     const memberships = await this.tenancy.listActiveMemberships(row.user.id);
     let chosen: MembershipSummary | undefined;
     if (input.institutionSlug) {
@@ -54,6 +72,7 @@ export class AuthService {
       userId: row.user.id,
       institutionId: chosen?.institutionId,
       membershipId: chosen?.membershipId,
+      mfaVerifiedAt,
       ...meta,
     });
     if (chosen) await this.auditLogin(chosen.institutionId, row.user.id);
@@ -62,7 +81,7 @@ export class AuthService {
 
   /** Picks the active institution from the user's own verified memberships; rotates the session. */
   async switchInstitution(
-    auth: { userId: string; sessionId: string },
+    auth: { userId: string; sessionId: string; mfaVerified: boolean },
     institutionId: string,
     meta: ClientMeta,
   ) {
@@ -73,6 +92,7 @@ export class AuthService {
       userId: auth.userId,
       institutionId: chosen.institutionId,
       membershipId: chosen.membershipId,
+      mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
       ...meta,
     });
     await this.sessions.revoke(auth.sessionId, 'switched_institution');

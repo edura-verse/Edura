@@ -21,6 +21,9 @@ export interface AuthContext {
   institutionSlug?: string;
   membershipId?: string;
   permissions: ReadonlySet<string>;
+  mfaVerified: boolean;
+  /** True when any of the membership's roles requires MFA. */
+  mfaRequired: boolean;
 }
 
 export type Access =
@@ -85,6 +88,7 @@ export class AuthGuard implements CanActivate {
 
     if (access.kind === 'permission') {
       if (!auth.institutionId) throw new ForbiddenException('no_active_institution');
+      if (auth.mfaRequired && !auth.mfaVerified) throw new ForbiddenException('mfa_required');
       if (!auth.permissions.has(access.permission)) throw new ForbiddenException('forbidden');
     }
     req.auth = auth;

@@ -5,6 +5,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1),
   PLATFORM_DATABASE_URL: z.string().min(1).optional(),
+  // 32 random bytes, base64. Encrypts MFA secrets (and later provider credentials) at rest.
+  APP_ENCRYPTION_KEY: z.string().min(1),
   SESSION_COOKIE_NAME: z.string().min(1).default('edura_session'),
   WEB_ORIGINS: z
     .string()

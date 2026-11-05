@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { AuthService } from './modules/identity/application/auth.service.js';
+import { MfaService } from './modules/identity/application/mfa.service.js';
 import { SessionService } from './modules/identity/application/sessions.service.js';
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
@@ -9,6 +10,7 @@ import { AccessCheck } from './platform/authz/access-check.js';
 import { RolesController } from './platform/authz/roles.controller.js';
 import type { Env } from './platform/config/env.js';
 import { ENV } from './platform/config/tokens.js';
+import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
 import { HealthController } from './platform/http/health.controller.js';
 
@@ -25,6 +27,8 @@ export class AppModule {
         TenancyService,
         SessionService,
         AuthService,
+        MfaService,
+        { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         AccessCheck,

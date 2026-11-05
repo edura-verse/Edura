@@ -15,6 +15,7 @@ import { Auth, type AuthContext, Public, SessionOnly } from '../../../platform/a
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { AuthService } from '../application/auth.service.js';
+import { MfaService } from '../application/mfa.service.js';
 import { SessionService } from '../application/sessions.service.js';
 import { RateLimiter } from './rate-limit.js';
 
@@ -22,7 +23,13 @@ const loginBody = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(256),
   institutionSlug: z.string().max(60).optional(),
+  code: z
+    .string()
+    .regex(/^\d{6}$/)
+    .optional(),
+  recoveryCode: z.string().max(20).optional(),
 });
+const confirmBody = z.object({ code: z.string().regex(/^\d{6}$/) });
 const switchBody = z.object({ institutionId: z.string().uuid() });
 
 @Controller('auth')
@@ -33,6 +40,7 @@ export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(MfaService) private readonly mfa: MfaService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -101,7 +109,24 @@ export class AuthController {
       institutionId: auth.institutionId ?? null,
       institutionSlug: auth.institutionSlug ?? null,
       permissions: [...auth.permissions].sort(),
+      mfaRequired: auth.mfaRequired,
+      mfaVerified: auth.mfaVerified,
     };
+  }
+
+  @SessionOnly()
+  @Post('mfa/setup')
+  @HttpCode(200)
+  mfaSetup(@Auth() auth: AuthContext) {
+    return this.mfa.setup(auth.userId);
+  }
+
+  @SessionOnly()
+  @Post('mfa/confirm')
+  @HttpCode(200)
+  async mfaConfirm(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const { code } = confirmBody.parse(raw);
+    return { recoveryCodes: await this.mfa.confirm(auth, code) };
   }
 
   private setCookie(reply: FastifyReply, token: string): void {

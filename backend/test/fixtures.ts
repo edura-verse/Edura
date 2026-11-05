@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { hashPassword } from '../src/modules/identity/application/password.js';
 import { credentials, users } from '../src/modules/identity/infrastructure/schema.js';
@@ -10,6 +10,7 @@ import { membershipRoles, rolePermissions, roles } from '../src/platform/authz/s
 import { type Env, loadEnv } from '../src/platform/config/env.js';
 import { Db } from '../src/platform/db/db.js';
 
+export const TEST_ENCRYPTION_KEY = 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=';
 export const PASSWORD = 'correct horse battery staple';
 
 export function testEnv(): Env {
@@ -18,6 +19,7 @@ export function testEnv(): Env {
     DATABASE_URL: process.env.TEST_DATABASE_URL,
     PLATFORM_DATABASE_URL: process.env.TEST_PLATFORM_DATABASE_URL,
     WEB_ORIGINS: 'http://localhost:3000',
+    APP_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
   });
 }
 
@@ -38,7 +40,15 @@ export interface Tenant {
   ownerMembershipId: string;
 }
 
-export async function seedTenant(db: Db, label: string): Promise<Tenant> {
+/**
+ * Owners require MFA in the product. Most tests are about other things, so by default the
+ * fixture relaxes the owner role; MFA tests pass keepMfa to exercise the real rule.
+ */
+export async function seedTenant(
+  db: Db,
+  label: string,
+  opts: { keepMfa?: boolean } = {},
+): Promise<Tenant> {
   const slug = `${label}-${rand()}`;
   const ownerEmail = `owner-${slug}@example.test`;
   const r = await new TenancyService(db).createInstitution(
@@ -49,6 +59,16 @@ export async function seedTenant(db: Db, label: string): Promise<Tenant> {
     },
     'test-suite',
   );
+  if (!opts.keepMfa) {
+    await db.withPlatform(
+      { actor: 'test-suite', action: 'test.relax_mfa', reason: 'fixture' },
+      (tx) =>
+        tx
+          .update(roles)
+          .set({ requiresMfa: false })
+          .where(and(eq(roles.institutionId, r.institutionId), eq(roles.key, 'owner'))),
+    );
+  }
   return {
     institutionId: r.institutionId,
     slug,

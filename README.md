@@ -2,7 +2,13 @@
 
 Multi-tenant Education Management SaaS for schools, colleges and academies, launching in Pakistan. Private repository (`education-platform`), proprietary.
 
-**Status: Stage 1/2 (discovery and architecture). No application code exists yet.**
+**Status: M0 foundation and M1 (identity, tenancy, RLS, MFA) built on the backend; the web app is a placeholder.**
+
+```bash
+corepack enable && pnpm install
+pnpm test                 # real PostgreSQL 18 (embedded locally, service container in CI)
+docker compose up --build # api on :4000 (Docker path not yet verified on this machine)
+```
 
 | Document                                                     | Contents                                                                                       |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |

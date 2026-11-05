@@ -15,6 +15,13 @@
       "when": 1793897033189,
       "tag": "0001_m1_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793897757051,
+      "tag": "0002_m1_mfa",
+      "breakpoints": true
     }
   ]
 }

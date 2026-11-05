@@ -57,7 +57,13 @@ export class TenancyService {
 
         const [ownerRole] = await tx
           .insert(roles)
-          .values({ institutionId: inst.id, key: 'owner', name: 'Owner', isSystem: true })
+          .values({
+            institutionId: inst.id,
+            key: 'owner',
+            name: 'Owner',
+            isSystem: true,
+            requiresMfa: true,
+          })
           .returning();
         if (!ownerRole) throw new Error('role insert failed');
         await tx.insert(rolePermissions).values(
@@ -117,19 +123,27 @@ export class TenancyService {
     );
   }
 
-  /** Permission keys granted to a membership, read inside the tenant context. */
-  permissionsFor(
+  /** Permission keys and MFA requirement for a membership, read inside the tenant context. */
+  accessFor(
     institutionId: string,
     userId: string,
     membershipId: string,
-  ): Promise<Set<string>> {
+  ): Promise<{ permissions: Set<string>; mfaRequired: boolean }> {
     return this.db.withTenant({ tenantId: institutionId, actorUserId: userId }, async (tx) => {
       const rows = await tx.execute<{ permission_key: string }>(sql`
         select distinct rp.permission_key
         from membership_roles mr
         join role_permissions rp on rp.role_id = mr.role_id and rp.institution_id = mr.institution_id
         where mr.membership_id = ${membershipId}`);
-      return new Set(rows.rows.map((r) => r.permission_key));
+      const mfa = await tx.execute<{ required: boolean }>(sql`
+        select coalesce(bool_or(r.requires_mfa), false) as required
+        from membership_roles mr
+        join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+        where mr.membership_id = ${membershipId}`);
+      return {
+        permissions: new Set(rows.rows.map((r) => r.permission_key)),
+        mfaRequired: mfa.rows[0]?.required ?? false,
+      };
     });
   }
 }
