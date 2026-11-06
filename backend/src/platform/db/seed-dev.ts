@@ -6,7 +6,7 @@ if (process.env.NODE_ENV === 'production')
   throw new Error('seed-dev is for local development only');
 const need = (k: string): string => {
   const v = process.env[k];
-  if (!v) throw new Error(`${k} is required (copy .env.example to .env)`);
+  if (!v) throw new Error(`${k} is required (see "Local setup" in cloud.md)`);
   return v;
 };
 

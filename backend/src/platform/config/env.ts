@@ -39,6 +39,11 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     }
     if (env.DATABASE_SSL !== 'require')
       throw new Error('DATABASE_SSL must be require in production');
+    // These local-development values were once published in the repo: never accept them in production.
+    if (env.APP_ENCRYPTION_KEY === 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=')
+      throw new Error('APP_ENCRYPTION_KEY is the public local-dev key; generate a real one');
+    if (/:[^:@/]*_dev@/.test(env.DATABASE_URL))
+      throw new Error('DATABASE_URL uses a public local-dev password; set a real one');
   }
   return env;
 }

@@ -29,7 +29,33 @@ Not needed locally right now: Redis (jobs run on Postgres when they arrive), obj
 ```bash
 # one-time
 corepack enable && pnpm install
-cp .env.example .env          # fake local-only values
+
+# Local setup: write .env with fresh random local passwords and key. .env is git-ignored and
+# there is no committed template (owner decision 2026-11-06). Re-running it changes the database
+# passwords (pnpm db:dev re-applies them on start) and the encryption key (re-enrol local MFA).
+R=$(openssl rand -hex 12); M=$(openssl rand -hex 12); P=$(openssl rand -hex 12); A=$(openssl rand -hex 12)
+cat > .env <<EOF
+NODE_ENV=development
+PORT=4000
+HOST=127.0.0.1
+TRUST_PROXY_HOPS=0
+DATABASE_SSL=disable
+RATE_LIMIT_IP_PER_MINUTE=600
+RATE_LIMIT_USER_PER_MINUTE=300
+RATE_LIMIT_TENANT_PER_MINUTE=3000
+DATABASE_URL=postgres://app_runtime:$R@localhost:5432/edura
+MIGRATOR_DATABASE_URL=postgres://app_migrator:$M@localhost:5432/edura
+PLATFORM_DATABASE_URL=postgres://app_platform:$P@localhost:5432/edura
+APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
+SESSION_COOKIE_NAME=edura_session
+WEB_ORIGINS=http://localhost:3000
+API_ORIGIN=http://localhost:4000
+# Docker Compose only (Option 2)
+POSTGRES_PASSWORD=$A
+RUNTIME_PASSWORD=$R
+MIGRATOR_PASSWORD=$M
+PLATFORM_PASSWORD=$P
+EOF
 
 # Option 1: no Docker (embedded PostgreSQL 18, data kept in ./.pgdata)
 pnpm db:dev                   # starts the database, creates roles, applies migrations (leave running)
@@ -46,7 +72,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 Tests start their own throw-away embedded PostgreSQL 18, so no setup is needed to run `pnpm test`. In CI a `postgres:18` service container is used instead.
 
-Local rules: development data is synthetic only (never real students); `.env` is git-ignored; local credentials are fake and meaningless outside your machine; nothing in the local setup talks to a paid or external service.
+Local rules: development data is synthetic only (never real students); `.env` is git-ignored and generated per machine (above); its credentials are random and meaningless outside your machine; nothing in the local setup talks to a paid or external service.
 
 ---
 

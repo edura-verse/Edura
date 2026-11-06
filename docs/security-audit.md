@@ -43,7 +43,7 @@ Parameterised queries throughout (Drizzle; no raw SQL built from input); argon2i
 
 ## Secrets rules (enforced by tests where possible)
 
-1. Secrets live only in backend environment variables (`.env`, git-ignored, never pushed). `.env.example` holds fake values only.
+1. Secrets live only in backend environment variables (`.env`, git-ignored, never pushed). There is no committed env template (owner decision 2026-11-06): `.env` is generated locally with random values (cloud.md, Local setup), `docker-compose.yml` reads every credential from it, and production refuses the formerly published local-dev key and `_dev` database passwords.
 2. The frontend holds no keys and no secrets; `NEXT_PUBLIC_` is never used for anything sensitive; the browser only talks to its own origin.
 3. Third-party API keys (future email, SMS, payments) are backend-only and reach the browser never.
 4. Production secrets come from the deployment's secret store (`cloud.md` D3), not from files in the repository.
