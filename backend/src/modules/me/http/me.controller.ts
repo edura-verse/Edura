@@ -1,0 +1,64 @@
+import { Controller, Get, Inject } from '@nestjs/common';
+import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { AssessmentsService } from '../../assessments/application/assessments.service.js';
+import { AttendanceService } from '../../attendance/application/attendance.service.js';
+import { CoursesService } from '../../courses/application/courses.service.js';
+import { FeesService } from '../../fees/application/fees.service.js';
+import { PeopleService } from '../../people/application/people.service.js';
+
+/**
+ * What a student, or a guardian for their children, may see. Scope comes from the verified session
+ * (own record / linked children) and never from a client-supplied id.
+ */
+@Controller('me')
+export class MeController {
+  constructor(
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(CoursesService) private readonly courses: CoursesService,
+    @Inject(AttendanceService) private readonly attendance: AttendanceService,
+    @Inject(AssessmentsService) private readonly assessments: AssessmentsService,
+    @Inject(FeesService) private readonly fees: FeesService,
+  ) {}
+
+  private async scope(a: AuthContext) {
+    if (!a.institutionId) throw new AppError('TENANT_NOT_SELECTED');
+    const actor = { institutionId: a.institutionId, userId: a.userId };
+    const students = await this.people.ownedStudents(actor);
+    return { actor, students, ids: students.map((s) => s.userId) };
+  }
+
+  @SessionOnly()
+  @Get('students')
+  async students(@Auth() a: AuthContext) {
+    return (await this.scope(a)).students;
+  }
+
+  @SessionOnly()
+  @Get('courses')
+  async myCourses(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.courses.forStudents(s.actor, s.ids);
+  }
+
+  @SessionOnly()
+  @Get('attendance')
+  async myAttendance(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.attendance.forStudents({ ...s.actor, all: false }, s.ids);
+  }
+
+  @SessionOnly()
+  @Get('results')
+  async myResults(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.assessments.forStudents({ ...s.actor, all: false }, s.ids);
+  }
+
+  @SessionOnly()
+  @Get('fees')
+  async myFees(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.fees.forStudents(s.actor, s.ids);
+  }
+}

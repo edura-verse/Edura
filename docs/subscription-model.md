@@ -1,6 +1,6 @@
 # Subscription, Pricing and Billing Model
 
-Status: **Pricing decided by the owner (2026-11-05). Student billing rules in §4 are PROPOSED and need your approval before any billing code is written.** This is the single source of truth for pricing and billing rules; other documents link here instead of repeating them.
+Status: **Pricing decided by the owner (2026-11-05). On 2026-11-06 the owner decided daily proration and billing on the 1st in advance (§4A, which overrides the proposals in §4 where they differ). Other §4 rules remain PROPOSED.** This is the single source of truth for pricing and billing rules; other documents link here instead of repeating them.
 
 ## 1. Decided pricing (all amounts in PKR)
 
@@ -59,6 +59,18 @@ Rules:
 - **`billing_runs`** (one per institution per period, unique, idempotent) and **`billing_run_students`** (one row per student counted, with the reason, e.g. `active_any_day`, `new_enrollment`, and the rule version) are the evidence behind every invoice. Re-running a period cannot duplicate an invoice.
 - Staff cannot edit counted students; corrections happen by fixing the underlying student status (with audit) and issuing a credit or a supplementary invoice.
 
+## 4A. Decided 2026-11-06: daily proration, monthly on the 1st in advance
+
+1. **Every 1st of the month** the organization is charged the full monthly rate (PKR 30) for each student who is `active` that day, **in advance** for the month starting. Pending-payment, archived and deleted students are not charged.
+2. **New enrollment mid-month:** the organization pays, on the quote at enrollment, the **enrollment fee in full** (PKR 20) plus the monthly rate for the **remaining days of that month, counting the enrollment day**: `monthly_rate × (days_in_month − day_of_enrollment + 1) ÷ days_in_month`, rounded to the nearest paisa. Enrolled on the 15th of a 30-day month: 16 days = PKR 16, so PKR 20 + 16 = **PKR 36**. Enrolled on the 1st: full month, PKR 50.
+3. A student charged this way for the current month is **not charged again** by that month's 1st run; they join the next 1st run.
+4. **Archived students:** not charged from the next 1st. No refund for the month already charged. **Unarchive counts as a new enrollment**: PKR 20 again plus the remaining days of that month (rule 2). This overrides scenario 8 for the archive case.
+5. **Deleted students** are not charged from the next 1st. No refund.
+6. The enrollment fee is therefore once per **enrollment period** (first enrollment, and each unarchive), not once per student ever. `student_billing_ledger` is unique per student per enrollment period.
+7. The daily rate follows the monthly rate in force on the 1st of the billed month (§2 rule 5), so it is never typed into code.
+
+Section 4 below is the earlier proposal. Where it says no proration, arrears, or first-month PKR 50 flat, 4A wins.
+
 ## 4. Student billing rules: PROPOSED, awaiting owner approval
 
 Research basis: per-student pricing is the norm in school software; "active" is normally defined by enrollment status rather than the number of records, and students archived or inactive drop out of the next cycle; mid-cycle treatment varies by vendor and is not standardised (vendor pages: [Capterra](https://www.capterra.com/resources/school-management-software-cost/), [Thinkwave](https://blog.thinkwave.com/?p=710), [CounselMore](https://helpdesk.counselmore.com/can-i-turn-student-records-off-and-on); vendor-authored, indicative only). With a rate of PKR 25–30, precision is worth less than predictability, so the proposal is **simple whole-month billing with no proration** in v1.
@@ -94,7 +106,7 @@ Research basis: per-student pricing is the norm in school software; "active" is 
 | Setting          | Default                              |
 | ---------------- | ------------------------------------ |
 | Cycle            | Calendar month                       |
-| Invoice day      | 1st of the following month (arrears) |
+| Invoice day      | 1st of the billed month (in advance, decided 2026-11-06) |
 | Due days         | 10                                   |
 | Currency         | PKR                                  |
 | Numbering        | Sequential platform sequence per year, gapless within a run |

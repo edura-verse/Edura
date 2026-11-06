@@ -1,7 +1,13 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { Auth, type AuthContext, Public, SessionOnly } from '../../../platform/authz/access.js';
+import {
+  AllowWhilePasswordChangeRequired,
+  Auth,
+  type AuthContext,
+  Public,
+  SessionOnly,
+} from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { AppError } from '../../../platform/errors/app-error.js';
@@ -19,15 +25,25 @@ export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
     path: '/',
   }) as const;
 
-const loginBody = z.object({
-  email: z.string().email().max(254),
-  password: z.string().min(1).max(256),
-  institutionSlug: z.string().max(60).optional(),
-  code: z
-    .string()
-    .regex(/^\d{6}$/)
-    .optional(),
-  recoveryCode: z.string().max(20).optional(),
+const code6 = z.string().regex(/^\d{6}$/);
+// Either email + password (teachers, guardians, administrators) or school code + username +
+// password (students). Exactly one identity form must be given.
+const loginBody = z
+  .object({
+    email: z.string().email().max(254).optional(),
+    school: z.string().max(60).optional(),
+    username: z.string().max(60).optional(),
+    password: z.string().min(1).max(256),
+    institutionSlug: z.string().max(60).optional(),
+    code: code6.optional(),
+    recoveryCode: z.string().max(20).optional(),
+  })
+  .refine((b) => Boolean(b.email) !== Boolean(b.school && b.username), {
+    message: 'give an email, or a school code and username',
+  });
+const changePasswordBody = z.object({
+  currentPassword: z.string().min(1).max(256),
+  newPassword: z.string().min(10).max(256),
 });
 const confirmBody = z.object({ code: z.string().regex(/^\d{6}$/) });
 const switchBody = z.object({ institutionId: z.string().uuid() });
@@ -51,7 +67,7 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const body = loginBody.parse(raw);
-    const idKey = `${req.ip}|${body.email.toLowerCase()}`;
+    const idKey = `${req.ip}|${(body.email ?? `${body.school}/${body.username}`).toLowerCase()}`;
     const ipLimit = this.limits.loginIp.check(req.ip);
     const idLimit = this.limits.loginIdentity.check(idKey);
     if (!ipLimit.allowed || !idLimit.allowed) {
@@ -90,6 +106,7 @@ export class AuthController {
   }
 
   @SessionOnly()
+  @AllowWhilePasswordChangeRequired()
   @Post('logout')
   @HttpCode(204)
   async logout(@Auth() auth: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
@@ -106,6 +123,7 @@ export class AuthController {
   }
 
   @SessionOnly()
+  @AllowWhilePasswordChangeRequired()
   @Get('me')
   me(@Auth() auth: AuthContext) {
     return {
@@ -115,7 +133,30 @@ export class AuthController {
       permissions: [...auth.permissions].sort(),
       mfaRequired: auth.mfaRequired,
       mfaVerified: auth.mfaVerified,
+      mustChangePassword: auth.mustChangePassword,
+      roles: auth.roles,
     };
+  }
+
+  @SessionOnly()
+  @AllowWhilePasswordChangeRequired()
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(
+    @Auth() auth: AuthContext,
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const body = changePasswordBody.parse(raw);
+    const limit = this.limits.mfaConfirm.check(`pw:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    const session = await this.auth.changePassword(auth, body.currentPassword, body.newPassword, {
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    this.limits.mfaConfirm.reset(`pw:${auth.userId}`);
+    this.setCookie(reply, session.token);
   }
 
   @SessionOnly()

@@ -51,6 +51,34 @@ Every error is `application/problem+json` (RFC 9457):
 | `AUTH_MFA_VERIFICATION_REQUIRED` | 403 | Multi-factor authentication must be completed before this action |
 | `AUTH_MFA_ALREADY_ENABLED` | 409 | Multi-factor authentication is already enabled |
 | `AUTH_MFA_NOT_STARTED` | 409 | Multi-factor enrolment has not been started |
+| `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | The temporary password must be changed before using the application |
+| `AUTH_CURRENT_PASSWORD_INCORRECT` | 400 | The current password is incorrect |
+
+## People
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `PEOPLE_USERNAME_TAKEN` | 409 | That username is already used in this institution |
+| `PEOPLE_EMAIL_IN_USE` | 409 | That email address already belongs to another account |
+| `PEOPLE_STAFF_LIMIT_REACHED` | 403 | The free staff account limit has been reached for this institution |
+
+## Courses, attendance, assessments and fees
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `STUDENT_NOT_ACTIVE` | 409 | The student is not active yet (payment for the student is pending) |
+| `COURSE_TEACHER_INVALID` | 400 | The chosen person is not a teacher here |
+| `ATTENDANCE_DATE_IN_FUTURE` | 400 | Attendance cannot be marked for a future date |
+| `ASSESSMENT_PUBLISHED` | 409 | Published results can no longer be changed |
+| `RESULT_MARKS_EXCEED_TOTAL` | 400 | Marks cannot be more than the total marks |
+| `FEE_OVERPAYMENT` | 409 | The payment is more than the amount still owed |
+
+## Sign-up
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `SIGNUP_EMAIL_UNAVAILABLE` | 409 | That email address cannot be used to sign up |
+| `SIGNUP_CODE_UNAVAILABLE` | 409 | That school code is not available |
 
 ## Tenancy
 

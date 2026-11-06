@@ -1,9 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
-import { PERMISSIONS } from '../../../platform/authz/permissions.js';
+import {
+  MEMBER_ROLES,
+  PERMISSIONS,
+  TEACHER_PERMISSIONS,
+} from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { Db } from '../../../platform/db/db.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { assertPasswordPolicy, hashPassword } from '../../identity/application/password.js';
 import { credentials, users } from '../../identity/infrastructure/schema.js';
 import { institutions, memberships, platformAuditLog } from '../infrastructure/schema.js';
@@ -75,6 +80,21 @@ export class TenancyService {
           })),
         );
 
+        const memberRoles = await tx
+          .insert(roles)
+          .values(MEMBER_ROLES.map((r) => ({ institutionId: inst.id, ...r, isSystem: true })))
+          .returning();
+        const teacherRole = memberRoles.find((r) => r.key === 'teacher');
+        if (teacherRole) {
+          await tx.insert(rolePermissions).values(
+            TEACHER_PERMISSIONS.map((p) => ({
+              institutionId: inst.id,
+              roleId: teacherRole.id,
+              permissionKey: p,
+            })),
+          );
+        }
+
         const [membership] = await tx
           .insert(memberships)
           .values({ institutionId: inst.id, userId: user.id })
@@ -100,6 +120,44 @@ export class TenancyService {
         return { institutionId: inst.id, ownerUserId: user.id, ownerMembershipId: membership.id };
       },
     );
+  }
+
+  /**
+   * Public sign-up: one database function creates the institution, its Owner role and the first
+   * administrator in a single transaction (migration 0003). The API never holds the platform role.
+   */
+  async signUpInstitution(input: {
+    slug: string;
+    legalName: string;
+    type: NonNullable<CreateInstitutionInput['type']>;
+    owner: { email: string; displayName: string; password: string };
+  }): Promise<{ institutionId: string; userId: string }> {
+    const email = input.owner.email.trim().toLowerCase();
+    assertPasswordPolicy(input.owner.password, email);
+    const passwordHash = await hashPassword(input.owner.password);
+    const list = (xs: readonly string[]) =>
+      sql`array[${sql.join(
+        xs.map((p) => sql`${p}`),
+        sql`, `,
+      )}]::text[]`;
+    try {
+      const r = await this.db.global((tx) =>
+        tx.execute<{ o_institution_id: string; o_user_id: string }>(sql`
+          select * from signup_institution(
+            ${input.slug}, ${input.legalName}, ${input.type}, ${email},
+            ${input.owner.displayName}, ${passwordHash}, ${list(PERMISSIONS)}, ${list(TEACHER_PERMISSIONS)})`),
+      );
+      const row = r.rows[0];
+      if (!row) throw new Error('signup returned no row');
+      return { institutionId: row.o_institution_id, userId: row.o_user_id };
+    } catch (e) {
+      const cause = (e as { cause?: { code?: string; constraint?: string } }).cause ?? {};
+      if (cause.code === 'EDU01' || (cause.code === '23505' && cause.constraint?.includes('email')))
+        throw new AppError('SIGNUP_EMAIL_UNAVAILABLE');
+      if (cause.code === 'EDU02' || (cause.code === '23505' && cause.constraint?.includes('slug')))
+        throw new AppError('SIGNUP_CODE_UNAVAILABLE');
+      throw e;
+    }
   }
 
   /** A user's own active memberships in active institutions (RLS own_memberships policy). */
@@ -129,7 +187,7 @@ export class TenancyService {
     institutionId: string,
     userId: string,
     membershipId: string,
-  ): Promise<{ permissions: Set<string>; mfaRequired: boolean }> {
+  ): Promise<{ permissions: Set<string>; mfaRequired: boolean; roles: string[] }> {
     return this.db.withTenant({ tenantId: institutionId, actorUserId: userId }, async (tx) => {
       const rows = await tx.execute<{ permission_key: string }>(sql`
         select distinct rp.permission_key
@@ -141,9 +199,14 @@ export class TenancyService {
         from membership_roles mr
         join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
         where mr.membership_id = ${membershipId}`);
+      const keys = await tx.execute<{ key: string }>(sql`
+        select r.key from membership_roles mr
+        join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+        where mr.membership_id = ${membershipId} order by r.key`);
       return {
         permissions: new Set(rows.rows.map((r) => r.permission_key)),
         mfaRequired: mfa.rows[0]?.required ?? false,
+        roles: keys.rows.map((r) => r.key),
       };
     });
   }

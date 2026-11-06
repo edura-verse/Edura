@@ -17,6 +17,12 @@ const PATHS = {
   building: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6',
   key: 'M2 18v3h4l7.5-7.5M15 3a6 6 0 1 0 0 12 6 6 0 1 0 0-12M16.5 7.5h.01',
   check: 'M20 6 9 17l-5-5',
+  teacher: 'M3 4h18v12H3zM8 20l4-4 4 4M7 8h6M7 11h4',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  print:
+    'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M6 14h12v7H6zM17.5 12h.01',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14M21 21l-4.3-4.3',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
 } as const;
 

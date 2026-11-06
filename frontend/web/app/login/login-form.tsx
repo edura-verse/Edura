@@ -5,12 +5,13 @@ import { type FormEvent, useState } from 'react';
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
 const MESSAGES: Record<string, string> = {
-  AUTH_INVALID_CREDENTIALS: 'The email, password or code is incorrect.',
+  AUTH_INVALID_CREDENTIALS:
+    'These details are not correct, or the account is not active yet. Check them and try again.',
   RATE_LIMITED: 'Too many attempts. Please wait a few minutes and try again.',
   ORIGIN_NOT_ALLOWED: 'This page is not allowed to sign in. Reload and try again.',
 };
 
-export function LoginForm() {
+export function LoginForm({ student = false }: { student?: boolean }) {
   const router = useRouter();
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,13 +29,18 @@ export function LoginForm() {
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          email: String(form.get('email') ?? ''),
+          ...(student
+            ? {
+                school: String(form.get('school') ?? '').trim(),
+                username: String(form.get('username') ?? '').trim(),
+              }
+            : { email: String(form.get('email') ?? '') }),
           password: String(form.get('password') ?? ''),
           ...(code ? { code } : {}),
         }),
       });
       if (res.ok) {
-        router.replace('/');
+        router.replace('/dashboard');
         router.refresh();
         return;
       }
@@ -54,16 +60,29 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="form">
-      <label>
-        Email
-        <input
-          name="email"
-          type="email"
-          autoComplete="username"
-          placeholder="you@school.edu.pk"
-          required
-        />
-      </label>
+      {student ? (
+        <>
+          <label>
+            School code
+            <input name="school" autoComplete="organization" placeholder="alpha-school" required />
+          </label>
+          <label>
+            Username
+            <input name="username" autoComplete="username" required />
+          </label>
+        </>
+      ) : (
+        <label>
+          Email
+          <input
+            name="email"
+            type="email"
+            autoComplete="username"
+            placeholder="you@school.edu.pk"
+            required
+          />
+        </label>
+      )}
       <label>
         Password
         <input

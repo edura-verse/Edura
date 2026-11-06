@@ -1,6 +1,6 @@
 # ADR-0005: Payment collection is deferred behind `PaymentCollectionPort`
 
-Status: **Accepted, revised 2026-11-05** (supersedes the earlier manual bank-QR flow) · Date: 2026-11-05
+Status: **Accepted, revised 2026-11-05; amended 2026-11-06 (see Amendment)** (supersedes the earlier manual bank-QR flow) · Date: 2026-11-05
 
 ## Context
 The owner will supply the real payment method (including any QR code) only after the application is stable and production-ready. Until then no QR, bank, payment provider, credentials or live collection workflow may be built, requested, simulated or assumed. Stripe is not available for Pakistan-based accounts (stripe.com/global, checked 2026-11-05), so the eventual method is open.
@@ -17,3 +17,8 @@ The owner will supply the real payment method (including any QR code) only after
 
 ## Consequences
 Collecting money is manual and outside the product until the owner approves a method. Pricing, invoicing and billing history are fully testable without any payment integration.
+
+## Amendment 2026-11-06 (owner decision): manual quote flow for new students
+The owner brought forward one narrow piece. Organizations add students through a cart, create a numbered quote (PKR 50 per new student), see the **owner-supplied QR image and contact number**, pay outside the product, and send a screenshot to the owner; the owner approves the quote in a separate platform account, which releases the students and records an internal payment (reference typed by the owner). Design: `docs/superpowers/specs/2026-11-06-public-site-signup-people-quotes-design.md`.
+
+Unchanged: no payment provider, bank integration, automatic detection or proof upload; **no QR is ever generated or placeholder-faked** (the owner uploads the real image; until then the quote says payment details are unavailable); `PaymentCollectionPort` stays an interface with no adapter. This flow is a manual, trust-based process, not a collection integration.

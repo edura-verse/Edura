@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
@@ -26,6 +26,8 @@ export const credentials = pgTable('credentials', {
   passwordChangedAt: timestamp('password_changed_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
+  // Set for temporary passwords handed out by an administrator: must be changed at first sign-in.
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
 });
 
 export const sessions = pgTable(

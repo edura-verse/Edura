@@ -1,0 +1,65 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  date,
+  foreignKey,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { students } from '../../people/infrastructure/schema.js';
+import { institutions } from '../../tenancy/infrastructure/schema.js';
+
+// Money is integer minor units (paisa), currency PKR. Payments are append-only records.
+export const feeVouchers = pgTable(
+  'fee_vouchers',
+  {
+    institutionId: uuid('institution_id')
+      .notNull()
+      .references(() => institutions.id),
+    id: uuid('id').notNull().default(sql`uuidv7()`),
+    studentUserId: uuid('student_user_id').notNull(),
+    title: text('title').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull().default('PKR'),
+    dueOn: date('due_on').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('fee_vouchers_tenant_id_key').on(t.institutionId, t.id),
+    check('fee_vouchers_amount_positive', sql`${t.amountMinor} > 0`),
+    foreignKey({
+      columns: [t.institutionId, t.studentUserId],
+      foreignColumns: [students.institutionId, students.userId],
+    }),
+  ],
+);
+
+export const feePayments = pgTable(
+  'fee_payments',
+  {
+    institutionId: uuid('institution_id').notNull(),
+    id: uuid('id').notNull().default(sql`uuidv7()`),
+    voucherId: uuid('voucher_id').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    receivedOn: date('received_on').notNull(),
+    method: text('method').notNull(),
+    reference: text('reference'),
+    recordedBy: uuid('recorded_by').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    check('fee_payments_amount_positive', sql`${t.amountMinor} > 0`),
+    foreignKey({
+      columns: [t.institutionId, t.voucherId],
+      foreignColumns: [feeVouchers.institutionId, feeVouchers.id],
+    }),
+  ],
+);

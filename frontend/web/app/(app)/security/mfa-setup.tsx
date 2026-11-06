@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import QRCode from 'qrcode';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Icon } from '../../icons';
 
 const MESSAGES: Record<string, string> = {
@@ -28,6 +29,19 @@ export function MfaSetup({ enabled }: { enabled: boolean }) {
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+
+  // The code is drawn in this browser from the setup link: the secret is never sent to any QR service.
+  useEffect(() => {
+    if (!setup) return;
+    let current = true;
+    QRCode.toDataURL(setup.otpauthUri, { margin: 1, width: 232, errorCorrectionLevel: 'M' })
+      .then((url) => current && setQr(url))
+      .catch(() => current && setQr(null));
+    return () => {
+      current = false;
+    };
+  }, [setup]);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -129,16 +143,33 @@ export function MfaSetup({ enabled }: { enabled: boolean }) {
           <li className={setup ? 'current' : ''}>
             <span>2</span>
             <div>
-              <strong>Add your key</strong>
+              <strong>Scan the QR code</strong>
               {setup && (
                 <>
-                  <p className="muted">Add this key to your app, or open it there directly.</p>
-                  <div className="secret">{setup.secret}</div>
-                  <div className="row">
-                    <a className="btn secondary" href={setup.otpauthUri}>
-                      Open in authenticator app
-                    </a>
-                  </div>
+                  <p className="muted">
+                    Open your authenticator app, choose “Add account”, and scan this code.
+                  </p>
+                  {qr ? (
+                    // biome-ignore lint/performance/noImgElement: a data: URL drawn in this browser, nothing to optimize
+                    <img
+                      className="qr"
+                      src={qr}
+                      width={232}
+                      height={232}
+                      alt="QR code to scan with your authenticator app"
+                    />
+                  ) : (
+                    <div className="qr qr-loading" aria-hidden="true" />
+                  )}
+                  <details className="manual">
+                    <summary>Can’t scan? Enter the key by hand</summary>
+                    <div className="secret">{setup.secret}</div>
+                    <div className="row">
+                      <a className="btn secondary" href={setup.otpauthUri}>
+                        Open in authenticator app
+                      </a>
+                    </div>
+                  </details>
                 </>
               )}
             </div>

@@ -14,4 +14,4 @@ Pricing is data, not code: an append-only, effective-dated `pricing_schedules` t
 - Mutable price rows with invoices computed on demand: would rewrite history.
 
 ## Consequences
-No billing code is written until the student billing rules (§4 of the subscription model) are approved. Complexity such as proration is deliberately out of v1.
+No billing code is written until the student billing rules (§4 of the subscription model) are approved. Update 2026-11-06: the owner chose daily proration for a mid-month enrollment and billing on the 1st in advance (`subscription-model.md` §4A), so proration is in v1.

@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -9,6 +9,12 @@ import {
   seedTenant,
   type Tenant,
 } from '../../../test/fixtures.js';
+import { AssessmentsService } from '../../modules/assessments/application/assessments.service.js';
+import { AttendanceService } from '../../modules/attendance/application/attendance.service.js';
+import { CoursesService } from '../../modules/courses/application/courses.service.js';
+import { FeesService } from '../../modules/fees/application/fees.service.js';
+import { PeopleService } from '../../modules/people/application/people.service.js';
+import { students as studentsTable } from '../../modules/people/infrastructure/schema.js';
 import { institutions, memberships } from '../../modules/tenancy/infrastructure/schema.js';
 import { recordAudit } from '../audit/audit.js';
 import { rolePermissions, roles } from '../authz/schema.js';
@@ -18,7 +24,24 @@ import type { Db } from './db.js';
  * Every table that has an `institution_id` column is tenant-owned. Adding one means adding it
  * here AND getting RLS + the generic isolation checks below. The inventory test enforces this.
  */
-const TENANT_TABLES = ['audit_log', 'membership_roles', 'memberships', 'role_permissions', 'roles'];
+const TENANT_TABLES = [
+  'assessments',
+  'attendance',
+  'audit_log',
+  'courses',
+  'enrollments',
+  'fee_payments',
+  'fee_vouchers',
+  'guardian_links',
+  'guardians',
+  'login_identifiers',
+  'membership_roles',
+  'memberships',
+  'results',
+  'role_permissions',
+  'roles',
+  'students',
+];
 
 let db: Db;
 let A: Tenant;
@@ -28,6 +51,58 @@ beforeAll(async () => {
   db = newDb();
   A = await seedTenant(db, 'alpha');
   B = await seedTenant(db, 'beta');
+  // Every tenant table needs rows in both tenants for the generic isolation checks below.
+  for (const t of [A, B]) {
+    const actor = { institutionId: t.institutionId, userId: t.ownerUserId };
+    const scope = { ...actor, all: true };
+    const student = await new PeopleService(db).addStudent(actor, {
+      name: 'Seed Student',
+      username: 'seed.student',
+      guardian: {
+        name: 'Seed Guardian',
+        email: `guardian-${t.slug}@example.test`,
+        phone: '+923001234567',
+      },
+    });
+    await db.withPlatform({ actor: 'test', action: 'test.activate', reason: 'fixture' }, (tx) =>
+      tx
+        .update(memberships)
+        .set({ status: 'active' })
+        .where(eq(memberships.id, student.membershipId)),
+    );
+    const students = await db.withTenant({ tenantId: t.institutionId }, (tx) =>
+      tx.select({ userId: studentsTable.userId }).from(studentsTable),
+    );
+    const studentUserId = (students[0] as { userId: string }).userId;
+    const course = await new CoursesService(db).create(actor, { name: 'Seed Course' });
+    await new CoursesService(db).addStudents(actor, course.id, [studentUserId]);
+    await new AttendanceService(db).mark(scope, {
+      courseId: course.id,
+      date: '2026-01-05',
+      marks: [{ studentUserId, status: 'present' }],
+    });
+    const assessment = await new AssessmentsService(db).create(scope, {
+      courseId: course.id,
+      title: 'Seed Quiz',
+      kind: 'quiz',
+      totalMarks: 10,
+    });
+    await new AssessmentsService(db).saveResults(scope, assessment.id, [
+      { studentUserId, marks: 7 },
+    ]);
+    await new FeesService(db).create(actor, {
+      title: 'Seed Fee',
+      amountMinor: 100000,
+      dueOn: '2026-12-01',
+      allActive: true,
+    });
+    const [voucher] = await new FeesService(db).list(actor);
+    await new FeesService(db).pay(actor, (voucher as { id: string }).id, {
+      amountMinor: 50000,
+      receivedOn: '2026-01-05',
+      method: 'cash',
+    });
+  }
 });
 afterAll(() => db.close());
 

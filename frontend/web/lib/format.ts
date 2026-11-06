@@ -1,0 +1,25 @@
+/** Paisa -> "PKR 1,500" (whole rupees; fractions only when present). */
+export const pkr = (minor: number): string =>
+  `PKR ${(minor / 100).toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
+
+/** "2026-01-05" -> "5 Jan 2026". Date-only strings are shown as written, never shifted by time zone. */
+export const fmtDate = (iso: string | null): string => {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y as number, (m as number) - 1, d)).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
+
+/** Today in Pakistan, as YYYY-MM-DD (the school day the app works in). */
+export const todayPk = (): string =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+
+export function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const r of rows) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
+  return [...m.entries()];
+}

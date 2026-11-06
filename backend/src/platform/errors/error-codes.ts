@@ -39,6 +39,44 @@ export const ERROR_CATALOG = {
   },
   AUTH_MFA_NOT_STARTED: { status: 409, title: 'Multi-factor enrolment has not been started' },
 
+  AUTH_PASSWORD_CHANGE_REQUIRED: {
+    status: 403,
+    title: 'The temporary password must be changed before using the application',
+  },
+  AUTH_CURRENT_PASSWORD_INCORRECT: { status: 400, title: 'The current password is incorrect' },
+
+  // ── People ───────────────────────────────────────────────────────────────
+  PEOPLE_USERNAME_TAKEN: {
+    status: 409,
+    title: 'That username is already used in this institution',
+  },
+  PEOPLE_EMAIL_IN_USE: {
+    status: 409,
+    title: 'That email address already belongs to another account',
+  },
+  PEOPLE_STAFF_LIMIT_REACHED: {
+    status: 403,
+    title: 'The free staff account limit has been reached for this institution',
+  },
+
+  // ── Courses, attendance, assessments, fees ───────────────────────────────
+  STUDENT_NOT_ACTIVE: {
+    status: 409,
+    title: 'The student is not active yet (payment for the student is pending)',
+  },
+  COURSE_TEACHER_INVALID: { status: 400, title: 'The chosen person is not a teacher here' },
+  ATTENDANCE_DATE_IN_FUTURE: {
+    status: 400,
+    title: 'Attendance cannot be marked for a future date',
+  },
+  ASSESSMENT_PUBLISHED: { status: 409, title: 'Published results can no longer be changed' },
+  RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
+  FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
+
+  // ── Sign-up ──────────────────────────────────────────────────────────────
+  SIGNUP_EMAIL_UNAVAILABLE: { status: 409, title: 'That email address cannot be used to sign up' },
+  SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That school code is not available' },
+
   // ── Tenancy ──────────────────────────────────────────────────────────────
   TENANT_NOT_A_MEMBER: { status: 403, title: 'The user is not a member of that institution' },
   TENANT_NOT_SELECTED: { status: 403, title: 'Select an institution before using this resource' },

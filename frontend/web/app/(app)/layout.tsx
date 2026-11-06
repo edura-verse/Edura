@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="shell">
       <aside className="sidebar">
         <Logo />
-        <Nav />
+        <Nav permissions={session.permissions} roles={session.roles} />
         <div className="account">
           <div className="account-org">
             <span className="avatar">

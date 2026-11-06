@@ -1,0 +1,95 @@
+import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { Public } from '../../../platform/authz/access.js';
+import type { Env } from '../../../platform/config/env.js';
+import { ENV } from '../../../platform/config/tokens.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { AuthService } from '../../identity/application/auth.service.js';
+import { sessionCookieOptions } from '../../identity/http/auth.controller.js';
+import { TenancyService } from '../application/tenancy.service.js';
+
+// Codes that would look official or collide with future routes/subdomains.
+const RESERVED = new Set([
+  'admin',
+  'administrator',
+  'api',
+  'app',
+  'auth',
+  'billing',
+  'dashboard',
+  'edura',
+  'help',
+  'login',
+  'mail',
+  'platform',
+  'root',
+  'security',
+  'signup',
+  'staff',
+  'status',
+  'support',
+  'system',
+  'www',
+]);
+
+const signupBody = z
+  .object({
+    organizationName: z.string().trim().min(2).max(120),
+    type: z.enum(['school', 'college', 'academy', 'tuition_center', 'institute', 'other']),
+    // Same shape as the institutions_slug_format database check.
+    schoolCode: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/)
+      .refine((c) => !RESERVED.has(c), 'reserved'),
+    adminName: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(254),
+    password: z.string().min(10).max(256),
+  })
+  .refine((b) => b.password.toLowerCase() !== b.email.toLowerCase(), {
+    path: ['password'],
+    message: 'must not equal the email address',
+  });
+
+@Controller('signup')
+export class SignupController {
+  constructor(
+    @Inject(TenancyService) private readonly tenancy: TenancyService,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(RateLimits) private readonly limits: RateLimits,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  /** Registers an organization and its administrator, then signs the administrator in. */
+  @Public()
+  @Post()
+  @HttpCode(201)
+  async signup(
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const body = signupBody.parse(raw);
+    const limit = this.limits.signupIp.check(req.ip);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+
+    await this.tenancy.signUpInstitution({
+      slug: body.schoolCode,
+      legalName: body.organizationName,
+      type: body.type,
+      owner: { email: body.email, displayName: body.adminName, password: body.password },
+    });
+    const r = await this.auth.login(
+      { email: body.email, password: body.password, institutionSlug: body.schoolCode },
+      { ip: req.ip, userAgent: req.headers['user-agent'] },
+    );
+    void reply.setCookie(this.env.SESSION_COOKIE_NAME, r.token, {
+      ...sessionCookieOptions(this.env),
+      maxAge: 24 * 60 * 60,
+    });
+    return { active: r.active };
+  }
+}

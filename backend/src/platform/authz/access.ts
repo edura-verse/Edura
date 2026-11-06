@@ -26,6 +26,10 @@ export interface AuthContext {
   mfaVerified: boolean;
   /** True when any of the membership's roles requires MFA. */
   mfaRequired: boolean;
+  /** Role keys of the active membership (owner, teacher, student, guardian, ...). */
+  roles: string[];
+  /** Temporary password issued by an administrator: only change-password/me/logout are allowed. */
+  mustChangePassword: boolean;
 }
 
 export type Access =
@@ -34,6 +38,10 @@ export type Access =
   | { kind: 'permission'; permission: Permission };
 
 export const ACCESS_KEY = 'edura:access';
+export const ALLOW_PASSWORD_CHANGE_KEY = 'edura:allow-password-change';
+
+/** Marks the few routes usable while a temporary password is still in place. */
+export const AllowWhilePasswordChangeRequired = () => SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
 
 /** Every route MUST carry exactly one of these. A route with none is rejected at boot and at request time. */
 export const Public = () => SetMetadata(ACCESS_KEY, { kind: 'public' } satisfies Access);
@@ -79,6 +87,15 @@ export class AuthGuard implements CanActivate {
     const token = req.cookies?.[this.env.SESSION_COOKIE_NAME];
     const auth = token ? await this.sessions.resolve(token) : null;
     if (!auth) throw new AppError('AUTH_UNAUTHENTICATED');
+    if (
+      auth.mustChangePassword &&
+      !this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_PASSWORD_CHANGE_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    ) {
+      throw new AppError('AUTH_PASSWORD_CHANGE_REQUIRED');
+    }
 
     // Per-user and per-tenant ceilings (the per-IP ceiling runs earlier, before authentication).
     for (const [limiter, key] of [

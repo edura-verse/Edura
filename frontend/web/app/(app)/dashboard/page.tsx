@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { requireSession } from '../../lib/session';
-import { Icon } from '../icons';
-import { MODULES } from './modules';
+import { requireSession } from '../../../lib/session';
+import { Icon } from '../../icons';
+import { canOpen, MODULES } from '../modules';
 
 export const metadata = { title: 'Overview' };
 
@@ -79,21 +79,36 @@ export default async function Home() {
       <section className="stack-sm">
         <div className="section-head">
           <h2>Your modules</h2>
-          <p>Coming soon to your workspace.</p>
+          <p>Open what is ready. The rest is on its way.</p>
         </div>
         <ul className="tiles">
-          {MODULES.map((m) => (
-            <li key={m.name} className="tile">
-              <span className={`stat-icon ${m.hue}`}>
-                <Icon name={m.icon} />
-              </span>
-              <div>
-                <h3>{m.name}</h3>
-                <p>{m.blurb}</p>
-              </div>
-              <span className="badge">Soon</span>
-            </li>
-          ))}
+          {MODULES.map((m) => {
+            const open = canOpen(m, session.permissions, session.roles);
+            if (m.href && !open) return null;
+            const body = (
+              <>
+                <span className={`stat-icon ${m.hue}`}>
+                  <Icon name={m.icon} />
+                </span>
+                <div>
+                  <h3>{m.name}</h3>
+                  <p>{m.blurb}</p>
+                </div>
+                <span className={open ? 'badge go' : 'badge'}>{open ? 'Open' : 'Soon'}</span>
+              </>
+            );
+            return (
+              <li key={m.name} className={open ? 'tile open' : 'tile'}>
+                {open && m.href ? (
+                  <Link className="tile-link" href={m.href}>
+                    {body}
+                  </Link>
+                ) : (
+                  body
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 

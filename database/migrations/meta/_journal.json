@@ -22,6 +22,27 @@
       "when": 1793897757051,
       "tag": "0002_m1_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793973013583,
+      "tag": "0003_m2_signup",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793973646989,
+      "tag": "0004_m3_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793974755728,
+      "tag": "0005_m4_modules",
+      "breakpoints": true
     }
   ]
 }

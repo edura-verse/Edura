@@ -87,19 +87,29 @@ describe('secrets hygiene', () => {
 });
 
 describe('login is checked on the server for every page', () => {
-  it('every page except /login calls requireSession(); the login page redirects signed-in users', () => {
+  // Adding a public page is a security decision: it must be listed here deliberately.
+  // Public marketing pages never show private data; they use getSession() only to vary the header.
+  const PUBLIC_PAGES = ['page.tsx', 'signup/page.tsx']; // relative to frontend/web/app
+
+  it('every page calls requireSession(), except the listed public pages and the sign-in pages', () => {
     const pages = files(join(web, 'app'), (p) => /\/page\.(tsx|ts)$/.test(p));
     expect(pages.length).toBeGreaterThanOrEqual(2);
     for (const page of pages) {
       const text = readFileSync(page, 'utf8');
       const rel = relative(root, page);
-      if (/\/login\/page\./.test(page)) {
+      const inApp = relative(join(web, 'app'), page);
+      if (/(^|\/)login\//.test(inApp)) {
+        // Sign-in pages: signed-in users are redirected away from them.
         expect(text, rel).toMatch(/getSession\(\)/);
+      } else if (PUBLIC_PAGES.includes(inApp)) {
+        expect(text, `${rel} is public and must not require a session`).not.toMatch(
+          /requireSession\(\)/,
+        );
       } else {
         expect(
           text,
           `${rel} must call requireSession() (layouts do not re-run on navigation)`,
-        ).toMatch(/await requireSession\(\)/);
+        ).toMatch(/await (requireSession|requirePermission)\(/);
       }
       expect(text, `${rel} must be a server component`).not.toMatch(/^['"]use client['"]/m);
     }

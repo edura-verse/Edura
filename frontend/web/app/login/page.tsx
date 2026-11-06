@@ -1,50 +1,41 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession } from '../../lib/session';
-import { Icon, type IconName, Logo } from '../icons';
-import { LoginForm } from './login-form';
+import { Icon } from '../icons';
+import { SiteShell } from '../site-shell';
+import { ROLES } from './roles';
 
 export const metadata = { title: 'Sign in' };
 
-const FEATURES: { icon: IconName; text: string }[] = [
-  { icon: 'courses', text: 'Your courses, assignments and results' },
-  { icon: 'attendance', text: 'Attendance and timetable at a glance' },
-  { icon: 'fees', text: 'Fee vouchers and receipts, always on hand' },
-  { icon: 'lock', text: 'A private, secure space for your institution' },
-];
-
-export default async function LoginPage() {
-  if (await getSession()) redirect('/');
+export default async function LoginChooser() {
+  if (await getSession()) redirect('/dashboard');
   return (
-    <div className="auth">
-      <aside className="auth-side">
-        <Logo />
-        <div className="auth-pitch">
-          <p className="eyebrow">For students, teachers and schools</p>
-          <h2>
-            Everything for your <mark>learning</mark>, in one place.
-          </h2>
-          <ul>
-            {FEATURES.map((f) => (
-              <li key={f.text}>
-                <span className="feature-icon">
-                  <Icon name={f.icon} size={18} />
+    <SiteShell>
+      <section className="container section narrow">
+        <div className="section-head center">
+          <h1>Sign in to Edura</h1>
+          <p>Who are you signing in as?</p>
+        </div>
+        <ul className="doors">
+          {ROLES.map((r) => (
+            <li key={r.slug}>
+              <Link className="door" href={`/login/${r.slug}`}>
+                <span className={`stat-icon ${r.hue}`}>
+                  <Icon name={r.icon} />
                 </span>
-                {f.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="auth-foot">Made for schools, colleges and academies in Pakistan.</p>
-      </aside>
-      <main className="auth-main">
-        <div className="auth-form">
-          <div className="auth-head">
-            <h1>Welcome back</h1>
-            <p>Sign in with the account your institution created for you.</p>
-          </div>
-          <LoginForm />
-        </div>
-      </main>
-    </div>
+                <span>
+                  <strong>{r.label}</strong>
+                  <small>{r.blurb}</small>
+                </span>
+                <Icon name="arrow" size={18} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="center muted">
+          New school? <Link href="/signup">Register your organization</Link>
+        </p>
+      </section>
+    </SiteShell>
   );
 }

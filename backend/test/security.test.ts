@@ -84,7 +84,12 @@ describe('login is enforced by the backend on every route', () => {
     }
     expect(swept.length).toBeGreaterThan(5);
     // Adding a public route is a security decision: it must be added here deliberately.
-    expect(publicRoutes.sort()).toEqual(['GET /healthz', 'GET /readyz', 'POST /v1/auth/login']);
+    expect(publicRoutes.sort()).toEqual([
+      'GET /healthz',
+      'GET /readyz',
+      'POST /v1/auth/login',
+      'POST /v1/signup', // public organization sign-up (rate limited, one narrow DB function)
+    ]);
   });
 
   it('forged, malformed and empty session cookies are all 401', async () => {

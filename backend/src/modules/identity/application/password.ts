@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 
 // argon2id (library default) at OWASP's minimum parameters; raise after measuring prod hardware.
@@ -23,4 +24,12 @@ export function assertPasswordPolicy(password: string, email?: string): void {
   if (email && password.toLowerCase() === email.toLowerCase()) {
     throw new Error('password must not equal the email address');
   }
+}
+
+// No 0/O/1/l/I: temporary passwords are read aloud and copied by hand.
+const TEMP_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
+/** 12 random characters in three groups, e.g. "k7mq-x4vt-9bnh" (about 60 bits). Shown once. */
+export function generateTempPassword(): string {
+  const pick = () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
+  return [0, 1, 2].map(() => Array.from({ length: 4 }, pick).join('')).join('-');
 }

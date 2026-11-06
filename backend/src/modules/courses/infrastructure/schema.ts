@@ -1,0 +1,56 @@
+import { sql } from 'drizzle-orm';
+import {
+  foreignKey,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { students } from '../../people/infrastructure/schema.js';
+import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
+
+/** A class or subject taught to a group of students. Tenant table (RLS in the migration). */
+export const courses = pgTable(
+  'courses',
+  {
+    institutionId: uuid('institution_id')
+      .notNull()
+      .references(() => institutions.id),
+    id: uuid('id').notNull().default(sql`uuidv7()`),
+    name: text('name').notNull(),
+    code: text('code'),
+    teacherUserId: uuid('teacher_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('courses_tenant_id_key').on(t.institutionId, t.id),
+    foreignKey({
+      columns: [t.institutionId, t.teacherUserId],
+      foreignColumns: [memberships.institutionId, memberships.userId],
+    }),
+  ],
+);
+
+export const enrollments = pgTable(
+  'enrollments',
+  {
+    institutionId: uuid('institution_id').notNull(),
+    courseId: uuid('course_id').notNull(),
+    studentUserId: uuid('student_user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.courseId, t.studentUserId] }),
+    foreignKey({
+      columns: [t.institutionId, t.courseId],
+      foreignColumns: [courses.institutionId, courses.id],
+    }),
+    foreignKey({
+      columns: [t.institutionId, t.studentUserId],
+      foreignColumns: [students.institutionId, students.userId],
+    }),
+  ],
+);
