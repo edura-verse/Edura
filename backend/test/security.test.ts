@@ -228,6 +228,22 @@ describe('configuration safety', () => {
     ).not.toThrow();
   });
 
+  it('production refuses the published local-dev key and dev database passwords', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      SESSION_COOKIE_NAME: '__Host-s',
+      DATABASE_SSL: 'require',
+    };
+    expect(() =>
+      loadEnv({ ...prod, APP_ENCRYPTION_KEY: 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=' }),
+    ).toThrow(/APP_ENCRYPTION_KEY/);
+    expect(() =>
+      loadEnv({ ...prod, DATABASE_URL: 'postgres://app_runtime:app_runtime_dev@db:5432/edura' }),
+    ).toThrow(/DATABASE_URL/);
+    expect(() => loadEnv(prod)).not.toThrow();
+  });
+
   it('binds to loopback by default and the API env cannot carry the cross-tenant role', () => {
     const env = loadEnv({ ...base, PLATFORM_DATABASE_URL: 'postgres://platform' });
     expect(env.HOST).toBe('127.0.0.1');

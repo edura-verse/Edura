@@ -17,30 +17,24 @@ function files(dir: string, ok: (f: string) => boolean): string[] {
 const isSource = (f: string) => /\.(ts|tsx|js|jsx|mjs|json|css|html)$/.test(f);
 
 describe('secrets hygiene', () => {
-  it('.env files are git-ignored and never tracked (only .env.example)', () => {
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toMatch(/^\.env$/m);
+  it('no .env file of any kind is tracked, .env.example included (owner decision 2026-11-06)', () => {
+    const ignore = readFileSync(join(root, '.gitignore'), 'utf8');
+    expect(ignore).toMatch(/^\.env$/m);
+    expect(ignore).toMatch(/^\.env\.\*$/m);
+    expect(ignore).not.toMatch(/^!\.env/m);
     let tracked: string[] = [];
     try {
       tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n');
     } catch {
       return; // not a git checkout (e.g. exported tarball): nothing to verify
     }
-    const envFiles = tracked.filter(
-      (f) => /(^|\/)\.env(\..*)?$/.test(f) && !f.endsWith('.env.example'),
-    );
-    expect(envFiles).toEqual([]);
+    expect(tracked.filter((f) => /(^|\/)\.env(\..*)?$/.test(f))).toEqual([]);
   });
 
-  it('.env.example contains only the known fake local values, never a real-looking secret', () => {
-    const example = readFileSync(join(root, '.env.example'), 'utf8');
-    const value = (k: string) => example.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1];
-    expect(value('APP_ENCRYPTION_KEY')).toBe('ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=');
-    for (const k of ['DATABASE_URL', 'MIGRATOR_DATABASE_URL', 'PLATFORM_DATABASE_URL']) {
-      expect(value(k), k).toMatch(/_dev@localhost:/);
-    }
-    expect(example).not.toMatch(
-      /(sk_live|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/,
-    );
+  it('docker-compose.yml takes every password and key from .env, never a literal', () => {
+    const compose = readFileSync(join(root, 'docker-compose.yml'), 'utf8');
+    for (const line of compose.split('\n').filter((l) => /PASSWORD|_KEY|DATABASE_URL/.test(l)))
+      expect(line, line.trim()).toMatch(/\$\{[A-Z_]+:\?/);
   });
 
   it('the frontend contains no secrets, keys, or backend credentials', () => {

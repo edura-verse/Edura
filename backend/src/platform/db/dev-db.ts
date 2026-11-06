@@ -10,7 +10,7 @@ import { runMigrations } from './migrate.js';
  */
 const need = (k: string): string => {
   const v = process.env[k];
-  if (!v) throw new Error(`${k} is required (copy .env.example to .env)`);
+  if (!v) throw new Error(`${k} is required (see "Local setup" in cloud.md)`);
   return v;
 };
 if (process.env.NODE_ENV === 'production') throw new Error('dev-db is for local development only');
