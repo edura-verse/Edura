@@ -1,0 +1,155 @@
+/**
+ * The ONLY place error codes are defined. Every API error is an `AppError` carrying one of these
+ * codes; clients branch on `code`, never on `title`/`detail` text or on the HTTP status alone.
+ *
+ * Rules: codes are UPPER_SNAKE, prefixed by domain, stable once released (never renamed or reused;
+ * retire by leaving the entry in place), and each maps to exactly one HTTP status.
+ * docs/api-errors.md lists every code and a test keeps the two in sync.
+ */
+export const ERROR_CATALOG = {
+  // ── Generic ──────────────────────────────────────────────────────────────
+  BAD_REQUEST: { status: 400, title: 'The request is malformed' },
+  VALIDATION_FAILED: { status: 400, title: 'The request body or parameters failed validation' },
+  RESOURCE_NOT_FOUND: { status: 404, title: 'The resource was not found' },
+  METHOD_NOT_ALLOWED: { status: 405, title: 'The HTTP method is not allowed for this resource' },
+  RESOURCE_CONFLICT: { status: 409, title: 'The request conflicts with the current state' },
+  PAYLOAD_TOO_LARGE: { status: 413, title: 'The request body is too large' },
+  UNSUPPORTED_MEDIA_TYPE: { status: 415, title: 'The content type is not supported' },
+  RATE_LIMITED: { status: 429, title: 'Too many requests; try again later' },
+  ORIGIN_NOT_ALLOWED: { status: 403, title: 'The request origin is not allowed' },
+  INTERNAL_ERROR: { status: 500, title: 'An unexpected error occurred' },
+  SERVICE_NOT_READY: { status: 503, title: 'The service is not ready' },
+  SERVICE_UNAVAILABLE: { status: 503, title: 'The service is temporarily unavailable' },
+
+  // ── Authentication ───────────────────────────────────────────────────────
+  AUTH_UNAUTHENTICATED: { status: 401, title: 'A valid session is required' },
+  AUTH_INVALID_CREDENTIALS: { status: 401, title: 'The credentials are invalid' },
+  AUTH_MFA_CODE_REQUIRED: {
+    status: 401,
+    title: 'A one-time or recovery code is required to sign in',
+  },
+  AUTH_MFA_INVALID_CODE: { status: 401, title: 'The one-time code is invalid or already used' },
+  AUTH_MFA_VERIFICATION_REQUIRED: {
+    status: 403,
+    title: 'Multi-factor authentication must be completed before this action',
+  },
+  AUTH_MFA_ALREADY_ENABLED: {
+    status: 409,
+    title: 'Multi-factor authentication is already enabled',
+  },
+  AUTH_MFA_NOT_STARTED: { status: 409, title: 'Multi-factor enrolment has not been started' },
+
+  AUTH_PASSWORD_CHANGE_REQUIRED: {
+    status: 403,
+    title: 'The temporary password must be changed before using the application',
+  },
+  AUTH_CURRENT_PASSWORD_INCORRECT: { status: 400, title: 'The current password is incorrect' },
+
+  // ── People ───────────────────────────────────────────────────────────────
+  PEOPLE_USERNAME_TAKEN: {
+    status: 409,
+    title: 'That username is already used in this institution',
+  },
+  PEOPLE_EMAIL_IN_USE: {
+    status: 409,
+    title: 'That email address already belongs to another account',
+  },
+  PEOPLE_STAFF_LIMIT_REACHED: {
+    status: 403,
+    title: 'The free staff account limit has been reached for this institution',
+  },
+
+  // ── Courses, attendance, assessments, fees ───────────────────────────────
+  STUDENT_NOT_ACTIVE: {
+    status: 409,
+    title: 'The student is not active yet (payment for the student is pending)',
+  },
+  COURSE_TEACHER_INVALID: { status: 400, title: 'The chosen person is not a teacher here' },
+  ATTENDANCE_DATE_IN_FUTURE: {
+    status: 400,
+    title: 'Attendance cannot be marked for a future date',
+  },
+  ASSESSMENT_PUBLISHED: { status: 409, title: 'Published results can no longer be changed' },
+  RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
+  FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
+
+  // ── Academics ────────────────────────────────────────────────────────────
+  ACADEMICS_NO_CURRENT_SESSION: {
+    status: 409,
+    title: 'Set a current academic session before doing this',
+  },
+  ACADEMICS_CLASS_FULL: { status: 409, title: 'The class has reached its capacity' },
+  ACADEMICS_PERIOD_OVERLAP: { status: 409, title: 'That period overlaps another period' },
+  TIMETABLE_CLASS_CONFLICT: { status: 409, title: 'The class already has a lesson in that slot' },
+  TIMETABLE_TEACHER_CONFLICT: {
+    status: 409,
+    title: 'The teacher is already teaching another class in that slot',
+  },
+  TIMETABLE_ROOM_CONFLICT: {
+    status: 409,
+    title: 'The room is already used by another class in that slot',
+  },
+  TIMETABLE_BREAK_PERIOD: { status: 400, title: 'Lessons cannot be placed in a break period' },
+  ATTENDANCE_FINALIZED: {
+    status: 409,
+    title: 'Attendance for that day is finalised; only an administrator can correct it',
+  },
+  STUDENT_NOT_IN_CLASS: { status: 409, title: 'The student is not enrolled in that class' },
+
+  // ── Finance and results ──────────────────────────────────────────────────
+  FEE_ADJUSTMENT_EXCEEDS: {
+    status: 409,
+    title: 'The adjustment would take the voucher below zero or below what was already paid',
+  },
+  RESULTS_LOCKED: { status: 409, title: 'Marks can only be changed while the exam is a draft' },
+  RESULTS_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the exam’s current status',
+  },
+  RESULTS_INCOMPLETE: {
+    status: 409,
+    title: 'Every subject needs marks for every student before the exam can move on',
+  },
+  RESULTS_NOT_YOUR_SUBJECT: { status: 403, title: 'You do not teach that subject in this class' },
+
+  // ── Library, requisitions, incidents, plans ──────────────────────────────
+  LIBRARY_NO_COPIES: { status: 409, title: 'No copy of that book is available' },
+  LIBRARY_ALREADY_RETURNED: { status: 409, title: 'That loan has already been returned' },
+  LIBRARY_COPIES_IN_USE: { status: 409, title: 'More copies are on loan than the new total' },
+  REQUISITION_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the requisition’s current status',
+  },
+  PLAN_FEATURE_NOT_INCLUDED: { status: 403, title: 'Your plan does not include this feature' },
+
+  // ── Sign-up ──────────────────────────────────────────────────────────────
+  SIGNUP_EMAIL_UNAVAILABLE: { status: 409, title: 'That email address cannot be used to sign up' },
+  SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That school code is not available' },
+
+  // ── Tenancy ──────────────────────────────────────────────────────────────
+  TENANT_NOT_A_MEMBER: { status: 403, title: 'The user is not a member of that institution' },
+  TENANT_NOT_SELECTED: { status: 403, title: 'Select an institution before using this resource' },
+  TENANT_MISMATCH: { status: 403, title: 'The requested institution does not match the session' },
+
+  // ── Authorization ────────────────────────────────────────────────────────
+  AUTHZ_PERMISSION_DENIED: {
+    status: 403,
+    title: 'You do not have permission to perform this action',
+  },
+  AUTHZ_ROUTE_UNDECLARED: {
+    status: 403,
+    title: 'The route has no access declaration (denied by default)',
+  },
+  ROLE_UNKNOWN_PERMISSION: {
+    status: 400,
+    title: 'The role references a permission that does not exist',
+  },
+  ROLE_GRANT_EXCEEDS_HELD: {
+    status: 403,
+    title: 'A role cannot grant permissions the actor does not hold',
+  },
+} as const satisfies Record<string, { status: number; title: string }>;
+
+export type ErrorCode = keyof typeof ERROR_CATALOG;
+
+export const ERROR_CODES = Object.keys(ERROR_CATALOG) as ErrorCode[];

@@ -1,13 +1,17 @@
-import { ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { Db } from '../../../platform/db/db.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { loginIdentifiers } from '../../people/infrastructure/schema.js';
 import {
   type MembershipSummary,
   TenancyService,
 } from '../../tenancy/application/tenancy.service.js';
+import { institutions } from '../../tenancy/infrastructure/schema.js';
 import { credentials, users } from '../infrastructure/schema.js';
-import { dummyHash, verifyPassword } from './password.js';
+import { MfaService } from './mfa.service.js';
+import { assertPasswordPolicy, dummyHash, hashPassword, verifyPassword } from './password.js';
 import { SessionService } from './sessions.service.js';
 
 export interface ClientMeta {
@@ -21,31 +25,83 @@ export class AuthService {
     @Inject(Db) private readonly db: Db,
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(MfaService) private readonly mfa: MfaService,
   ) {}
 
+  /** Finds the account for an email login, or for a (school code, username) student login. */
+  private async findAccount(input: { email?: string; school?: string; username?: string }) {
+    const select = (userId?: string, email?: string) =>
+      this.db.global(async (tx) => {
+        const [row] = await tx
+          .select({ user: users, hash: credentials.passwordHash })
+          .from(users)
+          .leftJoin(credentials, eq(credentials.userId, users.id))
+          .where(userId ? eq(users.id, userId) : eq(users.email, email as string));
+        return row;
+      });
+    if (input.email) return { row: await select(undefined, input.email.trim().toLowerCase()) };
+
+    const [inst] = await this.db.global((tx) =>
+      tx
+        .select({ id: institutions.id })
+        .from(institutions)
+        .where(
+          and(
+            eq(institutions.slug, (input.school ?? '').toLowerCase()),
+            eq(institutions.status, 'active'),
+          ),
+        ),
+    );
+    if (!inst) return { row: undefined };
+    const [ident] = await this.db.withTenant({ tenantId: inst.id }, (tx) =>
+      tx
+        .select({ userId: loginIdentifiers.userId })
+        .from(loginIdentifiers)
+        .where(eq(loginIdentifiers.username, (input.username ?? '').toLowerCase())),
+    );
+    return { row: ident ? await select(ident.userId) : undefined, institutionId: inst.id };
+  }
+
   async login(
-    input: { email: string; password: string; institutionSlug?: string },
+    input: {
+      email?: string;
+      school?: string;
+      username?: string;
+      password: string;
+      institutionSlug?: string;
+      code?: string;
+      recoveryCode?: string;
+    },
     meta: ClientMeta,
   ) {
-    const email = input.email.trim().toLowerCase();
-    const [row] = await this.db.global((tx) =>
-      tx
-        .select({ user: users, hash: credentials.passwordHash })
-        .from(users)
-        .leftJoin(credentials, eq(credentials.userId, users.id))
-        .where(eq(users.email, email)),
-    );
+    const { row, institutionId } = await this.findAccount(input);
     // Always verify something, so timing does not reveal whether the account exists.
     const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
     if (!row || !row.hash || !ok || row.user.status !== 'active') {
-      throw new UnauthorizedException('invalid_credentials');
+      throw new AppError('AUTH_INVALID_CREDENTIALS');
+    }
+
+    // Enrolled users must present a TOTP or recovery code; wrong codes look like wrong passwords.
+    let mfaVerifiedAt: Date | undefined;
+    if (await this.mfa.hasFactor(row.user.id)) {
+      if (!input.code && !input.recoveryCode) throw new AppError('AUTH_MFA_CODE_REQUIRED');
+      if (!(await this.mfa.verifyLogin(row.user.id, input))) {
+        throw new AppError('AUTH_INVALID_CREDENTIALS');
+      }
+      mfaVerifiedAt = new Date();
     }
 
     const memberships = await this.tenancy.listActiveMemberships(row.user.id);
+    // No active membership (e.g. a student or guardian still pending payment): indistinguishable
+    // from a wrong password, so the pending state is not leaked.
+    if (!memberships.length) throw new AppError('AUTH_INVALID_CREDENTIALS');
     let chosen: MembershipSummary | undefined;
-    if (input.institutionSlug) {
+    if (institutionId) {
+      chosen = memberships.find((m) => m.institutionId === institutionId);
+      if (!chosen) throw new AppError('AUTH_INVALID_CREDENTIALS');
+    } else if (input.institutionSlug) {
       chosen = memberships.find((m) => m.slug === input.institutionSlug);
-      if (!chosen) throw new ForbiddenException('not_a_member');
+      if (!chosen) throw new AppError('TENANT_NOT_A_MEMBER');
     } else if (memberships.length === 1) {
       chosen = memberships[0];
     }
@@ -54,30 +110,83 @@ export class AuthService {
       userId: row.user.id,
       institutionId: chosen?.institutionId,
       membershipId: chosen?.membershipId,
+      mfaVerifiedAt,
       ...meta,
     });
     if (chosen) await this.auditLogin(chosen.institutionId, row.user.id);
     return { ...session, user: row.user, memberships, active: chosen };
   }
 
+  /** Replaces a temporary or old password; all other sessions are revoked and this one is rotated. */
+  async changePassword(
+    auth: { userId: string; institutionId?: string; membershipId?: string; mfaVerified: boolean },
+    current: string,
+    next: string,
+    meta: ClientMeta,
+  ) {
+    const [cred] = await this.db.global((tx) =>
+      tx
+        .select({ hash: credentials.passwordHash })
+        .from(credentials)
+        .where(eq(credentials.userId, auth.userId)),
+    );
+    if (!cred || !(await verifyPassword(cred.hash, current))) {
+      throw new AppError('AUTH_CURRENT_PASSWORD_INCORRECT');
+    }
+    assertPasswordPolicy(next);
+    const passwordHash = await hashPassword(next);
+    await this.db.global((tx) =>
+      tx
+        .update(credentials)
+        .set({ passwordHash, mustChangePassword: false, passwordChangedAt: new Date() })
+        .where(eq(credentials.userId, auth.userId)),
+    );
+    const session = await this.sessions.create({
+      userId: auth.userId,
+      institutionId: auth.institutionId,
+      membershipId: auth.membershipId,
+      mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      ...meta,
+    });
+    await this.sessions.revokeAllForUser(auth.userId, 'password_changed', session.sessionId);
+    return session;
+  }
+
   /** Picks the active institution from the user's own verified memberships; rotates the session. */
   async switchInstitution(
-    auth: { userId: string; sessionId: string },
+    auth: { userId: string; sessionId: string; mfaVerified: boolean },
     institutionId: string,
     meta: ClientMeta,
   ) {
     const memberships = await this.tenancy.listActiveMemberships(auth.userId);
     const chosen = memberships.find((m) => m.institutionId === institutionId);
-    if (!chosen) throw new ForbiddenException('not_a_member');
+    if (!chosen) throw new AppError('TENANT_NOT_A_MEMBER');
     const session = await this.sessions.create({
       userId: auth.userId,
       institutionId: chosen.institutionId,
       membershipId: chosen.membershipId,
+      mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
       ...meta,
     });
     await this.sessions.revoke(auth.sessionId, 'switched_institution');
     await this.auditLogin(chosen.institutionId, auth.userId);
     return { ...session, active: chosen, memberships };
+  }
+
+  /** After MFA enrolment: issue a fresh verified session, revoke the old one and all others. */
+  async rotateAfterMfa(
+    auth: { userId: string; sessionId: string; institutionId?: string; membershipId?: string },
+    meta: ClientMeta,
+  ) {
+    const session = await this.sessions.create({
+      userId: auth.userId,
+      institutionId: auth.institutionId,
+      membershipId: auth.membershipId,
+      mfaVerifiedAt: new Date(),
+      ...meta,
+    });
+    await this.sessions.revokeAllForUser(auth.userId, 'mfa_enrolled', session.sessionId);
+    return session;
   }
 
   private auditLogin(institutionId: string, userId: string) {

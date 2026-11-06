@@ -15,7 +15,7 @@ You are the only developer, so the full MVP (~11–15 months) is too long to wai
 
 | Step        | Milestones                                                                       | Pilot value                                                                                                   | Cumulative (est.) |
 | ----------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **Pilot 1** | M0 → M1 → M2 → M3 → M4 → **M7 (fees + parent portal, with manual bank-QR flow)** | Students/guardians, attendance with parent alerts, fee vouchers with proof-and-verify payments, parent portal | ~7–9 months       |
+| **Pilot 1** | M0 → M1 → M2 → M3 → M4 → **M7 (fees + parent portal, with internal payment records)** | Students/guardians, attendance with parent alerts, fee vouchers with staff-recorded payments, parent portal | ~7–9 months |
 | **Pilot 2** | M5 (courses, assignments) → M8 (messaging)                                       | Teacher/student portals, assignments, controlled messaging                                                    | +3–4 months       |
 | **Pilot 3** | M6 (assessments/results) → M9 (subscriptions/platform admin) → M10 (readiness)   | Exams, report cards, billing, hardening                                                                       | +4–5 months       |
 
@@ -34,7 +34,7 @@ Until M9, the platform owner (you) onboards institutions and records subscriptio
 | **M6**  | **Assessments + results**: question bank, quizzes/exams, attempts, grading, approval gate, report cards, transcripts, rechecks                                                                                                                                             | 5–7                              | "No publish without approval" tests; server-clock timer tests                            |
 | **M7**  | **Fees + parent portal**: structures, vouchers (bulk), discounts, fines, partial payments, refunds, receipts, reports; parent portal                                                                                                                                       | 6–8                              | Money invariants (property tests), golden examples; guardian-scope tests                 |
 | **M8**  | **Messaging + communication policy + announcements + emergency alerts**                                                                                                                                                                                                    | 4–5                              | Window/role-pair enforcement tests with fake clock; WS isolation tests                   |
-| **M9**  | **Subscriptions + platform admin**: lifecycle state machine, invoices, usage metering, webhooks inbox, manual payment recording, platform portal, approvals, announcements, audit review                                                                                   | 4–5                              | Lifecycle and retention tests; deletion verified end-to-end                              |
+| **M9** | **Pricing, billing and platform admin**: pricing engine (PKR, effective-dated, configurable), student billing ledger and runs, invoices, internal payment records, subscription lifecycle, platform portal, approvals, announcements, audit review. **Gate: owner approves the student billing rules (`subscription-model.md` §4) before this milestone starts** | 4–5 | Billing and lifecycle tests; deletion verified end-to-end |
 | **M10** | **Production readiness** (Stage 6): external security review/pen test, load tests, backup + restore drill (incl. single-tenant restore), a11y audit, i18n QA, runbooks, rollback rehearsal, pilot onboarding                                                               | 4–6                              | Evidence pack: all checks in Stage 6 with artefacts; explicit go/no-go                   |
 |         | **MVP total (solo, AI-assisted)**                                                                                                                                                                                                                                          | **~47–62 weeks (≈11–15 months)** | Pilot 1 slice (§1b) ≈ 7–9 months                                                         |
 
@@ -65,7 +65,7 @@ Future: embedded video, library/transport/hostel/inventory, alumni, payroll, mob
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | R1  | Cross-tenant leak                                                                                                                                                      | Low (with controls) | Critical | RLS + composite FKs + isolation suite + table inventory + external review                                                                                             | Engineering   |
 | R2  | Scope explosion (30+ modules)                                                                                                                                          | High                | High     | Strict MVP, module created only when scheduled, pilot-driven Phase 2                                                                                                  | Product owner |
-| R3  | Online payment collection unavailable (Stripe not available for Pakistan); manual bank-QR verification adds finance-officer workload and fraud risk (fake screenshots) | High                | Medium   | Owner chose manual bank-QR (Q3); proof-and-verify flow, duplicate-reference detection, audit; bank-statement CSV reconciliation and local gateway adapters in Phase 2 | Product owner |
+| R3 | Payment collection is deferred (owner will supply the QR/method after the app is stable) and Stripe is not available for Pakistan, so money is collected outside the product at first | High | Medium | Internal payment records and invoices work without any integration; `PaymentCollectionPort` keeps the later integration small; no placeholder QR or provider | Product owner |
 | R4  | Local payment/SMS integrations slower than expected (PTA sender-ID registration reported at 3–5 days to >20 business days depending on source; carriers vary)          | High                | Medium   | Email + in-app first; start SMS registration early in M4; WhatsApp evaluation                                                                                         | Product owner |
 | R5  | Privacy/legal exposure (children's data, multiple jurisdictions; PK law still a bill per sources)                                                                      | Medium              | High     | Minimisation, consent, export/delete; counsel review before each market launch; no compliance claims                                                                  | Product owner |
 | R6  | Young framework versions (NestJS 12 released 2026-08-27; pre-1.0 Drizzle/Kysely)                                                                                       | Medium              | Medium   | M0 spike, pin versions, repository abstraction, documented fallback                                                                                                   | Engineering   |
@@ -80,30 +80,31 @@ Future: embedded video, library/transport/hostel/inventory, alumni, payroll, mob
 
 ## 5. External dependencies
 
-| Dependency                                                                                    | Needed by        | Notes                                       |
-| --------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------- |
-| Domain, DNS (Cloudflare)                                                                      | M0               | Q1                                          |
-| Email provider (Resend/SES/Postmark/…) + SPF/DKIM/DMARC                                       | M4               | Verify pricing at purchase                  |
-| Object storage (Cloudflare R2: $0.015/GB-month, 10 GB free, no egress fees [Cloudflare docs]) | M3               |                                             |
-| Managed PostgreSQL (Neon Launch; or self-host)                                                | M0               | Verify region                               |
-| Hosting VM (Hetzner CPX; EU prices €6.49–€130/mo [Hetzner])                                   | M0               | Requires your approval before provisioning  |
-| Error tracking, uptime monitoring                                                             | M4               | Free tiers at pilot                         |
-| SMS provider + PTA/carrier sender-ID registration                                             | P2 (start early) | Lead time varies widely                     |
-| Fee payment gateways (per country)                                                            | P2               | Merchant account in each institution's name |
-| SaaS billing provider / MoR                                                                   | M9 or P2         | Q3                                          |
-| Legal counsel (privacy, terms, DPA)                                                           | Before pilot     | Not engineering, but gating                 |
-| External penetration test                                                                     | M10              | Budget item                                 |
+**None are needed today.** Development is local only (`cloud.md` Part A). The items below become relevant only after the owner approves hosting; none is purchased, registered or provisioned now.
+
+| Dependency | Needed by | Notes |
+| ---------- | --------- | ----- |
+| Email provider + SPF/DKIM/DMARC | After local notification work, before any real sending | Local development uses a mail-capture tool; verify pricing at purchase |
+| Domain, DNS, TLS | Staging/production only | Deferred; `*.localhost` is used locally |
+| Managed PostgreSQL, hosting VM, object storage | Staging/production only | Options and PKR estimates in `cloud.md` Parts B–D |
+| Error tracking, uptime monitoring | Staging/production only | Free tiers at pilot |
+| SMS provider + PTA/carrier sender-ID registration | Phase 2 | Lead time varies widely; start well before needed |
+| **Payment method (QR, provider, bank)** | **Future, supplied and approved by the owner after the app is stable** | Not requested now; integrates via `PaymentCollectionPort` (ADR-0005) |
+| Legal counsel (privacy, terms, DPA) | Before pilot | Not engineering, but gating |
+| External penetration test | M10 | Budget item |
 
 ## 6. Cost summary
 
-Infrastructure estimates (details and assumptions in `cloud.md` §24): **pilot ≈ $70–120/month**, **growth ≈ $300–600/month** excluding SMS/WhatsApp pass-through, **scale ≈ $1.5k–3.5k/month**. One-off: domain (~$15/yr), penetration test (typically a few thousand USD), legal review (varies by market). Development cost is time, as estimated in §2.
+Hosting is not being purchased. Estimated future infrastructure in PKR (`cloud.md` D1): **pilot ≈ PKR 20,000–35,000/month**, **growth ≈ PKR 100,000–170,000**, **scale ≈ PKR 460,000–1,140,000**, excluding SMS/WhatsApp pass-through. At the decided PKR 30 per student per month, pilot infrastructure alone needs roughly 700–1,200 students to break even (see the business check in `cloud.md` D1). Development cost is time, as estimated in §2.
 
 ## 7. Stage gates
 
 | Gate                                         | Condition                                                                                                                                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stage 1/2 → 3                                | You approve these documents and answer Q1–Q8 (or accept defaults)                                                                                                                  |
-| Stage 3 → M1                                 | `docker compose up` works from a clean clone; CI green; auth-library ADR merged                                                                                                    |
+| Stage 1/2 → 3 | Done: documents approved and build started by the owner |
+| Stage 3 → M1 | `pnpm test` and the local run commands in `cloud.md` Part A work from a clean clone; CI green on a PR; auth-library ADR merged (ADR-0004a) |
 | Each milestone                               | PLAN reviewed → IMPLEMENT → REVIEW (tests, lint, types, build, security checks, isolation suite, acceptance criteria evidence) → progress report → your approval before push/merge |
 | Pilot go-live                                | M10 evidence pack and your explicit approval                                                                                                                                       |
-| Any paid infrastructure or production deploy | Your explicit approval, every time                                                                                                                                                 |
+| Billing code (M9) | Owner approves the student billing rules in `subscription-model.md` §4 |
+| Any hosting, domain, paid service, payment method, or production deploy | Your explicit approval, every time; none is planned until the app is stable |
+| Merge into `main` | Your explicit approval of each PR |

@@ -1,0 +1,357 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  time,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import { institutions } from '../../tenancy/infrastructure/schema.js';
+
+/** One row per institution: profile and academic/locale configuration. */
+export const institutionSettings = pgTable('institution_settings', {
+  institutionId: uuid('institution_id')
+    .primaryKey()
+    .references(() => institutions.id),
+  displayName: text('display_name'),
+  address: text('address'),
+  phone: text('phone'),
+  email: text('email'),
+  timezone: text('timezone').notNull().default('Asia/Karachi'),
+  currency: text('currency').notNull().default('PKR'),
+  locale: text('locale').notNull().default('en'),
+  brandColor: text('brand_color'),
+  passingPercent: integer('passing_percent').notNull().default(40),
+  libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
+  /** ISO weekdays 1 = Monday ... 7 = Sunday. */
+  workingDays: smallint('working_days').array().notNull().default(sql`'{1,2,3,4,5,6}'`),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const academicSessions = pgTable(
+  'academic_sessions',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    startsOn: date('starts_on').notNull(),
+    endsOn: date('ends_on').notNull(),
+    isCurrent: boolean('is_current').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('academic_sessions_tenant_id_key').on(t.institutionId, t.id),
+    unique('academic_sessions_tenant_name_key').on(t.institutionId, t.name),
+    check('academic_sessions_dates', sql`${t.endsOn} > ${t.startsOn}`),
+    uniqueIndex('academic_sessions_one_current').on(t.institutionId).where(sql`${t.isCurrent}`),
+  ],
+);
+
+export const terms = pgTable(
+  'terms',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    sessionId: uuid('session_id').notNull(),
+    name: text('name').notNull(),
+    startsOn: date('starts_on').notNull(),
+    endsOn: date('ends_on').notNull(),
+    isCurrent: boolean('is_current').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('terms_tenant_id_key').on(t.institutionId, t.id),
+    unique('terms_session_name_key').on(t.sessionId, t.name),
+    tenantFk(t, t.sessionId, academicSessions),
+    check('terms_dates', sql`${t.endsOn} > ${t.startsOn}`),
+    uniqueIndex('terms_one_current').on(t.institutionId).where(sql`${t.isCurrent}`),
+  ],
+);
+
+export const sections = pgTable(
+  'sections',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('sections_tenant_id_key').on(t.institutionId, t.id),
+    unique('sections_tenant_name_key').on(t.institutionId, t.name),
+  ],
+);
+
+export const classes = pgTable(
+  'classes',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    sectionId: uuid('section_id').notNull(),
+    name: text('name').notNull(),
+    capacity: integer('capacity'),
+    classTeacherUserId: uuid('class_teacher_user_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('classes_tenant_id_key').on(t.institutionId, t.id),
+    unique('classes_tenant_name_key').on(t.institutionId, t.name),
+    tenantFk(t, t.sectionId, sections),
+    memberFk(t, t.classTeacherUserId),
+    check('classes_capacity_positive', sql`${t.capacity} is null or ${t.capacity} > 0`),
+  ],
+);
+
+export const subjects = pgTable(
+  'subjects',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    code: text('code'),
+    category: text('category'),
+    description: text('description'),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('subjects_tenant_id_key').on(t.institutionId, t.id),
+    unique('subjects_tenant_name_key').on(t.institutionId, t.name),
+  ],
+);
+
+/** Which subjects a class studies, and who teaches each. */
+export const classSubjects = pgTable(
+  'class_subjects',
+  {
+    institutionId: tenantCol(),
+    classId: uuid('class_id').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    teacherUserId: uuid('teacher_user_id'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.subjectId] }),
+    tenantFk(t, t.classId, classes),
+    tenantFk(t, t.subjectId, subjects),
+    memberFk(t, t.teacherUserId),
+  ],
+);
+
+/** A student's place in a class for one session. History is kept: a new session adds a row. */
+export const classEnrolments = pgTable(
+  'class_enrolments',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    sessionId: uuid('session_id').notNull(),
+    classId: uuid('class_id').notNull(),
+    studentUserId: uuid('student_user_id').notNull(),
+    rollNo: text('roll_no'),
+    status: text('status').notNull().default('enrolled'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('class_enrolments_tenant_id_key').on(t.institutionId, t.id),
+    unique('class_enrolments_session_student_key').on(t.sessionId, t.studentUserId),
+    tenantFk(t, t.sessionId, academicSessions),
+    tenantFk(t, t.classId, classes),
+    memberFk(t, t.studentUserId),
+    check(
+      'class_enrolments_status',
+      sql`${t.status} in ('enrolled', 'completed', 'transferred_out')`,
+    ),
+    index('class_enrolments_class_idx').on(t.classId, t.sessionId),
+  ],
+);
+
+export const promotions = pgTable(
+  'promotions',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    studentUserId: uuid('student_user_id').notNull(),
+    fromSessionId: uuid('from_session_id').notNull(),
+    fromClassId: uuid('from_class_id').notNull(),
+    toSessionId: uuid('to_session_id'),
+    toClassId: uuid('to_class_id'),
+    action: text('action').notNull(),
+    note: text('note'),
+    decidedBy: uuid('decided_by').notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    memberFk(t, t.studentUserId),
+    tenantFk(t, t.fromSessionId, academicSessions),
+    tenantFk(t, t.fromClassId, classes),
+    check('promotions_action', sql`${t.action} in ('promoted', 'repeated', 'transferred', 'left')`),
+  ],
+);
+
+export const rooms = pgTable(
+  'rooms',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    capacity: integer('capacity'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('rooms_tenant_id_key').on(t.institutionId, t.id),
+    unique('rooms_tenant_name_key').on(t.institutionId, t.name),
+  ],
+);
+
+export const timetablePeriods = pgTable(
+  'timetable_periods',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    periodNo: integer('period_no').notNull(),
+    name: text('name').notNull(),
+    startsAt: time('starts_at').notNull(),
+    endsAt: time('ends_at').notNull(),
+    isBreak: boolean('is_break').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('timetable_periods_tenant_id_key').on(t.institutionId, t.id),
+    unique('timetable_periods_tenant_no_key').on(t.institutionId, t.periodNo),
+    check('timetable_periods_times', sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
+/**
+ * One class, one slot, one lesson. The three partial unique indexes ARE the conflict rules:
+ * a class, a teacher and a room can each be in only one place per day and period.
+ */
+export const timetableEntries = pgTable(
+  'timetable_entries',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    classId: uuid('class_id').notNull(),
+    day: smallint('day').notNull(),
+    periodId: uuid('period_id').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    teacherUserId: uuid('teacher_user_id'),
+    roomId: uuid('room_id'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    tenantFk(t, t.classId, classes),
+    tenantFk(t, t.periodId, timetablePeriods),
+    tenantFk(t, t.subjectId, subjects),
+    tenantFk(t, t.roomId, rooms),
+    memberFk(t, t.teacherUserId),
+    check('timetable_entries_day', sql`${t.day} between 1 and 7`),
+    unique('timetable_class_slot').on(t.institutionId, t.classId, t.day, t.periodId),
+    uniqueIndex('timetable_teacher_slot')
+      .on(t.institutionId, t.teacherUserId, t.day, t.periodId)
+      .where(sql`${t.teacherUserId} is not null`),
+    uniqueIndex('timetable_room_slot')
+      .on(t.institutionId, t.roomId, t.day, t.periodId)
+      .where(sql`${t.roomId} is not null`),
+  ],
+);
+
+export const calendarEvents = pgTable(
+  'calendar_events',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    title: text('title').notNull(),
+    category: text('category').notNull().default('event'),
+    startsOn: date('starts_on').notNull(),
+    endsOn: date('ends_on').notNull(),
+    description: text('description'),
+    audience: text('audience').array().notNull().default(sql`'{staff,students,guardians}'`),
+    status: text('status').notNull().default('draft'),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    check('calendar_events_dates', sql`${t.endsOn} >= ${t.startsOn}`),
+    check('calendar_events_status', sql`${t.status} in ('draft', 'published')`),
+    check(
+      'calendar_events_category',
+      sql`${t.category} in ('event', 'holiday', 'exam', 'meeting', 'deadline', 'other')`,
+    ),
+    index('calendar_events_tenant_date_idx').on(t.institutionId, t.startsOn),
+  ],
+);
+
+/** Daily class attendance (separate from course attendance) with a finalisation lock per day. */
+export const classAttendance = pgTable(
+  'class_attendance',
+  {
+    institutionId: tenantCol(),
+    classId: uuid('class_id').notNull(),
+    studentUserId: uuid('student_user_id').notNull(),
+    onDate: date('on_date').notNull(),
+    status: text('status').notNull(),
+    markedBy: uuid('marked_by').notNull(),
+    markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.studentUserId, t.onDate] }),
+    tenantFk(t, t.classId, classes),
+    memberFk(t, t.studentUserId),
+    check('class_attendance_status', sql`${t.status} in ('present', 'absent', 'late', 'leave')`),
+    index('class_attendance_date_idx').on(t.institutionId, t.onDate),
+  ],
+);
+
+export const classAttendanceDays = pgTable(
+  'class_attendance_days',
+  {
+    institutionId: tenantCol(),
+    classId: uuid('class_id').notNull(),
+    onDate: date('on_date').notNull(),
+    finalizedBy: uuid('finalized_by').notNull(),
+    finalizedAt: timestamp('finalized_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.onDate] }), tenantFk(t, t.classId, classes)],
+);
+
+export const staffAttendance = pgTable(
+  'staff_attendance',
+  {
+    institutionId: tenantCol(),
+    userId: uuid('user_id').notNull(),
+    onDate: date('on_date').notNull(),
+    status: text('status').notNull(),
+    checkIn: timestamp('check_in', { withTimezone: true }),
+    checkOut: timestamp('check_out', { withTimezone: true }),
+    recordedBy: uuid('recorded_by').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.onDate] }),
+    memberFk(t, t.userId),
+    check('staff_attendance_status', sql`${t.status} in ('present', 'absent', 'late', 'leave')`),
+    check(
+      'staff_attendance_times',
+      sql`${t.checkOut} is null or ${t.checkIn} is null or ${t.checkOut} >= ${t.checkIn}`,
+    ),
+  ],
+);

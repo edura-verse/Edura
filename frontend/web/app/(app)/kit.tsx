@@ -1,0 +1,253 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { type FormEvent, useRef, useState } from 'react';
+import { messageFor, send } from '../../lib/client';
+
+export interface Field {
+  name: string;
+  label: string;
+  type?:
+    | 'text'
+    | 'number'
+    | 'date'
+    | 'time'
+    | 'email'
+    | 'tel'
+    | 'textarea'
+    | 'select'
+    | 'checkbox'
+    | 'checks'
+    | 'color'
+    | 'datetime-local';
+  options?: { value: string; label: string }[];
+  required?: boolean;
+  hint?: string;
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  maxLength?: number;
+  step?: string;
+  defaultValue?: string | number | boolean | string[];
+  /** Rupees typed by the person, sent as paisa. */
+  money?: boolean;
+}
+
+/**
+ * One form for every "create / update something" screen. It builds the JSON body from the fields,
+ * sends it to the backend (which validates again and enforces permissions), shows the backend's
+ * error, and refreshes the page on success. Nothing is faked: success means the server accepted it.
+ */
+export function DataForm({
+  endpoint,
+  method = 'POST',
+  fields,
+  submit,
+  extra,
+  done = 'Saved.',
+  goto,
+  inline,
+  reset = true,
+}: {
+  endpoint: string;
+  method?: 'POST' | 'PUT' | 'PATCH';
+  fields: Field[];
+  submit: string;
+  /** Fixed values added to the body (ids from the page). */
+  extra?: Record<string, unknown>;
+  done?: string;
+  /** Navigate after success; `{id}` is replaced by the id the server returned. */
+  goto?: string;
+  inline?: boolean;
+  reset?: boolean;
+}) {
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    const f = new FormData(e.currentTarget);
+    const body: Record<string, unknown> = { ...extra };
+    for (const fd of fields) {
+      if (fd.type === 'checkbox') body[fd.name] = f.get(fd.name) === 'on';
+      else if (fd.type === 'checks') body[fd.name] = f.getAll(fd.name).map(String);
+      else {
+        const raw = String(f.get(fd.name) ?? '').trim();
+        if (raw === '') {
+          if (method === 'PATCH' || method === 'PUT') body[fd.name] = null;
+          continue;
+        }
+        body[fd.name] =
+          fd.type === 'datetime-local'
+            ? new Date(raw).toISOString()
+            : fd.type === 'number'
+              ? fd.money
+                ? Math.round(Number(raw) * 100)
+                : Number(raw)
+              : raw;
+      }
+    }
+    // `{name}` in the endpoint is filled from the form (and kept out of the JSON body).
+    const path = endpoint.replace(/\{(\w+)\}/g, (_, k: string) => {
+      const v = encodeURIComponent(String(body[k] ?? ''));
+      delete body[k];
+      return v;
+    });
+    const res = await send(method, path, body);
+    setBusy(false);
+    if (res.ok) {
+      setMsg({ ok: true, text: done });
+      if (reset && method === 'POST') form.current?.reset();
+      if (goto) router.push(goto.replace('{id}', String(res.data.id ?? '')));
+      else router.refresh();
+    } else {
+      setMsg({ ok: false, text: messageFor(res.data.code) });
+    }
+  }
+
+  return (
+    <form
+      ref={form}
+      onSubmit={onSubmit}
+      className={inline ? 'form inline-form' : 'form card card-body'}
+    >
+      {fields.map((fd) => (
+        <FieldInput key={fd.name} fd={fd} />
+      ))}
+      {msg && (
+        <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'notice-ok' : 'alert'}>
+          {msg.text}
+        </p>
+      )}
+      <div className="row">
+        <button type="submit" className="btn" disabled={busy}>
+          {busy ? 'Saving…' : submit}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function FieldInput({ fd }: { fd: Field }) {
+  const t = fd.type ?? 'text';
+  const hint = fd.hint && <span className="hint">{fd.hint}</span>;
+  if (t === 'checkbox')
+    return (
+      <label className="check">
+        <input type="checkbox" name={fd.name} defaultChecked={Boolean(fd.defaultValue)} />
+        <span>{fd.label}</span>
+        {hint}
+      </label>
+    );
+  if (t === 'checks')
+    return (
+      <fieldset className="choice">
+        <legend>{fd.label}</legend>
+        {(fd.options ?? []).map((o) => (
+          <label key={o.value} className="check">
+            <input
+              type="checkbox"
+              name={fd.name}
+              value={o.value}
+              defaultChecked={Array.isArray(fd.defaultValue) && fd.defaultValue.includes(o.value)}
+            />
+            <span>{o.label}</span>
+          </label>
+        ))}
+        {hint}
+      </fieldset>
+    );
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is one of the branches below
+    <label>
+      {fd.label}
+      {!fd.required && <span className="hint"> (optional)</span>}
+      {t === 'textarea' ? (
+        <textarea
+          name={fd.name}
+          rows={3}
+          required={fd.required}
+          maxLength={fd.maxLength ?? 2000}
+          placeholder={fd.placeholder}
+          defaultValue={fd.defaultValue as string | undefined}
+        />
+      ) : t === 'select' ? (
+        <select
+          name={fd.name}
+          required={fd.required}
+          defaultValue={(fd.defaultValue as string | undefined) ?? ''}
+        >
+          <option value="">{fd.required ? 'Choose…' : '— none —'}</option>
+          {(fd.options ?? []).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          name={fd.name}
+          type={t}
+          required={fd.required}
+          min={fd.min}
+          max={fd.max}
+          maxLength={fd.maxLength}
+          step={fd.step ?? (fd.money ? '0.01' : undefined)}
+          placeholder={fd.placeholder}
+          defaultValue={fd.defaultValue as string | number | undefined}
+        />
+      )}
+      {hint}
+    </label>
+  );
+}
+
+/** A single button that calls the backend (publish, delete, approve...) and refreshes the page. */
+export function ActionButton({
+  label,
+  endpoint,
+  method = 'POST',
+  body,
+  confirm,
+  tone,
+}: {
+  label: string;
+  endpoint: string;
+  method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  confirm?: string;
+  tone?: 'danger';
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={tone === 'danger' ? 'btn small secondary danger-text' : 'btn small secondary'}
+        disabled={busy}
+        onClick={async () => {
+          if (confirm && !window.confirm(confirm)) return;
+          setBusy(true);
+          setErr(null);
+          const res = await send(method, endpoint, body ?? (method === 'POST' ? {} : undefined));
+          setBusy(false);
+          if (res.ok) router.refresh();
+          else setErr(messageFor(res.data.code));
+        }}
+      >
+        {busy ? '…' : label}
+      </button>
+      {err && (
+        <span role="alert" className="alert inline-alert">
+          {err}
+        </span>
+      )}
+    </>
+  );
+}

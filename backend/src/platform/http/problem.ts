@@ -5,34 +5,69 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { AppError, problem } from '../errors/app-error.js';
+import type { ErrorCode } from '../errors/error-codes.js';
 
-/** RFC 9457 problem+json. Internal errors never leak details. */
+/** Fallback for errors that did not come from our code (framework, parser, 404 routing). */
+const BY_STATUS: Record<number, ErrorCode> = {
+  400: 'BAD_REQUEST',
+  401: 'AUTH_UNAUTHENTICATED',
+  403: 'AUTHZ_PERMISSION_DENIED',
+  404: 'RESOURCE_NOT_FOUND',
+  405: 'METHOD_NOT_ALLOWED',
+  409: 'RESOURCE_CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  415: 'UNSUPPORTED_MEDIA_TYPE',
+  429: 'RATE_LIMITED',
+  503: 'SERVICE_UNAVAILABLE',
+};
+
+const PG_UNIQUE_VIOLATION = '23505';
+const PG_FK_VIOLATION = '23503';
+const PG_CHECK_VIOLATION = '23514';
+
+function pgCode(err: unknown): string | undefined {
+  for (let e: unknown = err; e; e = (e as { cause?: unknown }).cause) {
+    const c = (e as { code?: unknown }).code;
+    if (typeof c === 'string' && /^[0-9A-Z]{5}$/.test(c)) return c;
+  }
+  return undefined;
+}
+
+/** Converts every thrown error into one catalogued problem+json response. Internals never leak. */
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
   private readonly log = new Logger('http');
 
   catch(err: unknown, host: ArgumentsHost): void {
-    const reply = host.switchToHttp().getResponse<FastifyReply>();
-    let status = 500;
-    let code = 'internal_error';
-    let detail: unknown;
-    if (err instanceof ZodError) {
-      status = 400;
-      code = 'validation_failed';
-      detail = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
-    } else if (err instanceof HttpException) {
-      status = err.getStatus();
-      const body = err.getResponse();
-      code = typeof body === 'string' ? body : ((body as { message?: string }).message ?? 'error');
-      if (typeof code !== 'string') code = 'error';
+    const http = host.switchToHttp();
+    const reply = http.getResponse<FastifyReply>();
+    const requestId = http.getRequest<FastifyRequest>().id;
+
+    let body = problem('INTERNAL_ERROR', undefined, requestId);
+    if (err instanceof AppError) {
+      body = problem(err.code, err.detail, requestId);
+      if (err.retryAfterS) void reply.header('retry-after', String(err.retryAfterS));
+    } else if (err instanceof ZodError) {
+      const issues = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+      body = problem('VALIDATION_FAILED', issues, requestId);
+    } else if (pgCode(err) === PG_UNIQUE_VIOLATION || pgCode(err) === PG_FK_VIOLATION) {
+      body = problem('RESOURCE_CONFLICT', undefined, requestId);
+    } else if (pgCode(err) === PG_CHECK_VIOLATION) {
+      body = problem('VALIDATION_FAILED', undefined, requestId);
     } else {
-      this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
+      const status =
+        err instanceof HttpException
+          ? err.getStatus()
+          : (err as { statusCode?: unknown })?.statusCode;
+      if (typeof status === 'number' && status >= 400 && status < 500) {
+        body = { ...problem(BY_STATUS[status] ?? 'BAD_REQUEST', undefined, requestId), status };
+      } else {
+        this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
+      }
     }
-    void reply
-      .status(status)
-      .header('content-type', 'application/problem+json')
-      .send({ type: 'about:blank', status, code, detail });
+    void reply.status(body.status).header('content-type', 'application/problem+json').send(body);
   }
 }

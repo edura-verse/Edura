@@ -1,0 +1,142 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { PeopleService } from '../application/people.service.js';
+
+// Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
+const phone = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, ''))
+  .refine((v) => /^(\+92|0092|92|0)3\d{9}$/.test(v), 'must be a Pakistani mobile number')
+  .transform((v) => `+92${v.slice(-10)}`);
+
+const name = z.string().trim().min(2).max(100);
+const email = z.string().trim().email().max(254);
+
+const teacherBody = z.object({ name, email });
+const studentBody = z.object({
+  name,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
+  guardian: z.object({ name, email, phone }),
+});
+
+const staffBody = z.object({ name, email, roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/) });
+const optText = (n: number) => z.string().trim().max(n).nullable().optional();
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a real date');
+const studentProfile = z.object({
+  admissionNo: optText(30),
+  gender: z.enum(['male', 'female', 'other']).nullable().optional(),
+  dateOfBirth: isoDate.nullable().optional(),
+  phone: phone.nullable().optional(),
+  address: optText(300),
+  emergencyName: optText(100),
+  emergencyPhone: phone.nullable().optional(),
+});
+const staffProfile = z.object({
+  employeeId: optText(30),
+  designation: optText(100),
+  department: optText(100),
+  phone: phone.nullable().optional(),
+  qualifications: optText(300),
+  joinedOn: isoDate.nullable().optional(),
+});
+const listQ = z.object({ archived: z.enum(['true', 'false']).optional() });
+const uid = z.string().uuid();
+
+@Controller('people')
+export class PeopleController {
+  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+
+  private actor = (a: AuthContext) => ({
+    institutionId: a.institutionId as string,
+    userId: a.userId,
+  });
+
+  @RequirePermission('people:read')
+  @Get('staff')
+  staff(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.people.listStaff(this.actor(a), { archived: listQ.parse(q).archived === 'true' });
+  }
+
+  @RequirePermission('people:read')
+  @Get('students')
+  students(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.people.listStudents(this.actor(a), {
+      archived: listQ.parse(q).archived === 'true',
+    });
+  }
+
+  @RequirePermission('people:manage')
+  @Post('staff')
+  @HttpCode(201)
+  addStaff(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.people.addStaff(this.actor(a), staffBody.parse(raw), a.permissions);
+  }
+
+  @RequirePermission('people:manage')
+  @Patch('students/:userId/profile')
+  @HttpCode(204)
+  async studentProfile(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
+    await this.people.updateStudentProfile(this.actor(a), uid.parse(id), studentProfile.parse(raw));
+  }
+
+  @RequirePermission('people:manage')
+  @Patch('staff/:userId/profile')
+  @HttpCode(204)
+  async staffProfile(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
+    await this.people.updateStaffProfile(this.actor(a), uid.parse(id), staffProfile.parse(raw));
+  }
+
+  @RequirePermission('people:manage')
+  @Post(':kind/:userId/archive')
+  @HttpCode(200)
+  archive(@Auth() a: AuthContext, @Param('kind') kind: string, @Param('userId') id: string) {
+    return this.people.setArchived(
+      this.actor(a),
+      z.enum(['student', 'staff']).parse(kind),
+      uid.parse(id),
+      true,
+    );
+  }
+
+  @RequirePermission('people:manage')
+  @Post(':kind/:userId/restore')
+  @HttpCode(200)
+  restore(@Auth() a: AuthContext, @Param('kind') kind: string, @Param('userId') id: string) {
+    return this.people.setArchived(
+      this.actor(a),
+      z.enum(['student', 'staff']).parse(kind),
+      uid.parse(id),
+      false,
+    );
+  }
+
+  @RequirePermission('people:manage')
+  @Post('teachers')
+  @HttpCode(201)
+  addTeacher(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.people.addTeacher(this.actor(a), teacherBody.parse(raw));
+  }
+
+  @RequirePermission('people:manage')
+  @Post('students')
+  @HttpCode(201)
+  addStudent(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.people.addStudent(this.actor(a), studentBody.parse(raw));
+  }
+
+  @RequirePermission('people:manage')
+  @Post(':membershipId/reset-password')
+  @HttpCode(200)
+  reset(@Auth() a: AuthContext, @Param('membershipId') id: string) {
+    return this.people.resetPassword(this.actor(a), z.string().uuid().parse(id));
+  }
+}

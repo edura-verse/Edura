@@ -1,16 +1,65 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { AcademicsService } from './modules/academics/application/academics.service.js';
+import { CalendarService } from './modules/academics/application/calendar.service.js';
+import { PromotionsService } from './modules/academics/application/promotions.service.js';
+import { TimetableService } from './modules/academics/application/timetable.service.js';
+import { AcademicsController } from './modules/academics/http/academics.controller.js';
+import { CalendarController } from './modules/academics/http/calendar.controller.js';
+import { PromotionsController } from './modules/academics/http/promotions.controller.js';
+import { TimetableController } from './modules/academics/http/timetable.controller.js';
+import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
+import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
+import { AssistantController } from './modules/assistant/assistant.controller.js';
+import { AssistantService } from './modules/assistant/assistant.service.js';
+import { AttendanceService } from './modules/attendance/application/attendance.service.js';
+import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
+import { AttendanceController } from './modules/attendance/http/attendance.controller.js';
+import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
+import { BillingService } from './modules/billing/application/billing.service.js';
+import { BillingController } from './modules/billing/http/billing.controller.js';
+import { CommunicationsService } from './modules/communications/application/communications.service.js';
+import { CommunicationsController } from './modules/communications/http/communications.controller.js';
+import { CoursesService } from './modules/courses/application/courses.service.js';
+import { CoursesController } from './modules/courses/http/courses.controller.js';
+import { DashboardService } from './modules/dashboard/application/dashboard.service.js';
+import { DashboardController } from './modules/dashboard/http/dashboard.controller.js';
+import { FeesService } from './modules/fees/application/fees.service.js';
+import { FeesController } from './modules/fees/http/fees.controller.js';
+import { FinanceService } from './modules/finance/application/finance.service.js';
+import { FinanceController } from './modules/finance/http/finance.controller.js';
+import { HomeworkService } from './modules/homework/application/homework.service.js';
+import { HomeworkController } from './modules/homework/http/homework.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
+import { MfaService } from './modules/identity/application/mfa.service.js';
 import { SessionService } from './modules/identity/application/sessions.service.js';
 import { AuthController } from './modules/identity/http/auth.controller.js';
+import { IncidentsService } from './modules/incidents/application/incidents.service.js';
+import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
+import { LibraryService } from './modules/library/application/library.service.js';
+import { LibraryController } from './modules/library/http/library.controller.js';
+import { MeController } from './modules/me/http/me.controller.js';
+import { MembersService } from './modules/people/application/members.service.js';
+import { PeopleService } from './modules/people/application/people.service.js';
+import { MembersController } from './modules/people/http/members.controller.js';
+import { PeopleController } from './modules/people/http/people.controller.js';
+import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
+import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
+import { RemarksService } from './modules/results/application/remarks.service.js';
+import { ResultsService } from './modules/results/application/results.service.js';
+import { ResultsController } from './modules/results/http/results.controller.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
+import { SignupController } from './modules/tenancy/http/signup.controller.js';
+import { AuditController } from './platform/audit/audit.controller.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
 import { AccessCheck } from './platform/authz/access-check.js';
 import { RolesController } from './platform/authz/roles.controller.js';
 import type { Env } from './platform/config/env.js';
 import { ENV } from './platform/config/tokens.js';
+import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
 import { HealthController } from './platform/http/health.controller.js';
+import { RateLimits } from './platform/http/rate-limits.js';
 
 @Module({})
 export class AppModule {
@@ -18,13 +67,69 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [DiscoveryModule],
-      controllers: [HealthController, AuthController, RolesController],
+      controllers: [
+        HealthController,
+        AuthController,
+        SignupController,
+        PeopleController,
+        CoursesController,
+        AttendanceController,
+        AssessmentsController,
+        FeesController,
+        MeController,
+        RolesController,
+        AcademicsController,
+        TimetableController,
+        CalendarController,
+        PromotionsController,
+        DailyAttendanceController,
+        MembersController,
+        DashboardController,
+        FinanceController,
+        ResultsController,
+        HomeworkController,
+        LibraryController,
+        CommunicationsController,
+        RequisitionsController,
+        IncidentsController,
+        BillingController,
+        AuditController,
+        AssistantController,
+      ],
       providers: [
         { provide: ENV, useValue: env },
-        { provide: Db, useFactory: () => createDb(env.DATABASE_URL, env.PLATFORM_DATABASE_URL) },
+        {
+          provide: Db,
+          useFactory: () => createDb(env.DATABASE_URL, undefined, env.DATABASE_SSL),
+        },
+        RateLimits,
         TenancyService,
+        PeopleService,
+        CoursesService,
+        AttendanceService,
+        AssessmentsService,
+        FeesService,
+        AcademicsService,
+        TimetableService,
+        CalendarService,
+        PromotionsService,
+        DailyAttendanceService,
+        MembersService,
+        DashboardService,
+        FinanceService,
+        ResultsService,
+        RemarksService,
+        HomeworkService,
+        LibraryService,
+        CommunicationsService,
+        RequisitionsService,
+        IncidentsService,
+        BillingService,
         SessionService,
+        AssistantService,
         AuthService,
+        MfaService,
+        { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         AccessCheck,

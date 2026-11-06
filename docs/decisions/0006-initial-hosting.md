@@ -1,6 +1,6 @@
-# ADR-0006: Initial hosting, Hetzner VM + managed Postgres + Cloudflare
+# ADR-0006: Future hosting direction (deferred): Hetzner VM + managed Postgres + Cloudflare
 
-Status: Proposed · Date: 2026-11-05 · Nothing is provisioned; requires explicit approval.
+Status: **Deferred. Future direction only; local development is the only active environment.** Nothing is provisioned, purchased or deployed, and any of it requires the owner's explicit approval · Date: 2026-11-05
 
 ## Decision
 

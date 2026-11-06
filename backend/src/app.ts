@@ -4,14 +4,25 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import type { Env } from './platform/config/env.js';
+import { problem } from './platform/errors/app-error.js';
 import { ProblemFilter } from './platform/http/problem.js';
+import { RateLimits } from './platform/http/rate-limits.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(env),
-    new FastifyAdapter({ trustProxy: env.NODE_ENV === 'production' }),
+    new FastifyAdapter({
+      // A hop count, never `true`: trusting every X-Forwarded-For lets clients spoof their IP.
+      trustProxy:
+        env.TRUST_PROXY_HOPS > 0
+          ? (_addr: string, hop: number) => hop < env.TRUST_PROXY_HOPS
+          : false,
+      bodyLimit: 256 * 1024, // JSON API; file uploads will use a dedicated limited route
+      requestTimeout: 30_000,
+      connectionTimeout: 30_000,
+    }),
     { logger: env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
   await app.register(fastifyCookie as never);
@@ -19,6 +30,7 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   app.useGlobalFilters(new ProblemFilter());
 
   const fastify = app.getHttpAdapter().getInstance();
+  const limits = app.get(RateLimits);
   // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
   // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
   fastify.addHook('onRequest', async (req, reply) => {
@@ -27,12 +39,34 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
       return reply
         .status(403)
         .header('content-type', 'application/problem+json')
-        .send({ type: 'about:blank', status: 403, code: 'bad_origin' });
+        .send(problem('ORIGIN_NOT_ALLOWED', undefined, req.id));
     }
   });
+  // Broad per-IP ceiling on every request, before any authentication work. Health probes are
+  // exempt so monitoring cannot lock itself out; user/tenant ceilings apply after authentication.
+  fastify.addHook('onRequest', async (req, reply) => {
+    if (req.url === '/healthz' || req.url === '/readyz') return;
+    const r = limits.ip.check(req.ip);
+    if (!r.allowed) {
+      return reply
+        .status(429)
+        .header('retry-after', String(r.retryAfterS))
+        .header('content-type', 'application/problem+json')
+        .send(problem('RATE_LIMITED', undefined, req.id));
+    }
+  });
+  // This is a JSON API: nothing it returns should be framed, sniffed, cached or rendered.
   fastify.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('cache-control', 'no-store');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+    reply.header('cross-origin-resource-policy', 'same-origin');
+    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    if (env.NODE_ENV === 'production') {
+      reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    }
   });
   app.enableShutdownHooks();
   return app;

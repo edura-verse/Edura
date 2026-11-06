@@ -1,0 +1,62 @@
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { getSession } from '../../../lib/session';
+import { Icon, type IconName, Logo } from '../../icons';
+import { LoginForm } from '../login-form';
+import { findRole } from '../roles';
+
+const FEATURES: { icon: IconName; text: string }[] = [
+  { icon: 'courses', text: 'Your courses, assignments and results' },
+  { icon: 'attendance', text: 'Attendance and timetable at a glance' },
+  { icon: 'fees', text: 'Fee vouchers and receipts, always on hand' },
+  { icon: 'lock', text: 'A private, secure space for your institution' },
+];
+
+export async function generateMetadata({ params }: { params: Promise<{ role: string }> }) {
+  const role = findRole((await params).role);
+  return { title: role ? `${role.label} sign in` : 'Sign in' };
+}
+
+export default async function RoleLogin({ params }: { params: Promise<{ role: string }> }) {
+  const role = findRole((await params).role);
+  if (!role) notFound();
+  if (await getSession()) redirect('/dashboard');
+  return (
+    <div className="auth">
+      <aside className="auth-side">
+        <Link href="/" aria-label="Edura home">
+          <Logo />
+        </Link>
+        <div className="auth-pitch">
+          <p className="eyebrow">For students, teachers and schools</p>
+          <h2>
+            Everything for your <mark>learning</mark>, in one place.
+          </h2>
+          <ul>
+            {FEATURES.map((f) => (
+              <li key={f.text}>
+                <span className="feature-icon">
+                  <Icon name={f.icon} size={18} />
+                </span>
+                {f.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="auth-foot">Made for schools, colleges and academies in Pakistan.</p>
+      </aside>
+      <main className="auth-main">
+        <div className="auth-form">
+          <div className="auth-head">
+            <Link className="back" href="/login">
+              ← All sign-in options
+            </Link>
+            <h1>{role.label} sign in</h1>
+            <p>{role.hint}</p>
+          </div>
+          <LoginForm student={role.slug === 'student'} />
+        </div>
+      </main>
+    </div>
+  );
+}

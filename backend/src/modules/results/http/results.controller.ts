@@ -1,0 +1,261 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { actorOf } from '../../../platform/authz/actor.js';
+import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
+import { RemarksService } from '../application/remarks.service.js';
+import { ResultsService } from '../application/results.service.js';
+
+const scope = (a: AuthContext) => ({
+  ...actorOf(a),
+  admin:
+    a.permissions.has('results:manage') ||
+    a.permissions.has('results:approve') ||
+    a.permissions.has('results:publish'),
+});
+
+const exam = z.object({
+  name,
+  type: z.enum(['monthly', 'midterm', 'final', 'annual', 'custom']),
+  sessionId: uuid,
+  termId: uuid.optional(),
+  classId: uuid,
+  papers: z
+    .array(
+      z
+        .object({
+          subjectId: uuid,
+          maxMarks: z.number().int().min(1).max(1000),
+          passMarks: z.number().int().min(0).max(1000),
+          examDate: isoDate.optional(),
+        })
+        .refine((p) => p.passMarks <= p.maxMarks, 'pass marks cannot exceed maximum marks'),
+    )
+    .min(1)
+    .max(40),
+});
+const marks = z.object({
+  subjectId: uuid,
+  marks: z
+    .array(
+      z.object({
+        studentUserId: uuid,
+        marks: z.number().min(0).max(1000).nullable(),
+        absent: z.boolean().optional(),
+      }),
+    )
+    .max(500),
+});
+const bands = z
+  .object({
+    bands: z
+      .array(
+        z.object({
+          minPercent: z.number().int().min(0).max(100),
+          grade: z.string().trim().min(1).max(15),
+          remark: text(60).optional(),
+        }),
+      )
+      .min(2)
+      .max(15),
+  })
+  .refine(
+    (b) =>
+      new Set(b.bands.map((x) => x.minPercent)).size === b.bands.length &&
+      new Set(b.bands.map((x) => x.grade)).size === b.bands.length,
+    'grades and boundaries must be unique',
+  );
+const remark = z.object({
+  studentUserId: uuid,
+  sessionId: uuid,
+  termId: uuid.optional(),
+  category: z.enum([
+    'academic',
+    'behavior',
+    'discipline',
+    'participation',
+    'attendance',
+    'improvement',
+    'general',
+  ]),
+  remark: z.string().trim().min(2).max(1000),
+});
+const comment = z.object({
+  category: z.enum(['positive', 'improvement', 'academic', 'behavior', 'custom']),
+  text: z.string().trim().min(2).max(500),
+});
+const skill = z.object({ name, maxRating: z.number().int().min(2).max(10).default(5) });
+const rating = z.object({
+  skillId: uuid,
+  studentUserId: uuid,
+  termId: uuid,
+  rating: z.number().int().min(1).max(10),
+  comment: text(300).optional(),
+});
+
+@Controller('results')
+export class ResultsController {
+  constructor(
+    @Inject(ResultsService) private readonly svc: ResultsService,
+    @Inject(RemarksService) private readonly remarks: RemarksService,
+  ) {}
+
+  @RequirePermission('results:read')
+  @Get('exams')
+  list(@Auth() a: AuthContext) {
+    return this.svc.list(scope(a));
+  }
+
+  @RequirePermission('results:manage')
+  @Post('exams')
+  @HttpCode(201)
+  create(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.svc.create(actorOf(a), exam.parse(raw));
+  }
+
+  @RequirePermission('results:read')
+  @Get('exams/:id/sheet')
+  sheet(@Auth() a: AuthContext, @Param('id') id: string, @Query('subjectId') subjectId: string) {
+    return this.svc.sheet(scope(a), uuid.parse(id), uuid.parse(subjectId));
+  }
+
+  @RequirePermission('results:enter')
+  @Put('exams/:id/marks')
+  save(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    const b = marks.parse(raw);
+    return this.svc.saveMarks(scope(a), uuid.parse(id), b.subjectId, b.marks);
+  }
+
+  @RequirePermission('results:enter')
+  @Post('exams/:id/submit')
+  @HttpCode(204)
+  async submit(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.submit(scope(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:approve')
+  @Post('exams/:id/return')
+  @HttpCode(204)
+  async back(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.returnToDraft(actorOf(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:approve')
+  @Post('exams/:id/approve')
+  @HttpCode(204)
+  async approve(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.approve(actorOf(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:publish')
+  @Post('exams/:id/publish')
+  @HttpCode(204)
+  async publish(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.publish(actorOf(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:read')
+  @Get('exams/:id/broadsheet')
+  broadsheet(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.svc.broadsheet(scope(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:read')
+  @Get('exams/:id/report-card/:studentUserId')
+  card(@Auth() a: AuthContext, @Param('id') id: string, @Param('studentUserId') sid: string) {
+    return this.svc.reportCard(scope(a), uuid.parse(id), uuid.parse(sid));
+  }
+
+  @RequirePermission('results:read')
+  @Get('gradebook')
+  gradebook(@Auth() a: AuthContext, @Query('classId') classId: string) {
+    return this.svc.gradebook(scope(a), uuid.parse(classId));
+  }
+
+  @RequirePermission('results:read')
+  @Get('grading-scale')
+  getBands(@Auth() a: AuthContext) {
+    return this.svc.getBands(actorOf(a));
+  }
+
+  @RequirePermission('results:manage')
+  @Put('grading-scale')
+  @HttpCode(204)
+  async setBands(@Auth() a: AuthContext, @Body() raw: unknown) {
+    await this.svc.setBands(actorOf(a), bands.parse(raw).bands);
+  }
+
+  @RequirePermission('results:read')
+  @Get('remarks')
+  remarkList(@Auth() a: AuthContext, @Query('studentUserId') id: string) {
+    return this.remarks.listRemarks(scope(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:enter')
+  @Post('remarks')
+  @HttpCode(201)
+  addRemark(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.remarks.addRemark(scope(a), remark.parse(raw));
+  }
+
+  @RequirePermission('results:read')
+  @Get('comments')
+  comments(@Auth() a: AuthContext) {
+    return this.remarks.listComments(actorOf(a));
+  }
+
+  @RequirePermission('results:enter')
+  @Post('comments')
+  @HttpCode(201)
+  addComment(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.remarks.addComment(actorOf(a), comment.parse(raw));
+  }
+
+  @RequirePermission('results:enter')
+  @Delete('comments/:id')
+  @HttpCode(204)
+  async removeComment(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.remarks.removeComment(scope(a), uuid.parse(id));
+  }
+
+  @RequirePermission('results:read')
+  @Get('skills')
+  skills(@Auth() a: AuthContext) {
+    return this.remarks.listSkills(actorOf(a));
+  }
+
+  @RequirePermission('results:manage')
+  @Post('skills')
+  @HttpCode(201)
+  addSkill(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.remarks.addSkill(actorOf(a), skill.parse(raw));
+  }
+
+  @RequirePermission('results:enter')
+  @Put('ratings')
+  @HttpCode(204)
+  async rate(@Auth() a: AuthContext, @Body() raw: unknown) {
+    await this.remarks.rate(scope(a), rating.parse(raw));
+  }
+
+  @RequirePermission('results:read')
+  @Get('ratings')
+  ratings(
+    @Auth() a: AuthContext,
+    @Query('studentUserId') sid: string,
+    @Query('termId') tid: string,
+  ) {
+    return this.remarks.ratings(scope(a), uuid.parse(sid), uuid.parse(tid));
+  }
+}

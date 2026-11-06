@@ -1,0 +1,50 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { apiGet, requireSession } from '../../lib/session';
+import { Icon } from '../icons';
+import { Assistant } from './assistant';
+import { Topbar } from './topbar';
+
+interface Plan {
+  status: string;
+  trialEndsOn: string | null;
+}
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const session = await requireSession();
+  // Trial banner: shown to people who may see the subscription, from the real subscription record.
+  const plan = session.permissions.includes('settings:read')
+    ? await apiGet<Plan>('/billing')
+    : null;
+  const days =
+    plan?.status === 'trial' && plan.trialEndsOn
+      ? Math.max(
+          0,
+          Math.ceil((Date.parse(`${plan.trialEndsOn}T00:00:00Z`) - Date.now()) / 86_400_000),
+        )
+      : null;
+  return (
+    <div className="app">
+      <Topbar
+        permissions={session.permissions}
+        roles={session.roles}
+        name={session.displayName || 'Account'}
+        institution={session.institutionName ?? session.institutionSlug ?? 'No institution'}
+      />
+      {days !== null && (
+        <div className="trial-band">
+          <span>
+            <Icon name="cap" size={20} />
+            <strong>Free trial:</strong> {days} day{days === 1 ? '' : 's'} remaining on your Edura
+            trial.
+          </span>
+          <Link className="btn" href="/admin/subscription">
+            Choose a plan
+          </Link>
+        </div>
+      )}
+      <main className="content">{children}</main>
+      <Assistant />
+    </div>
+  );
+}

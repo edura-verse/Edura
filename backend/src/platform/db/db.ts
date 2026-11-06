@@ -91,9 +91,15 @@ export class Db {
   }
 }
 
-export function createDb(runtimeUrl: string, platformUrl?: string): Db {
+export function createDb(
+  runtimeUrl: string,
+  platformUrl?: string,
+  ssl: 'disable' | 'require' = 'disable',
+): Db {
+  // require = TLS with certificate verification (managed databases present valid certificates).
+  const tls = ssl === 'require' ? { rejectUnauthorized: true } : undefined;
   return new Db(
-    new pg.Pool({ connectionString: runtimeUrl, max: 10 }),
-    platformUrl ? new pg.Pool({ connectionString: platformUrl, max: 3 }) : undefined,
+    new pg.Pool({ connectionString: runtimeUrl, max: 10, ssl: tls }),
+    platformUrl ? new pg.Pool({ connectionString: platformUrl, max: 3, ssl: tls }) : undefined,
   );
 }

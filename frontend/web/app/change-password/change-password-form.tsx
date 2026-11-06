@@ -1,0 +1,85 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { type FormEvent, useState } from 'react';
+
+const MESSAGES: Record<string, string> = {
+  AUTH_CURRENT_PASSWORD_INCORRECT: 'The current password is not correct.',
+  RATE_LIMITED: 'Too many attempts. Please wait a few minutes and try again.',
+  VALIDATION_FAILED: 'The new password must be at least 10 characters.',
+};
+
+export function ChangePasswordForm() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const current = String(f.get('current') ?? '');
+    const next = String(f.get('next') ?? '');
+    if (next !== String(f.get('confirm') ?? '')) {
+      setError('The two new passwords do not match.');
+      return;
+    }
+    if (next === current) {
+      setError('Choose a password different from the temporary one.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ currentPassword: current, newPassword: next }),
+      });
+      if (res.ok) {
+        router.replace('/dashboard');
+        router.refresh();
+        return;
+      }
+      const body = (await res.json().catch(() => ({}))) as { code?: string };
+      setError(MESSAGES[body.code ?? ''] ?? 'Could not change the password. Please try again.');
+    } catch {
+      setError('Could not reach the server. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="form">
+      <label>
+        Temporary password
+        <input name="current" type="password" autoComplete="current-password" required />
+      </label>
+      <label>
+        New password
+        <input
+          name="next"
+          type="password"
+          autoComplete="new-password"
+          minLength={10}
+          maxLength={256}
+          required
+        />
+        <span className="hint">At least 10 characters. A few random words work well.</span>
+      </label>
+      <label>
+        Confirm new password
+        <input name="confirm" type="password" autoComplete="new-password" minLength={10} required />
+      </label>
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn" disabled={busy}>
+        {busy ? 'Saving…' : 'Save new password'}
+      </button>
+    </form>
+  );
+}

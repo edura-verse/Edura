@@ -55,18 +55,26 @@ Status: **Draft for review.** PostgreSQL 18 (supported to 2030-11 per endoflife.
 | `platform_announcements`                      | G     | audience, severity, starts/ends                                                                                                                                               | M   |
 | `feature_flags`                               | G     | key, default, per-institution override table `institution_feature_overrides`                                                                                                  | M   |
 
-### 2.3 Subscriptions (platform billing) — see `subscription-model.md`
+### 2.3 Pricing, billing and subscriptions (platform → institution): rules in `subscription-model.md`
 
-| Table                                                  | Scope | Notes                                                                                                                                                           | Ph  |
-| ------------------------------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| `plans`                                                | G     | key, name, interval options, price per currency, is_public, version                                                                                             | M   |
-| `plan_entitlements`                                    | G     | plan_id, key (`feature.analytics_advanced`, `limit.students`, `meter.sms`), kind (`flag/limit/metered`), value, enforcement (`hard/soft`)                       | M   |
-| `subscriptions`                                        | G     | institution_id (UNIQUE active), plan_id, status, interval, trial_ends_at, current_period_start/end, cancel_at_period_end, grace_ends_at, provider, provider_ref | M   |
-| `subscription_events`                                  | G     | subscription_id, type, payload, at (append-only history)                                                                                                        | M   |
-| `entitlement_overrides`                                | G     | institution_id, key, value, reason, expires_at (custom enterprise deals)                                                                                        | M   |
-| `usage_records`                                        | G     | institution_id, meter, period, quantity, source (`snapshot/event`)                                                                                              | M   |
-| `saas_invoices`, `saas_invoice_lines`, `saas_payments` | G     | numbering sequence, tax fields, currency, status, provider refs                                                                                                 | M   |
-| `webhook_inbox`                                        | G     | provider, event_id UNIQUE, payload, processed_at (idempotency)                                                                                                  | M   |
+All global tables (no tenant RLS), written only through the platform role. Money is integer minor units + currency (initially PKR).
+
+| Table | Scope | Notes | Ph |
+| ----- | ----- | ----- | -- |
+| `pricing_schedules` | G | append-only, effective-dated: currency, enrollment_fee_minor, monthly_rate_minor, monthly_rate_min_minor, monthly_rate_max_minor (CHECK rate within bounds), billing_frequency, student_counting_rule, effective_from, created_by, reason | M |
+| `institution_pricing_overrides` | G | append-only: institution_id, monthly_rate_minor (within bounds), effective_from, reason, created_by | M |
+| `institution_billing_settings` | G | institution_id, cycle, invoice_day, due_days, currency | M |
+| `billing_adjustments` | G | institution_id, kind (`credit/discount_fixed/discount_percent`), scope, period or range, amount/percent, reason, approved_by | M |
+| `student_billing_ledger` | G | institution_id + student_id **UNIQUE**, first_enrolled_on, enrollment_fee_minor (snapshot), enrollment_fee_line_id. Structural guarantee of one enrollment fee per student per institution | M |
+| `billing_runs` | G | institution_id + period UNIQUE (idempotent), rule_version, status, generated_at, invoice_id | M |
+| `billing_run_students` | G | run_id, student_id, reason (`active_any_day`, `new_enrollment`, …): evidence for every counted student | M |
+| `saas_invoices` | G | number, institution_id, period, currency, status (`draft/issued/partially_paid/paid/overdue/void`), totals, due_date, issued_at | M |
+| `saas_invoice_lines` | G | invoice_id, line_type (`ENROLLMENT_FEE/MONTHLY_SUBSCRIPTION/ADJUSTMENT/CREDIT`), quantity, unit_price_minor, currency, pricing_schedule_id, period, description. Price snapshot; immutable once issued | M |
+| `saas_payment_records` | G | invoice_id, amount_minor, received_on, method_label (free text), reference, recorded_by. Append-only internal record, no collection workflow | M |
+| `subscriptions` | G | institution_id (one non-terminal), status (lifecycle), grace_ends_at, cancel_effective_on | M |
+| `subscription_events` | G | subscription_id, type, payload, at (append-only history) | M |
+| `entitlements` / `entitlement_overrides` | G | feature flags and protective quotas (storage, upload size) per institution with platform defaults; not used for pricing | M |
+| `webhook_inbox` | G | provider, event_id UNIQUE, payload, processed_at (idempotency); created only when a provider is approved | Future |
 
 ### 2.4 Academic structure
 
@@ -156,13 +164,11 @@ Configurable hierarchy so schools (Grade → Section), colleges (Program → Sem
 | `fee_invoices` (vouchers)               | T     | number (gapless per institution/year sequence), student_id, guardian_id, due_date, status (`issued/partial/paid/void/overdue`), totals                                                                                                                                                            | M   |
 | `fee_invoice_lines`                     | T     | category, description, amount_minor, discount, fine                                                                                                                                                                                                                                               | M   |
 | `late_fee_rules`                        | T     | grace days, fixed/percent, cap                                                                                                                                                                                                                                                                    | M   |
-| `fee_payments`                          | T     | invoice/guardian, amount_minor, method (`cash/bank/online/...`), provider, provider_ref, received_at, recorded_by, idempotency_key UNIQUE, status                                                                                                                                                 | M   |
+| `fee_payments`                          | T     | invoice/guardian, amount_minor, method_label (free text now), provider and provider_ref (null until a method is approved), received_at, recorded_by, idempotency_key UNIQUE, status                                                                                                                                                 | M   |
 | `payment_allocations`                   | T     | payment_id, invoice_id, amount_minor                                                                                                                                                                                                                                                              | M   |
 | `refunds`                               | T     | payment_id, amount, reason, approved_by, status                                                                                                                                                                                                                                                   | M   |
-| `institution_bank_accounts`             | T     | bank, title, account/IBAN, qr_payload or qr_document_id, is_default, active (displayed on vouchers)                                                                                                                                                                                               | M   |
-| `payment_submissions`                   | T     | invoice_id, guardian_id, amount_minor, txn_reference (unique per institution+bank), paid_on, proof_document_id, status (`pending/accepted/rejected`), decided_by, decided_at, reject_reason; acceptance creates the append-only `fee_payments` row (this table is mutable, `fee_payments` is not) | M   |
-| `saas_payment_submissions`              | G     | same shape for platform invoices (institution owner → platform staff verification)                                                                                                                                                                                                                | M   |
-| `payment_provider_configs`              | T     | provider, mode, credentials **reference** (secret store key, not the secret), enabled                                                                                                                                                                                                             | 2   |
+| `payment_provider_configs`              | T     | provider, mode, credentials **reference** (secret store key, not the secret), enabled                                                                                                                                                                                                             | Future |
+| `institution_bank_accounts`, `payment_submissions`, `saas_payment_submissions` | T/G | **Future, not designed in detail until the owner approves a payment method** (would hold the official QR/instructions, payer references and proof, verification state). They plug in through `PaymentCollectionPort` without changing invoices or payment records | Future |
 
 ### 2.9 Communication and notifications
 
@@ -219,8 +225,10 @@ erDiagram
   fee_payments ||--o{ payment_allocations : "allocated to"
   fee_invoices ||--o{ payment_allocations : "settled by"
   institutions ||--|| subscriptions : "subscribes"
-  plans ||--o{ subscriptions : defines
-  plans ||--o{ plan_entitlements : grants
+  institutions ||--o{ saas_invoices : "billed by platform"
+  saas_invoices ||--o{ saas_invoice_lines : contains
+  pricing_schedules ||--o{ saas_invoice_lines : "prices (snapshot)"
+  students ||--|| student_billing_ledger : "enrollment fee once"
 ```
 
 ## 4. Key constraints worth encoding in the database
@@ -234,6 +242,8 @@ erDiagram
 7. `results.status` transitions `draft → approved → published` only; `published` requires `approved_by` of a user holding `results:approve` (service + CHECK `published_at IS NULL OR approved_by IS NOT NULL`). **No code path publishes machine-generated marks without approval.**
 8. `subscriptions`: one non-terminal subscription per institution (partial unique index).
 9. Composite tenant FKs on every tenant→tenant reference.
+10. `pricing_schedules`: CHECK `monthly_rate_minor BETWEEN monthly_rate_min_minor AND monthly_rate_max_minor`; rows are insert-only (UPDATE/DELETE revoked).
+11. `student_billing_ledger`: UNIQUE `(institution_id, student_id)` so a second enrollment fee cannot be created; `billing_runs`: UNIQUE `(institution_id, period)` so an invoice cannot be generated twice; `saas_invoice_lines` are immutable once the invoice is issued.
 
 ## 5. Migration approach
 

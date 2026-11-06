@@ -1,0 +1,182 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { fmtDate, pkr, todayPk } from '../../../../lib/format';
+import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { DataForm } from '../../kit';
+import { ActionLink } from '../../ui';
+import { FEE_STATUS, type Voucher } from '../shared';
+import { PaymentForm } from './payment-form';
+
+export const metadata = { title: 'Voucher' };
+
+type Detail = Voucher & {
+  payments: {
+    id: string;
+    amountMinor: number;
+    receivedOn: string;
+    method: string;
+    reference: string | null;
+    recordedBy: string;
+  }[];
+};
+const METHOD: Record<string, string> = {
+  cash: 'Cash',
+  bank_transfer: 'Bank transfer',
+  mobile_wallet: 'Mobile wallet',
+  cheque: 'Cheque',
+  other: 'Other',
+};
+
+export default async function VoucherPage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await requirePermission('fees:read');
+  const v = await apiGet<Detail>(`/fees/vouchers/${(await params).id}`);
+  if (!v) notFound();
+  const [label, tone] = FEE_STATUS[v.status] ?? [v.status, ''];
+  const adjustments =
+    (can(session, 'finance:read') &&
+      (await apiGet<
+        { id: string; kind: string; amountMinor: number; reason: string; authorizedBy: string }[]
+      >(`/finance/adjustments?voucherId=${v.id}`))) ||
+    [];
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <p>
+          <Link href="/fees">← All vouchers</Link>
+        </p>
+        <h1>{v.title}</h1>
+        <p>
+          {v.studentName} · due {fmtDate(v.dueOn)} ·{' '}
+          <span className={`status ${tone}`}>{label}</span>
+        </p>
+      </div>
+      <dl className="stats">
+        <div className="stat">
+          <dt>Amount{v.adjustmentsMinor ? ` (was ${pkr(v.grossMinor ?? 0)})` : ''}</dt>
+          <dd>{pkr(v.amountMinor)}</dd>
+        </div>
+        <div className="stat">
+          <dt>Received</dt>
+          <dd>{pkr(v.paidMinor)}</dd>
+        </div>
+        <div className="stat">
+          <dt>Still due</dt>
+          <dd>{pkr(v.balanceMinor)}</dd>
+        </div>
+      </dl>
+
+      <section className="card">
+        <header>
+          <h2>Payments received</h2>
+        </header>
+        {v.payments.length === 0 ? (
+          <p className="empty-state">No payments recorded yet.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Reference</th>
+                  <th>Recorded by</th>
+                  <th aria-label="Receipt" />
+                </tr>
+              </thead>
+              <tbody>
+                {v.payments.map((p) => (
+                  <tr key={p.id}>
+                    <td>{fmtDate(p.receivedOn)}</td>
+                    <td>{pkr(p.amountMinor)}</td>
+                    <td>{METHOD[p.method] ?? p.method}</td>
+                    <td className="muted">{p.reference ?? ''}</td>
+                    <td className="muted">{p.recordedBy}</td>
+                    <td className="actions">
+                      <ActionLink href={`/fees/receipt/${p.id}`}>Receipt</ActionLink>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {adjustments.length > 0 && (
+        <section className="card">
+          <header>
+            <h2>Adjustments</h2>
+          </header>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Why</th>
+                  <th>Authorised by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {adjustments.map((j) => (
+                  <tr key={j.id}>
+                    <td>{j.kind.replace('_', ' ')}</td>
+                    <td>{pkr(j.amountMinor)}</td>
+                    <td>{j.reason}</td>
+                    <td className="muted">{j.authorizedBy}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {can(session, 'finance:manage') && (
+        <section className="stack-sm">
+          <h2>Scholarship, discount, waiver or charge</h2>
+          <DataForm
+            endpoint={`/finance/vouchers/${v.id}/adjustments`}
+            submit="Apply adjustment"
+            fields={[
+              {
+                name: 'kind',
+                label: 'Type',
+                type: 'select',
+                required: true,
+                options: [
+                  ['scholarship', 'Scholarship'],
+                  ['discount', 'Discount'],
+                  ['sibling_discount', 'Sibling discount'],
+                  ['concession', 'Financial concession'],
+                  ['waiver', 'Fee waiver'],
+                  ['late_fee', 'Late fee (adds to the amount)'],
+                ].map(([value, label]) => ({ value: value as string, label: label as string })),
+              },
+              {
+                name: 'amountMinor',
+                label: 'Amount (PKR)',
+                type: 'number',
+                money: true,
+                required: true,
+                min: 1,
+              },
+              {
+                name: 'reason',
+                label: 'Reason (recorded with your name)',
+                type: 'textarea',
+                required: true,
+                maxLength: 300,
+              },
+            ]}
+          />
+        </section>
+      )}
+
+      {can(session, 'fees:manage') && v.balanceMinor > 0 && (
+        <PaymentForm id={v.id} balanceMinor={v.balanceMinor} today={todayPk()} />
+      )}
+    </div>
+  );
+}

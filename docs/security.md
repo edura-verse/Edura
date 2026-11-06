@@ -1,5 +1,7 @@
 # Security, Authentication, Authorization and Privacy
 
+Implementation status and the latest review are in `security-audit.md`; error format in `api-errors.md`.
+
 Status: **Draft for review.** This document states design intent. Nothing here is a claim of legal compliance; applicable regimes must be assessed by qualified counsel per target market. Target verification standard: OWASP ASVS Level 2 and OWASP API Security Top 10.
 
 ## 1. Identity and authentication

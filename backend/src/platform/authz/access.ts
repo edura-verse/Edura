@@ -12,6 +12,8 @@ import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import type { Env } from '../config/env.js';
 import { ENV } from '../config/tokens.js';
+import { AppError } from '../errors/app-error.js';
+import { RateLimits } from '../http/rate-limits.js';
 import type { Permission } from './permissions.js';
 
 export interface AuthContext {
@@ -21,6 +23,13 @@ export interface AuthContext {
   institutionSlug?: string;
   membershipId?: string;
   permissions: ReadonlySet<string>;
+  mfaVerified: boolean;
+  /** True when any of the membership's roles requires MFA. */
+  mfaRequired: boolean;
+  /** Role keys of the active membership (owner, teacher, student, guardian, ...). */
+  roles: string[];
+  /** Temporary password issued by an administrator: only change-password/me/logout are allowed. */
+  mustChangePassword: boolean;
 }
 
 export type Access =
@@ -29,6 +38,10 @@ export type Access =
   | { kind: 'permission'; permission: Permission };
 
 export const ACCESS_KEY = 'edura:access';
+export const ALLOW_PASSWORD_CHANGE_KEY = 'edura:allow-password-change';
+
+/** Marks the few routes usable while a temporary password is still in place. */
+export const AllowWhilePasswordChangeRequired = () => SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
 
 /** Every route MUST carry exactly one of these. A route with none is rejected at boot and at request time. */
 export const Public = () => SetMetadata(ACCESS_KEY, { kind: 'public' } satisfies Access);
@@ -44,7 +57,7 @@ declare module 'fastify' {
 
 export const Auth = createParamDecorator((_data: unknown, ctx: ExecutionContext): AuthContext => {
   const auth = ctx.switchToHttp().getRequest<FastifyRequest>().auth;
-  if (!auth) throw new UnauthorizedException();
+  if (!auth) throw new AppError('AUTH_UNAUTHENTICATED');
   return auth;
 });
 
@@ -59,6 +72,7 @@ export class AuthGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(SESSION_RESOLVER) private readonly sessions: SessionResolver,
     @Inject(ENV) private readonly env: Env,
+    @Inject(RateLimits) private readonly limits: RateLimits,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -66,26 +80,47 @@ export class AuthGuard implements CanActivate {
       ctx.getHandler(),
       ctx.getClass(),
     ]);
-    if (!access) throw new ForbiddenException('route has no access declaration'); // deny by default
+    if (!access) throw new AppError('AUTHZ_ROUTE_UNDECLARED'); // deny by default
     if (access.kind === 'public') return true;
 
     const req = ctx.switchToHttp().getRequest<FastifyRequest>();
     const token = req.cookies?.[this.env.SESSION_COOKIE_NAME];
     const auth = token ? await this.sessions.resolve(token) : null;
-    if (!auth) throw new UnauthorizedException();
+    if (!auth) throw new AppError('AUTH_UNAUTHENTICATED');
+    if (
+      auth.mustChangePassword &&
+      !this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_PASSWORD_CHANGE_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    ) {
+      throw new AppError('AUTH_PASSWORD_CHANGE_REQUIRED');
+    }
+
+    // Per-user and per-tenant ceilings (the per-IP ceiling runs earlier, before authentication).
+    for (const [limiter, key] of [
+      [this.limits.user, auth.userId],
+      [this.limits.tenant, auth.institutionId],
+    ] as const) {
+      if (!key) continue;
+      const r = limiter.check(key);
+      if (!r.allowed) throw new AppError('RATE_LIMITED', undefined, r.retryAfterS);
+    }
 
     // A client-supplied tenant is only a selector; it must match the verified session tenant.
     const selector = req.headers['x-tenant'];
     if (selector !== undefined) {
       const s = Array.isArray(selector) ? selector[0] : selector;
       if (s !== auth.institutionId && s !== auth.institutionSlug) {
-        throw new ForbiddenException('tenant_mismatch');
+        throw new AppError('TENANT_MISMATCH');
       }
     }
 
     if (access.kind === 'permission') {
-      if (!auth.institutionId) throw new ForbiddenException('no_active_institution');
-      if (!auth.permissions.has(access.permission)) throw new ForbiddenException('forbidden');
+      if (!auth.institutionId) throw new AppError('TENANT_NOT_SELECTED');
+      if (auth.mfaRequired && !auth.mfaVerified)
+        throw new AppError('AUTH_MFA_VERIFICATION_REQUIRED');
+      if (!auth.permissions.has(access.permission)) throw new AppError('AUTHZ_PERMISSION_DENIED');
     }
     req.auth = auth;
     return true;

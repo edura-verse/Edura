@@ -1,0 +1,122 @@
+# API error codes
+
+Mirrors `backend/src/platform/errors/error-codes.ts` (the single source of truth). Update this page by hand when the catalog changes; a test fails if the two disagree (missing code, extra code, or different HTTP status).
+
+## Response format
+
+Every error is `application/problem+json` (RFC 9457):
+
+```json
+{
+  "type": "urn:edura:error:AUTH_INVALID_CREDENTIALS",
+  "title": "The credentials are invalid",
+  "status": 401,
+  "code": "AUTH_INVALID_CREDENTIALS",
+  "detail": null,
+  "requestId": "req-1"
+}
+```
+
+- Clients branch on **`code`**. `title` and `detail` are for humans and may change; `detail` carries field errors for `VALIDATION_FAILED`.
+- Codes are UPPER_SNAKE, domain-prefixed, **never renamed or reused** once released; each maps to exactly one HTTP status.
+- Internal failures are always `INTERNAL_ERROR` with no internals exposed; `requestId` correlates with server logs.
+- Database unique-constraint violations surface as `RESOURCE_CONFLICT`; framework errors (unknown route, malformed body) map to the generic codes by status.
+- New errors: add the code to the catalog, throw `new AppError('CODE')`, add a row here. Throwing bare Nest exceptions is rejected by a test.
+
+## Generic
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `BAD_REQUEST` | 400 | The request is malformed |
+| `VALIDATION_FAILED` | 400 | The request body or parameters failed validation |
+| `RESOURCE_NOT_FOUND` | 404 | The resource was not found |
+| `METHOD_NOT_ALLOWED` | 405 | The HTTP method is not allowed for this resource |
+| `RESOURCE_CONFLICT` | 409 | The request conflicts with the current state |
+| `PAYLOAD_TOO_LARGE` | 413 | The request body is too large |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | The content type is not supported |
+| `RATE_LIMITED` | 429 | Too many requests; try again later |
+| `ORIGIN_NOT_ALLOWED` | 403 | The request origin is not allowed |
+| `INTERNAL_ERROR` | 500 | An unexpected error occurred |
+| `SERVICE_NOT_READY` | 503 | The service is not ready |
+| `SERVICE_UNAVAILABLE` | 503 | The service is temporarily unavailable |
+
+## Authentication
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `AUTH_UNAUTHENTICATED` | 401 | A valid session is required |
+| `AUTH_INVALID_CREDENTIALS` | 401 | The credentials are invalid |
+| `AUTH_MFA_CODE_REQUIRED` | 401 | A one-time or recovery code is required to sign in |
+| `AUTH_MFA_INVALID_CODE` | 401 | The one-time code is invalid or already used |
+| `AUTH_MFA_VERIFICATION_REQUIRED` | 403 | Multi-factor authentication must be completed before this action |
+| `AUTH_MFA_ALREADY_ENABLED` | 409 | Multi-factor authentication is already enabled |
+| `AUTH_MFA_NOT_STARTED` | 409 | Multi-factor enrolment has not been started |
+| `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | The temporary password must be changed before using the application |
+| `AUTH_CURRENT_PASSWORD_INCORRECT` | 400 | The current password is incorrect |
+
+## People
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `PEOPLE_USERNAME_TAKEN` | 409 | That username is already used in this institution |
+| `PEOPLE_EMAIL_IN_USE` | 409 | That email address already belongs to another account |
+| `PEOPLE_STAFF_LIMIT_REACHED` | 403 | The free staff account limit has been reached for this institution |
+
+## Courses, attendance, assessments and fees
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `STUDENT_NOT_ACTIVE` | 409 | The student is not active yet (payment for the student is pending) |
+| `COURSE_TEACHER_INVALID` | 400 | The chosen person is not a teacher here |
+| `ATTENDANCE_DATE_IN_FUTURE` | 400 | Attendance cannot be marked for a future date |
+| `ASSESSMENT_PUBLISHED` | 409 | Published results can no longer be changed |
+| `RESULT_MARKS_EXCEED_TOTAL` | 400 | Marks cannot be more than the total marks |
+| `FEE_OVERPAYMENT` | 409 | The payment is more than the amount still owed |
+
+## Sign-up
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `SIGNUP_EMAIL_UNAVAILABLE` | 409 | That email address cannot be used to sign up |
+| `SIGNUP_CODE_UNAVAILABLE` | 409 | That school code is not available |
+
+## Tenancy
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `TENANT_NOT_A_MEMBER` | 403 | The user is not a member of that institution |
+| `TENANT_NOT_SELECTED` | 403 | Select an institution before using this resource |
+| `TENANT_MISMATCH` | 403 | The requested institution does not match the session |
+
+## Authorization
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `AUTHZ_PERMISSION_DENIED` | 403 | You do not have permission to perform this action |
+| `AUTHZ_ROUTE_UNDECLARED` | 403 | The route has no access declaration (denied by default) |
+| `ROLE_UNKNOWN_PERMISSION` | 400 | The role references a permission that does not exist |
+| `ROLE_GRANT_EXCEEDS_HELD` | 403 | A role cannot grant permissions the actor does not hold |
+
+## Academics, finance, results, library, requisitions, plans
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `ACADEMICS_NO_CURRENT_SESSION` | 409 | Set a current academic session before doing this |
+| `ACADEMICS_CLASS_FULL` | 409 | The class has reached its capacity |
+| `ACADEMICS_PERIOD_OVERLAP` | 409 | That period overlaps another period |
+| `TIMETABLE_CLASS_CONFLICT` | 409 | The class already has a lesson in that slot |
+| `TIMETABLE_TEACHER_CONFLICT` | 409 | The teacher is already teaching another class in that slot |
+| `TIMETABLE_ROOM_CONFLICT` | 409 | The room is already used by another class in that slot |
+| `TIMETABLE_BREAK_PERIOD` | 400 | Lessons cannot be placed in a break period |
+| `ATTENDANCE_FINALIZED` | 409 | Attendance for that day is finalised; only an administrator can correct it |
+| `STUDENT_NOT_IN_CLASS` | 409 | The student is not enrolled in that class |
+| `FEE_ADJUSTMENT_EXCEEDS` | 409 | The adjustment would take the voucher below zero or below what was already paid |
+| `RESULTS_LOCKED` | 409 | Marks can only be changed while the exam is a draft |
+| `RESULTS_INVALID_TRANSITION` | 409 | That change is not allowed from the exam’s current status |
+| `RESULTS_INCOMPLETE` | 409 | Every subject needs marks for every student before the exam can move on |
+| `RESULTS_NOT_YOUR_SUBJECT` | 403 | You do not teach that subject in this class |
+| `LIBRARY_NO_COPIES` | 409 | No copy of that book is available |
+| `LIBRARY_ALREADY_RETURNED` | 409 | That loan has already been returned |
+| `LIBRARY_COPIES_IN_USE` | 409 | More copies are on loan than the new total |
+| `REQUISITION_INVALID_TRANSITION` | 409 | That change is not allowed from the requisition’s current status |
+| `PLAN_FEATURE_NOT_INCLUDED` | 403 | Your plan does not include this feature |

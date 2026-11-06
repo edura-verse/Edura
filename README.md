@@ -2,7 +2,13 @@
 
 Multi-tenant Education Management SaaS for schools, colleges and academies, launching in Pakistan. Private repository (`education-platform`), proprietary.
 
-**Status: Stage 1/2 (discovery and architecture). No application code exists yet.**
+**Status: M0 foundation and M1 (identity, tenancy, RLS, MFA) built on the backend; the web app is a placeholder.**
+
+```bash
+corepack enable && pnpm install
+pnpm test                 # real PostgreSQL 18 (embedded locally, service container in CI)
+docker compose up --build # api on :4000 (Docker path not yet verified on this machine)
+```
 
 | Document                                                     | Contents                                                                                       |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -11,7 +17,9 @@ Multi-tenant Education Management SaaS for schools, colleges and academies, laun
 | [docs/architecture.md](docs/architecture.md)                 | Final repo structure, backend/tenant design, conventions, testing strategy                     |
 | [docs/database-design.md](docs/database-design.md)           | Entities, relationships, constraints, RLS rules                                                |
 | [docs/security.md](docs/security.md)                         | AuthN/AuthZ, roles, privacy, threats                                                           |
-| [docs/subscription-model.md](docs/subscription-model.md)     | Plans, entitlements, lifecycle, retention                                                      |
+| [docs/subscription-model.md](docs/subscription-model.md)     | Per-student pricing in PKR, billing rules (awaiting approval), lifecycle, retention            |
+| [docs/security-audit.md](docs/security-audit.md)             | Security review of the code: findings, fixes, residual risks                                   |
+| [docs/api-errors.md](docs/api-errors.md)                     | Standardized API error codes (kept in sync with the catalog by a test)                                    |
 | [docs/roadmap.md](docs/roadmap.md)                           | Milestones, estimates, risks, dependencies                                                     |
-| [cloud.md](cloud.md)                                         | Hosting, CI/CD, backups, DR, monitoring, costs                                                 |
+| [cloud.md](cloud.md)                                         | Local development (current) and future staging/production plans, costs in PKR                  |
 | [docs/decisions/](docs/decisions/)                           | Architecture decision records                                                                  |

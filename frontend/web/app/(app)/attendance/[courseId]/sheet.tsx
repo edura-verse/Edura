@@ -1,0 +1,137 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { messageFor, send } from '../../../../lib/client';
+import { fmtDate } from '../../../../lib/format';
+import { Person } from '../../people-ui';
+
+const OPTIONS = [
+  ['present', 'Present'],
+  ['late', 'Late'],
+  ['absent', 'Absent'],
+  ['leave', 'Leave'],
+] as const;
+type Status = (typeof OPTIONS)[number][0];
+
+export function Sheet({
+  courseId,
+  date,
+  today,
+  students,
+  canMark,
+}: {
+  courseId: string;
+  date: string;
+  today: string;
+  students: { studentUserId: string; name: string; status: string | null }[];
+  canMark: boolean;
+}) {
+  const router = useRouter();
+  // Unmarked students start as present, the usual case; the teacher changes the exceptions.
+  const [marks, setMarks] = useState<Record<string, Status>>(
+    Object.fromEntries(students.map((s) => [s.studentUserId, (s.status as Status) ?? 'present'])),
+  );
+  const alreadyMarked = students.some((s) => s.status);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const count = (s: Status) => Object.values(marks).filter((v) => v === s).length;
+
+  async function save() {
+    setBusy(true);
+    setNote(null);
+    const { ok, data } = await send('PUT', '/attendance', {
+      courseId,
+      date,
+      marks: Object.entries(marks).map(([studentUserId, status]) => ({ studentUserId, status })),
+    });
+    setBusy(false);
+    if (ok) {
+      setNote({ ok: true, text: 'Attendance saved.' });
+      router.refresh();
+    } else {
+      setNote({
+        ok: false,
+        text: messageFor(data.code, {
+          ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
+        }),
+      });
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="toolbar">
+        <label className="inline">
+          Date
+          <input
+            type="date"
+            value={date}
+            max={today}
+            onChange={(e) => e.target.value && router.push(`?date=${e.target.value}`)}
+          />
+        </label>
+        <span className="muted">
+          {fmtDate(date)} · {count('present')} present · {count('late')} late · {count('absent')}{' '}
+          absent · {count('leave')} leave
+        </span>
+      </div>
+      {students.length === 0 ? (
+        <p className="empty-state">No students in this course yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {students.map((s) => (
+                <tr key={s.studentUserId}>
+                  <td>
+                    <Person name={s.name} />
+                  </td>
+                  <td className="actions">
+                    <fieldset className="seg rate" disabled={!canMark}>
+                      <legend className="sr-only">Attendance for {s.name}</legend>
+                      {OPTIONS.map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={value}
+                          aria-pressed={marks[s.studentUserId] === value}
+                          onClick={() => setMarks((m) => ({ ...m, [s.studentUserId]: value }))}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </fieldset>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canMark && students.length > 0 && (
+        <div className="toolbar foot">
+          <div className="row">
+            <button
+              type="button"
+              className="btn secondary small"
+              onClick={() =>
+                setMarks(Object.fromEntries(students.map((s) => [s.studentUserId, 'present'])))
+              }
+            >
+              Mark all present
+            </button>
+            {note && (
+              <span role="status" className={note.ok ? 'status ok' : 'alert'}>
+                {note.text}
+              </span>
+            )}
+          </div>
+          <button type="button" className="btn" onClick={save} disabled={busy}>
+            {busy ? 'Saving…' : alreadyMarked ? 'Update attendance' : 'Save attendance'}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

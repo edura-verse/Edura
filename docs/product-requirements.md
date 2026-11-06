@@ -8,7 +8,7 @@ Status: **Draft v2, owner decisions incorporated (2026-11-05).** Product name: *
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Q1  | Product name **Edura**                                                                                                                           |
 | Q2  | Launch market **Pakistan**; institution types **schools, colleges, academies**                                                                   |
-| Q3  | Payments are **manual via bank QR / bank transfer** for now, for both SaaS subscriptions and student fees. No payment-gateway integration in MVP |
+| Q3  | **Pricing is per student in PKR** (enrollment PKR 20 once; monthly PKR 30, configurable 25–30; first month PKR 50 = 20 + 30), defined in `subscription-model.md`. **Payment collection (QR codes, providers) is deferred** until the app is stable; the owner will supply and approve it later |
 | Q4  | **Solo developer** (the owner), AI-assisted                                                                                                      |
 | Q6  | **Private repository**, proprietary licence ("All rights reserved")                                                                              |
 
@@ -16,13 +16,12 @@ Status: **Draft v2, owner decisions incorporated (2026-11-05).** Product name: *
 
 A seeded `PK` country profile supplies defaults that every institution can override: locale `en` + `ur` (RTL), time zone `Asia/Karachi`, currency `PKR`, working week Mon–Sat with configurable half/short days, academic year start (April or August, configurable), phone format `+92`, grading presets (percentage/letter bands; board-style and Cambridge-style presets as editable templates), national ID field labelled CNIC/B-Form (optional, encrypted). Other countries later add their own profiles without touching core logic.
 
-### Manual bank-QR payment flow (MVP, replaces gateway integration)
+### Pricing and payments (decided; rules live in `subscription-model.md`)
 
-1. Institution configures its bank accounts and uploads/enters its **Raast / bank QR** and account details (stored per institution; shown on vouchers and invoices). Pakistan's SBP issued a unified QR standard (EMVCo-based) for Raast P2M in 2022 [SBP/press coverage]; Edura only **displays** the institution's QR, it does not generate or process payments.
-2. Guardian pays outside Edura (banking app, Raast, bank transfer, cash at branch) and **submits proof** (transaction ID/reference, amount, date, optional screenshot) against a voucher.
-3. Finance officer **verifies** against the bank statement and accepts or rejects; acceptance creates an append-only payment + allocation, issues the receipt, and notifies the guardian. Rejection keeps the submission and reason.
-4. The same flow applies for the platform's own subscription invoices: institution owner submits proof, platform staff verifies and records the payment.
-5. Safeguards: duplicate transaction-reference detection per institution, amount mismatch flagged, proof files scanned like all uploads, every decision audited, bulk reconciliation via CSV bank-statement import is Phase 2.
+- Institutions pay Edura per student: a one-time enrollment charge plus a monthly per-student subscription, all configurable data, with immutable historical invoices.
+- **Payment QR codes and payment providers are not implemented and not requested now.** No QR is generated, no provider or bank is assumed, no live collection workflow exists. The owner provides the real method later; `PaymentCollectionPort` (ADR-0005) is the integration boundary.
+- Until then the product keeps **internal payment records**: staff record payments received against SaaS invoices (platform staff) and fee vouchers (institution finance staff).
+- Development runs **locally only**: no domain, hosting plan or cloud resources (`cloud.md`).
 
 ## 1. Vision and scope
 
@@ -50,8 +49,8 @@ A subscription-based, multi-tenant Education Management SaaS where schools, coll
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------- |
 | **Platform**               |                                                                                                                     |          |                                    |
 | 1                          | Institution registration, approval, suspension                                                                      | MVP      |                                    |
-| 2                          | Plans, entitlements, subscription lifecycle, invoices (manual collection)                                           | MVP      | provider adapter P2                |
-| 3                          | Usage limits and consumption view                                                                                   | MVP      |                                    |
+| 2 | Per-student pricing engine (PKR, effective-dated, configurable), invoices, subscription lifecycle, internal payment records | MVP | rules: `subscription-model.md`; billing rules need owner approval first |
+| 3 | Billable-student counts and billing evidence per period | MVP | replaces plan limits |
 | 4                          | Platform announcements                                                                                              | MVP      |                                    |
 | 5                          | System health, audit review                                                                                         | MVP      | basic; advanced P2                 |
 | 6                          | Platform revenue analytics                                                                                          | P2       | MRR/churn basics MVP               |
@@ -107,8 +106,8 @@ A subscription-based, multi-tenant Education Management SaaS where schools, coll
 | **Fees**                   |                                                                                                                     |          |                                    |
 | 49                         | Fee structures, categories, student assignment, discounts/scholarships                                              | MVP      |                                    |
 | 50                         | Vouchers (single + bulk), schedules, late fines, partial payments, receipts, balances, refunds, reports             | MVP      |                                    |
-| 51                         | Manual/offline payment recording                                                                                    | MVP      |                                    |
-| 52                         | Online payment adapters (first: per pilot country)                                                                  | P2       |                                    |
+| 51 | Internal payment-record management (staff record payments received; append-only; receipts) | MVP | no collection workflow |
+| 52 | Payment collection: official QR display, payment instructions, payer references/proof, admin verification, provider adapters | Future | deferred until owner supplies and approves the method; port only |
 | 53                         | Fee reminders                                                                                                       | MVP      | via notifications                  |
 | **Parent portal**          |                                                                                                                     |          |                                    |
 | 54                         | Children overview, attendance, results, assignments, timetable, vouchers, history, announcements                    | MVP      |                                    |
@@ -225,12 +224,11 @@ Each criterion becomes a permanent automated test. "Cross-tenant rejected" alway
 3. Partial payments allocate correctly; balances and late fines match golden examples; amounts are integer minor units, multi-currency safe.
 4. Payments are append-only; refunds reference the original payment and require permission.
 5. Guardians see only linked children's vouchers; receipts downloadable.
-6. No card data stored; payment adapters (when added) verify signed webhooks and are idempotent.
-7. A guardian can submit payment proof only for a voucher of a linked child; the submission does not change the voucher balance until a finance officer accepts it.
-8. Accepting a submission creates exactly one payment + allocations (idempotent on double-click/replay) and a receipt; rejecting keeps the submission and reason and notifies the guardian.
-9. A reused transaction reference within the institution is flagged before acceptance; an amount different from the voucher outstanding requires explicit confirmation.
-10. Bank/QR details shown on a voucher come only from the issuing institution's settings.
-11. Cross-tenant rejected.
+6. No card data is stored and no payment-collection adapter is registered; the payment port exists only as an interface until the owner approves a method.
+7. Staff with the permission can record a payment against a voucher; recording is idempotent (replay does not create a second payment), append-only, and produces a receipt.
+8. Voucher status and balance are derived from recorded payments and allocations only.
+9. Guardians see only linked children's vouchers, receipts and history.
+10. Cross-tenant rejected.
 
 ### Notifications and messaging
 
@@ -242,16 +240,21 @@ Each criterion becomes a permanent automated test. "Cross-tenant rejected" alway
 
 ### Subscriptions and platform admin
 
-See `subscription-model.md` §5, plus: platform staff approve/suspend institutions with audit; suspended institution login behaviour matches the lifecycle table.
+See `subscription-model.md` §8 (pricing, billing and lifecycle acceptance criteria), plus: platform staff approve/suspend institutions with audit; suspended institution login behaviour matches the lifecycle table.
 
 ## 6. Open questions for the product owner (needed before Stage 3)
 
-Answered: Q1–Q4, Q6 (see §0). Q7 is resolved as a naming fix (product is Edura). Still open:
+Answered or removed: Q1–Q4, Q6 (see §0); Q8 pricing is decided; Q5 (hosting region), Q9 (domain) and Q10 (payment details/QR) are **deferred** because hosting and payment collection are out of scope until the app is stable.
 
-| #   | Question                                                                                                                                             | Why it matters           |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Q5  | Hosting region: Singapore (closer to Pakistan, pricier, less included traffic) vs EU (cheapest)? Default: measure latency from Pakistan, then decide | DB region, latency       |
-| Q7b | Rename the local folder `Eduverse` to `education-platform` or `edura`? Default: leave it, since the repo root name is irrelevant to GitHub           | Avoids churn             |
-| Q8  | Pricing metric (per student, bands, hybrid) and PKR price points? Default: decide after 2–3 pilot conversations                                      | Plan modelling           |
-| Q9  | Domain name (e.g. `edura.pk` / `.com`)?                                                                                                              | Tenant subdomains, email |
-| Q10 | Legal entity / bank account that receives subscription payments, and the bank QR to show on invoices                                                 | Invoice template         |
+Pending your approval (details and defaults in `subscription-model.md` §4):
+
+| # | Decision | Default if you just say "approved" |
+| - | -------- | ----------------------------------- |
+| B1 | Student counting rule | `any_day`: billable for a month if active on any day; no proration |
+| B2 | Suspended students billable | Yes |
+| B3 | Re-admission after withdrawal | Same record, no second enrollment fee |
+| B4 | Students imported at onboarding | Count as newly enrolled (PKR 20 once each) |
+| B5 | Invoice timing and due days | Arrears on the 1st for the closed month; due in 10 days |
+| B6 | Free trial / free first month | None |
+| B7 | Enrollment fee is PKR 20 and first month PKR 50 (20 + 30), not PKR 50 enrollment | Confirm |
+| Q7b | Rename local folder `Eduverse`? | Leave it |

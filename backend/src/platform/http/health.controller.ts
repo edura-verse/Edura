@@ -1,6 +1,7 @@
-import { Controller, Get, HttpException, Inject } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { Public } from '../authz/access.js';
 import { Db } from '../db/db.js';
+import { AppError } from '../errors/app-error.js';
 
 @Controller()
 export class HealthController {
@@ -19,7 +20,7 @@ export class HealthController {
       await this.db.ping();
       return { status: 'ready' };
     } catch {
-      throw new HttpException('not_ready', 503);
+      throw new AppError('SERVICE_NOT_READY');
     }
   }
 }

@@ -1,0 +1,40 @@
+# Local development stack. Values are fake and for local use only.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["127.0.0.1:5432:5432"] # loopback only
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+
+  # One-shot: creates roles/database (as admin) then applies migrations (as app_migrator).
+  migrate:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment: &db
+      ADMIN_DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres
+      MIGRATOR_DATABASE_URL: postgres://app_migrator:app_migrator_dev@postgres:5432/edura
+      DATABASE_URL: postgres://app_runtime:app_runtime_dev@postgres:5432/edura
+      PLATFORM_DATABASE_URL: postgres://app_platform:app_platform_dev@postgres:5432/edura
+    command: sh -c "node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js"
+
+  # The API gets ONLY the restricted runtime role. It never receives the migrator, admin or
+  # cross-tenant platform credentials.
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    ports: ["127.0.0.1:4000:4000"] # loopback only
+    environment:
+      NODE_ENV: development
+      PORT: "4000"
+      HOST: 0.0.0.0 # inside the container; the published port above is loopback-only
+      DATABASE_URL: postgres://app_runtime:app_runtime_dev@postgres:5432/edura
+      WEB_ORIGINS: http://localhost:3000
+      APP_ENCRYPTION_KEY: ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=
+
+volumes:
+  pgdata:

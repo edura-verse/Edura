@@ -1,0 +1,335 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import type { Actor } from '../../../platform/authz/actor.js';
+import { Db, type Tx } from '../../../platform/db/db.js';
+import { TenantService } from '../../../platform/db/tenant-service.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { currentSessionId, todayFor } from '../../academics/application/academics.service.js';
+import {
+  classAttendance,
+  classAttendanceDays,
+  staffAttendance,
+} from '../../academics/infrastructure/schema.js';
+import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { percent } from './attendance.service.js';
+
+export type Status = 'present' | 'absent' | 'late' | 'leave';
+export interface DailyScope extends Actor {
+  /** Administrators (academics:manage) may use any class and correct finalised days. */
+  admin: boolean;
+}
+
+@Injectable()
+export class DailyAttendanceService extends TenantService {
+  constructor(@Inject(Db) db: Db) {
+    super(db);
+  }
+
+  /** A teacher may take attendance only for the class they are class teacher of. */
+  private async assertClass(tx: Tx, s: DailyScope, classId: string) {
+    const [c] = (
+      await tx.execute<{ teacher: string | null }>(
+        sql`select class_teacher_user_id as teacher from classes where id = ${classId}`,
+      )
+    ).rows;
+    if (!c || (!s.admin && c.teacher !== s.userId)) throw new AppError('RESOURCE_NOT_FOUND');
+  }
+
+  sheet(s: DailyScope, classId: string, date: string) {
+    return this.tenant(s, async (tx) => {
+      await this.assertClass(tx, s, classId);
+      const sid = await currentSessionId(tx);
+      const r = await tx.execute<{
+        user_id: string;
+        name: string;
+        roll_no: string | null;
+        status: Status | null;
+      }>(sql`
+        select e.student_user_id as user_id, u.display_name as name, e.roll_no, a.status
+        from class_enrolments e join users u on u.id = e.student_user_id
+        left join class_attendance a on a.class_id = e.class_id and a.student_user_id = e.student_user_id and a.on_date = ${date}::date
+        where e.class_id = ${classId} and e.session_id = ${sid} and e.status = 'enrolled'
+        order by nullif(regexp_replace(e.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`);
+      const fin = await tx.execute(
+        sql`select 1 from class_attendance_days where class_id = ${classId} and on_date = ${date}::date`,
+      );
+      return {
+        date,
+        finalized: fin.rows.length > 0,
+        students: r.rows.map((x) => ({
+          studentUserId: x.user_id,
+          name: x.name,
+          rollNo: x.roll_no,
+          status: x.status,
+        })),
+      };
+    });
+  }
+
+  /** Marks the register. A finalised day is locked for teachers; administrators can still correct it (audited). */
+  mark(
+    s: DailyScope,
+    input: {
+      classId: string;
+      date: string;
+      marks: { studentUserId: string; status: Status }[];
+      finalize?: boolean;
+    },
+  ) {
+    return this.tenant(s, async (tx) => {
+      await this.assertClass(tx, s, input.classId);
+      if (input.date > (await todayFor(tx))) throw new AppError('ATTENDANCE_DATE_IN_FUTURE');
+      const fin =
+        (
+          await tx.execute(
+            sql`select 1 from class_attendance_days where class_id = ${input.classId} and on_date = ${input.date}::date`,
+          )
+        ).rows.length > 0;
+      if (fin && !s.admin) throw new AppError('ATTENDANCE_FINALIZED');
+      const sid = await currentSessionId(tx);
+      const enrolled = new Set(
+        (
+          await tx.execute<{ student_user_id: string }>(sql`
+        select student_user_id from class_enrolments where class_id = ${input.classId} and session_id = ${sid} and status = 'enrolled'`)
+        ).rows.map((r) => r.student_user_id),
+      );
+      if (input.marks.some((m) => !enrolled.has(m.studentUserId)))
+        throw new AppError('STUDENT_NOT_IN_CLASS');
+      const prevAbsent = new Set(
+        (
+          await tx.execute<{ student_user_id: string }>(
+            sql`select student_user_id from class_attendance where class_id = ${input.classId} and on_date = ${input.date}::date and status = 'absent'`,
+          )
+        ).rows.map((r) => r.student_user_id),
+      );
+      if (input.marks.length) {
+        await tx
+          .insert(classAttendance)
+          .values(
+            input.marks.map((m) => ({
+              institutionId: s.institutionId,
+              classId: input.classId,
+              studentUserId: m.studentUserId,
+              onDate: input.date,
+              status: m.status,
+              markedBy: s.userId,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: [
+              classAttendance.classId,
+              classAttendance.studentUserId,
+              classAttendance.onDate,
+            ],
+            set: {
+              status: sql`excluded.status`,
+              markedBy: sql`excluded.marked_by`,
+              markedAt: sql`now()`,
+            },
+          });
+      }
+      if (input.finalize && !fin) {
+        await tx.insert(classAttendanceDays).values({
+          institutionId: s.institutionId,
+          classId: input.classId,
+          onDate: input.date,
+          finalizedBy: s.userId,
+        });
+      }
+      // Guardians hear about new absences straight away (in-app; other channels need a provider).
+      const absent = input.marks
+        .filter((m) => m.status === 'absent' && !prevAbsent.has(m.studentUserId))
+        .map((m) => m.studentUserId);
+      if (absent.length && !fin) {
+        const names = new Map(
+          (
+            await tx.execute<{ id: string; name: string }>(
+              sql`select id, display_name as name from users where id in (${sql.join(
+                absent.map((i) => sql`${i}`),
+                sql`, `,
+              )})`,
+            )
+          ).rows.map((r) => [r.id, r.name]),
+        );
+        for (const id of absent)
+          await notifyUsers(tx, s.institutionId, await guardiansOf(tx, [id]), {
+            kind: 'attendance_alert',
+            title: `${names.get(id) ?? 'Your child'} was absent`,
+            body: `Marked absent on ${input.date}.`,
+            link: '/academics/attendance',
+          });
+      }
+      await this.audit(
+        tx,
+        s,
+        fin ? 'attendance.corrected' : 'attendance.marked',
+        'class',
+        input.classId,
+        { date: input.date, count: input.marks.length, finalized: Boolean(input.finalize) },
+      );
+      return { saved: input.marks.length, finalized: fin || Boolean(input.finalize) };
+    });
+  }
+
+  /** Per-student attendance for a class between two dates (monthly report when the range is a month). */
+  report(s: DailyScope, classId: string, from: string, to: string) {
+    return this.tenant(s, async (tx) => {
+      await this.assertClass(tx, s, classId);
+      const sid = await currentSessionId(tx);
+      const r = await tx.execute<{
+        user_id: string;
+        name: string;
+        present: number;
+        absent: number;
+        late: number;
+        leave: number;
+      }>(sql`
+        select e.student_user_id as user_id, u.display_name as name,
+          count(*) filter (where a.status = 'present')::int as present, count(*) filter (where a.status = 'absent')::int as absent,
+          count(*) filter (where a.status = 'late')::int as late, count(*) filter (where a.status = 'leave')::int as leave
+        from class_enrolments e join users u on u.id = e.student_user_id
+        left join class_attendance a on a.class_id = e.class_id and a.student_user_id = e.student_user_id and a.on_date between ${from}::date and ${to}::date
+        where e.class_id = ${classId} and e.session_id = ${sid} and e.status = 'enrolled'
+        group by 1, 2 order by 2`);
+      return r.rows.map((x) => ({
+        studentUserId: x.user_id,
+        name: x.name,
+        present: x.present,
+        absent: x.absent,
+        late: x.late,
+        leave: x.leave,
+        percent: percent(x.present, x.late, x.present + x.absent + x.late + x.leave),
+      }));
+    });
+  }
+
+  /** A student's own daily attendance, for the student and their guardians. */
+  forStudents(a: Actor, studentIds: string[]) {
+    if (!studentIds.length) return Promise.resolve([]);
+    return this.tenant(a, async (tx) =>
+      (
+        await tx.execute<{
+          student_user_id: string;
+          student_name: string;
+          present: number;
+          absent: number;
+          late: number;
+          leave: number;
+        }>(sql`
+          select a.student_user_id, u.display_name as student_name,
+            count(*) filter (where a.status = 'present')::int as present, count(*) filter (where a.status = 'absent')::int as absent,
+            count(*) filter (where a.status = 'late')::int as late, count(*) filter (where a.status = 'leave')::int as leave
+          from class_attendance a join users u on u.id = a.student_user_id
+          where a.student_user_id in (${sql.join(
+            studentIds.map((i) => sql`${i}`),
+            sql`, `,
+          )}) group by 1, 2 order by 2`)
+      ).rows.map((x) => ({
+        studentUserId: x.student_user_id,
+        studentName: x.student_name,
+        present: x.present,
+        absent: x.absent,
+        late: x.late,
+        leave: x.leave,
+        percent: percent(x.present, x.late, x.present + x.absent + x.late + x.leave),
+      })),
+    );
+  }
+
+  // ── Staff attendance ───────────────────────────────────────────────────
+  /** Self check-in/out for the caller. */
+  checkIn(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const today = await todayFor(tx);
+      await tx.execute(sql`
+        insert into staff_attendance (institution_id, user_id, on_date, status, check_in, recorded_by)
+        values (${a.institutionId}, ${a.userId}, ${today}::date, 'present', now(), ${a.userId})
+        on conflict (user_id, on_date) do update set check_in = coalesce(staff_attendance.check_in, now()), status = case when staff_attendance.status = 'absent' then 'present' else staff_attendance.status end`);
+      await this.audit(tx, a, 'staff_attendance.check_in', 'staff_attendance', a.userId);
+      return { date: today };
+    });
+  }
+
+  checkOut(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const today = await todayFor(tx);
+      const r = await tx.execute(
+        sql`update staff_attendance set check_out = now() where user_id = ${a.userId} and on_date = ${today}::date and check_in is not null`,
+      );
+      if (!r.rowCount) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'staff_attendance.check_out', 'staff_attendance', a.userId);
+    });
+  }
+
+  /** An administrator records a day for a staff member (absent, leave, late, or a correction). */
+  record(a: Actor, input: { userId: string; date: string; status: Status }) {
+    return this.tenant(a, async (tx) => {
+      await tx
+        .insert(staffAttendance)
+        .values({
+          institutionId: a.institutionId,
+          userId: input.userId,
+          onDate: input.date,
+          status: input.status,
+          recordedBy: a.userId,
+        })
+        .onConflictDoUpdate({
+          target: [staffAttendance.userId, staffAttendance.onDate],
+          set: { status: input.status, recordedBy: a.userId },
+        });
+      await this.audit(tx, a, 'staff_attendance.recorded', 'staff_attendance', input.userId, {
+        date: input.date,
+        status: input.status,
+      });
+    });
+  }
+
+  /** One row per staff member for a month with counts and total hours worked; `onlyUserId` limits it to self. */
+  staffMonth(a: Actor, month: string, onlyUserId?: string) {
+    return this.tenant(a, async (tx) =>
+      (
+        await tx.execute<{
+          user_id: string;
+          name: string;
+          present: number;
+          absent: number;
+          late: number;
+          leave: number;
+          hours: string;
+        }>(sql`
+          select u.id as user_id, u.display_name as name,
+            count(*) filter (where s.status = 'present')::int as present, count(*) filter (where s.status = 'absent')::int as absent,
+            count(*) filter (where s.status = 'late')::int as late, count(*) filter (where s.status = 'leave')::int as leave,
+            coalesce(round(sum(extract(epoch from (s.check_out - s.check_in)) / 3600)::numeric, 2), 0)::text as hours
+          from staff_attendance s join users u on u.id = s.user_id
+          where to_char(s.on_date, 'YYYY-MM') = ${month} ${onlyUserId ? sql`and s.user_id = ${onlyUserId}` : sql``}
+          group by 1, 2 order by 2`)
+      ).rows.map((x) => ({
+        userId: x.user_id,
+        name: x.name,
+        present: x.present,
+        absent: x.absent,
+        late: x.late,
+        leave: x.leave,
+        hours: Number(x.hours),
+      })),
+    );
+  }
+
+  /** Today's record for the caller (drives the check-in button). */
+  myToday(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const today = await todayFor(tx);
+      const [r] = (
+        await tx.execute<{ status: string; check_in: string | null; check_out: string | null }>(sql`
+        select status, check_in::text, check_out::text from staff_attendance where user_id = ${a.userId} and on_date = ${today}::date`)
+      ).rows;
+      return {
+        date: today,
+        status: r?.status ?? null,
+        checkIn: r?.check_in ?? null,
+        checkOut: r?.check_out ?? null,
+      };
+    });
+  }
+}

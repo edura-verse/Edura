@@ -1,0 +1,51 @@
+// Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
+const COMMON: Record<string, string> = {
+  RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
+  VALIDATION_FAILED: 'Please check the details you entered.',
+  RESOURCE_NOT_FOUND: 'That item was not found. It may have been removed.',
+  AUTHZ_PERMISSION_DENIED: 'You do not have permission to do that.',
+  STUDENT_NOT_ACTIVE: 'That student is not active yet (their payment is pending).',
+  ACADEMICS_NO_CURRENT_SESSION:
+    'Set a current academic session first (Academics, then Academic Periods).',
+  ACADEMICS_CLASS_FULL: 'That class is full. Raise its capacity or choose another class.',
+  ACADEMICS_PERIOD_OVERLAP: 'That period overlaps another period in the day.',
+  TIMETABLE_CLASS_CONFLICT: 'That class already has a lesson in this slot.',
+  TIMETABLE_TEACHER_CONFLICT: 'That teacher is already teaching another class in this slot.',
+  TIMETABLE_ROOM_CONFLICT: 'That room is already in use by another class in this slot.',
+  TIMETABLE_BREAK_PERIOD: 'Lessons cannot be placed in a break.',
+  ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
+  ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
+  STUDENT_NOT_IN_CLASS: 'That student is not in this class.',
+  RESOURCE_CONFLICT:
+    'That conflicts with something that already exists (a duplicate name or number, or it is still in use).',
+  PEOPLE_EMAIL_IN_USE: 'That email address already belongs to another account.',
+  ROLE_GRANT_EXCEEDS_HELD: 'You cannot give someone more access than you have yourself.',
+  NETWORK: 'Could not reach the server. Please try again.',
+};
+
+export async function send(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+) {
+  try {
+    const res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      ...(body === undefined
+        ? {}
+        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const data = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    > & { code?: string };
+    return { ok: res.ok, data };
+  } catch {
+    return { ok: false, data: { code: 'NETWORK' } as Record<string, unknown> & { code?: string } };
+  }
+}
+
+/** Clients branch on the stable error `code`, never on message text (docs/api-errors.md). */
+export const messageFor = (code: string | undefined, own: Record<string, string> = {}): string =>
+  own[code ?? ''] ?? COMMON[code ?? ''] ?? 'Something went wrong. Please try again.';

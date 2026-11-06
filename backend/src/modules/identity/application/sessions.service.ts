@@ -5,7 +5,7 @@ import type { AuthContext, SessionResolver } from '../../../platform/authz/acces
 import { Db } from '../../../platform/db/db.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
-import { sessions, users } from '../infrastructure/schema.js';
+import { credentials, sessions, users } from '../infrastructure/schema.js';
 
 // ponytail: fixed lifetimes; make per-institution (within platform bounds) when settings land.
 const IDLE_MS = 8 * 60 * 60 * 1000;
@@ -19,6 +19,7 @@ export interface NewSession {
   userId: string;
   institutionId?: string;
   membershipId?: string;
+  mfaVerifiedAt?: Date;
   ip?: string;
   userAgent?: string;
 }
@@ -42,6 +43,7 @@ export class SessionService implements SessionResolver {
           userId: input.userId,
           activeInstitutionId: input.institutionId,
           membershipId: input.membershipId,
+          mfaVerifiedAt: input.mfaVerifiedAt,
           ip: input.ip,
           userAgent: input.userAgent?.slice(0, 300),
           idleExpiresAt: new Date(now + IDLE_MS),
@@ -56,9 +58,14 @@ export class SessionService implements SessionResolver {
   async resolve(token: string): Promise<AuthContext | null> {
     const [s] = await this.db.global((tx) =>
       tx
-        .select({ session: sessions, userStatus: users.status })
+        .select({
+          session: sessions,
+          userStatus: users.status,
+          mustChange: credentials.mustChangePassword,
+        })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
+        .leftJoin(credentials, eq(credentials.userId, sessions.userId))
         .where(eq(sessions.tokenHash, hashToken(token))),
     );
     if (!s) return null;
@@ -77,6 +84,10 @@ export class SessionService implements SessionResolver {
       sessionId: session.id,
       userId: session.userId,
       permissions: new Set(),
+      mfaVerified: Boolean(session.mfaVerifiedAt),
+      mfaRequired: false,
+      roles: [],
+      mustChangePassword: s.mustChange ?? false,
     };
     if (session.activeInstitutionId && session.membershipId) {
       // Re-verify on every request: membership still active, institution still active.
@@ -97,16 +108,19 @@ export class SessionService implements SessionResolver {
         return m;
       });
       if (!live) return null;
+      const access = await this.tenancy.accessFor(
+        session.activeInstitutionId,
+        session.userId,
+        session.membershipId,
+      );
       ctx = {
         ...ctx,
         institutionId: session.activeInstitutionId,
         institutionSlug: live.slug,
         membershipId: session.membershipId,
-        permissions: await this.tenancy.permissionsFor(
-          session.activeInstitutionId,
-          session.userId,
-          session.membershipId,
-        ),
+        permissions: access.permissions,
+        mfaRequired: access.mfaRequired,
+        roles: access.roles,
       };
     }
 

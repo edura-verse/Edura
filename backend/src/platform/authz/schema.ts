@@ -21,6 +21,8 @@ export const roles = pgTable(
     key: text('key').notNull(),
     name: text('name').notNull(),
     isSystem: boolean('is_system').notNull().default(false),
+    // Holders of this role must complete MFA before any permission-protected route.
+    requiresMfa: boolean('requires_mfa').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

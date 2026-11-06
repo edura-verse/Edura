@@ -58,4 +58,40 @@ export async function bootstrap(
   } finally {
     await admin.end();
   }
+  await hardenDatabase(adminUrl, migrator.database);
+}
+
+/**
+ * Database-level hardening, applied idempotently by the privileged admin:
+ *  - nobody (PUBLIC) can use or create objects in the public schema; only our three roles, and only
+ *    the migrator may create objects, so a compromised runtime role cannot create tables or functions
+ *  - a fixed search_path stops lookups being hijacked through other schemas
+ *  - runtime roles get statement, lock and idle-in-transaction timeouts so a bug or attack cannot
+ *    hold connections or locks indefinitely
+ */
+async function hardenDatabase(adminUrl: string, database: string): Promise<void> {
+  const url = new URL(adminUrl);
+  url.pathname = `/${database}`;
+  const admin = new pg.Client({ connectionString: url.toString() });
+  await admin.connect();
+  try {
+    await admin.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
+    await admin.query('GRANT USAGE ON SCHEMA public TO app_runtime, app_platform');
+    await admin.query('GRANT USAGE, CREATE ON SCHEMA public TO app_migrator');
+    const db = q(database);
+    const set = (role: string, name: string, value: string) =>
+      admin.query(
+        `ALTER ROLE ${q(role)} IN DATABASE ${db} SET ${name} = ${admin.escapeLiteral(value)}`,
+      );
+    for (const role of ['app_runtime', 'app_platform', 'app_migrator']) {
+      await set(role, 'search_path', 'public');
+      await set(role, 'lock_timeout', role === 'app_migrator' ? '30s' : '5s');
+    }
+    for (const role of ['app_runtime', 'app_platform']) {
+      await set(role, 'statement_timeout', '15s');
+      await set(role, 'idle_in_transaction_session_timeout', '30s');
+    }
+  } finally {
+    await admin.end();
+  }
 }
