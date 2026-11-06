@@ -21,6 +21,16 @@ export async function assertCourse(tx: Tx, s: Scope, courseId: string) {
   return c;
 }
 
+/** The person must be an active teacher (or owner) of this institution. */
+export async function assertTeacher(tx: Tx, userId: string) {
+  const r = await tx.execute(sql`
+    select 1 from memberships m
+    join membership_roles mr on mr.membership_id = m.id
+    join roles ro on ro.id = mr.role_id and ro.institution_id = m.institution_id
+    where m.user_id = ${userId} and m.status = 'active' and ro.key in ('teacher', 'owner')`);
+  if (!r.rows.length) throw new AppError('COURSE_TEACHER_INVALID');
+}
+
 @Injectable()
 export class CoursesService {
   constructor(@Inject(Db) private readonly db: Db) {}
@@ -57,7 +67,7 @@ export class CoursesService {
 
   create(a: Actor, input: { name: string; code?: string; teacherUserId?: string }) {
     return this.tenant(a, async (tx) => {
-      if (input.teacherUserId) await this.assertTeacher(tx, input.teacherUserId);
+      if (input.teacherUserId) await assertTeacher(tx, input.teacherUserId);
       const [row] = await tx
         .insert(courses)
         .values({
@@ -111,7 +121,7 @@ export class CoursesService {
   ) {
     return this.tenant(a, async (tx) => {
       await assertCourse(tx, { ...a, all: true }, id);
-      if (input.teacherUserId) await this.assertTeacher(tx, input.teacherUserId);
+      if (input.teacherUserId) await assertTeacher(tx, input.teacherUserId);
       const set: Partial<typeof courses.$inferInsert> = {};
       if (input.name !== undefined) set.name = input.name;
       if (input.code !== undefined) set.code = input.code || null;
@@ -205,14 +215,5 @@ export class CoursesService {
         teacherName: x.teacher_name,
       }));
     });
-  }
-
-  private async assertTeacher(tx: Tx, userId: string) {
-    const r = await tx.execute(sql`
-      select 1 from memberships m
-      join membership_roles mr on mr.membership_id = m.id
-      join roles ro on ro.id = mr.role_id and ro.institution_id = m.institution_id
-      where m.user_id = ${userId} and m.status = 'active' and ro.key in ('teacher', 'owner')`);
-    if (!r.rows.length) throw new AppError('COURSE_TEACHER_INVALID');
   }
 }

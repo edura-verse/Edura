@@ -1,11 +1,14 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { TimetableService } from '../../academics/application/timetable.service.js';
 import { AssessmentsService } from '../../assessments/application/assessments.service.js';
 import { AttendanceService } from '../../attendance/application/attendance.service.js';
+import { DailyAttendanceService } from '../../attendance/application/daily-attendance.service.js';
 import { CoursesService } from '../../courses/application/courses.service.js';
 import { FeesService } from '../../fees/application/fees.service.js';
 import { PeopleService } from '../../people/application/people.service.js';
+import { ResultsService } from '../../results/application/results.service.js';
 
 /**
  * What a student, or a guardian for their children, may see. Scope comes from the verified session
@@ -19,6 +22,9 @@ export class MeController {
     @Inject(AttendanceService) private readonly attendance: AttendanceService,
     @Inject(AssessmentsService) private readonly assessments: AssessmentsService,
     @Inject(FeesService) private readonly fees: FeesService,
+    @Inject(TimetableService) private readonly timetable: TimetableService,
+    @Inject(ResultsService) private readonly exams: ResultsService,
+    @Inject(DailyAttendanceService) private readonly daily: DailyAttendanceService,
   ) {}
 
   private async scope(a: AuthContext) {
@@ -60,5 +66,33 @@ export class MeController {
   async myFees(@Auth() a: AuthContext) {
     const s = await this.scope(a);
     return this.fees.forStudents(s.actor, s.ids);
+  }
+
+  @SessionOnly()
+  @Get('class-attendance')
+  async myClassAttendance(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.daily.forStudents(s.actor, s.ids);
+  }
+
+  @SessionOnly()
+  @Get('timetable')
+  async myTimetable(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return Promise.all(
+      s.students.map(async (st) => ({
+        studentUserId: st.userId,
+        studentName: st.name,
+        entries: await this.timetable.view(s.actor, { studentUserId: st.userId }),
+      })),
+    );
+  }
+
+  /** Published exam results and report cards only. */
+  @SessionOnly()
+  @Get('exam-results')
+  async myExamResults(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.exams.forStudents(s.actor, s.ids);
   }
 }

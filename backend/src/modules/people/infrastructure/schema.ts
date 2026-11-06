@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
+  check,
+  date,
   foreignKey,
   pgTable,
   primaryKey,
@@ -44,9 +46,48 @@ export const students = pgTable(
       .notNull()
       .references(() => institutions.id),
     userId: uuid('user_id').notNull(),
+    admissionNo: text('admission_no'),
+    gender: text('gender'),
+    dateOfBirth: date('date_of_birth'),
+    phone: text('phone'),
+    address: text('address'),
+    emergencyName: text('emergency_name'),
+    emergencyPhone: text('emergency_phone'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.institutionId, t.userId] }), tenantMember(t)],
+  (t) => [
+    primaryKey({ columns: [t.institutionId, t.userId] }),
+    tenantMember(t),
+    unique('students_tenant_admission_key').on(t.institutionId, t.admissionNo),
+    check(
+      'students_gender',
+      sql`${t.gender} is null or ${t.gender} in ('male', 'female', 'other')`,
+    ),
+  ],
+);
+
+/** Employment details for anyone on staff (teachers, accountants, librarians, ...). */
+export const staffProfiles = pgTable(
+  'staff_profiles',
+  {
+    institutionId: uuid('institution_id')
+      .notNull()
+      .references(() => institutions.id),
+    userId: uuid('user_id').notNull(),
+    employeeId: text('employee_id'),
+    designation: text('designation'),
+    department: text('department'),
+    phone: text('phone'),
+    qualifications: text('qualifications'),
+    joinedOn: date('joined_on'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.institutionId, t.userId] }),
+    tenantMember(t),
+    unique('staff_profiles_tenant_employee_key').on(t.institutionId, t.employeeId),
+  ],
 );
 
 export const guardians = pgTable(

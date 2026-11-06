@@ -25,6 +25,8 @@ const BY_STATUS: Record<number, ErrorCode> = {
 };
 
 const PG_UNIQUE_VIOLATION = '23505';
+const PG_FK_VIOLATION = '23503';
+const PG_CHECK_VIOLATION = '23514';
 
 function pgCode(err: unknown): string | undefined {
   for (let e: unknown = err; e; e = (e as { cause?: unknown }).cause) {
@@ -51,8 +53,10 @@ export class ProblemFilter implements ExceptionFilter {
     } else if (err instanceof ZodError) {
       const issues = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
       body = problem('VALIDATION_FAILED', issues, requestId);
-    } else if (pgCode(err) === PG_UNIQUE_VIOLATION) {
+    } else if (pgCode(err) === PG_UNIQUE_VIOLATION || pgCode(err) === PG_FK_VIOLATION) {
       body = problem('RESOURCE_CONFLICT', undefined, requestId);
+    } else if (pgCode(err) === PG_CHECK_VIOLATION) {
+      body = problem('VALIDATION_FAILED', undefined, requestId);
     } else {
       const status =
         err instanceof HttpException

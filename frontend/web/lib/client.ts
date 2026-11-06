@@ -5,10 +5,29 @@ const COMMON: Record<string, string> = {
   RESOURCE_NOT_FOUND: 'That item was not found. It may have been removed.',
   AUTHZ_PERMISSION_DENIED: 'You do not have permission to do that.',
   STUDENT_NOT_ACTIVE: 'That student is not active yet (their payment is pending).',
+  ACADEMICS_NO_CURRENT_SESSION:
+    'Set a current academic session first (Academics, then Academic Periods).',
+  ACADEMICS_CLASS_FULL: 'That class is full. Raise its capacity or choose another class.',
+  ACADEMICS_PERIOD_OVERLAP: 'That period overlaps another period in the day.',
+  TIMETABLE_CLASS_CONFLICT: 'That class already has a lesson in this slot.',
+  TIMETABLE_TEACHER_CONFLICT: 'That teacher is already teaching another class in this slot.',
+  TIMETABLE_ROOM_CONFLICT: 'That room is already in use by another class in this slot.',
+  TIMETABLE_BREAK_PERIOD: 'Lessons cannot be placed in a break.',
+  ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
+  ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
+  STUDENT_NOT_IN_CLASS: 'That student is not in this class.',
+  RESOURCE_CONFLICT:
+    'That conflicts with something that already exists (a duplicate name or number, or it is still in use).',
+  PEOPLE_EMAIL_IN_USE: 'That email address already belongs to another account.',
+  ROLE_GRANT_EXCEEDS_HELD: 'You cannot give someone more access than you have yourself.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 
-export async function send(method: 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown) {
+export async function send(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+) {
   try {
     const res = await fetch(`/api${path}`, {
       method,

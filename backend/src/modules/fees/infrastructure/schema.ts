@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { students } from '../../people/infrastructure/schema.js';
@@ -27,6 +28,9 @@ export const feeVouchers = pgTable(
     amountMinor: integer('amount_minor').notNull(),
     currency: text('currency').notNull().default('PKR'),
     dueOn: date('due_on').notNull(),
+    // Set when generated from a fee structure; one voucher per structure, student and period.
+    structureId: uuid('structure_id'),
+    period: text('period'),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -34,6 +38,9 @@ export const feeVouchers = pgTable(
     primaryKey({ columns: [t.id] }),
     unique('fee_vouchers_tenant_id_key').on(t.institutionId, t.id),
     check('fee_vouchers_amount_positive', sql`${t.amountMinor} > 0`),
+    uniqueIndex('fee_vouchers_structure_period')
+      .on(t.institutionId, t.structureId, t.studentUserId, t.period)
+      .where(sql`${t.structureId} is not null`),
     foreignKey({
       columns: [t.institutionId, t.studentUserId],
       foreignColumns: [students.institutionId, students.userId],

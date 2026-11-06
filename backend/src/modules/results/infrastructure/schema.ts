@@ -1,0 +1,188 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  academicSessions,
+  classes,
+  subjects,
+  terms,
+} from '../../academics/infrastructure/schema.js';
+
+export const exams = pgTable(
+  'exams',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    type: text('type').notNull(),
+    sessionId: uuid('session_id').notNull(),
+    termId: uuid('term_id'),
+    classId: uuid('class_id').notNull(),
+    status: text('status').notNull().default('draft'),
+    createdBy: uuid('created_by').notNull(),
+    approvedBy: uuid('approved_by'),
+    publishedBy: uuid('published_by'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('exams_tenant_id_key').on(t.institutionId, t.id),
+    unique('exams_class_name_session_key').on(t.classId, t.sessionId, t.name),
+    tenantFk(t, t.sessionId, academicSessions),
+    tenantFk(t, t.termId, terms),
+    tenantFk(t, t.classId, classes),
+    check('exams_type', sql`${t.type} in ('monthly', 'midterm', 'final', 'annual', 'custom')`),
+    check('exams_status', sql`${t.status} in ('draft', 'under_review', 'approved', 'published')`),
+  ],
+);
+
+export const examPapers = pgTable(
+  'exam_papers',
+  {
+    institutionId: tenantCol(),
+    examId: uuid('exam_id').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    maxMarks: integer('max_marks').notNull(),
+    passMarks: integer('pass_marks').notNull(),
+    examDate: date('exam_date'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.examId, t.subjectId] }),
+    tenantFk(t, t.examId, exams),
+    tenantFk(t, t.subjectId, subjects),
+    check('exam_papers_max', sql`${t.maxMarks} > 0`),
+    check('exam_papers_pass', sql`${t.passMarks} >= 0 and ${t.passMarks} <= ${t.maxMarks}`),
+  ],
+);
+
+export const examMarks = pgTable(
+  'exam_marks',
+  {
+    institutionId: tenantCol(),
+    examId: uuid('exam_id').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    studentUserId: uuid('student_user_id').notNull(),
+    marks: numeric('marks', { precision: 6, scale: 2 }),
+    absent: boolean('absent').notNull().default(false),
+    enteredBy: uuid('entered_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.examId, t.subjectId, t.studentUserId] }),
+    memberFk(t, t.studentUserId),
+    check('exam_marks_nonneg', sql`${t.marks} is null or ${t.marks} >= 0`),
+    index('exam_marks_student_idx').on(t.studentUserId),
+  ],
+);
+
+/** A grade starts at `minPercent` (inclusive). No rows means the built-in default scale. */
+export const gradeBands = pgTable(
+  'grade_bands',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    minPercent: integer('min_percent').notNull(),
+    grade: text('grade').notNull(),
+    remark: text('remark'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('grade_bands_min_key').on(t.institutionId, t.minPercent),
+    unique('grade_bands_grade_key').on(t.institutionId, t.grade),
+    check('grade_bands_range', sql`${t.minPercent} between 0 and 100`),
+  ],
+);
+
+export const teacherRemarks = pgTable(
+  'teacher_remarks',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    studentUserId: uuid('student_user_id').notNull(),
+    sessionId: uuid('session_id').notNull(),
+    termId: uuid('term_id'),
+    category: text('category').notNull(),
+    remark: text('remark').notNull(),
+    authorUserId: uuid('author_user_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    memberFk(t, t.studentUserId),
+    tenantFk(t, t.sessionId, academicSessions),
+    tenantFk(t, t.termId, terms),
+    check(
+      'teacher_remarks_category',
+      sql`${t.category} in ('academic', 'behavior', 'discipline', 'participation', 'attendance', 'improvement', 'general')`,
+    ),
+    index('teacher_remarks_student_idx').on(t.studentUserId, t.sessionId),
+  ],
+);
+
+export const commentBank = pgTable(
+  'comment_bank',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    category: text('category').notNull(),
+    text: text('text').notNull(),
+    createdBy: uuid('created_by').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    check(
+      'comment_bank_category',
+      sql`${t.category} in ('positive', 'improvement', 'academic', 'behavior', 'custom')`,
+    ),
+  ],
+);
+
+export const aptitudeSkills = pgTable(
+  'aptitude_skills',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    maxRating: integer('max_rating').notNull().default(5),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('aptitude_skills_tenant_id_key').on(t.institutionId, t.id),
+    unique('aptitude_skills_name_key').on(t.institutionId, t.name),
+    check('aptitude_skills_scale', sql`${t.maxRating} between 2 and 10`),
+  ],
+);
+
+export const aptitudeRatings = pgTable(
+  'aptitude_ratings',
+  {
+    institutionId: tenantCol(),
+    skillId: uuid('skill_id').notNull(),
+    studentUserId: uuid('student_user_id').notNull(),
+    termId: uuid('term_id').notNull(),
+    rating: integer('rating').notNull(),
+    comment: text('comment'),
+    ratedBy: uuid('rated_by').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.skillId, t.studentUserId, t.termId] }),
+    tenantFk(t, t.skillId, aptitudeSkills),
+    tenantFk(t, t.termId, terms),
+    memberFk(t, t.studentUserId),
+    check('aptitude_ratings_min', sql`${t.rating} >= 1`),
+  ],
+);

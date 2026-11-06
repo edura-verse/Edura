@@ -6,6 +6,8 @@ const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:4000';
 
 export interface Session {
   userId: string;
+  displayName: string;
+  institutionName: string | null;
   institutionId: string | null;
   institutionSlug: string | null;
   permissions: string[];

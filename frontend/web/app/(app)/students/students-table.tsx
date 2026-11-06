@@ -1,11 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
 
 export interface StudentRow {
   membershipId: string;
+  userId: string;
+  className?: string | null;
+  rollNo?: string | null;
   name: string;
   username: string | null;
   status: string;
@@ -68,7 +72,24 @@ export function StudentsTable({ rows, canManage }: { rows: StudentRow[]; canMana
             {shown.map((r) => (
               <tr key={r.membershipId}>
                 <td>
-                  <Person name={r.name} sub={r.username ? `@${r.username}` : null} />
+                  <Link
+                    href={`/students/${r.userId}`}
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    <Person
+                      name={r.name}
+                      sub={
+                        [
+                          r.username ? `@${r.username}` : null,
+                          r.className
+                            ? `${r.className}${r.rollNo ? ` · roll ${r.rollNo}` : ''}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || null
+                      }
+                    />
+                  </Link>
                 </td>
                 <td>
                   {r.guardians.map((g) => (

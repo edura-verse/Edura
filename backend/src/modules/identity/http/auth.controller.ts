@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -10,6 +11,7 @@ import {
 } from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
+import { Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { AuthService } from '../application/auth.service.js';
@@ -56,6 +58,7 @@ export class AuthController {
     @Inject(MfaService) private readonly mfa: MfaService,
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(ENV) private readonly env: Env,
+    @Inject(Db) private readonly db: Db,
   ) {}
 
   @Public()
@@ -125,8 +128,29 @@ export class AuthController {
   @SessionOnly()
   @AllowWhilePasswordChangeRequired()
   @Get('me')
-  me(@Auth() auth: AuthContext) {
+  async me(@Auth() auth: AuthContext) {
+    // Display details for the app bar: the person's name and the institution's name.
+    const name = (
+      await this.db.global((tx) =>
+        tx.execute<{ name: string }>(
+          sql`select display_name as name from users where id = ${auth.userId}`,
+        ),
+      )
+    ).rows[0]?.name;
+    const institution = auth.institutionId
+      ? (
+          await this.db.withTenant(
+            { tenantId: auth.institutionId, actorUserId: auth.userId },
+            (tx) =>
+              tx.execute<{ name: string }>(sql`
+              select coalesce((select display_name from institution_settings), i.legal_name) as name
+              from institutions i where i.id = ${auth.institutionId}`),
+          )
+        ).rows[0]?.name
+      : null;
     return {
+      displayName: name ?? '',
+      institutionName: institution ?? null,
       userId: auth.userId,
       institutionId: auth.institutionId ?? null,
       institutionSlug: auth.institutionSlug ?? null,

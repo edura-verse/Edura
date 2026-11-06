@@ -73,6 +73,55 @@ export const ERROR_CATALOG = {
   RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
   FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
 
+  // ── Academics ────────────────────────────────────────────────────────────
+  ACADEMICS_NO_CURRENT_SESSION: {
+    status: 409,
+    title: 'Set a current academic session before doing this',
+  },
+  ACADEMICS_CLASS_FULL: { status: 409, title: 'The class has reached its capacity' },
+  ACADEMICS_PERIOD_OVERLAP: { status: 409, title: 'That period overlaps another period' },
+  TIMETABLE_CLASS_CONFLICT: { status: 409, title: 'The class already has a lesson in that slot' },
+  TIMETABLE_TEACHER_CONFLICT: {
+    status: 409,
+    title: 'The teacher is already teaching another class in that slot',
+  },
+  TIMETABLE_ROOM_CONFLICT: {
+    status: 409,
+    title: 'The room is already used by another class in that slot',
+  },
+  TIMETABLE_BREAK_PERIOD: { status: 400, title: 'Lessons cannot be placed in a break period' },
+  ATTENDANCE_FINALIZED: {
+    status: 409,
+    title: 'Attendance for that day is finalised; only an administrator can correct it',
+  },
+  STUDENT_NOT_IN_CLASS: { status: 409, title: 'The student is not enrolled in that class' },
+
+  // ── Finance and results ──────────────────────────────────────────────────
+  FEE_ADJUSTMENT_EXCEEDS: {
+    status: 409,
+    title: 'The adjustment would take the voucher below zero or below what was already paid',
+  },
+  RESULTS_LOCKED: { status: 409, title: 'Marks can only be changed while the exam is a draft' },
+  RESULTS_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the exam’s current status',
+  },
+  RESULTS_INCOMPLETE: {
+    status: 409,
+    title: 'Every subject needs marks for every student before the exam can move on',
+  },
+  RESULTS_NOT_YOUR_SUBJECT: { status: 403, title: 'You do not teach that subject in this class' },
+
+  // ── Library, requisitions, incidents, plans ──────────────────────────────
+  LIBRARY_NO_COPIES: { status: 409, title: 'No copy of that book is available' },
+  LIBRARY_ALREADY_RETURNED: { status: 409, title: 'That loan has already been returned' },
+  LIBRARY_COPIES_IN_USE: { status: 409, title: 'More copies are on loan than the new total' },
+  REQUISITION_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the requisition’s current status',
+  },
+  PLAN_FEATURE_NOT_INCLUDED: { status: 403, title: 'Your plan does not include this feature' },
+
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_EMAIL_UNAVAILABLE: { status: 409, title: 'That email address cannot be used to sign up' },
   SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That school code is not available' },

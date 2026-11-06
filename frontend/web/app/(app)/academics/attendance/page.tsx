@@ -1,0 +1,162 @@
+import { todayPk } from '../../../../lib/format';
+import { apiGet, can, requireSession } from '../../../../lib/session';
+import { PageHead, Pill, Table } from '../../ui';
+import { ClassSheet } from './sheet';
+
+export const metadata = { title: 'Attendance' };
+
+interface Cls {
+  id: string;
+  name: string;
+  classTeacherUserId: string | null;
+}
+type Sp = { classId?: string; date?: string; from?: string; to?: string };
+
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<Sp> }) {
+  const s = await requireSession();
+  if (!can(s, 'attendance:read')) {
+    const mine =
+      (await apiGet<
+        {
+          studentUserId: string;
+          studentName: string;
+          present: number;
+          absent: number;
+          late: number;
+          leave: number;
+          percent: number | null;
+        }[]
+      >('/me/class-attendance')) ?? [];
+    return (
+      <div className="stack">
+        <PageHead title="Attendance" sub="Daily class attendance." />
+        {mine.length === 0 && (
+          <p className="empty-state card">No attendance has been recorded yet.</p>
+        )}
+        <Table
+          rows={mine}
+          id={(m) => m.studentUserId}
+          empty=""
+          cols={[
+            { h: 'Student', r: (m) => m.studentName },
+            { h: 'Present', r: (m) => m.present },
+            { h: 'Late', r: (m) => m.late },
+            { h: 'Absent', r: (m) => m.absent },
+            { h: 'Leave', r: (m) => m.leave },
+            {
+              h: 'Attendance',
+              r: (m) =>
+                m.percent === null ? (
+                  '—'
+                ) : (
+                  <Pill tone={m.percent >= 75 ? 'ok' : 'warn'}>{m.percent}%</Pill>
+                ),
+            },
+          ]}
+        />
+      </div>
+    );
+  }
+  const sp = await searchParams;
+  const admin = can(s, 'academics:manage');
+  const date = sp.date ?? todayPk();
+  const all = (await apiGet<Cls[]>('/academics/classes')) ?? [];
+  const classes = admin ? all : all.filter((c) => c.classTeacherUserId === s.userId);
+  const sheet = sp.classId
+    ? await apiGet<{
+        finalized: boolean;
+        students: {
+          studentUserId: string;
+          name: string;
+          rollNo: string | null;
+          status: 'present' | 'absent' | 'late' | 'leave' | null;
+        }[];
+      }>(`/class-attendance/sheet?classId=${sp.classId}&date=${date}`)
+    : null;
+  const month = date.slice(0, 7);
+  const report = sp.classId
+    ? ((await apiGet<
+        {
+          studentUserId: string;
+          name: string;
+          present: number;
+          absent: number;
+          late: number;
+          leave: number;
+          percent: number | null;
+        }[]
+      >(`/class-attendance/report?classId=${sp.classId}&from=${month}-01&to=${month}-31`)) ?? [])
+    : [];
+  return (
+    <div className="stack">
+      <PageHead
+        title="Attendance"
+        sub={
+          admin
+            ? 'Take or correct daily attendance for any class.'
+            : 'Take daily attendance for the class you teach.'
+        }
+      />
+      {classes.length === 0 && (
+        <p className="empty-state card">
+          {admin
+            ? 'Create a class and add students first.'
+            : 'You are not the class teacher of any class yet.'}
+        </p>
+      )}
+      <form method="get" className="inline-form form card card-body">
+        <label>
+          Class
+          <select name="classId" defaultValue={sp.classId ?? ''} required>
+            <option value="">Choose…</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Date
+          <input type="date" name="date" defaultValue={date} max={todayPk()} />
+        </label>
+        <button className="btn" type="submit">
+          Open register
+        </button>
+      </form>
+      {sheet &&
+        (sheet.students.length === 0 ? (
+          <p className="empty-state card">
+            No students are enrolled in this class for the current session.
+          </p>
+        ) : (
+          <ClassSheet
+            key={`${sp.classId}-${date}`}
+            classId={sp.classId as string}
+            date={date}
+            rows={sheet.students}
+            finalized={sheet.finalized}
+            admin={admin}
+          />
+        ))}
+      {sp.classId && report.length > 0 && (
+        <>
+          <h2>Monthly summary ({month})</h2>
+          <Table
+            rows={report}
+            id={(r) => r.studentUserId}
+            empty=""
+            cols={[
+              { h: 'Student', r: (r) => r.name },
+              { h: 'Present', r: (r) => r.present },
+              { h: 'Late', r: (r) => r.late },
+              { h: 'Absent', r: (r) => r.absent },
+              { h: 'Leave', r: (r) => r.leave },
+              { h: '%', r: (r) => (r.percent === null ? '—' : `${r.percent}%`) },
+            ]}
+          />
+        </>
+      )}
+    </div>
+  );
+}

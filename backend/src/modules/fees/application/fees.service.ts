@@ -8,26 +8,26 @@ import { feePayments, feeVouchers } from '../infrastructure/schema.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
 
-// Voucher rows with what has been paid and a derived status. Status is never stored: it always
-// follows from the append-only payment records and today's date.
+// Voucher rows from the fee_voucher_balances view (price + adjustments - payments) with a derived
+// status. Status is never stored: it follows from the append-only records and today's date.
 const VOUCHERS = sql`
-  select v.id, v.title, v.amount_minor, v.due_on::text as due_on, v.student_user_id,
-    su.display_name as student_name, coalesce(p.paid, 0)::int as paid,
+  select b.id, b.title, b.net_minor as amount_minor, b.gross_minor, b.adjustments_minor, b.due_on::text as due_on,
+    b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
     case
-      when coalesce(p.paid, 0) >= v.amount_minor then 'paid'
-      when v.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
-      when coalesce(p.paid, 0) > 0 then 'partial'
+      when b.paid_minor >= b.net_minor then 'paid'
+      when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
+      when b.paid_minor > 0 then 'partial'
       else 'unpaid'
     end as status
-  from fee_vouchers v
-  join users su on su.id = v.student_user_id
-  left join (select voucher_id, sum(amount_minor) as paid from fee_payments group by voucher_id) p
-    on p.voucher_id = v.id`;
+  from fee_voucher_balances b
+  join users su on su.id = b.student_user_id`;
 
 type VoucherRow = {
   id: string;
   title: string;
   amount_minor: number;
+  gross_minor: number;
+  adjustments_minor: number;
   due_on: string;
   student_user_id: string;
   student_name: string;
@@ -38,6 +38,8 @@ const shape = (x: VoucherRow) => ({
   id: x.id,
   title: x.title,
   amountMinor: x.amount_minor,
+  grossMinor: x.gross_minor,
+  adjustmentsMinor: x.adjustments_minor,
   paidMinor: x.paid,
   balanceMinor: x.amount_minor - x.paid,
   dueOn: x.due_on,
@@ -57,7 +59,7 @@ export class FeesService {
   list(a: Actor) {
     return this.tenant(a, async (tx) =>
       (
-        await tx.execute<VoucherRow>(sql`${VOUCHERS} order by v.due_on desc, su.display_name`)
+        await tx.execute<VoucherRow>(sql`${VOUCHERS} order by b.due_on desc, su.display_name`)
       ).rows.map(shape),
     );
   }
@@ -105,7 +107,7 @@ export class FeesService {
 
   get(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
-      const [v] = (await tx.execute<VoucherRow>(sql`${VOUCHERS} where v.id = ${id}`)).rows;
+      const [v] = (await tx.execute<VoucherRow>(sql`${VOUCHERS} where b.id = ${id}`)).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
       const p = await tx.execute<{
         id: string;
@@ -140,9 +142,10 @@ export class FeesService {
   ) {
     return this.tenant(a, async (tx) => {
       // Lock the voucher so two simultaneous payments cannot together exceed what is owed.
+      await tx.execute(sql`select 1 from fee_vouchers where id = ${id} for update`);
       const [v] = (
         await tx.execute<{ amount_minor: number }>(
-          sql`select amount_minor from fee_vouchers where id = ${id} for update`,
+          sql`select net_minor as amount_minor from fee_voucher_balances where id = ${id}`,
         )
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
@@ -182,11 +185,11 @@ export class FeesService {
       (
         await tx.execute<VoucherRow>(sql`
           ${VOUCHERS}
-          where v.student_user_id in (${sql.join(
+          where b.student_user_id in (${sql.join(
             studentIds.map((i) => sql`${i}`),
             sql`, `,
           )})
-          order by v.due_on desc`)
+          order by b.due_on desc`)
       ).rows.map(shape),
     );
   }

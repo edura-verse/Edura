@@ -1,10 +1,14 @@
-import { Lexend } from 'next/font/google';
+import { Atkinson_Hyperlegible_Next } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
 
 // Downloaded at build time and self-hosted: the browser never contacts Google (CSP stays 'self').
-// Lexend was designed for reading ease, a good fit for students.
-const sans = Lexend({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
+// Same typeface as ilmiya.com; designed for legibility.
+const sans = Atkinson_Hyperlegible_Next({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-sans',
+});
 
 export const metadata = {
   title: { default: 'Edura', template: '%s · Edura' },

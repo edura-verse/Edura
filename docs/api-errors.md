@@ -96,3 +96,27 @@ Every error is `application/problem+json` (RFC 9457):
 | `AUTHZ_ROUTE_UNDECLARED` | 403 | The route has no access declaration (denied by default) |
 | `ROLE_UNKNOWN_PERMISSION` | 400 | The role references a permission that does not exist |
 | `ROLE_GRANT_EXCEEDS_HELD` | 403 | A role cannot grant permissions the actor does not hold |
+
+## Academics, finance, results, library, requisitions, plans
+
+| Code | HTTP | Meaning |
+| ---- | ---- | ------- |
+| `ACADEMICS_NO_CURRENT_SESSION` | 409 | Set a current academic session before doing this |
+| `ACADEMICS_CLASS_FULL` | 409 | The class has reached its capacity |
+| `ACADEMICS_PERIOD_OVERLAP` | 409 | That period overlaps another period |
+| `TIMETABLE_CLASS_CONFLICT` | 409 | The class already has a lesson in that slot |
+| `TIMETABLE_TEACHER_CONFLICT` | 409 | The teacher is already teaching another class in that slot |
+| `TIMETABLE_ROOM_CONFLICT` | 409 | The room is already used by another class in that slot |
+| `TIMETABLE_BREAK_PERIOD` | 400 | Lessons cannot be placed in a break period |
+| `ATTENDANCE_FINALIZED` | 409 | Attendance for that day is finalised; only an administrator can correct it |
+| `STUDENT_NOT_IN_CLASS` | 409 | The student is not enrolled in that class |
+| `FEE_ADJUSTMENT_EXCEEDS` | 409 | The adjustment would take the voucher below zero or below what was already paid |
+| `RESULTS_LOCKED` | 409 | Marks can only be changed while the exam is a draft |
+| `RESULTS_INVALID_TRANSITION` | 409 | That change is not allowed from the exam’s current status |
+| `RESULTS_INCOMPLETE` | 409 | Every subject needs marks for every student before the exam can move on |
+| `RESULTS_NOT_YOUR_SUBJECT` | 403 | You do not teach that subject in this class |
+| `LIBRARY_NO_COPIES` | 409 | No copy of that book is available |
+| `LIBRARY_ALREADY_RETURNED` | 409 | That loan has already been returned |
+| `LIBRARY_COPIES_IN_USE` | 409 | More copies are on loan than the new total |
+| `REQUISITION_INVALID_TRANSITION` | 409 | That change is not allowed from the requisition’s current status |
+| `PLAN_FEATURE_NOT_INCLUDED` | 403 | Your plan does not include this feature |

@@ -1,6 +1,6 @@
 import type { IconName } from '../icons';
 
-// Planned modules (docs/roadmap.md). Shown, never linked, until their routes exist.
+// Feature tiles for the public home page.
 export const MODULES: {
   name: string;
   icon: IconName;
@@ -65,14 +65,3 @@ export const MODULES: {
     family: true,
   },
 ];
-
-/** A module is a link for people who hold its permission, or (if it has family views) for families. */
-export function canOpen(
-  m: (typeof MODULES)[number],
-  permissions: string[],
-  roles: string[],
-): boolean {
-  if (!m.href) return false;
-  if (m.perm && permissions.includes(m.perm)) return true;
-  return Boolean(m.family && roles.some((r) => r === 'student' || r === 'guardian'));
-}

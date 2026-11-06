@@ -1,0 +1,86 @@
+// The eight primary modules and their dropdown pages. An entry is listed only once its page exists.
+export interface NavItem {
+  label: string;
+  href: string;
+  /** Shown to holders of this permission. */
+  perm?: string;
+  /** Also shown to students and guardians (their own data). */
+  family?: boolean;
+  /** Shown to every signed-in person. */
+  everyone?: boolean;
+}
+export interface NavGroup {
+  label: string;
+  href?: string;
+  items: NavItem[];
+}
+
+export const NAV: NavGroup[] = [
+  { label: 'Dashboard', href: '/dashboard', items: [] },
+  {
+    label: 'Academics',
+    items: [
+      { label: 'Classes & Year Groups', href: '/academics/classes', perm: 'academics:read' },
+      { label: 'Subjects', href: '/academics/subjects', perm: 'academics:read' },
+      { label: 'Academic Periods', href: '/academics/periods', perm: 'academics:read' },
+      { label: 'Calendar', href: '/academics/calendar', everyone: true },
+      { label: 'Timetables', href: '/academics/timetable', perm: 'academics:read', family: true },
+      { label: 'Promotions', href: '/academics/promotions', perm: 'academics:manage' },
+      { label: 'Attendance', href: '/academics/attendance', perm: 'attendance:read', family: true },
+      { label: 'Homework', href: '/academics/homework', perm: 'homework:manage', family: true },
+      { label: 'Library', href: '/academics/library', perm: 'library:read' },
+      { label: 'Courses', href: '/courses', perm: 'courses:read', family: true },
+    ],
+  },
+  {
+    label: 'Results & Reports',
+    items: [
+      { label: 'Results', href: '/results/exams', perm: 'results:read' },
+      { label: 'My Results', href: '/results/my', family: true },
+      { label: 'Gradebook', href: '/results/gradebook', perm: 'results:read' },
+      { label: 'Teacher Remarks', href: '/results/remarks', perm: 'results:read' },
+      { label: 'Aptitude Ratings', href: '/results/aptitude', perm: 'results:read' },
+      { label: 'Comment Bank', href: '/results/comments', perm: 'results:read' },
+      { label: 'Report Settings', href: '/results/settings', perm: 'results:read' },
+      {
+        label: 'Assignments & Quizzes',
+        href: '/assessments',
+        perm: 'assessments:read',
+        family: true,
+      },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { label: 'Students', href: '/students', perm: 'people:read' },
+      { label: 'Staff', href: '/staff', perm: 'people:read' },
+      { label: 'Staff Attendance', href: '/people/staff-attendance', perm: 'people:read' },
+      { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
+      { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
+      { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
+    ],
+  },
+  {
+    label: 'Finance',
+    items: [
+      { label: 'Fees', href: '/fees', perm: 'fees:read', family: true },
+      { label: 'Fee Structures', href: '/finance/structures', perm: 'finance:read' },
+      { label: 'Fee Adjustments', href: '/finance/adjustments', perm: 'finance:read' },
+      { label: 'Fee Collectors', href: '/finance/collectors', perm: 'finance:read' },
+      { label: 'Financial Overview', href: '/finance/overview', perm: 'finance:read' },
+      { label: 'Income & Expenses', href: '/finance/ledger', perm: 'finance:read' },
+    ],
+  },
+  {
+    label: 'Admin',
+    items: [{ label: 'Settings', href: '/admin/settings', perm: 'settings:read' }],
+  },
+];
+
+export function visible(items: NavItem[], permissions: string[], roles: string[]): NavItem[] {
+  const family = roles.some((r) => r === 'student' || r === 'guardian');
+  return items.filter(
+    (i) => i.everyone || (i.perm && permissions.includes(i.perm)) || (i.family && family),
+  );
+}

@@ -10,10 +10,11 @@ const MESSAGES: Record<string, string> = {
   PEOPLE_STAFF_LIMIT_REACHED:
     'This institution has reached its limit of free teacher accounts for now.',
   VALIDATION_FAILED: 'Please enter the teacher’s full name and a valid email address.',
+  ROLE_GRANT_EXCEEDS_HELD: 'You cannot give someone more access than you have yourself.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
 };
 
-export function AddTeacherForm() {
+export function AddTeacherForm({ customRoles }: { customRoles: { key: string; name: string }[] }) {
   const router = useRouter();
   const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(
     null,
@@ -28,11 +29,15 @@ export function AddTeacherForm() {
     const f = new FormData(e.currentTarget);
     const name = String(f.get('name') ?? '');
     try {
-      const res = await fetch('/api/people/teachers', {
+      const res = await fetch('/api/people/staff', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name, email: String(f.get('email') ?? '') }),
+        body: JSON.stringify({
+          name,
+          email: String(f.get('email') ?? ''),
+          roleKey: String(f.get('roleKey') ?? 'teacher'),
+        }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
@@ -43,7 +48,7 @@ export function AddTeacherForm() {
         setCreated({ name, email: body.email ?? '', password: body.tempPassword });
         router.refresh();
       } else {
-        setError(MESSAGES[body.code ?? ''] ?? 'Could not add the teacher. Please try again.');
+        setError(MESSAGES[body.code ?? ''] ?? 'Could not add the staff member. Please try again.');
       }
     } catch {
       setError('Could not reach the server. Please try again.');
@@ -82,6 +87,21 @@ export function AddTeacherForm() {
       <label>
         Full name
         <input name="name" autoComplete="off" minLength={2} maxLength={100} required />
+      </label>
+      <label>
+        Role
+        <select name="roleKey" defaultValue="teacher">
+          <option value="teacher">Teacher</option>
+          <option value="administrator">School Administrator</option>
+          <option value="principal">Principal</option>
+          <option value="accountant">Accountant</option>
+          <option value="librarian">Librarian</option>
+          {customRoles.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         Email

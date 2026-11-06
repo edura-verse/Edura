@@ -2,6 +2,8 @@ export interface Voucher {
   id: string;
   title: string;
   amountMinor: number;
+  grossMinor?: number;
+  adjustmentsMinor?: number;
   paidMinor: number;
   balanceMinor: number;
   dueOn: string;

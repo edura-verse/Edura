@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
 
 export interface StaffRow {
   membershipId: string;
+  userId: string;
+  designation?: string | null;
   name: string;
   email: string | null;
   status: string;
@@ -47,7 +50,15 @@ export function StaffTable({ rows, canManage }: { rows: StaffRow[]; canManage: b
             {shown.map((r) => (
               <tr key={r.membershipId}>
                 <td>
-                  <Person name={r.name} sub={r.email} />
+                  <Link
+                    href={`/staff/${r.userId}`}
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    <Person
+                      name={r.name}
+                      sub={[r.email, r.designation].filter(Boolean).join(' · ')}
+                    />
+                  </Link>
                 </td>
                 <td>
                   <span className="status">{r.role === 'owner' ? 'Administrator' : 'Teacher'}</span>

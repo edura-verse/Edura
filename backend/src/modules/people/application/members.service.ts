@@ -1,0 +1,170 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, sql } from 'drizzle-orm';
+import type { Actor } from '../../../platform/authz/actor.js';
+import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
+import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
+import { Db, type Tx } from '../../../platform/db/db.js';
+import { TenantService } from '../../../platform/db/tenant-service.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { sessions } from '../../identity/infrastructure/schema.js';
+import { memberships } from '../../tenancy/infrastructure/schema.js';
+import { ensureRole } from './people.service.js';
+
+/** Platform accounts of one institution: who they are, their roles, whether they can sign in. */
+@Injectable()
+export class MembersService extends TenantService {
+  constructor(@Inject(Db) db: Db) {
+    super(db);
+  }
+
+  list(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const r = await tx.execute<{
+        user_id: string;
+        name: string;
+        email: string | null;
+        username: string | null;
+        status: string;
+        roles: { id: string; key: string; name: string }[];
+      }>(sql`
+        select m.user_id, u.display_name as name, u.email, li.username, m.status,
+          coalesce(json_agg(json_build_object('id', r.id, 'key', r.key, 'name', r.name)) filter (where r.id is not null), '[]') as roles
+        from memberships m join users u on u.id = m.user_id
+        left join login_identifiers li on li.institution_id = m.institution_id and li.user_id = m.user_id
+        left join membership_roles mr on mr.membership_id = m.id
+        left join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
+        group by m.user_id, u.display_name, u.email, li.username, m.status order by u.display_name`);
+      return r.rows.map((x) => ({
+        userId: x.user_id,
+        name: x.name,
+        email: x.email,
+        username: x.username,
+        status: x.status,
+        roles: x.roles,
+      }));
+    });
+  }
+
+  /** Standard roles (administrator, principal, accountant, librarian) the institution has not added yet. */
+  templates(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const have = new Set((await tx.select({ key: roles.key }).from(roles)).map((r) => r.key));
+      return ROLE_TEMPLATES.map((t) => ({
+        key: t.key,
+        name: t.name,
+        permissions: t.permissions,
+        added: have.has(t.key),
+      }));
+    });
+  }
+
+  addTemplate(a: Actor, key: string, held: ReadonlySet<string>) {
+    const tpl = ROLE_TEMPLATES.find((t) => t.key === key);
+    if (!tpl) throw new AppError('RESOURCE_NOT_FOUND');
+    // Same rule as custom roles: you cannot create a role more powerful than yourself.
+    if (!tpl.permissions.every((p) => held.has(p))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
+    return this.tenant(a, async (tx) => {
+      const id = await ensureRole(tx, a.institutionId, tpl);
+      await this.audit(tx, a, 'role.template_added', 'role', id, { key });
+      return { id };
+    });
+  }
+
+  private async guard(tx: Tx, userId: string) {
+    const [m] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(eq(memberships.userId, userId));
+    if (!m) throw new AppError('RESOURCE_NOT_FOUND');
+    const owner = await tx.execute(sql`
+      select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+      where mr.membership_id = ${m.id} and r.key = 'owner'`);
+    // Owners are managed only by owners (checked through the permission set below), never self-demoted here.
+    return { membershipId: m.id, isOwner: owner.rows.length > 0 };
+  }
+
+  /** Grant a role. The actor must hold every permission the role carries and cannot grant Owner. */
+  assignRole(a: Actor, held: ReadonlySet<string>, userId: string, roleId: string) {
+    return this.tenant(a, async (tx) => {
+      const g = await this.guard(tx, userId);
+      const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
+      if (!role) throw new AppError('RESOURCE_NOT_FOUND');
+      if (role.key === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED');
+      const perms = (
+        await tx
+          .select({ k: rolePermissions.permissionKey })
+          .from(rolePermissions)
+          .where(eq(rolePermissions.roleId, roleId))
+      ).map((p) => p.k);
+      if (!perms.every((p) => held.has(p))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
+      await tx
+        .insert(membershipRoles)
+        .values({ institutionId: a.institutionId, membershipId: g.membershipId, roleId })
+        .onConflictDoNothing();
+      await this.audit(tx, a, 'member.role_assigned', 'user', userId, { role: role.key });
+    });
+  }
+
+  removeRole(a: Actor, userId: string, roleId: string) {
+    return this.tenant(a, async (tx) => {
+      const g = await this.guard(tx, userId);
+      const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
+      if (!role) throw new AppError('RESOURCE_NOT_FOUND');
+      if (role.key === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED'); // an institution always keeps its owner
+      await tx
+        .delete(membershipRoles)
+        .where(
+          and(eq(membershipRoles.membershipId, g.membershipId), eq(membershipRoles.roleId, roleId)),
+        );
+      await this.audit(tx, a, 'member.role_removed', 'user', userId, { role: role.key });
+    });
+  }
+
+  /** Activate or deactivate sign-in for one member. Deactivating revokes their live sessions. */
+  async setStatus(a: Actor, userId: string, status: 'active' | 'suspended') {
+    if (userId === a.userId) throw new AppError('AUTHZ_PERMISSION_DENIED');
+    await this.tenant(a, async (tx) => {
+      const g = await this.guard(tx, userId);
+      if (g.isOwner) throw new AppError('AUTHZ_PERMISSION_DENIED');
+      await tx.update(memberships).set({ status }).where(eq(memberships.id, g.membershipId));
+      await this.audit(
+        tx,
+        a,
+        status === 'active' ? 'member.activated' : 'member.deactivated',
+        'user',
+        userId,
+      );
+    });
+    if (status === 'suspended') {
+      await this.db.global((tx) =>
+        tx
+          .update(sessions)
+          .set({ revokedAt: new Date(), revokedReason: 'deactivated' })
+          .where(
+            and(
+              eq(sessions.userId, userId),
+              eq(sessions.activeInstitutionId, a.institutionId),
+              sql`${sessions.revokedAt} is null`,
+            ),
+          ),
+      );
+    }
+  }
+
+  /** Recent sign-ins to THIS institution only (sessions carry the institution they were opened for). */
+  async loginHistory(a: Actor, userId: string) {
+    await this.tenant(a, (tx) => this.guard(tx, userId));
+    return this.db.global(async (tx) =>
+      (
+        await tx
+          .select({ at: sessions.createdAt, ip: sessions.ip, userAgent: sessions.userAgent })
+          .from(sessions)
+          .where(
+            and(eq(sessions.userId, userId), eq(sessions.activeInstitutionId, a.institutionId)),
+          )
+          .orderBy(sql`created_at desc`)
+          .limit(20)
+      ).map((s) => ({ at: s.at, ip: s.ip, device: s.userAgent?.slice(0, 80) ?? null })),
+    );
+  }
+}
