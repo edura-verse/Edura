@@ -1,5 +1,5 @@
 # Build context is the repository root: docker build -f backend/Dockerfile .
-FROM node:24-slim AS build
+FROM node:25-slim AS build
 RUN corepack enable
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile --filter @edura/backend...
 COPY backend backend
 RUN pnpm --filter @edura/backend build
 
-FROM node:24-slim AS runtime
+FROM node:25-slim AS runtime
 RUN corepack enable
 WORKDIR /app
 ENV NODE_ENV=production
