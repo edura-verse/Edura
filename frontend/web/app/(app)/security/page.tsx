@@ -1,6 +1,8 @@
 import { requireSession } from '../../../lib/session';
 import { MfaSetup } from './mfa-setup';
 
+export const metadata = { title: 'Security' };
+
 export default async function SecurityPage() {
   const session = await requireSession();
   return (

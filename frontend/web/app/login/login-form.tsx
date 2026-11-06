@@ -56,11 +56,23 @@ export function LoginForm() {
     <form onSubmit={onSubmit} className="form">
       <label>
         Email
-        <input name="email" type="email" autoComplete="username" required />
+        <input
+          name="email"
+          type="email"
+          autoComplete="username"
+          placeholder="you@school.edu.pk"
+          required
+        />
       </label>
       <label>
         Password
-        <input name="password" type="password" autoComplete="current-password" required />
+        <input
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          required
+        />
       </label>
       {needsCode && (
         <label>

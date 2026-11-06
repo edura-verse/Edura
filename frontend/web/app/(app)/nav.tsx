@@ -2,29 +2,30 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-
-// Only routes that exist are links. Planned modules (docs/roadmap.md) are shown but disabled.
-const PLANNED = ['Students', 'Staff', 'Attendance', 'Courses', 'Assessments', 'Fees'];
+import { Icon, type IconName } from '../icons';
+import { MODULES } from './modules';
 
 export function Nav() {
   const pathname = usePathname();
-  const link = (href: string, label: string) => (
+  const link = (href: string, label: string, icon: IconName) => (
     <Link href={href} aria-current={pathname === href ? 'page' : undefined}>
+      <Icon name={icon} size={18} />
       {label}
     </Link>
   );
   return (
     <nav className="nav" aria-label="Main">
-      {link('/', 'Overview')}
+      {link('/', 'Overview', 'home')}
       <div className="nav-label">Modules</div>
-      {PLANNED.map((name) => (
-        <span key={name} aria-disabled="true">
-          {name}
+      {MODULES.map((m) => (
+        <span key={m.name} aria-disabled="true">
+          <Icon name={m.icon} size={18} />
+          {m.name}
           <small>Soon</small>
         </span>
       ))}
       <div className="nav-label">Account</div>
-      {link('/security', 'Security')}
+      {link('/security', 'Security', 'shield')}
     </nav>
   );
 }

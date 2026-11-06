@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { Icon } from '../../icons';
 
 const MESSAGES: Record<string, string> = {
   AUTH_MFA_INVALID_CODE: 'That code is incorrect or already used. Try the next one.',
@@ -87,14 +88,18 @@ export function MfaSetup({ enabled }: { enabled: boolean }) {
   if (enabled) {
     return (
       <section className="card">
-        <div className="card-body">
-          <p>
-            <span className="status ok">On</span>
-          </p>
-          <p className="muted">
-            Two-step verification is active on this account. You will be asked for a code when you
-            sign in.
-          </p>
+        <div className="card-body success">
+          <span className="stat-icon green">
+            <Icon name="check" />
+          </span>
+          <div>
+            <h2>
+              Two-step verification is <span className="status ok">On</span>
+            </h2>
+            <p className="muted">
+              Your account is protected. You will be asked for a code when you sign in.
+            </p>
+          </div>
         </div>
       </section>
     );
@@ -106,44 +111,63 @@ export function MfaSetup({ enabled }: { enabled: boolean }) {
         <h2>Two-step verification</h2>
       </header>
       <div className="card-body">
-        {!setup ? (
-          <>
-            <p className="muted">
-              You will need an authenticator app such as Google Authenticator, Microsoft
-              Authenticator or Aegis.
-            </p>
-            <div className="row">
-              <button type="button" className="btn" onClick={start} disabled={busy}>
-                {busy ? 'Starting…' : 'Start setup'}
-              </button>
+        <ol className="steps">
+          <li className={setup ? 'done' : 'current'}>
+            <span>1</span>
+            <div>
+              <strong>Get an authenticator app</strong>
+              <p className="muted">
+                Google Authenticator, Microsoft Authenticator or Aegis all work.
+              </p>
+              {!setup && (
+                <button type="button" className="btn" onClick={start} disabled={busy}>
+                  {busy ? 'Starting…' : 'Start setup'}
+                </button>
+              )}
             </div>
-          </>
-        ) : (
-          <>
-            <p>Add this key to your authenticator app, then enter the 6-digit code it shows.</p>
-            <div className="secret">{setup.secret}</div>
-            <div className="row">
-              <a className="btn secondary" href={setup.otpauthUri}>
-                Open in authenticator app
-              </a>
+          </li>
+          <li className={setup ? 'current' : ''}>
+            <span>2</span>
+            <div>
+              <strong>Add your key</strong>
+              {setup && (
+                <>
+                  <p className="muted">Add this key to your app, or open it there directly.</p>
+                  <div className="secret">{setup.secret}</div>
+                  <div className="row">
+                    <a className="btn secondary" href={setup.otpauthUri}>
+                      Open in authenticator app
+                    </a>
+                  </div>
+                </>
+              )}
             </div>
-            <form onSubmit={confirm} className="form" style={{ maxWidth: 280 }}>
-              <label>
-                6-digit code
-                <input
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="\d{6}"
-                  required
-                />
-              </label>
-              <button type="submit" className="btn" disabled={busy}>
-                {busy ? 'Checking…' : 'Turn on'}
-              </button>
-            </form>
-          </>
-        )}
+          </li>
+          <li className={setup ? 'current' : ''}>
+            <span>3</span>
+            <div>
+              <strong>Enter the 6-digit code</strong>
+              {setup && (
+                <form onSubmit={confirm} className="form" style={{ maxWidth: 280 }}>
+                  <label>
+                    Code from your app
+                    <input
+                      name="code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="\d{6}"
+                      placeholder="123456"
+                      required
+                    />
+                  </label>
+                  <button type="submit" className="btn" disabled={busy}>
+                    {busy ? 'Checking…' : 'Turn on'}
+                  </button>
+                </form>
+              )}
+            </div>
+          </li>
+        </ol>
         {error && (
           <p role="alert" className="alert">
             {error}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { requireSession } from '../../lib/session';
+import { Icon, Logo } from '../icons';
 import { LogoutButton } from '../logout-button';
 import { Nav } from './nav';
 
@@ -8,12 +9,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <span className="wordmark">Edura</span>
+        <Logo />
         <Nav />
         <div className="account">
-          <div>
-            <span>Institution</span>
-            <strong>{session.institutionSlug ?? 'None selected'}</strong>
+          <div className="account-org">
+            <span className="avatar">
+              <Icon name="building" size={18} />
+            </span>
+            <div>
+              <span>Institution</span>
+              <strong>{session.institutionSlug ?? 'None selected'}</strong>
+            </div>
           </div>
           <LogoutButton />
         </div>
