@@ -1,5 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
+import { ALL_CAMPUSES } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { TimetableService } from '../../academics/application/timetable.service.js';
 import { AssessmentsService } from '../../assessments/application/assessments.service.js';
@@ -29,7 +30,9 @@ export class MeController {
 
   private async scope(a: AuthContext) {
     if (!a.institutionId) throw new AppError('TENANT_NOT_SELECTED');
-    const actor = { institutionId: a.institutionId, userId: a.userId };
+    // Family reads: services filter to the caller's own/linked students; children may be in
+    // different campuses.
+    const actor = { institutionId: a.institutionId, userId: a.userId, campus: ALL_CAMPUSES };
     const students = await this.people.ownedStudents(actor);
     return { actor, students, ids: students.map((s) => s.userId) };
   }

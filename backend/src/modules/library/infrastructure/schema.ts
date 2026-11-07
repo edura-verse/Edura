@@ -10,12 +10,21 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 
 export const books = pgTable(
   'books',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     isbn: text('isbn'),
     title: text('title').notNull(),
@@ -26,6 +35,7 @@ export const books = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('books_tenant_id_key').on(t.institutionId, t.id),
     unique('books_tenant_isbn_key').on(t.institutionId, t.isbn),
@@ -37,6 +47,7 @@ export const bookLoans = pgTable(
   'book_loans',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     bookId: uuid('book_id').notNull(),
     borrowerUserId: uuid('borrower_user_id').notNull(),
@@ -47,6 +58,7 @@ export const bookLoans = pgTable(
     issuedBy: uuid('issued_by').notNull(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     tenantFk(t, t.bookId, books),
     memberFk(t, t.borrowerUserId),

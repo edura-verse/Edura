@@ -13,7 +13,16 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusDefaultCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 import {
   academicSessions,
   classes,
@@ -25,6 +34,7 @@ export const exams = pgTable(
   'exams',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     name: text('name').notNull(),
     type: text('type').notNull(),
@@ -39,6 +49,7 @@ export const exams = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('exams_tenant_id_key').on(t.institutionId, t.id),
     unique('exams_class_name_session_key').on(t.classId, t.sessionId, t.name),
@@ -54,6 +65,7 @@ export const examPapers = pgTable(
   'exam_papers',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     examId: uuid('exam_id').notNull(),
     subjectId: uuid('subject_id').notNull(),
     maxMarks: integer('max_marks').notNull(),
@@ -61,6 +73,7 @@ export const examPapers = pgTable(
     examDate: date('exam_date'),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.examId, t.subjectId] }),
     tenantFk(t, t.examId, exams),
     tenantFk(t, t.subjectId, subjects),
@@ -73,6 +86,7 @@ export const examMarks = pgTable(
   'exam_marks',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     examId: uuid('exam_id').notNull(),
     subjectId: uuid('subject_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
@@ -82,6 +96,7 @@ export const examMarks = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.examId, t.subjectId, t.studentUserId] }),
     memberFk(t, t.studentUserId),
     check('exam_marks_nonneg', sql`${t.marks} is null or ${t.marks} >= 0`),
@@ -94,12 +109,14 @@ export const gradeBands = pgTable(
   'grade_bands',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     minPercent: integer('min_percent').notNull(),
     grade: text('grade').notNull(),
     remark: text('remark'),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('grade_bands_min_key').on(t.institutionId, t.minPercent),
     unique('grade_bands_grade_key').on(t.institutionId, t.grade),
@@ -111,6 +128,7 @@ export const teacherRemarks = pgTable(
   'teacher_remarks',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     studentUserId: uuid('student_user_id').notNull(),
     sessionId: uuid('session_id').notNull(),
@@ -121,6 +139,7 @@ export const teacherRemarks = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     memberFk(t, t.studentUserId),
     tenantFk(t, t.sessionId, academicSessions),
@@ -137,12 +156,14 @@ export const commentBank = pgTable(
   'comment_bank',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     category: text('category').notNull(),
     text: text('text').notNull(),
     createdBy: uuid('created_by').notNull(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     check(
       'comment_bank_category',
@@ -155,11 +176,13 @@ export const aptitudeSkills = pgTable(
   'aptitude_skills',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     name: text('name').notNull(),
     maxRating: integer('max_rating').notNull().default(5),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('aptitude_skills_tenant_id_key').on(t.institutionId, t.id),
     unique('aptitude_skills_name_key').on(t.institutionId, t.name),
@@ -171,6 +194,7 @@ export const aptitudeRatings = pgTable(
   'aptitude_ratings',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     skillId: uuid('skill_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
     termId: uuid('term_id').notNull(),
@@ -179,6 +203,7 @@ export const aptitudeRatings = pgTable(
     ratedBy: uuid('rated_by').notNull(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.skillId, t.studentUserId, t.termId] }),
     tenantFk(t, t.skillId, aptitudeSkills),
     tenantFk(t, t.termId, terms),

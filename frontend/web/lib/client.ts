@@ -20,6 +20,8 @@ const COMMON: Record<string, string> = {
     'That conflicts with something that already exists (a duplicate name or number, or it is still in use).',
   PEOPLE_EMAIL_IN_USE: 'That email address already belongs to another account.',
   ROLE_GRANT_EXCEEDS_HELD: 'You cannot give someone more access than you have yourself.',
+  CAMPUS_NOT_SELECTED: 'Choose a campus first: pick one from the menu at the top, then try again.',
+  CAMPUS_NOT_ALLOWED: 'You do not have access to that campus.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

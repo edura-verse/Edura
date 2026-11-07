@@ -27,6 +27,16 @@ const BY_STATUS: Record<number, ErrorCode> = {
 const PG_UNIQUE_VIOLATION = '23505';
 const PG_FK_VIOLATION = '23503';
 const PG_CHECK_VIOLATION = '23514';
+const PG_NOT_NULL_VIOLATION = '23502';
+const PG_RLS_VIOLATION = '42501';
+
+function pgColumn(err: unknown): string | undefined {
+  for (let e: unknown = err; e; e = (e as { cause?: unknown }).cause) {
+    const c = (e as { column?: unknown }).column;
+    if (typeof c === 'string') return c;
+  }
+  return undefined;
+}
 
 function pgCode(err: unknown): string | undefined {
   for (let e: unknown = err; e; e = (e as { cause?: unknown }).cause) {
@@ -53,6 +63,11 @@ export class ProblemFilter implements ExceptionFilter {
     } else if (err instanceof ZodError) {
       const issues = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
       body = problem('VALIDATION_FAILED', issues, requestId);
+    } else if (pgCode(err) === PG_NOT_NULL_VIOLATION && pgColumn(err) === 'campus_id') {
+      // A campus-owned row created at organization level (spec §3.3, fail closed).
+      body = problem('CAMPUS_NOT_SELECTED', undefined, requestId);
+    } else if (pgCode(err) === PG_RLS_VIOLATION) {
+      body = problem('AUTHZ_PERMISSION_DENIED', undefined, requestId);
     } else if (pgCode(err) === PG_UNIQUE_VIOLATION || pgCode(err) === PG_FK_VIOLATION) {
       body = problem('RESOURCE_CONFLICT', undefined, requestId);
     } else if (pgCode(err) === PG_CHECK_VIOLATION) {

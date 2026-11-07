@@ -824,6 +824,55 @@ select:focus-visible {
   font-size: 1.125rem;
   color: var(--muted);
 }
+.home-hero .hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.doors-lead {
+  margin-bottom: 12px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  text-align: center;
+}
+.door > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+.door small {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.door,
+.tile,
+.how li {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+.door:hover,
+.tile:hover,
+.how li:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.cta p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .door,
+  .tile,
+  .how li {
+    transition: none;
+  }
+  .door:hover,
+  .tile:hover,
+  .how li:hover {
+    transform: none;
+  }
+}
 .doors {
   display: grid;
   gap: 12px;
@@ -1420,7 +1469,7 @@ select:focus-visible {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgb(16 24 40 / 0.10);
+  box-shadow: 0 8px 24px rgb(16 24 40 / 0.1);
 }
 .dd-menu a {
   display: block;
@@ -1687,6 +1736,26 @@ select:focus-visible {
 }
 .dd > button svg {
   opacity: 0.7;
+}
+.campus-switch {
+  display: grid;
+}
+.campus-switch select {
+  max-width: 180px;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.campus-switch small[role="alert"] {
+  color: var(--danger);
+}
+.campus-name {
+  font-size: 0.8125rem;
+  color: var(--muted);
 }
 .who {
   display: grid;

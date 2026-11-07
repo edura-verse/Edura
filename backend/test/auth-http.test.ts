@@ -9,7 +9,7 @@ import { sessions } from '../src/modules/identity/infrastructure/schema.js';
 import { memberships } from '../src/modules/tenancy/infrastructure/schema.js';
 import { auditLog } from '../src/platform/audit/schema.js';
 import { AccessCheck } from '../src/platform/authz/access-check.js';
-import { Db } from '../src/platform/db/db.js';
+import { ALL_CAMPUSES, Db } from '../src/platform/db/db.js';
 import { addMember, must, newDb, PASSWORD, seedTenant, type Tenant, testEnv } from './fixtures.js';
 
 let app: NestFastifyApplication;
@@ -277,7 +277,7 @@ describe('tenant isolation over HTTP', () => {
     expect(created.statusCode).toBe(201);
     const roleId = created.json().id as string;
     const find = (tenantId: string) =>
-      db.withTenant({ tenantId }, (tx) =>
+      db.withTenant({ tenantId, campus: ALL_CAMPUSES }, (tx) =>
         tx
           .select()
           .from(auditLog)

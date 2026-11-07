@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
-import { Db } from '../../../platform/db/db.js';
+import type { AuthContext } from '../../../platform/authz/access.js';
+import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { loginIdentifiers } from '../../people/infrastructure/schema.js';
 import {
@@ -10,6 +11,7 @@ import {
 } from '../../tenancy/application/tenancy.service.js';
 import { institutions } from '../../tenancy/infrastructure/schema.js';
 import { credentials, users } from '../infrastructure/schema.js';
+import { canUseOrgLevel } from './campus-level.js';
 import { MfaService } from './mfa.service.js';
 import { assertPasswordPolicy, dummyHash, hashPassword, verifyPassword } from './password.js';
 import { SessionService } from './sessions.service.js';
@@ -53,11 +55,15 @@ export class AuthService {
         ),
     );
     if (!inst) return { row: undefined };
-    const [ident] = await this.db.withTenant({ tenantId: inst.id }, (tx) =>
-      tx
-        .select({ userId: loginIdentifiers.userId })
-        .from(loginIdentifiers)
-        .where(eq(loginIdentifiers.username, (input.username ?? '').toLowerCase())),
+    const [ident] = await this.db.withTenant(
+      { tenantId: inst.id, campus: ALL_CAMPUSES },
+      (
+        tx, // login_identifiers is org-only
+      ) =>
+        tx
+          .select({ userId: loginIdentifiers.userId })
+          .from(loginIdentifiers)
+          .where(eq(loginIdentifiers.username, (input.username ?? '').toLowerCase())),
     );
     return { row: ident ? await select(ident.userId) : undefined, institutionId: inst.id };
   }
@@ -119,7 +125,13 @@ export class AuthService {
 
   /** Replaces a temporary or old password; all other sessions are revoked and this one is rotated. */
   async changePassword(
-    auth: { userId: string; institutionId?: string; membershipId?: string; mfaVerified: boolean },
+    auth: {
+      userId: string;
+      institutionId?: string;
+      membershipId?: string;
+      mfaVerified: boolean;
+      campusId?: string | null;
+    },
     current: string,
     next: string,
     meta: ClientMeta,
@@ -145,6 +157,7 @@ export class AuthService {
       userId: auth.userId,
       institutionId: auth.institutionId,
       membershipId: auth.membershipId,
+      activeCampusId: auth.campusId ?? null,
       mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
       ...meta,
     });
@@ -175,13 +188,20 @@ export class AuthService {
 
   /** After MFA enrolment: issue a fresh verified session, revoke the old one and all others. */
   async rotateAfterMfa(
-    auth: { userId: string; sessionId: string; institutionId?: string; membershipId?: string },
+    auth: {
+      userId: string;
+      sessionId: string;
+      institutionId?: string;
+      membershipId?: string;
+      campusId?: string | null;
+    },
     meta: ClientMeta,
   ) {
     const session = await this.sessions.create({
       userId: auth.userId,
       institutionId: auth.institutionId,
       membershipId: auth.membershipId,
+      activeCampusId: auth.campusId ?? null,
       mfaVerifiedAt: new Date(),
       ...meta,
     });
@@ -189,9 +209,34 @@ export class AuthService {
     return session;
   }
 
+  /** Spec §4.2: choose a campus (or organization level); validated here, session rotated. */
+  async switchCampus(auth: AuthContext, campusId: string | null, meta: ClientMeta) {
+    if (!auth.institutionId || !auth.membershipId) throw new AppError('TENANT_NOT_SELECTED');
+    const access = await this.tenancy.campusAccess(
+      auth.institutionId,
+      auth.userId,
+      auth.membershipId,
+    );
+    const allowed =
+      campusId === null ? canUseOrgLevel(access) : access.campuses.some((c) => c.id === campusId);
+    if (!allowed) throw new AppError('CAMPUS_NOT_ALLOWED');
+    const session = await this.sessions.create({
+      userId: auth.userId,
+      institutionId: auth.institutionId,
+      membershipId: auth.membershipId,
+      activeCampusId: campusId,
+      mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      ...meta,
+    });
+    await this.sessions.revoke(auth.sessionId, 'switched_campus');
+    return session;
+  }
+
   private auditLogin(institutionId: string, userId: string) {
-    return this.db.withTenant({ tenantId: institutionId, actorUserId: userId }, (tx) =>
-      recordAudit(tx, { institutionId, actorUserId: userId, action: 'auth.session_started' }),
+    return this.db.withTenant(
+      { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES }, // audit_log is org-only
+      (tx) =>
+        recordAudit(tx, { institutionId, actorUserId: userId, action: 'auth.session_started' }),
     );
   }
 }

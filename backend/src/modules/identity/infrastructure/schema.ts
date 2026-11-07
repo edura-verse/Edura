@@ -41,6 +41,8 @@ export const sessions = pgTable(
     // Active tenant. Null until the user picks an institution.
     activeInstitutionId: uuid('active_institution_id'),
     membershipId: uuid('membership_id'),
+    // Chosen campus (NULL = default level, see pickLevel).
+    activeCampusId: uuid('active_campus_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
     idleExpiresAt: timestamp('idle_expires_at', { withTimezone: true }).notNull(),

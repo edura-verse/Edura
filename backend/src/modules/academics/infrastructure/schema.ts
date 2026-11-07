@@ -15,7 +15,16 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusDefaultCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 import { institutions } from '../../tenancy/infrastructure/schema.js';
 
 /** One row per institution: profile and academic/locale configuration. */
@@ -42,6 +51,7 @@ export const academicSessions = pgTable(
   'academic_sessions',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     name: text('name').notNull(),
     startsOn: date('starts_on').notNull(),
@@ -50,6 +60,7 @@ export const academicSessions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('academic_sessions_tenant_id_key').on(t.institutionId, t.id),
     unique('academic_sessions_tenant_name_key').on(t.institutionId, t.name),
@@ -62,6 +73,7 @@ export const terms = pgTable(
   'terms',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     sessionId: uuid('session_id').notNull(),
     name: text('name').notNull(),
@@ -71,6 +83,7 @@ export const terms = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('terms_tenant_id_key').on(t.institutionId, t.id),
     unique('terms_session_name_key').on(t.sessionId, t.name),
@@ -84,12 +97,14 @@ export const sections = pgTable(
   'sections',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     name: text('name').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('sections_tenant_id_key').on(t.institutionId, t.id),
     unique('sections_tenant_name_key').on(t.institutionId, t.name),
@@ -100,6 +115,7 @@ export const classes = pgTable(
   'classes',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     sectionId: uuid('section_id').notNull(),
     name: text('name').notNull(),
@@ -108,6 +124,7 @@ export const classes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('classes_tenant_id_key').on(t.institutionId, t.id),
     unique('classes_tenant_name_key').on(t.institutionId, t.name),
@@ -121,6 +138,7 @@ export const subjects = pgTable(
   'subjects',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     name: text('name').notNull(),
     code: text('code'),
@@ -130,6 +148,7 @@ export const subjects = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('subjects_tenant_id_key').on(t.institutionId, t.id),
     unique('subjects_tenant_name_key').on(t.institutionId, t.name),
@@ -141,11 +160,13 @@ export const classSubjects = pgTable(
   'class_subjects',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     classId: uuid('class_id').notNull(),
     subjectId: uuid('subject_id').notNull(),
     teacherUserId: uuid('teacher_user_id'),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.classId, t.subjectId] }),
     tenantFk(t, t.classId, classes),
     tenantFk(t, t.subjectId, subjects),
@@ -158,6 +179,7 @@ export const classEnrolments = pgTable(
   'class_enrolments',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     sessionId: uuid('session_id').notNull(),
     classId: uuid('class_id').notNull(),
@@ -167,6 +189,7 @@ export const classEnrolments = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('class_enrolments_tenant_id_key').on(t.institutionId, t.id),
     unique('class_enrolments_session_student_key').on(t.sessionId, t.studentUserId),
@@ -185,6 +208,7 @@ export const promotions = pgTable(
   'promotions',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     studentUserId: uuid('student_user_id').notNull(),
     fromSessionId: uuid('from_session_id').notNull(),
@@ -197,6 +221,7 @@ export const promotions = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     memberFk(t, t.studentUserId),
     tenantFk(t, t.fromSessionId, academicSessions),
@@ -209,12 +234,14 @@ export const rooms = pgTable(
   'rooms',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     name: text('name').notNull(),
     capacity: integer('capacity'),
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('rooms_tenant_id_key').on(t.institutionId, t.id),
     unique('rooms_tenant_name_key').on(t.institutionId, t.name),
@@ -225,6 +252,7 @@ export const timetablePeriods = pgTable(
   'timetable_periods',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     periodNo: integer('period_no').notNull(),
     name: text('name').notNull(),
@@ -233,6 +261,7 @@ export const timetablePeriods = pgTable(
     isBreak: boolean('is_break').notNull().default(false),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('timetable_periods_tenant_id_key').on(t.institutionId, t.id),
     unique('timetable_periods_tenant_no_key').on(t.institutionId, t.periodNo),
@@ -248,6 +277,7 @@ export const timetableEntries = pgTable(
   'timetable_entries',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     classId: uuid('class_id').notNull(),
     day: smallint('day').notNull(),
@@ -257,6 +287,7 @@ export const timetableEntries = pgTable(
     roomId: uuid('room_id'),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     tenantFk(t, t.classId, classes),
     tenantFk(t, t.periodId, timetablePeriods),
@@ -278,6 +309,7 @@ export const calendarEvents = pgTable(
   'calendar_events',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     title: text('title').notNull(),
     category: text('category').notNull().default('event'),
@@ -290,6 +322,7 @@ export const calendarEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     check('calendar_events_dates', sql`${t.endsOn} >= ${t.startsOn}`),
     check('calendar_events_status', sql`${t.status} in ('draft', 'published')`),
@@ -306,6 +339,7 @@ export const classAttendance = pgTable(
   'class_attendance',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     classId: uuid('class_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
     onDate: date('on_date').notNull(),
@@ -314,6 +348,7 @@ export const classAttendance = pgTable(
     markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.classId, t.studentUserId, t.onDate] }),
     tenantFk(t, t.classId, classes),
     memberFk(t, t.studentUserId),
@@ -326,18 +361,24 @@ export const classAttendanceDays = pgTable(
   'class_attendance_days',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     classId: uuid('class_id').notNull(),
     onDate: date('on_date').notNull(),
     finalizedBy: uuid('finalized_by').notNull(),
     finalizedAt: timestamp('finalized_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.classId, t.onDate] }), tenantFk(t, t.classId, classes)],
+  (t) => [
+    campusFk(t),
+    primaryKey({ columns: [t.classId, t.onDate] }),
+    tenantFk(t, t.classId, classes),
+  ],
 );
 
 export const staffAttendance = pgTable(
   'staff_attendance',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     userId: uuid('user_id').notNull(),
     onDate: date('on_date').notNull(),
     status: text('status').notNull(),
@@ -346,6 +387,7 @@ export const staffAttendance = pgTable(
     recordedBy: uuid('recorded_by').notNull(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.userId, t.onDate] }),
     memberFk(t, t.userId),
     check('staff_attendance_status', sql`${t.status} in ('present', 'absent', 'late', 'leave')`),

@@ -1,7 +1,6 @@
 import type { NextConfig } from 'next';
+import { API_ORIGIN } from './lib/api-origin';
 
-// Server-side only. Never prefix with NEXT_PUBLIC_: anything NEXT_PUBLIC_ is shipped to browsers.
-const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:4000';
 const isProd = process.env.NODE_ENV === 'production';
 
 const securityHeaders = [

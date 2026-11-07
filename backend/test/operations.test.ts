@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ALL_CAMPUSES } from '../src/platform/db/db.js';
+import { actorFor } from './fixtures.js';
 import { harness, uniq } from './harness.js';
 
 let h: Awaited<ReturnType<typeof harness>>;
@@ -216,7 +218,7 @@ describe('library', () => {
       }),
       201,
     );
-    await h.db.withTenant({ tenantId: h.A.institutionId }, (tx) =>
+    await h.db.withTenant({ tenantId: h.A.institutionId, campus: ALL_CAMPUSES }, (tx) =>
       tx.execute(
         `update book_loans set due_on = '${plus(-3)}', issued_on = '${plus(-10)}' where id = '${late.id}'` as never,
       ),
@@ -619,7 +621,7 @@ describe('plans, pricing and entitlements', () => {
       '../src/modules/billing/application/billing.service.js'
     );
     const svc = new BillingService(h.db);
-    const actor = { institutionId: h.A.institutionId, userId: h.A.ownerUserId };
+    const actor = actorFor(h.A);
     await expect(svc.require(actor, 'online_tests')).rejects.toMatchObject({
       code: 'PLAN_FEATURE_NOT_INCLUDED',
     });

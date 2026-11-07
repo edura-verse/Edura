@@ -4,7 +4,7 @@ import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import type { AuthContext } from '../../../platform/authz/access.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
-import { Db } from '../../../platform/db/db.js';
+import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { mfaFactors, recoveryCodes, users } from '../infrastructure/schema.js';
 import { base32, newSecret, otpauthUri, verifyTotp } from './totp.js';
@@ -91,12 +91,15 @@ export class MfaService {
         .values(codes.map((c) => ({ userId: auth.userId, codeHash: this.hashCode(c) })));
     });
     if (auth.institutionId) {
-      await this.db.withTenant({ tenantId: auth.institutionId, actorUserId: auth.userId }, (tx) =>
-        recordAudit(tx, {
-          institutionId: auth.institutionId as string,
-          actorUserId: auth.userId,
-          action: 'auth.mfa_enabled',
-        }),
+      await this.db.withTenant(
+        // audit_log is org-only
+        { tenantId: auth.institutionId, actorUserId: auth.userId, campus: ALL_CAMPUSES },
+        (tx) =>
+          recordAudit(tx, {
+            institutionId: auth.institutionId as string,
+            actorUserId: auth.userId,
+            action: 'auth.mfa_enabled',
+          }),
       );
     }
     return codes;

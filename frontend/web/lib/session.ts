@@ -1,8 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-
-// Server-side only (reads request cookies). The API address is a server env var, not a public one.
-const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:4000';
+import { API_ORIGIN } from './api-origin';
 
 export interface Session {
   userId: string;
@@ -15,6 +13,11 @@ export interface Session {
   mfaVerified: boolean;
   mustChangePassword: boolean;
   roles: string[];
+  /** Where the member is working now (null at organization level). */
+  campus: { id: string; name: string } | null;
+  campuses: { id: string; name: string }[];
+  orgLevel: boolean;
+  canOrgLevel: boolean;
 }
 
 /**

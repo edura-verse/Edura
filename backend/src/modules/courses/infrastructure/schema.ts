@@ -8,6 +8,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { campusCol, campusFk } from '../../../platform/db/columns.js';
 import { students } from '../../people/infrastructure/schema.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
@@ -18,6 +19,7 @@ export const courses = pgTable(
     institutionId: uuid('institution_id')
       .notNull()
       .references(() => institutions.id),
+    campusId: campusCol(),
     id: uuid('id').notNull().default(sql`uuidv7()`),
     name: text('name').notNull(),
     code: text('code'),
@@ -25,6 +27,7 @@ export const courses = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('courses_tenant_id_key').on(t.institutionId, t.id),
     foreignKey({
@@ -38,11 +41,13 @@ export const enrollments = pgTable(
   'enrollments',
   {
     institutionId: uuid('institution_id').notNull(),
+    campusId: campusCol(),
     courseId: uuid('course_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.courseId, t.studentUserId] }),
     foreignKey({
       columns: [t.institutionId, t.courseId],

@@ -5,6 +5,7 @@ import { hashPassword } from '../src/modules/identity/application/password.js';
 import { credentials, users } from '../src/modules/identity/infrastructure/schema.js';
 import { TenancyService } from '../src/modules/tenancy/application/tenancy.service.js';
 import { memberships } from '../src/modules/tenancy/infrastructure/schema.js';
+import type { Actor } from '../src/platform/authz/actor.js';
 import { PERMISSIONS } from '../src/platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../src/platform/authz/schema.js';
 import { type Env, loadEnv } from '../src/platform/config/env.js';
@@ -38,6 +39,8 @@ export interface Tenant {
   ownerEmail: string;
   ownerUserId: string;
   ownerMembershipId: string;
+  /** The organization's Main campus. */
+  campusId: string;
 }
 
 /**
@@ -75,6 +78,7 @@ export async function seedTenant(
     ownerEmail,
     ownerUserId: r.ownerUserId,
     ownerMembershipId: r.ownerMembershipId,
+    campusId: r.campusId,
   };
 }
 
@@ -146,4 +150,28 @@ export async function failsWith(p: Promise<unknown>, re: RegExp): Promise<void> 
 export function must<T>(v: T | undefined | null, what = 'value'): T {
   if (v === undefined || v === null) throw new Error(`${what} missing`);
   return v;
+}
+
+/** A service-level actor working inside tenant t's Main campus. */
+export const actorFor = (t: Tenant, userId: string = t.ownerUserId): Actor => ({
+  institutionId: t.institutionId,
+  userId,
+  campus: { campusId: t.campusId },
+});
+
+/** Another campus in tenant t, created through the audited platform role. */
+export async function addCampus(db: Db, t: Tenant, name: string): Promise<string> {
+  const code = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 30);
+  const r = await db.withPlatform(
+    { actor: 'test-suite', action: 'test.add_campus', reason: 'fixture' },
+    (tx) =>
+      tx.execute<{ id: string }>(
+        sql`insert into campuses (institution_id, name, code) values (${t.institutionId}, ${name}, ${code}) returning id`,
+      ),
+  );
+  return must(r.rows[0], 'campus').id;
 }

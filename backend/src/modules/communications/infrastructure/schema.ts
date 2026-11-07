@@ -9,13 +9,23 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusDefaultCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 import { classes } from '../../academics/infrastructure/schema.js';
 
 export const announcements = pgTable(
   'announcements',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     kind: text('kind').notNull(),
     title: text('title').notNull(),
@@ -27,6 +37,7 @@ export const announcements = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('announcements_tenant_id_key').on(t.institutionId, t.id),
     tenantFk(t, t.classId, classes),
@@ -41,6 +52,7 @@ export const notifications = pgTable(
   'notifications',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     recipientUserId: uuid('recipient_user_id').notNull(),
     announcementId: uuid('announcement_id'),
@@ -52,6 +64,7 @@ export const notifications = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('notifications_tenant_id_key').on(t.institutionId, t.id),
     memberFk(t, t.recipientUserId),
@@ -65,6 +78,7 @@ export const notificationDeliveries = pgTable(
   'notification_deliveries',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     notificationId: uuid('notification_id').notNull(),
     channel: text('channel').notNull(),
     status: text('status').notNull(),
@@ -73,6 +87,7 @@ export const notificationDeliveries = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.notificationId, t.channel] }),
     tenantFk(t, t.notificationId, notifications),
     check(

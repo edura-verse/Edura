@@ -6,6 +6,7 @@ import { recordAudit } from '../audit/audit.js';
 import { Db } from '../db/db.js';
 import { AppError } from '../errors/app-error.js';
 import { Auth, type AuthContext, RequirePermission } from './access.js';
+import { actorOf, tenantCtx } from './actor.js';
 import { isPermission, PERMISSIONS } from './permissions.js';
 import { rolePermissions, roles } from './schema.js';
 
@@ -105,6 +106,6 @@ export class RolesController {
   }
 
   private ctx(auth: AuthContext) {
-    return { tenantId: auth.institutionId as string, actorUserId: auth.userId };
+    return tenantCtx(actorOf(auth));
   }
 }

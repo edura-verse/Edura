@@ -12,7 +12,16 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusDefaultCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 import { classes } from '../../academics/infrastructure/schema.js';
 import { feeVouchers } from '../../fees/infrastructure/schema.js';
 
@@ -21,6 +30,7 @@ export const feeStructures = pgTable(
   'fee_structures',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     name: text('name').notNull(),
     kind: text('kind').notNull(),
@@ -31,6 +41,7 @@ export const feeStructures = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('fee_structures_tenant_id_key').on(t.institutionId, t.id),
     tenantFk(t, t.classId, classes),
@@ -52,6 +63,7 @@ export const feeAdjustments = pgTable(
   'fee_adjustments',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     voucherId: uuid('voucher_id').notNull(),
     kind: text('kind').notNull(),
@@ -61,6 +73,7 @@ export const feeAdjustments = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     tenantFk(t, t.voucherId, feeVouchers),
     memberFk(t, t.authorizedBy),
@@ -79,6 +92,7 @@ export const ledgerEntries = pgTable(
   'ledger_entries',
   {
     institutionId: tenantCol(),
+    campusId: campusDefaultCol(),
     id: idCol(),
     kind: text('kind').notNull(),
     category: text('category').notNull(),
@@ -93,6 +107,7 @@ export const ledgerEntries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     check('ledger_amount_positive', sql`${t.amountMinor} > 0`),
     check('ledger_kind', sql`${t.kind} in ('income', 'expense')`),

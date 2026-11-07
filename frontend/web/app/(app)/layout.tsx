@@ -30,6 +30,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         roles={session.roles}
         name={session.displayName || 'Account'}
         institution={session.institutionName ?? session.institutionSlug ?? 'No institution'}
+        campus={session.campus}
+        campuses={session.campuses}
+        canOrgLevel={session.canOrgLevel}
       />
       {days !== null && (
         <div className="trial-band">

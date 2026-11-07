@@ -11,7 +11,7 @@ import {
 } from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
-import { Db } from '../../../platform/db/db.js';
+import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { AuthService } from '../application/auth.service.js';
@@ -49,6 +49,7 @@ const changePasswordBody = z.object({
 });
 const confirmBody = z.object({ code: z.string().regex(/^\d{6}$/) });
 const switchBody = z.object({ institutionId: z.string().uuid() });
+const scopeBody = z.object({ campusId: z.string().uuid().nullable() });
 
 @Controller('auth')
 export class AuthController {
@@ -108,6 +109,25 @@ export class AuthController {
     return { active: r.active };
   }
 
+  /** Spec §4.2: switch campus or organization level (server-validated; token rotated). */
+  @SessionOnly()
+  @Post('scope')
+  @HttpCode(200)
+  async scope(
+    @Auth() auth: AuthContext,
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { campusId } = scopeBody.parse(raw);
+    const r = await this.auth.switchCampus(auth, campusId, {
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    this.setCookie(reply, r.token);
+    return { campusId };
+  }
+
   @SessionOnly()
   @AllowWhilePasswordChangeRequired()
   @Post('logout')
@@ -140,7 +160,8 @@ export class AuthController {
     const institution = auth.institutionId
       ? (
           await this.db.withTenant(
-            { tenantId: auth.institutionId, actorUserId: auth.userId },
+            // institution_settings is org-only
+            { tenantId: auth.institutionId, actorUserId: auth.userId, campus: ALL_CAMPUSES },
             (tx) =>
               tx.execute<{ name: string }>(sql`
               select coalesce((select display_name from institution_settings), i.legal_name) as name
@@ -159,6 +180,10 @@ export class AuthController {
       mfaVerified: auth.mfaVerified,
       mustChangePassword: auth.mustChangePassword,
       roles: auth.roles,
+      campus: auth.campuses.find((c) => c.id === auth.campusId) ?? null,
+      campuses: auth.campuses,
+      orgLevel: auth.orgLevel,
+      canOrgLevel: auth.canOrgLevel,
     };
   }
 

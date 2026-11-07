@@ -1,12 +1,20 @@
 import { sql } from 'drizzle-orm';
 import { check, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+} from '../../../platform/db/columns.js';
 
 /** Sensitive: visible only to the reporter, the assigned reviewer, and holders of incidents:manage. */
 export const incidents = pgTable(
   'incidents',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     category: text('category').notNull(),
     severity: text('severity').notNull(),
@@ -22,6 +30,7 @@ export const incidents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     memberFk(t, t.subjectUserId),
     memberFk(t, t.reporterUserId),

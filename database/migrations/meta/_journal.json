@@ -78,6 +78,34 @@
       "when": 1793982690990,
       "tag": "0010_m7_incident_report_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794050158783,
+      "tag": "0011_m8_campuses",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794051202380,
+      "tag": "0012_m8_campus_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794052381698,
+      "tag": "0013_m8_audit_campus",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794052382698,
+      "tag": "0014_m8_audit_backfill",
+      "breakpoints": true
     }
   ]
 }

@@ -13,7 +13,8 @@
     "db:migrate": "tsx --env-file-if-exists=../.env src/platform/db/migrate.ts",
     "db:dev": "tsx --env-file-if-exists=../.env src/platform/db/dev-db.ts",
     "db:seed": "tsx --env-file-if-exists=../.env src/platform/db/seed-dev.ts",
-    "db:activate": "tsx --env-file-if-exists=../.env src/platform/db/activate-dev.ts"
+    "db:activate": "tsx --env-file-if-exists=../.env src/platform/db/activate-dev.ts",
+    "db:encrypt-pii": "tsx --env-file-if-exists=../.env src/platform/db/encrypt-pii.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

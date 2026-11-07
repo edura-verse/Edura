@@ -11,9 +11,17 @@ function assertUuid(value: string, what: string): void {
   if (!UUID_RE.test(value)) throw new Error(`${what} must be a UUID`);
 }
 
+/**
+ * Which campus rows a transaction may touch (spec §4.3). Inside a campus: exactly that campus.
+ * orgLevel: every campus of the tenant (organization level, or a pinned trusted internal read).
+ */
+export type CampusScope = { campusId: string } | { orgLevel: true };
+export const ALL_CAMPUSES: CampusScope = { orgLevel: true };
+
 export interface TenantContext {
   tenantId: string;
   actorUserId?: string;
+  campus: CampusScope;
 }
 
 /**
@@ -39,9 +47,12 @@ export class Db {
   async withTenant<T>(ctx: TenantContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
     assertUuid(ctx.tenantId, 'tenantId');
     if (ctx.actorUserId) assertUuid(ctx.actorUserId, 'actorUserId');
+    const campusId = 'campusId' in ctx.campus ? ctx.campus.campusId : '';
+    if (campusId) assertUuid(campusId, 'campusId');
+    const orgLevel = 'orgLevel' in ctx.campus ? 'on' : '';
     return this.runtime.transaction(async (tx) => {
       await tx.execute(
-        sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.actorUserId ?? ''}, true)`,
+        sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.actorUserId ?? ''}, true), set_config('app.campus_id', ${campusId}, true), set_config('app.org_level', ${orgLevel}, true)`,
       );
       return fn(tx);
     });

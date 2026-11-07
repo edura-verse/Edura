@@ -41,9 +41,45 @@ Parameterised queries throughout (Drizzle; no raw SQL built from input); argon2i
 | Docker image and compose stack not run here (no Docker daemon) | Environment limit | Verify on a machine with Docker; CI runs tests only |
 | Web proxy hides the API origin but the API IP seen by rate limits is the proxy's unless `TRUST_PROXY_HOPS=1` | Deployment detail | Set the hop count when a proxy is in front (documented in `.env.example`) |
 
+## Review 2026-11-07: tenant isolation and encryption
+
+Scope: every path that runs without tenant context (`db.global`, `withUser`, `SECURITY DEFINER` functions), the RLS inventory, data at rest, and every network hop.
+
+| # | Severity | Finding | Fix | Permanent test |
+| - | -------- | ------- | --- | -------------- |
+| 14 | Medium | Archiving a person in organization A revoked their sessions in **every** organization (cross-tenant effect; suspend was already scoped) | Revocation limited to sessions opened for the archiving institution | `people.test.ts` (archiving in A never signs them out of B; verified failing without the fix) |
+| 15 | Medium | Children's and staff contact data (student phone, address, emergency contact; guardian and staff phones) stored in plaintext: readable from any dump, backup or replica | AES-256-GCM per value under an HKDF subkey (`pii:v1`), authenticated data = `institutionId:userId`, so a value copied into another tenant's or person's row cannot be opened; `pnpm db:encrypt-pii` encrypts existing rows (idempotent, audited) | `people.test.ts` (ciphertext at rest, opens only for its own tenant and person) |
+| 16 | Medium | Nothing forced TLS on the web-to-API hop that carries session cookies | Web app refuses to start in production unless `API_ORIGIN` is `https://` or loopback | manual (guard in `frontend/web/lib/api-origin.ts`) |
+| 17 | Low | Signed-in pages redirected to sign-in only after rendering began | `frontend/web/proxy.ts` asks the backend for the session before any signed-in page renders (pages still call `requireSession()`) | manual |
+| 18 | Low | `.env` was group/world-readable (0664) | `chmod 600` | n/a (local) |
+
+Verified sound: all 55 tenant tables have forced RLS (inventory test); `db.global` touches only the global identity tables (`users`, `credentials`, `sessions`, MFA) filtered by a verified user, the institution lookup by school code, and the sign-up function; the sign-up `SECURITY DEFINER` function sets and clears its own tenant, fixes `search_path` and is executable only by `app_runtime`; administrator password resets refuse accounts that belong to another institution; staff routes accept ids only inside RLS; family routes take scope from the session, never from the client.
+
+Encryption in transit: browser to web (HTTPS with HSTS and `Secure` cookies in production), web to API (finding 16), API to PostgreSQL (`DATABASE_SSL=require` with certificate verification, finding 9). At rest: passwords argon2id, session tokens SHA-256, MFA secrets and contact data AES-256-GCM; whole-disk and backup encryption are hosting controls (`infra-architecture.md`).
+
+Open: names, emails, marks and attendance remain plaintext columns because the app sorts, searches and joins on them (protected by RLS, role grants and disk encryption); the signup form reveals whether an email is registered (rate-limited); server-rendered pages reach the API from the web server's IP, so the per-IP limit counts them together.
+
+## Review 2026-11-07: campuses (multi-campus Slice 1)
+
+Organizations can have several campuses. Campus isolation inside one organization is enforced by the database, in addition to (never instead of) organization isolation.
+
+| Control | How | Permanent test |
+| ------- | --- | -------------- |
+| Campus rule | RESTRICTIVE row-level-security policies `TO app_runtime` on 32 campus-owned and 12 org-default tables (migration 0012); they only narrow `tenant_isolation` | `rls.test.ts`: inventory (every tenant table classified, policies match), generic isolation for every campus-owned table (invisible, undeletable, cannot be pushed into another campus), org defaults readable everywhere and writable only at organization level |
+| Fail closed | `campus_id` defaults to the session's active campus; at organization level a campus-owned insert has no campus and fails `NOT NULL`, mapped to `CAMPUS_NOT_SELECTED`; a session with no campus is refused by `actorOf` | `rls.test.ts`, `campuses.test.ts` |
+| Server-decided level | `POST /v1/auth/scope` checks the target against campuses computed from the member's role assignments, rotates the token and revokes the old one; a forged or foreign campus id answers `CAMPUS_NOT_ALLOWED` | `campuses.test.ts` (teacher cannot leave their campus, cannot reach org level or another organization's campus; old token 401) |
+| Narrow organization-wide scope | `ALL_CAMPUSES` allowed only in a pinned list of files | `security-hygiene.test.ts` |
+| Hand-built actors removed | three controllers built tenant actors without `actorOf` (and so would have skipped campus scope); all now go through it | type-checked (`Actor.campus` is required) |
+
+| Staff scoped per campus | One predicate (`memberInScope`) on the staff list, member list and every per-member guard: outside the campus a member is "not found", never "exists but forbidden" | `campus-scope.test.ts` |
+| Audit per campus | `audit_log.campus_id` stamped from the session (old rows backfilled to Main campus, migration 0014); inside a campus only that campus's and organization-level entries are readable (migration 0013) | `campus-scope.test.ts` |
+| Organization level is safe to browse | Every non-public GET route is swept as a multi-campus owner at organization level: no 500, no `CAMPUS_NOT_SELECTED` | `campus-scope.test.ts` |
+
+Residual: `app.campus_id` and `app.org_level`, like `app.tenant_id`, can be set by any SQL running as the runtime role; the single `withTenant` boundary is the only place that sets them.
+
 ## Secrets rules (enforced by tests where possible)
 
-1. Secrets live only in backend environment variables (`.env`, git-ignored, never pushed). `.env.example` holds fake values only.
+1. Secrets live only in backend environment variables (`.env`, git-ignored, never pushed). There is no committed env template (owner decision 2026-11-06): `.env` is generated locally with random values (cloud.md, Local setup), `docker-compose.yml` reads every credential from it, and production refuses the formerly published local-dev key and `_dev` database passwords.
 2. The frontend holds no keys and no secrets; `NEXT_PUBLIC_` is never used for anything sensitive; the browser only talks to its own origin.
 3. Third-party API keys (future email, SMS, payments) are backend-only and reach the browser never.
 4. Production secrets come from the deployment's secret store (`cloud.md` D3), not from files in the repository.

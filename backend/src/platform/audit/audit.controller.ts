@@ -2,7 +2,7 @@ import { Controller, Get, Inject, Query } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../authz/access.js';
-import { actorOf } from '../authz/actor.js';
+import { actorOf, tenantCtx } from '../authz/actor.js';
 import { Db } from '../db/db.js';
 
 const q = z.object({
@@ -21,7 +21,7 @@ export class AuditController {
   list(@Auth() auth: AuthContext, @Query() raw: unknown) {
     const a = actorOf(auth);
     const f = q.parse(raw);
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) =>
+    return this.db.withTenant(tenantCtx(a), async (tx) =>
       (
         await tx.execute<{
           id: string;
@@ -32,9 +32,13 @@ export class AuditController {
           entity_id: string | null;
           meta: unknown;
           request_id: string | null;
+          campus_id: string | null;
+          campus_name: string | null;
         }>(sql`
-          select l.id, l.at::text, u.display_name as actor, l.action, l.entity_type, l.entity_id, l.meta, l.request_id
+          select l.id, l.at::text, u.display_name as actor, l.action, l.entity_type, l.entity_id, l.meta, l.request_id,
+            l.campus_id, c.name as campus_name
           from audit_log l left join users u on u.id = l.actor_user_id
+          left join campuses c on c.id = l.campus_id
           where true ${f.action ? sql`and l.action like ${`${f.action}%`}` : sql``} ${f.entityType ? sql`and l.entity_type = ${f.entityType}` : sql``}
           order by l.at desc limit ${f.limit}`)
       ).rows.map((x) => ({
@@ -46,6 +50,7 @@ export class AuditController {
         entityId: x.entity_id,
         meta: x.meta,
         requestId: x.request_id,
+        campus: x.campus_id ? { id: x.campus_id, name: x.campus_name ?? '' } : null,
       })),
     );
   }

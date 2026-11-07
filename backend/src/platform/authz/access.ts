@@ -30,6 +30,14 @@ export interface AuthContext {
   roles: string[];
   /** Temporary password issued by an administrator: only change-password/me/logout are allowed. */
   mustChangePassword: boolean;
+  /** Active campus; null at organization level or when the member has no campus (guardians). */
+  campusId: string | null;
+  /** True only at organization level (org-wide role, 2+ campuses). */
+  orgLevel: boolean;
+  /** Whether POST /auth/scope may choose organization level. */
+  canOrgLevel: boolean;
+  /** Campuses this member may switch into. */
+  campuses: { id: string; name: string }[];
 }
 
 export type Access =

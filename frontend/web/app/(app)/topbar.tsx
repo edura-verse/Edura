@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 import { LogoutButton } from '../logout-button';
+import { CampusSwitch } from './campus-switch';
 import { NAV, visible } from './nav-config';
 
 export function Topbar({
@@ -12,11 +13,17 @@ export function Topbar({
   roles,
   name,
   institution,
+  campus,
+  campuses,
+  canOrgLevel,
 }: {
   permissions: string[];
   roles: string[];
   name: string;
   institution: string;
+  campus: { id: string; name: string } | null;
+  campuses: { id: string; name: string }[];
+  canOrgLevel: boolean;
 }) {
   const staff = roles.some((r) => r !== 'student' && r !== 'guardian');
   const pathname = usePathname();
@@ -108,6 +115,7 @@ export function Topbar({
           <div className="who">
             <strong>{name}</strong>
             <small title={institution}>{institution}</small>
+            <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
           </div>
           <Link href="/security" className="avatar-btn" aria-label="Account and security">
             {name.trim().charAt(0).toUpperCase() || '?'}

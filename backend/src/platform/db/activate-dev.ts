@@ -13,7 +13,7 @@ const slug = process.argv[2];
 if (!slug) throw new Error('usage: db:activate <school-code>');
 const need = (k: string): string => {
   const v = process.env[k];
-  if (!v) throw new Error(`${k} is required (copy .env.example to .env)`);
+  if (!v) throw new Error(`${k} is required (see "Local setup" in cloud.md)`);
   return v;
 };
 

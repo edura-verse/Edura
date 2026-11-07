@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeApp, createApp } from '../src/app.js';
 import { users } from '../src/modules/identity/infrastructure/schema.js';
 import { memberships } from '../src/modules/tenancy/infrastructure/schema.js';
-import { Db } from '../src/platform/db/db.js';
+import { ALL_CAMPUSES, Db } from '../src/platform/db/db.js';
 import { newDb, PASSWORD, seedTenant, type Tenant, testEnv } from './fixtures.js';
 
 let app: NestFastifyApplication;
@@ -508,10 +508,13 @@ describe('fees', () => {
       method: 'cash',
     });
     const err = await db
-      .withTenant({ tenantId: A.institutionId, actorUserId: A.ownerUserId }, async (tx) => {
-        const { sql } = await import('drizzle-orm');
-        await tx.execute(sql`update fee_payments set amount_minor = 1`);
-      })
+      .withTenant(
+        { tenantId: A.institutionId, actorUserId: A.ownerUserId, campus: ALL_CAMPUSES },
+        async (tx) => {
+          const { sql } = await import('drizzle-orm');
+          await tx.execute(sql`update fee_payments set amount_minor = 1`);
+        },
+      )
       .then(
         () => null,
         (e) => String((e as { cause?: unknown }).cause ?? e),

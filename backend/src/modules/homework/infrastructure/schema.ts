@@ -12,13 +12,22 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 import { classes, subjects } from '../../academics/infrastructure/schema.js';
 
 export const homework = pgTable(
   'homework',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     classId: uuid('class_id').notNull(),
     subjectId: uuid('subject_id'),
@@ -32,6 +41,7 @@ export const homework = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('homework_tenant_id_key').on(t.institutionId, t.id),
     tenantFk(t, t.classId, classes),
@@ -44,6 +54,7 @@ export const homeworkSubmissions = pgTable(
   'homework_submissions',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     homeworkId: uuid('homework_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
     answer: text('answer'),
@@ -56,6 +67,7 @@ export const homeworkSubmissions = pgTable(
     gradedAt: timestamp('graded_at', { withTimezone: true }),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.homeworkId, t.studentUserId] }),
     tenantFk(t, t.homeworkId, homework),
     memberFk(t, t.studentUserId),
