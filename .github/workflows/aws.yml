@@ -1,0 +1,176 @@
+name: AWS
+
+# Infrastructure (Terraform) + release. Runs on every push to the feature branch that touches the
+# app or infra/aws; workflow_dispatch works once this file is on main.
+#   infra   : scan + terraform apply (state in R2)
+#   build   : arm64 images built natively, scanned, pushed to ECR
+#   release : record the release; if the server is on, roll it out now and smoke-test it.
+#             If the server is off, it starts on this release at its next power-on.
+# AWS access: IAM user edura-github-deploy (Free plan accounts cannot create OIDC providers).
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/security-hardening-and-multi-campus]
+    paths:
+      - backend/**
+      - database/**
+      - frontend/**
+      - infra/aws/**
+      - pnpm-lock.yaml
+      - .github/workflows/aws.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  TRIVY: aquasec/trivy:0.76.2
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # R2 takes a Cloudflare API token as S3 credentials (key ID = token ID, secret = SHA-256 of
+      # the token). They go into backend.hcl, NOT the AWS_* variables the AWS provider uses.
+      - name: Terraform state backend (R2)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4
+          id=$(curl -sf -H "Authorization: Bearer $CF_TOKEN" "$api/user/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || id=$(curl -sf -H "Authorization: Bearer $CF_TOKEN" "$api/accounts/$CF_ACCOUNT/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || { echo "Cloudflare token could not be verified"; exit 1; }
+          key=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$id"; echo "::add-mask::$key"
+          umask 077
+          cat > infra/aws/backend.hcl <<EOF
+          endpoints  = { s3 = "https://$CF_ACCOUNT.r2.cloudflarestorage.com" }
+          access_key = "$id"
+          secret_key = "$key"
+          EOF
+
+      - name: Scan infrastructure code (report only)
+        run: docker run --rm -v "$PWD/infra/aws:/src:ro" "$TRIVY" config --quiet --severity HIGH,CRITICAL /src
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.1
+
+      - name: Terraform apply
+        working-directory: infra/aws
+        env:
+          TF_IN_AUTOMATION: "1"
+          TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+        run: |
+          terraform fmt -check -recursive
+          terraform init -input=false -backend-config=backend.hcl
+          terraform apply -input=false -auto-approve -lock-timeout=5m
+
+  build:
+    needs: infra
+    runs-on: ubuntu-24.04-arm # the server is ARM (Graviton): build natively, no emulation
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, scan, push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          file=$([ "$APP" = api ] && echo backend/Dockerfile || echo frontend/web/Dockerfile)
+          image="$REGISTRY/edura-$APP:$GITHUB_SHA"
+          docker build -f "$file" -t "$image" .
+          # Block the release on CRITICAL vulnerabilities that already have a fix.
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --quiet \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          docker push --quiet "$image"
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Roll out
+        id: rollout
+        run: |
+          set -euo pipefail
+          aws ssm put-parameter --name /edura/image-tag --type String --value "$GITHUB_SHA" --overwrite >/dev/null
+          read -r id state < <(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values=edura-host Name=instance-state-name,Values=pending,running,stopping,stopped \
+            --query 'Reservations[0].Instances[0].[InstanceId,State.Name]' --output text)
+          echo "server $id is $state"
+          if [ "$state" != running ] && [ "$state" != pending ]; then
+            echo "### Server is off: release ${GITHUB_SHA::7} starts at the next power-on" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          aws ec2 wait instance-running --instance-ids "$id"
+          for _ in $(seq 60); do
+            [ "$(aws ssm describe-instance-information --filters Key=InstanceIds,Values="$id" \
+              --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ] && break
+            sleep 10
+          done
+          cmd=$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA::7}" --timeout-seconds 1200 \
+            --parameters 'commands=["/usr/local/bin/edura-up"]' --query Command.CommandId --output text)
+          while :; do
+            st=$(aws ssm get-command-invocation --command-id "$cmd" --instance-id "$id" --query Status --output text 2>/dev/null || echo Pending)
+            case "$st" in Pending|InProgress|Delayed) sleep 10 ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$cmd" --instance-id "$id" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          [ "$st" = Success ] || { echo "deploy on the server failed: $st"; exit 1; }
+          echo "live=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test
+        if: steps.rollout.outputs.live == 'yes'
+        run: |
+          set -euo pipefail
+          url=$(aws ssm get-parameter --name /edura/public-url --query Parameter.Value --output text 2>/dev/null || true)
+          home=000
+          for _ in $(seq 30); do
+            home=$(curl -s -o /dev/null -w '%{http_code}' "$url/" || true)
+            [ "$home" = 200 ] && break
+            sleep 5
+          done
+          # A wrong sign-in goes all the way to the database: 4xx = the whole chain works.
+          login=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url/api/auth/login" \
+            -H "Origin: $url" -H 'Content-Type: application/json' \
+            -d '{"email":"nobody@example.test","password":"not-a-real-password"}')
+          echo "home page: HTTP $home, sign-in check: HTTP $login"
+          echo "### Test site: $url" >> "$GITHUB_STEP_SUMMARY"
+          [ "$home" = 200 ] && [ "${login:0:1}" = 4 ]

@@ -1,0 +1,121 @@
+# The Edura stack on the host. Started by up.sh, which provides API_IMAGE, WEB_IMAGE, TUNNEL_ARGS
+# and the root-only env files in run/. No port is published to the network: the only way in is
+# the Cloudflare Tunnel (tunnel -> api:8080, where web listens), and the host firewall has no
+# inbound rules at all.
+name: edura
+
+x-locked-down: &locked-down
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:18
+    env_file: run/postgres.env
+    command:
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=/etc/edura/server.crt
+      - -c
+      - ssl_key_file=/etc/edura/server.key
+      - -c
+      - hba_file=/etc/edura/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - max_connections=40
+      - -c
+      - shared_buffers=128MB
+    volumes:
+      - /var/lib/edura/pg:/var/lib/postgresql
+      - ./run/pg:/etc/edura:ro
+    shm_size: 128m
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 40
+    networks: [db]
+
+  # One-shot: roles + database (as the admin), then migrations (as app_migrator). Only this
+  # container ever sees the admin, migrator and platform credentials.
+  migrate:
+    image: ${API_IMAGE}
+    <<: *locked-down
+    restart: "no"
+    profiles: [tools]
+    env_file: run/migrate.env
+    command: ["sh", "-c", "node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js"]
+    volumes: ["./run/ca.pem:/run/edura/ca.pem:ro"]
+    mem_limit: 384m
+    networks: [db]
+
+  # The API gets only the restricted runtime role. It listens on loopback inside the namespace it
+  # shares with web, exactly as on a single machine.
+  api:
+    image: ${API_IMAGE}
+    <<: *locked-down
+    env_file: [run/api.env, run/origin.env]
+    environment:
+      NODE_ENV: production
+      HOST: 127.0.0.1
+      PORT: "4000"
+      TRUSTED_PROXIES: 127.0.0.1
+      DATABASE_SSL: require
+      SESSION_COOKIE_NAME: __Host-edura_session
+    volumes: ["./run/ca.pem:/run/edura/ca.pem:ro"]
+    mem_limit: 384m
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 30
+    networks: [db, edge]
+
+  web:
+    image: ${WEB_IMAGE}
+    <<: *locked-down
+    network_mode: service:api
+    environment:
+      API_ORIGIN: http://127.0.0.1:4000
+      # Only the tunnel can reach this server, and Cloudflare sets this header on every request.
+      CLIENT_IP_HEADER: cf-connecting-ip
+      PORT: "8080"
+      HOSTNAME: 0.0.0.0
+    tmpfs: [/tmp, /app/frontend/web/.next/cache]
+    mem_limit: 384m
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 30
+
+  # Dials out to Cloudflare. TUNNEL_ARGS: "--url http://api:8080" (quick tunnel, random
+  # trycloudflare.com address, until the domain exists) or "run" (named tunnel, TUNNEL_TOKEN).
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    <<: *locked-down
+    env_file: run/tunnel.env
+    entrypoint: ["cloudflared", "tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:20241"]
+    command: ${TUNNEL_ARGS}
+    ports: ["127.0.0.1:20241:20241"] # host-only: up.sh reads the quick tunnel's address here
+    mem_limit: 128m
+    networks: [edge]
+
+networks:
+  db:
+    internal: true # PostgreSQL has no route to the internet
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }]
+  edge: {}
