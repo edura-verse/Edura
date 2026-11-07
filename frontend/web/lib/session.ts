@@ -44,21 +44,25 @@ export async function getSession(): Promise<Session | null> {
 
 /**
  * Call at the top of EVERY page (layouts do not re-run on client navigation). An account that
- * still has a temporary password is sent to change it first.
+ * still has a temporary password is sent to change it first. A role that still needs two-step
+ * verification is sent to the dashboard, where the pop-up explains why (only the dashboard,
+ * security and password pages opt out with allowWithoutMfa).
  */
 export async function requireSession(
-  opts: { allowPasswordChange?: boolean } = {},
+  opts: { allowPasswordChange?: boolean; allowWithoutMfa?: boolean } = {},
 ): Promise<Session> {
   const session = await getSession();
   if (!session) redirect('/login');
   if (session.mustChangePassword && !opts.allowPasswordChange) redirect('/change-password');
+  if (session.mfaRequired && !session.mfaVerified && !opts.allowWithoutMfa) {
+    redirect('/dashboard?verify=1');
+  }
   return session;
 }
 
 /** A page that needs a permission: unmet MFA goes to setup, a missing permission goes home. */
 export async function requirePermission(permission: string): Promise<Session> {
   const session = await requireSession();
-  if (session.mfaRequired && !session.mfaVerified) redirect('/security');
   if (!session.permissions.includes(permission)) redirect('/dashboard');
   return session;
 }

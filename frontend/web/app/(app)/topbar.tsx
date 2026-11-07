@@ -115,9 +115,14 @@ export function Topbar({
           <div className="who">
             <strong>{name}</strong>
             <small title={institution}>{institution}</small>
-            <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
           </div>
-          <Link href="/security" className="avatar-btn" aria-label="Account and security">
+          <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
+          <Link
+            href="/security"
+            className="avatar-btn"
+            aria-label="My account and security"
+            title="My account"
+          >
             {name.trim().charAt(0).toUpperCase() || '?'}
           </Link>
           {staff && (
@@ -125,9 +130,6 @@ export function Topbar({
               My Attendance
             </Link>
           )}
-          <Link className="outline-btn" href="/security">
-            My Account
-          </Link>
           <LogoutButton />
         </div>
       </div>

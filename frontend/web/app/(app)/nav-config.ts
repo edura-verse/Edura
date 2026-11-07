@@ -33,7 +33,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: 'Results & Reports',
+    label: 'Results',
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },

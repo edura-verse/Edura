@@ -4,7 +4,7 @@ import { MfaSetup } from './mfa-setup';
 export const metadata = { title: 'Security' };
 
 export default async function SecurityPage() {
-  const session = await requireSession();
+  const session = await requireSession({ allowWithoutMfa: true });
   return (
     <div className="stack">
       <div className="page-head">
