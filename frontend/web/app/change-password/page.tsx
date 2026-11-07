@@ -7,7 +7,7 @@ import { ChangePasswordForm } from './change-password-form';
 export const metadata = { title: 'Choose a new password' };
 
 export default async function ChangePasswordPage() {
-  const session = await requireSession({ allowPasswordChange: true });
+  const session = await requireSession({ allowPasswordChange: true, allowWithoutMfa: true });
   if (!session.mustChangePassword) redirect('/dashboard');
   return (
     <div className="auth-main solo">

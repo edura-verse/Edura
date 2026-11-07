@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { apiGet, requireSession } from '../../lib/session';
 import { Icon } from '../icons';
 import { Assistant } from './assistant';
+import { MfaPrompt } from './mfa-prompt';
 import { Topbar } from './topbar';
 
 interface Plan {
@@ -11,7 +12,7 @@ interface Plan {
 }
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const session = await requireSession();
+  const session = await requireSession({ allowWithoutMfa: true });
   // Trial banner: shown to people who may see the subscription, from the real subscription record.
   const plan = session.permissions.includes('settings:read')
     ? await apiGet<Plan>('/billing')
@@ -48,6 +49,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       )}
       <main className="content">{children}</main>
       <Assistant />
+      {session.mfaRequired && !session.mfaVerified && <MfaPrompt />}
     </div>
   );
 }

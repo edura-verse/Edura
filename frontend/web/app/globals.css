@@ -1738,24 +1738,40 @@ select:focus-visible {
   opacity: 0.7;
 }
 .campus-switch {
-  display: grid;
+  position: relative;
 }
+/* Same footprint as the outline buttons it sits beside. */
 .campus-switch select {
-  max-width: 180px;
-  padding: 2px 6px;
+  max-width: 200px;
+  padding: 8px 32px 8px 12px;
   font: inherit;
   font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
+  cursor: pointer;
+}
+.campus-switch select:hover:not(:disabled) {
+  background: var(--surface-2);
 }
 .campus-switch small[role="alert"] {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  font-size: 0.75rem;
   color: var(--danger);
+  white-space: nowrap;
 }
 .campus-name {
+  padding: 8px 12px;
   font-size: 0.8125rem;
   color: var(--muted);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  white-space: nowrap;
 }
 .who {
   display: grid;
@@ -1940,6 +1956,7 @@ select:focus-visible {
     grid-template-columns: 1fr;
   }
   .who,
+  .campus-name,
   .topbar-user .outline-btn {
     display: none;
   }
@@ -2162,4 +2179,65 @@ select:focus-visible {
     left: 8px;
     width: auto;
   }
+}
+
+/* Top bar: one clean line. Nothing wraps; the name block steps aside before anything squeezes. */
+.topnav > a,
+.dd > button,
+.outline-btn,
+.topbar .btn.ghost,
+.who strong {
+  white-space: nowrap;
+}
+.topbar-user > * {
+  flex-shrink: 0;
+}
+.who {
+  max-width: 170px;
+}
+.who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.campus-switch select {
+  max-width: 170px;
+}
+@media (max-width: 1280px) {
+  .who {
+    display: none;
+  }
+}
+
+/* Two-step verification pop-up */
+.mfa-prompt[open] {
+  justify-items: center;
+  text-align: center;
+}
+.mfa-prompt h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.mfa-prompt p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.mfa-prompt-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+  border-radius: 50%;
+}
+.mfa-prompt-how {
+  font-size: 0.875rem;
+}
+.mfa-prompt-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
 }

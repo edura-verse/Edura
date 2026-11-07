@@ -65,7 +65,7 @@ const QUICK: { label: string; href: string; icon: IconName; perm: string }[] = [
 ];
 
 export default async function Dashboard() {
-  const session = await requireSession();
+  const session = await requireSession({ allowWithoutMfa: true });
   const needsMfa = session.mfaRequired && !session.mfaVerified;
   const d = session.permissions.includes('people:read')
     ? await apiGet<Summary>('/dashboard')
