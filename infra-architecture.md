@@ -254,6 +254,7 @@ One zone for the product domain (not purchased yet). Records: apex (marketing), 
 - WAF: enable the Free Managed Ruleset; custom rules to block obviously unused paths and countries only if a data-driven reason exists (do not geo-block Pakistan users).
 - Cache: cache static assets; bypass cache for `/api/*` (the web app's proxy path) and `/v1/*`, `/login*`, and anything with a session cookie.
 - TLS: Full (strict), minimum TLS 1.2, HSTS, automatic HTTPS rewrites.
+- Client IP for rate limits (app requirement, 2026-11-07): the web app must run with `CLIENT_IP_HEADER=cf-connecting-ip` (it refuses to start in production without it) and the API with `TRUSTED_PROXIES` set to the web app's address only. This is safe only while the origin accepts traffic solely from Cloudflare (Tunnel, or the fallback's Cloudflare-IP firewall rule in §10.2); a directly reachable origin would let visitors forge the header.
 - Staging: protect with Cloudflare Access (free allowance **[U]**) or HTTP basic auth at the origin so it is never public.
 
 ### 7.5 Pages and Workers: when they fit

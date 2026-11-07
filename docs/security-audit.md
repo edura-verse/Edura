@@ -8,7 +8,7 @@ Date: 2026-11-05 · Scope: all code in `backend/`, `database/`, `frontend/web`, 
 | - | -------- | ------- | --- | -------------- |
 | 1 | High | Rate limiting existed only on login | Broad per-IP limit on every request (health probes exempt), per-user and per-institution limits after authentication, tight limits on login and MFA-code guessing; `429 RATE_LIMITED` with `Retry-After`; bounded memory | `security.test.ts` (IP, user, tenant, MFA), `rate-limit.test.ts` |
 | 2 | High | The tenant-facing API process was handed the cross-tenant database role (compose passed it to the API) | API environment schema no longer accepts `PLATFORM_DATABASE_URL`; compose gives the API only the restricted runtime URL | `security.test.ts` (config safety) |
-| 3 | High | `trustProxy` was `true` in production, so any client could spoof `X-Forwarded-For` and evade per-IP limits | Trust is a configured hop count (`TRUST_PROXY_HOPS`, default 0), never "all" | `security.test.ts` (spoofing cannot evade the limit) |
+| 3 | High | `trustProxy` was `true` in production, so any client could spoof `X-Forwarded-For` and evade per-IP limits | Trust is a list of proxy addresses (`TRUSTED_PROXIES`, default empty = trust none), never "all" or a hop count (superseded 2026-11-07, see below) | `security.test.ts` (spoofing cannot evade the limit) |
 | 4 | Medium | API bound to all interfaces; compose published ports on all interfaces | API binds `127.0.0.1` by default (`HOST`); compose publishes ports on loopback only | env test; compose reviewed |
 | 5 | Medium | MFA recovery codes were unsalted SHA-256 of 50-bit values: crackable offline within minutes if the database leaked | 75-bit codes, stored as HMAC-SHA256 under a key derived (HKDF) from `APP_ENCRYPTION_KEY`; single-use, atomic | `mfa.test.ts`, `secretbox.test.ts` |
 | 6 | Medium | Encrypted MFA secrets were not bound to their owner (a database writer could swap ciphertexts between users) | AES-GCM additional authenticated data = user id | `secretbox.test.ts` |
@@ -18,7 +18,7 @@ Date: 2026-11-05 · Scope: all code in `backend/`, `database/`, `frontend/web`, 
 | 10 | Low | API lacked security headers, body size and time limits | Restrictive headers on every response, HSTS in production, 256 KiB body limit, 30 s request timeout | `security.test.ts` |
 | 11 | Low | Clearing a `__Host-` cookie without `Secure` would be ignored by browsers, so logout would not clear it in production | One shared cookie-options helper for set and clear | `cookie.test.ts` |
 | 12 | Low | No password policy on account creation | 10 to 256 characters, not equal to the email (length-based, per NIST 800-63B) | `password.test.ts` |
-| 13 | Info | Frontend must never hold secrets; logins must be checked server-side on every page | Frontend reads only `NODE_ENV` and the server-only `API_ORIGIN`; browser talks to its own origin and Next proxies to the API; every page calls `requireSession()` (backend revalidates every request) | `security-hygiene.test.ts` (no secrets, `.env` untracked, allow-listed env, every page checked), route sweep in `security.test.ts` |
+| 13 | Info | Frontend must never hold secrets; logins must be checked server-side on every page | Frontend reads only `NODE_ENV` and the server-only `API_ORIGIN` (and, since 2026-11-07, `CLIENT_IP_HEADER`, a header name); browser talks to its own origin and Next proxies to the API; every page calls `requireSession()` (backend revalidates every request) | `security-hygiene.test.ts` (no secrets, `.env` untracked, allow-listed env, every page checked), route sweep in `security.test.ts` |
 
 Backend-enforced login (requirement "login check in the backend on every page"): every API route declares an access level or the app refuses to start (`AccessCheck`), unknown routes are denied, and a sweep test calls every non-public route without a session and requires `401`. The set of public routes is pinned to `GET /healthz`, `GET /readyz`, `POST /v1/auth/login`; adding another fails the test until a human updates it deliberately. The frontend check only chooses what to render; it grants nothing.
 
@@ -39,7 +39,6 @@ Parameterised queries throughout (Drizzle; no raw SQL built from input); argon2i
 | Requests with no `Origin` header skip the CSRF origin check | Only non-browser clients omit it; browsers also send `SameSite=Lax` cookies only on safe cross-site requests | Accepted; revisit with the platform-admin app |
 | GitHub Actions pinned to version tags, not commit SHAs | Convenience | Dependabot added; pin SHAs before production |
 | Docker image and compose stack not run here (no Docker daemon) | Environment limit | Verify on a machine with Docker; CI runs tests only |
-| Web proxy hides the API origin but the API IP seen by rate limits is the proxy's unless `TRUST_PROXY_HOPS=1` | Deployment detail | Set the hop count when a proxy is in front (documented in `.env.example`) |
 
 ## Review 2026-11-07: tenant isolation and encryption
 
@@ -76,6 +75,24 @@ Organizations can have several campuses. Campus isolation inside one organizatio
 | Organization level is safe to browse | Every non-public GET route is swept as a multi-campus owner at organization level: no 500, no `CAMPUS_NOT_SELECTED` | `campus-scope.test.ts` |
 
 Residual: `app.campus_id` and `app.org_level`, like `app.tenant_id`, can be set by any SQL running as the runtime role; the single `withTenant` boundary is the only place that sets them.
+
+## Review 2026-11-07: caching, rate limits, one-time codes, ports
+
+| # | Severity | Finding | Fix | Permanent test |
+| - | -------- | ------- | --- | -------------- |
+| 19 | High | Every visitor reached the API through the web server, so the API saw one IP (loopback) for everyone: the per-IP and login-per-IP limits were one shared budget, letting a single attacker lock every user out of sign-in. Setting a hop count would not have helped: the web server passed a visitor's own `X-Forwarded-For` through unchanged, so it was spoofable | The web proxy writes the visitor's real IP into `X-Forwarded-For` on every API call (the `/api` rewrite and server-side fetches), replacing what the visitor sent. In production the IP comes from the edge header named by `CLIENT_IP_HEADER` (Cloudflare `cf-connecting-ip`); the web app refuses to start without it. The API believes `X-Forwarded-For` only from `TRUSTED_PROXIES` addresses and only the entry the proxy appended | `security.test.ts` (listed proxy: separate budgets per visitor, a prepended fake address is ignored; unlisted: spoofing has no effect), `security-hygiene.test.ts` (env allow-list) |
+| 20 | Medium | No ceiling on changes per person, and none on page requests to the web server | `RATE_LIMIT_USER_WRITES_PER_MINUTE` (default 60) on POST/PUT/PATCH/DELETE per signed-in person; the web proxy limits page and navigation requests to 600 per visitor IP per minute (`429` with `Retry-After`) | `security.test.ts` (writes); web limit checked manually |
+| 21 | Medium | A sign-in, sign-up or change-password form submitted before its script loaded fell back to a GET, putting the email and password in the address bar and history | These forms use `method="post"`; the URL mask never remembers a query string for public pages | manual (headless browser with scripts off: no password in history or cookies) |
+| 22 | Low | Application roles had no connection ceiling: a leak or flood could take every PostgreSQL slot, locking administrators out | `CONNECTION LIMIT` 80 / 10 / 5 for runtime / platform / migrator (below the default 100) | `hardening.test.ts` |
+
+| Control | How | Permanent test |
+| ------- | --- | -------------- |
+| One-time code quota | At most 3 codes per hour and 7 per rolling 24 hours, per destination and per account, counted in the database (survives restarts), serialised with advisory locks | `otp.test.ts` |
+| One-time codes unreadable at rest | Destination and code stored only as HMAC-SHA256 under an HKDF subkey (`otp-v1`); a code expires after 10 minutes, verifies once, and burns after 5 wrong tries | `otp.test.ts` (no phone number or code in the stored row) |
+| Access cache never delays a lock-out | The session row, membership status and institution status are read on every request; only the derived permissions and campuses are cached (15 s), and granting or removing a role clears them at once | `auth-http.test.ts` (removal and suspension deny the next request), `security.test.ts` (role granted or removed applies on the next request; fails without the clearing) |
+| Least-privilege containers | API and migration containers drop all Linux capabilities, cannot gain privileges, and run read-only; PostgreSQL cannot gain privileges | compose reviewed (`docker compose config`); not run here (no Docker daemon) |
+
+Residual: the one-time code service has no delivery channel yet (no email or SMS provider chosen), so nothing sends codes today. Locally `x-forwarded-for` is still the visitor-supplied value when one is sent (development only; production requires `CLIENT_IP_HEADER`). Email addresses and names are still stored in plaintext: email is the sign-in lookup key, so encrypting it needs a keyed-hash lookup column and changes to the sign-up database functions (its own reviewed change).
 
 ## Secrets rules (enforced by tests where possible)
 

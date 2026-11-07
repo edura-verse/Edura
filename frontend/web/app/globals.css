@@ -145,6 +145,34 @@ select:focus-visible {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+/* Password field with a show/hide button inside its right edge. */
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field input {
+  padding-right: 44px;
+}
+.password-toggle {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.password-toggle:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

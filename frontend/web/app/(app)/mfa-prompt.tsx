@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
 import { Icon } from '../icons';
+import { useView } from '../url-mask';
 
 /** Pages that work before two-step verification is on; every other app link is locked. */
 const OPEN_PATHS = ['/dashboard', '/security', '/change-password'];
@@ -19,7 +19,7 @@ const isOpen = (path: string) => OPEN_PATHS.some((p) => path === p || path.start
 export function MfaPrompt() {
   const dialog = useRef<HTMLDialogElement>(null);
   const later = useRef(false);
-  const pathname = usePathname();
+  const view = useView();
   const open = useCallback(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
@@ -27,16 +27,10 @@ export function MfaPrompt() {
   // Opens by itself on arrival, unless the person chose "Later" since the last refresh or sign-in.
   // A locked page that was typed or bookmarked redirects here with ?verify=1, which always opens it.
   useEffect(() => {
-    if (pathname.startsWith('/security')) return;
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('verify')) {
-      url.searchParams.delete('verify');
-      window.history.replaceState(null, '', url);
-      open();
-      return;
-    }
-    if (!later.current) open();
-  }, [pathname, open]);
+    const [path, query] = view.split('?');
+    if (path.startsWith('/security')) return;
+    if (new URLSearchParams(query).has('verify') || !later.current) open();
+  }, [view, open]);
 
   // Any click on a link to a locked feature opens the pop-up instead of leaving the page.
   useEffect(() => {

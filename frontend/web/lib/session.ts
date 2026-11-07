@@ -1,5 +1,6 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { cache } from 'react';
 import { API_ORIGIN } from './api-origin';
 
 export interface Session {
@@ -21,26 +22,35 @@ export interface Session {
 }
 
 /**
+ * What every backend call from this server carries: the visitor's cookies and real IP (proxy.ts
+ * puts the visitor's address in x-forwarded-for, so the API rate-limits each visitor separately).
+ */
+async function backendHeaders(): Promise<Record<string, string>> {
+  const cookie = (await cookies())
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
+  const ip = (await headers()).get('x-forwarded-for');
+  return { cookie, ...(ip ? { 'x-forwarded-for': ip } : {}) };
+}
+
+/**
  * Asks the BACKEND whether this browser has a valid session. The frontend never decides who is
  * logged in: the backend revalidates the session on every request, and this call is only used to
  * choose what to render or where to redirect.
  */
-export async function getSession(): Promise<Session | null> {
-  const header = (await cookies())
-    .getAll()
-    .map((c) => `${c.name}=${c.value}`)
-    .join('; ');
-  if (!header) return null;
+// React cache(): one backend call per page render, shared by the layout, the page and the site
+// shell (each used to ask separately). Never shared between requests or visitors.
+export const getSession = cache(async (): Promise<Session | null> => {
+  const h = await backendHeaders();
+  if (!h.cookie) return null;
   try {
-    const res = await fetch(`${API_ORIGIN}/v1/auth/me`, {
-      headers: { cookie: header },
-      cache: 'no-store',
-    });
+    const res = await fetch(`${API_ORIGIN}/v1/auth/me`, { headers: h, cache: 'no-store' });
     return res.ok ? ((await res.json()) as Session) : null;
   } catch {
     return null; // backend unreachable: treat as signed out, never as signed in
   }
-}
+});
 
 /**
  * Call at the top of EVERY page (layouts do not re-run on client navigation). An account that
@@ -69,13 +79,9 @@ export async function requirePermission(permission: string): Promise<Session> {
 
 /** GET from the backend with the visitor's cookies (server components only). */
 export async function apiGet<T>(path: string): Promise<T | null> {
-  const header = (await cookies())
-    .getAll()
-    .map((c) => `${c.name}=${c.value}`)
-    .join('; ');
   try {
     const res = await fetch(`${API_ORIGIN}/v1${path}`, {
-      headers: { cookie: header },
+      headers: await backendHeaders(),
       cache: 'no-store',
     });
     return res.ok ? ((await res.json()) as T) : null;

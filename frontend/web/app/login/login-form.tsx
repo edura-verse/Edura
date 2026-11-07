@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { PasswordInput } from '../password-input';
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
 const MESSAGES: Record<string, string> = {
@@ -59,7 +60,8 @@ export function LoginForm({ student = false }: { student?: boolean }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="form">
+    // method="post": a submit before the script loads must never put a password in the address.
+    <form method="post" onSubmit={onSubmit} className="form">
       {student ? (
         <>
           <label>
@@ -85,9 +87,8 @@ export function LoginForm({ student = false }: { student?: boolean }) {
       )}
       <label>
         Password
-        <input
+        <PasswordInput
           name="password"
-          type="password"
           autoComplete="current-password"
           placeholder="Your password"
           required

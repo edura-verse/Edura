@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
@@ -78,4 +88,30 @@ export const recoveryCodes = pgTable(
     usedAt: timestamp('used_at', { withTimezone: true }),
   },
   (t) => [index('recovery_codes_user_idx').on(t.userId)],
+);
+
+/**
+ * One-time codes sent to an email address or phone (OtpService). Nothing readable is stored:
+ * the destination and the code are HMAC-SHA256 under a key derived from APP_ENCRYPTION_KEY, so a
+ * database leak reveals neither who was sent a code nor the code. Rows double as the durable send
+ * log the 3-per-hour / 7-per-day quota counts, so the quota survives restarts and deploys.
+ */
+export const otpCodes = pgTable(
+  'otp_codes',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    purpose: text('purpose').notNull(),
+    subjectHash: text('subject_hash').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    attempts: smallint('attempts').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('otp_codes_subject_idx').on(t.subjectHash, t.createdAt),
+    index('otp_codes_user_idx').on(t.userId, t.createdAt),
+    check('otp_codes_purpose_format', sql`${t.purpose} ~ '^[a-z_]{1,40}$'`),
+  ],
 );

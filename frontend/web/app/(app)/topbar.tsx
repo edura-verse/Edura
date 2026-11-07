@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 import { LogoutButton } from '../logout-button';
+import { useView } from '../url-mask';
 import { CampusSwitch } from './campus-switch';
 import { NAV, visible } from './nav-config';
 
@@ -26,7 +26,8 @@ export function Topbar({
   canOrgLevel: boolean;
 }) {
   const staff = roles.some((r) => r !== 'student' && r !== 'guardian');
-  const pathname = usePathname();
+  const view = useView();
+  const path = view.split('?')[0];
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
@@ -35,7 +36,7 @@ export function Topbar({
   useEffect(() => {
     setOpen(null);
     setMenu(false);
-  }, [pathname]);
+  }, [view]);
   useEffect(() => {
     const away = (e: MouseEvent) => {
       if (bar.current && !bar.current.contains(e.target as Node)) setOpen(null);
@@ -52,7 +53,7 @@ export function Topbar({
   const groups = NAV.map((g) => ({ ...g, items: visible(g.items, permissions, roles) })).filter(
     (g) => g.href || g.items.length,
   );
-  const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const active = (href: string) => path === href || path.startsWith(`${href}/`);
 
   return (
     <header className="topbar" ref={bar}>

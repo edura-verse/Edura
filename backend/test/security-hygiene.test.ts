@@ -61,7 +61,8 @@ describe('secrets hygiene', () => {
   });
 
   it('the frontend only reads an allow-listed set of environment variables', () => {
-    const allowed = new Set(['NODE_ENV', 'API_ORIGIN']);
+    // CLIENT_IP_HEADER names a request header (lib/client-ip.ts, server-side); it holds no secret.
+    const allowed = new Set(['NODE_ENV', 'API_ORIGIN', 'CLIENT_IP_HEADER']);
     const used = new Set<string>();
     for (const f of files(web, (p) => /\.(ts|tsx|mjs|js)$/.test(p))) {
       for (const m of readFileSync(f, 'utf8').matchAll(/process\.env\.([A-Z0-9_]+)/g))

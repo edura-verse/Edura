@@ -5,8 +5,10 @@ services:
     image: postgres:18
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-    ports: ["127.0.0.1:5432:5432"] # loopback only
+    # Loopback only, for host tools (pnpm db:seed, psql). Never publish it on 0.0.0.0.
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql"]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 3s
@@ -22,6 +24,12 @@ services:
       DATABASE_URL: postgres://app_runtime:${RUNTIME_PASSWORD:?set RUNTIME_PASSWORD in .env}@postgres:5432/edura
       PLATFORM_DATABASE_URL: postgres://app_platform:${PLATFORM_PASSWORD:?set PLATFORM_PASSWORD in .env}@postgres:5432/edura
     command: sh -c "node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js"
+    <<: &locked-down
+      # Least privilege: no Linux capabilities, no privilege escalation, read-only filesystem.
+      cap_drop: [ALL]
+      security_opt: ["no-new-privileges:true"]
+      read_only: true
+      tmpfs: [/tmp]
 
   # The API gets ONLY the restricted runtime role. It never receives the migrator, admin or
   # cross-tenant platform credentials.
@@ -29,6 +37,7 @@ services:
     build: { context: ., dockerfile: backend/Dockerfile }
     depends_on: { migrate: { condition: service_completed_successfully } }
     ports: ["127.0.0.1:4000:4000"] # loopback only
+    <<: *locked-down
     environment:
       NODE_ENV: development
       PORT: "4000"

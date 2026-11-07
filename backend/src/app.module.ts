@@ -32,7 +32,8 @@ import { HomeworkService } from './modules/homework/application/homework.service
 import { HomeworkController } from './modules/homework/http/homework.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
 import { MfaService } from './modules/identity/application/mfa.service.js';
-import { SessionService } from './modules/identity/application/sessions.service.js';
+import { OtpService } from './modules/identity/application/otp.service.js';
+import { AccessCache, SessionService } from './modules/identity/application/sessions.service.js';
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { IncidentsService } from './modules/incidents/application/incidents.service.js';
 import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
@@ -126,9 +127,11 @@ export class AppModule {
         IncidentsService,
         BillingService,
         SessionService,
+        AccessCache,
         AssistantService,
         AuthService,
         MfaService,
+        OtpService,
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },

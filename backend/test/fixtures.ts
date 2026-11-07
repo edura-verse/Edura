@@ -20,6 +20,8 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     DATABASE_URL: process.env.TEST_DATABASE_URL,
     WEB_ORIGINS: 'http://localhost:3000',
     APP_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    // Suites script many changes per user; the write ceiling itself is tested in security.test.ts.
+    RATE_LIMIT_USER_WRITES_PER_MINUTE: '100000',
     ...overrides,
   });
 }

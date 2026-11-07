@@ -1,28 +1,161 @@
+import { randomUUID } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { API_ORIGIN } from './lib/api-origin';
+import { clientIp } from './lib/client-ip';
 
 /**
- * Signed-in pages: ask the BACKEND for the session before anything renders, and redirect here
- * instead of mid-render. Pages still call requireSession() (defence in depth); this only makes the
- * common "not signed in" case a clean redirect, which also avoids React's dev-only
- * "cannot have a negative time stamp" crash when a server component redirects mid-render.
- * Fails closed: backend unreachable = signed out.
+ * The address bar only ever shows the domain (signed out) or the domain plus the organization's
+ * code (signed in): the "mask". The page that is really open (the "view") lives in a cookie:
+ *  - a page load of the mask rewrites to the remembered view (a query string on the mask comes
+ *    from a filter form or router.push('?…') on that view);
+ *  - a page load of a real page (typed, bookmarked, redirected) remembers it and goes to the mask;
+ *  - a page load of anything else (another organization's code, a typo) goes to the mask
+ *    untouched, so whatever was open simply refreshes;
+ *  - a client-side navigation passes through; url-mask.tsx then puts the mask back in the address
+ *    bar and remembers the page (link prefetches look the same here, so the proxy must not).
+ * The BACKEND is asked for the session before anything renders; pages still call requireSession()
+ * (defence in depth). Fails closed: backend unreachable = signed out.
  */
+const VIEW = 'edura_view';
+const MASK = 'edura_mask';
+/** Pages that exist while signed out. */
+const PUBLIC = /^\/(login(\/[a-z-]+)?|signup)?$/;
+/** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
+const PAGES = new Set([
+  'academics',
+  'admin',
+  'assessments',
+  'attendance',
+  'change-password',
+  'communications',
+  'courses',
+  'dashboard',
+  'fees',
+  'finance',
+  'login',
+  'people',
+  'requisitions',
+  'results',
+  'security',
+  'signup',
+  'staff',
+  'students',
+]);
+const COOKIE = {
+  path: '/',
+  sameSite: 'lax' as const,
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: 7 * 24 * 60 * 60,
+};
+
+/** Marks our own rewrite's second pass; random per process, so visitors cannot fake it. */
+const PASS = randomUUID();
+
+// ponytail: in-process fixed window, like the API's limiters; fine for one web node.
+const PAGE_LIMIT = 600; // page and navigation requests per visitor IP per minute
+const pageHits = new Map<string, { n: number; resetAt: number }>();
+function pageLimited(ip: string, now = Date.now()): number | null {
+  if (pageHits.size > 10_000)
+    for (const [k, v] of pageHits) if (v.resetAt <= now) pageHits.delete(k);
+  let e = pageHits.get(ip);
+  if (!e || e.resetAt <= now) {
+    e = { n: 0, resetAt: now + 60_000 };
+    pageHits.set(ip, e);
+  }
+  return ++e.n > PAGE_LIMIT ? Math.ceil((e.resetAt - now) / 1000) : null;
+}
+
+interface Me {
+  institutionSlug: string | null;
+  mustChangePassword: boolean;
+}
+
+/** A remembered view this visitor may open, or null (a default is used instead). */
+function allowed(raw: string | undefined, me: Me | null): string | null {
+  if (!raw?.startsWith('/') || raw.startsWith('//')) return null;
+  const u = new URL(raw, 'http://view');
+  if (u.origin !== 'http://view') return null;
+  const isPublic = PUBLIC.test(u.pathname);
+  // Public pages take no query string; dropping it means nothing typed into a sign-in form that was
+  // submitted before its script loaded can end up remembered in the view cookie.
+  if (!me) return isPublic ? u.pathname : null;
+  if (isPublic && u.pathname !== '/') return null; // sign-in pages make no sense while signed in
+  return u.pathname === '/' || PAGES.has(u.pathname.split('/')[1]) ? u.pathname + u.search : null;
+}
+
 export async function proxy(req: NextRequest) {
+  // Every request to the API (the /api rewrite and server-side fetches) carries the visitor's real
+  // IP in x-forwarded-for, replacing anything the visitor sent; the API trusts it from this server.
+  const ip = clientIp(req.headers);
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    const headers = new Headers(req.headers);
+    headers.set('x-forwarded-for', ip);
+    headers.delete('x-edura-pass');
+    return NextResponse.next({ request: { headers } });
+  }
+  // Next runs the proxy again for the request a rewrite produces; that run carries our marker.
+  const rewritten = req.headers.get('x-edura-pass') === PASS;
+  const wait = rewritten ? null : pageLimited(ip);
+  if (wait !== null) {
+    return new NextResponse('Too many requests. Please wait a moment and try again.', {
+      status: 429,
+      headers: { 'retry-after': String(wait), 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
+
+  // The second run needs no session lookup, and must not set cookies: its Set-Cookie would
+  // replace the first run's. The request already carries our headers.
+  if (rewritten) return NextResponse.next();
+
   const cookie = req.headers.get('cookie');
   const me = cookie
-    ? await fetch(`${API_ORIGIN}/v1/auth/me`, { headers: { cookie }, cache: 'no-store' })
-        .then((r) => (r.ok ? (r.json() as Promise<{ mustChangePassword?: boolean }>) : null))
+    ? await fetch(`${API_ORIGIN}/v1/auth/me`, {
+        headers: { cookie, 'x-forwarded-for': ip },
+        cache: 'no-store',
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
         .catch(() => null)
     : null;
-  if (!me) return NextResponse.redirect(new URL('/login', req.url));
-  if (me.mustChangePassword && req.nextUrl.pathname !== '/change-password') {
+  const mask = me?.institutionSlug ? `/${me.institutionSlug}` : '/';
+  const { pathname, search } = req.nextUrl;
+  // Next strips its own navigation headers before the proxy runs; browsers mark page loads instead.
+  const pageLoad = req.headers.get('sec-fetch-dest') === 'document';
+
+  const withView = (view: string) => {
+    const headers = new Headers(req.headers);
+    headers.set('x-edura-view', view);
+    headers.set('x-edura-pass', PASS);
+    headers.set('x-forwarded-for', ip);
+    return { request: { headers } };
+  };
+  const remember = (res: NextResponse, view?: string) => {
+    res.cookies.set(MASK, mask, COOKIE);
+    if (view) res.cookies.set(VIEW, view, COOKIE);
+    return res;
+  };
+
+  if (pathname === mask && !rewritten) {
+    let view = allowed(req.cookies.get(VIEW)?.value, me) ?? (me ? '/dashboard' : '/');
+    if (search) view = view.split('?')[0] + search;
+    if (me?.mustChangePassword) view = '/change-password';
+    return remember(NextResponse.rewrite(new URL(view, req.url), withView(view)), view);
+  }
+
+  if (pageLoad) {
+    const res = NextResponse.redirect(new URL(mask, req.url));
+    if (!PAGES.has(pathname.split('/')[1])) return res; // not a page of ours: only refresh
+    return remember(res, allowed(pathname + search, me) ?? (me ? '/dashboard' : '/login'));
+  }
+
+  if (!me) {
+    if (!PUBLIC.test(pathname)) return NextResponse.redirect(new URL('/login', req.url));
+  } else if (me.mustChangePassword && pathname !== '/change-password') {
     return NextResponse.redirect(new URL('/change-password', req.url));
   }
-  return NextResponse.next();
+  return remember(NextResponse.next(withView(pathname + search)));
 }
 
 export const config = {
-  // Everything except the public pages (/, /login, /signup), the /api proxy and static assets.
-  matcher: ['/((?!$|login|signup|api/|_next/|favicon\\.ico|.*\\.[a-z0-9]+$).+)'],
+  // Pages and the /api proxy; not Next's own files or static assets.
+  matcher: ['/((?!_next/|__nextjs|favicon\\.ico|.*\\.[a-z0-9]+$).*)', '/api/:path*'],
 };

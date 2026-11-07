@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { AuthContext, SessionResolver } from '../../../platform/authz/access.js';
+import { TtlCache } from '../../../platform/cache/ttl-cache.js';
 import { Db } from '../../../platform/db/db.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
@@ -12,6 +13,31 @@ import { canUseOrgLevel, pickLevel } from './campus-level.js';
 const IDLE_MS = 8 * 60 * 60 * 1000;
 const ABSOLUTE_MS = 24 * 60 * 60 * 1000;
 const TOUCH_AFTER_MS = 60 * 1000;
+
+/**
+ * What a membership may do: campuses, level and permissions. Recomputing it costs ~8 database
+ * round trips, so it is kept for ACCESS_TTL_MS. Everything that decides WHETHER someone is let in
+ * is still read on EVERY request: the session row (revoked, expired, user disabled, temporary
+ * password) and the membership and institution status. So sign-out, password changes, removal and
+ * suspension take effect at once. Role grants/removals clear the institution's entries
+ * (MembersService); a role changed any other way applies within ACCESS_TTL_MS.
+ */
+const ACCESS_TTL_MS = 15_000;
+type TenantAccess = Pick<
+  AuthContext,
+  'permissions' | 'mfaRequired' | 'roles' | 'campusId' | 'orgLevel'
+> & { canOrgLevel: boolean; campuses: AuthContext['campuses'] };
+
+@Injectable()
+export class AccessCache extends TtlCache<TenantAccess> {
+  constructor() {
+    super(ACCESS_TTL_MS);
+  }
+  /** Call after any change to who holds which role in an institution. */
+  forgetInstitution(institutionId: string): void {
+    this.deletePrefix(`${institutionId}:`);
+  }
+}
 
 export const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
@@ -32,6 +58,7 @@ export class SessionService implements SessionResolver {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(TenancyService) private readonly tenancy: TenancyService,
+    @Inject(AccessCache) private readonly accessCache: AccessCache,
   ) {}
 
   /** Returns the raw token once; only its SHA-256 is stored. */
@@ -98,7 +125,9 @@ export class SessionService implements SessionResolver {
       campuses: [],
     };
     if (session.activeInstitutionId && session.membershipId) {
-      // Re-verify on every request: membership still active, institution still active.
+      const institutionId = session.activeInstitutionId;
+      const membershipId = session.membershipId;
+      // Re-verify on every request (never cached): membership and institution still active.
       const live = await this.db.withUser(session.userId, async (tx) => {
         const [m] = await tx
           .select({ slug: institutions.slug })
@@ -106,9 +135,9 @@ export class SessionService implements SessionResolver {
           .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
           .where(
             and(
-              eq(memberships.id, session.membershipId as string),
+              eq(memberships.id, membershipId),
               eq(memberships.userId, session.userId),
-              eq(memberships.institutionId, session.activeInstitutionId as string),
+              eq(memberships.institutionId, institutionId),
               eq(memberships.status, 'active'),
               eq(institutions.status, 'active'),
             ),
@@ -116,31 +145,12 @@ export class SessionService implements SessionResolver {
         return m;
       });
       if (!live) return null;
-      const campusAccess = await this.tenancy.campusAccess(
-        session.activeInstitutionId,
-        session.userId,
-        session.membershipId,
+      const access = await this.accessCache.getOrLoad(
+        `${institutionId}:${membershipId}:${session.userId}:${session.activeCampusId ?? ''}`,
+        () =>
+          this.tenantAccess(session.userId, institutionId, membershipId, session.activeCampusId),
       );
-      const level = pickLevel(session.activeCampusId, campusAccess);
-      const access = await this.tenancy.accessFor(
-        session.activeInstitutionId,
-        session.userId,
-        session.membershipId,
-        level.campusId,
-      );
-      ctx = {
-        ...ctx,
-        institutionId: session.activeInstitutionId,
-        institutionSlug: live.slug,
-        membershipId: session.membershipId,
-        permissions: access.permissions,
-        mfaRequired: access.mfaRequired,
-        roles: access.roles,
-        campusId: level.campusId,
-        orgLevel: level.orgLevel,
-        canOrgLevel: canUseOrgLevel(campusAccess),
-        campuses: campusAccess.campuses,
-      };
+      ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };
     }
 
     if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_AFTER_MS) {
@@ -157,6 +167,32 @@ export class SessionService implements SessionResolver {
       );
     }
     return ctx;
+  }
+
+  /** Campuses, level and permissions of a membership already checked to be active. */
+  private async tenantAccess(
+    userId: string,
+    institutionId: string,
+    membershipId: string,
+    activeCampusId: string | null,
+  ): Promise<TenantAccess> {
+    const campusAccess = await this.tenancy.campusAccess(institutionId, userId, membershipId);
+    const level = pickLevel(activeCampusId, campusAccess);
+    const access = await this.tenancy.accessFor(
+      institutionId,
+      userId,
+      membershipId,
+      level.campusId,
+    );
+    return {
+      permissions: access.permissions,
+      mfaRequired: access.mfaRequired,
+      roles: access.roles,
+      campusId: level.campusId,
+      orgLevel: level.orgLevel,
+      canOrgLevel: canUseOrgLevel(campusAccess),
+      campuses: campusAccess.campuses,
+    };
   }
 
   revoke(sessionId: string, reason: string): Promise<void> {

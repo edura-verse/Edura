@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { PasswordInput } from '../password-input';
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
 const MESSAGES: Record<string, string> = {
@@ -91,7 +92,8 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="form card card-body">
+    // method="post": a submit before the script loads must never put a password in the address.
+    <form method="post" onSubmit={onSubmit} className="form card card-body">
       <h2>Your organization</h2>
       <label>
         Organization name
@@ -154,9 +156,8 @@ export function SignupForm() {
       </label>
       <label>
         Password
-        <input
+        <PasswordInput
           name="password"
-          type="password"
           autoComplete="new-password"
           minLength={10}
           maxLength={256}
