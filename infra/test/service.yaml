@@ -1,0 +1,60 @@
+# Cloud Run service "edura": web (ingress, port 8080) + api sidecar on localhost:4000.
+# Rendered by the deploy workflow with envsubst (${PROJECT_ID} ${WEB_IMAGE} ${API_IMAGE} ${SERVICE_URL}).
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: edura
+  labels: { env: test, free-tier: "true" }
+  annotations:
+    run.googleapis.com/ingress: all
+    # Public test site: anyone may call it, without an allUsers IAM binding.
+    run.googleapis.com/invoker-iam-disabled: "true"
+spec:
+  template:
+    metadata:
+      labels: { env: test, free-tier: "true" }
+      annotations:
+        autoscaling.knative.dev/maxScale: "1" # hard cost ceiling; in-process limiters assume one node
+        run.googleapis.com/cpu-throttling: "true" # request-based billing
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/container-dependencies: '{"web":["api"]}'
+        run.googleapis.com/network-interfaces: '[{"network":"edura","subnetwork":"run"}]'
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+    spec:
+      serviceAccountName: edura-run@${PROJECT_ID}.iam.gserviceaccount.com
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - name: web
+          image: ${WEB_IMAGE}
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: API_ORIGIN, value: "http://127.0.0.1:4000" }
+            # run.app appends the real visitor IP last; see frontend/web/lib/client-ip.ts.
+            - { name: CLIENT_IP_HEADER, value: x-forwarded-for }
+          resources: { limits: { cpu: "1", memory: 512Mi } }
+        - name: api
+          image: ${API_IMAGE}
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: HOST, value: 127.0.0.1 }
+            - { name: PORT, value: "4000" }
+            - { name: TRUSTED_PROXIES, value: 127.0.0.1 }
+            - { name: DATABASE_SSL, value: require }
+            - { name: SESSION_COOKIE_NAME, value: __Host-edura_session }
+            - { name: WEB_ORIGINS, value: "${SERVICE_URL}" }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: edura-database-url, key: latest } }
+            - name: APP_ENCRYPTION_KEY
+              valueFrom: { secretKeyRef: { name: edura-app-key, key: latest } }
+          volumeMounts: [{ name: db-ca, mountPath: /secrets/db-ca }]
+          resources: { limits: { cpu: "1", memory: 512Mi } }
+          startupProbe:
+            httpGet: { path: /healthz, port: 4000 }
+            periodSeconds: 2
+            failureThreshold: 30
+      volumes:
+        - name: db-ca
+          secret:
+            secretName: edura-db-ca
+            items: [{ key: latest, path: ca.pem }]

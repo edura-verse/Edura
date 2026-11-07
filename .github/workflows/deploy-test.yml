@@ -1,0 +1,161 @@
+name: Deploy test environment
+
+# Test site on the Cloud Run address (https://edura-<project number>.us-central1.run.app).
+# Every push to the feature branch that touches the app or infra/test redeploys it.
+# workflow_dispatch works once this file is on main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/security-hardening-and-multi-campus]
+    paths:
+      - backend/**
+      - database/**
+      - frontend/**
+      - infra/test/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-test.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+env:
+  REGION: us-central1
+  DB_IP: 10.20.1.10
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      # R2 accepts a Cloudflare API token as S3 credentials: key ID = token ID, secret = SHA-256
+      # of the token value. Creates the state bucket on the first run.
+      - name: Terraform state bucket on R2
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4
+          auth=(-H "Authorization: Bearer $CF_TOKEN")
+          id=$(curl -sf "${auth[@]}" "$api/user/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || id=$(curl -sf "${auth[@]}" "$api/accounts/$CF_ACCOUNT/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || { echo "Cloudflare token could not be verified"; exit 1; }
+          key=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$id"; echo "::add-mask::$key"
+          { echo "AWS_ACCESS_KEY_ID=$id"; echo "AWS_SECRET_ACCESS_KEY=$key"; } >> "$GITHUB_ENV"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "$api/accounts/$CF_ACCOUNT/r2/buckets/edura-tfstate")
+          if [ "$code" = 404 ]; then
+            curl -sf "${auth[@]}" -H 'Content-Type: application/json' -d '{"name":"edura-tfstate"}' \
+              "$api/accounts/$CF_ACCOUNT/r2/buckets" >/dev/null
+            echo "created R2 bucket edura-tfstate"
+          elif [ "$code" != 200 ]; then
+            echo "R2 bucket check returned HTTP $code (does the token have R2 edit permission?)"; exit 1
+          fi
+          printf 'endpoints = { s3 = "https://%s.r2.cloudflarestorage.com" }\n' "$CF_ACCOUNT" > infra/test/backend.hcl
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.1
+
+      - name: Terraform apply
+        working-directory: infra/test
+        env:
+          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+          TF_VAR_deploy_sa: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
+          TF_IN_AUTOMATION: "1"
+        run: |
+          terraform init -input=false -backend-config=backend.hcl
+          terraform apply -input=false -auto-approve -lock-timeout=5m
+
+      # First run only. Values go straight from this runner into Secret Manager; nothing is printed
+      # and the CA private key is thrown away (the CA only ever signs this one certificate).
+      - name: Generate secret values (first run only)
+        run: |
+          set -euo pipefail
+          if gcloud secrets versions list edura-db-vm --limit=1 --format='value(name)' | grep -q .; then
+            echo "secret values already exist"; exit 0
+          fi
+          t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; cd "$t"; umask 077
+          pw() { openssl rand -hex 24; }
+          ADMIN=$(pw); MIG=$(pw); RT=$(pw); PLAT=$(pw)
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+            -subj /CN=edura-db-ca -addext basicConstraints=critical,CA:TRUE \
+            -addext keyUsage=critical,keyCertSign,cRLSign -keyout ca.key -out ca.crt 2>/dev/null
+          openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=edura-db \
+            -keyout server.key -out server.csr 2>/dev/null
+          printf 'subjectAltName=IP:%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' "$DB_IP" > ext
+          openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 825 \
+            -extfile ext -out server.crt 2>/dev/null
+          url() { printf 'postgres://%s:%s@%s:5432/%s?sslmode=verify-full&sslrootcert=/secrets/db-ca/ca.pem' "$1" "$2" "$DB_IP" "$3"; }
+          add() { gcloud secrets versions add "$1" --data-file=- >/dev/null; }
+          url app_runtime "$RT" edura | add edura-database-url
+          openssl rand -base64 32 | tr -d '\n' | add edura-app-key
+          add edura-db-ca < ca.crt
+          printf "export ADMIN_DATABASE_URL='%s'\nexport MIGRATOR_DATABASE_URL='%s'\nexport DATABASE_URL='%s'\nexport PLATFORM_DATABASE_URL='%s'\n" \
+            "$(url postgres "$ADMIN" postgres)" "$(url app_migrator "$MIG" edura)" \
+            "$(url app_runtime "$RT" edura)" "$(url app_platform "$PLAT" edura)" | add edura-migrate-env
+          # Last: its presence marks the whole set as written (see the check above).
+          printf 'POSTGRES_PASSWORD=%s\nPG_CERT_B64=%s\nPG_KEY_B64=%s\n' \
+            "$ADMIN" "$(base64 -w0 server.crt)" "$(base64 -w0 server.key)" | add edura-db-vm
+          echo "secret values written"
+
+      - name: Build and push images
+        run: |
+          set -euo pipefail
+          reg=$REGION-docker.pkg.dev/$PROJECT_ID/edura
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f backend/Dockerfile -t "$reg/api:$GITHUB_SHA" .
+          docker build -f frontend/web/Dockerfile -t "$reg/web:$GITHUB_SHA" .
+          docker push -q "$reg/api:$GITHUB_SHA"
+          docker push -q "$reg/web:$GITHUB_SHA"
+          { echo "API_IMAGE=$reg/api:$GITHUB_SHA"; echo "WEB_IMAGE=$reg/web:$GITHUB_SHA"; } >> "$GITHUB_ENV"
+          num=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+          echo "SERVICE_URL=https://edura-$num.$REGION.run.app" >> "$GITHUB_ENV"
+
+      # On the first run the database VM may still be pulling PostgreSQL: retry for a few minutes.
+      - name: Migrate database
+        run: |
+          set -euo pipefail
+          envsubst '${PROJECT_ID} ${API_IMAGE}' < infra/test/migrate-job.yaml > "$RUNNER_TEMP/job.yaml"
+          gcloud run jobs replace "$RUNNER_TEMP/job.yaml" --region "$REGION" --quiet
+          for i in $(seq 1 12); do
+            gcloud run jobs execute edura-migrate --region "$REGION" --wait --quiet && exit 0
+            echo "migration attempt $i failed; retrying in 30 s"; sleep 30
+          done
+          exit 1
+
+      - name: Deploy service
+        run: |
+          set -euo pipefail
+          envsubst '${PROJECT_ID} ${API_IMAGE} ${WEB_IMAGE} ${SERVICE_URL}' < infra/test/service.yaml > "$RUNNER_TEMP/service.yaml"
+          gcloud run services replace "$RUNNER_TEMP/service.yaml" --region "$REGION" --quiet
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          home=$(curl -s -o /dev/null -w '%{http_code}' "$SERVICE_URL/")
+          # A wrong sign-in reaches the database: 4xx means the whole chain works, 5xx means it does not.
+          login=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SERVICE_URL/api/auth/login" \
+            -H "Origin: $SERVICE_URL" -H 'Content-Type: application/json' \
+            -d '{"email":"nobody@example.test","password":"not-a-real-password"}')
+          echo "home page: HTTP $home, sign-in check: HTTP $login"
+          echo "### Test site: $SERVICE_URL" >> "$GITHUB_STEP_SUMMARY"
+          [ "$home" = 200 ] && [ "${login:0:1}" = 4 ]

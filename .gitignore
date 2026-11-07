@@ -8,3 +8,8 @@ coverage/
 .pgdata/
 .DS_Store
 *.log
+
+.terraform/
+.terraform.lock.hcl.bak
+infra/**/backend.hcl
+*.tfstate*

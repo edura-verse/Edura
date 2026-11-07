@@ -1,0 +1,39 @@
+# Cloud Run job "edura-migrate": creates roles/database (bootstrap) and applies migrations.
+# Runs as edura-migrate, the only identity that can read the admin and migrator credentials.
+# Rendered by the deploy workflow with envsubst (${PROJECT_ID} ${API_IMAGE}).
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: edura-migrate
+  labels: { env: test, free-tier: "true" }
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/network-interfaces: '[{"network":"edura","subnetwork":"run"}]'
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: edura-migrate@${PROJECT_ID}.iam.gserviceaccount.com
+          maxRetries: 0
+          timeoutSeconds: 300
+          containers:
+            - image: ${API_IMAGE}
+              command: [sh, -c]
+              args:
+                - . /secrets/migrate/env && node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js
+              resources: { limits: { cpu: "1", memory: 512Mi } }
+              volumeMounts:
+                - { name: migrate, mountPath: /secrets/migrate }
+                - { name: db-ca, mountPath: /secrets/db-ca }
+          volumes:
+            - name: migrate
+              secret:
+                secretName: edura-migrate-env
+                items: [{ key: latest, path: env }]
+            - name: db-ca
+              secret:
+                secretName: edura-db-ca
+                items: [{ key: latest, path: ca.pem }]
