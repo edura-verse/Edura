@@ -24,7 +24,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
   return (
     <div className="auth">
       <aside className="auth-side">
-        <Link href="/" aria-label="Edura home">
+        <Link href="/home" aria-label="Edura home">
           <Logo />
         </Link>
         <div className="auth-pitch">

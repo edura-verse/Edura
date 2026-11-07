@@ -10,12 +10,12 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     <div className="site">
       <header className="site-header">
         <div className="container site-bar">
-          <Link href="/" aria-label="Edura home">
+          <Link href="/home" aria-label="Edura home">
             <Logo />
           </Link>
           <nav className="site-nav" aria-label="Site">
-            <a href="/#features">Features</a>
-            <a href="/#how">How it works</a>
+            <Link href="/home#features">Features</Link>
+            <Link href="/home#how">How it works</Link>
             {signedIn ? (
               <Link className="btn" href="/dashboard">
                 Dashboard

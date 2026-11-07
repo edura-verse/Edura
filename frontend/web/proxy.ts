@@ -19,7 +19,7 @@ import { clientIp } from './lib/client-ip';
 const VIEW = 'edura_view';
 const MASK = 'edura_mask';
 /** Pages that exist while signed out. */
-const PUBLIC = /^\/(login(\/[a-z-]+)?|signup)?$/;
+const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home)?$/;
 /** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
 const PAGES = new Set([
   'academics',
@@ -32,6 +32,7 @@ const PAGES = new Set([
   'dashboard',
   'fees',
   'finance',
+  'home',
   'login',
   'people',
   'requisitions',
@@ -79,7 +80,8 @@ function allowed(raw: string | undefined, me: Me | null): string | null {
   // Public pages take no query string; dropping it means nothing typed into a sign-in form that was
   // submitted before its script loaded can end up remembered in the view cookie.
   if (!me) return isPublic ? u.pathname : null;
-  if (isPublic && u.pathname !== '/') return null; // sign-in pages make no sense while signed in
+  // sign-in pages make no sense while signed in; the home page does
+  if (isPublic && u.pathname !== '/' && u.pathname !== '/home') return null;
   return u.pathname === '/' || PAGES.has(u.pathname.split('/')[1]) ? u.pathname + u.search : null;
 }
 
