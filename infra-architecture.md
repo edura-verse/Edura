@@ -101,7 +101,7 @@ While stopped: no compute, no public IPv4 charge; only the 20 GB of disks (~$1.8
 | Identity | Host role: only its ECR repos, its S3 prefix, `/edura/*` parameters, and SSM core; scheduler role: start/stop of this one instance; DLM role: AWS-managed snapshot policy |
 | Instance metadata | IMDSv2 required, hop limit 1 (containers cannot read the host's AWS credentials) |
 | Encryption | EBS encryption on by default for the region; both volumes encrypted; S3 server-side encryption; database traffic TLS 1.2+; secrets as `SecureString` |
-| S3 | Account-wide public access block; host bucket private |
+| S3 | Host bucket private with its own public access block; new buckets block public access by default (the account-wide block is AWS-managed on the Free plan and not tracked by Terraform) |
 | Containers | Dropped capabilities, no privilege escalation, read-only, memory caps, log rotation; PostgreSQL network has no internet route |
 | Supply chain | Compose binary checksum-pinned; cloudflared version-pinned; ECR tags immutable; ECR scan on push; Trivy blocks releases with fixable CRITICAL vulnerabilities; Trivy scans the Terraform (report) |
 | Patching | `dnf upgrade --security` on first boot; images rebuilt on every release from current base images |

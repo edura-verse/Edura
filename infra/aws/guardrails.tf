@@ -5,12 +5,12 @@ resource "aws_ebs_encryption_by_default" "on" {
   enabled = true
 }
 
-# No S3 bucket in the account can ever be made public by accident.
-resource "aws_s3_account_public_access_block" "all" {
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
+# Account-wide S3 public access block: not managed here. On this Free plan account the setting is
+# accepted but never becomes readable (AWS-managed organization), so Terraform cannot track it.
+# Every bucket we create sets its own block (host.tf), and new buckets block public access by default.
+removed {
+  from = aws_s3_account_public_access_block.all
+  lifecycle { destroy = false }
 }
 
 # Measures usage BEFORE credits, so it shows how fast the $100 credit is being spent.
