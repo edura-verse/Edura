@@ -142,19 +142,12 @@ resource "google_service_account" "sa" {
   depends_on   = [google_project_service.api]
 }
 
-# The deploy identity runs the service and the job as these accounts.
+# The deploy identity attaches these accounts to the VM, the service and the job.
 resource "google_service_account_iam_member" "deploy_acts_as" {
-  for_each           = toset(["run", "migrate"])
+  for_each           = toset(["db", "run", "migrate"])
   service_account_id = google_service_account.sa[each.key].name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.deploy_sa}"
-}
-
-resource "google_project_iam_member" "db_logs" {
-  for_each = toset(["roles/logging.logWriter", "roles/monitoring.metricWriter"])
-  project  = var.project_id
-  role     = each.key
-  member   = google_service_account.sa["db"].member
 }
 
 # ---------------------------------------------------------------- secrets (containers only)
@@ -212,16 +205,15 @@ resource "google_compute_instance" "db" {
   }
 
   metadata = {
-    enable-oslogin         = "TRUE"
-    google-logging-enabled = "true"
-    startup-script         = file("${path.module}/db-startup.sh")
+    enable-oslogin = "TRUE"
+    startup-script = file("${path.module}/db-startup.sh")
   }
 
   lifecycle {
     ignore_changes = [boot_disk[0].initialize_params[0].image]
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.reader]
+  depends_on = [google_secret_manager_secret_iam_member.reader, google_service_account_iam_member.deploy_acts_as]
 }
 
 output "db_ip" { value = local.db_ip }
