@@ -109,3 +109,26 @@ describe('login is checked on the server for every page', () => {
     }
   });
 });
+
+describe('campus scope', () => {
+  it('ALL_CAMPUSES (organization-wide scope) is used only in the pinned trusted places', () => {
+    const ALLOWED = new Set([
+      'src/platform/db/db.ts',
+      'src/platform/authz/actor.ts',
+      'src/modules/me/http/me.controller.ts',
+      'src/modules/identity/http/auth.controller.ts',
+      'src/modules/identity/application/auth.service.ts',
+      'src/modules/identity/application/mfa.service.ts',
+      'src/modules/tenancy/application/tenancy.service.ts',
+    ]);
+    const hits = execFileSync('grep', ['-rl', 'ALL_CAMPUSES', 'src', '--include=*.ts'], {
+      cwd: join(root, 'backend'),
+    })
+      .toString()
+      .trim()
+      .split('\n')
+      .filter((f) => !f.endsWith('.test.ts'));
+    expect(hits.length).toBeGreaterThan(0);
+    for (const f of hits) expect(ALLOWED, `${f} uses ALL_CAMPUSES`).toContain(f);
+  });
+});

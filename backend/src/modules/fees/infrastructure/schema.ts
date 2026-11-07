@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { campusCol, campusFk } from '../../../platform/db/columns.js';
 import { students } from '../../people/infrastructure/schema.js';
 import { institutions } from '../../tenancy/infrastructure/schema.js';
 
@@ -22,6 +23,7 @@ export const feeVouchers = pgTable(
     institutionId: uuid('institution_id')
       .notNull()
       .references(() => institutions.id),
+    campusId: campusCol(),
     id: uuid('id').notNull().default(sql`uuidv7()`),
     studentUserId: uuid('student_user_id').notNull(),
     title: text('title').notNull(),
@@ -35,6 +37,7 @@ export const feeVouchers = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('fee_vouchers_tenant_id_key').on(t.institutionId, t.id),
     check('fee_vouchers_amount_positive', sql`${t.amountMinor} > 0`),
@@ -52,6 +55,7 @@ export const feePayments = pgTable(
   'fee_payments',
   {
     institutionId: uuid('institution_id').notNull(),
+    campusId: campusCol(),
     id: uuid('id').notNull().default(sql`uuidv7()`),
     voucherId: uuid('voucher_id').notNull(),
     amountMinor: integer('amount_minor').notNull(),
@@ -62,6 +66,7 @@ export const feePayments = pgTable(
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     check('fee_payments_amount_positive', sql`${t.amountMinor} > 0`),
     foreignKey({

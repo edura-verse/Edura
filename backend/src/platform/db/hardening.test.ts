@@ -1,11 +1,16 @@
+import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
+import { newDb } from '../../../test/fixtures.js';
+import { ALL_CAMPUSES, type Db } from './db.js';
 
 const runtime = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
 const migrator = new pg.Pool({ connectionString: process.env.TEST_MIGRATOR_DATABASE_URL });
+const db = newDb(1);
 afterAll(async () => {
   await runtime.end();
   await migrator.end();
+  await db.close();
 });
 
 describe('database hardening', () => {
@@ -58,5 +63,20 @@ describe('database hardening', () => {
       `select count(*)::int as n from pg_tables where schemaname = 'public' and tableowner <> 'app_migrator'`,
     );
     expect(r.rows[0].n).toBe(0);
+  });
+
+  it('withTenant sets the campus settings for the transaction only', async () => {
+    const tenantId = '00000000-0000-7000-8000-000000000001';
+    const campusId = '00000000-0000-7000-8000-000000000002';
+    const read = (campus: Parameters<Db['withTenant']>[0]['campus']) =>
+      db.withTenant({ tenantId, campus }, async (tx) => {
+        const r = await tx.execute<{ c: string; o: string }>(
+          sql`select current_setting('app.campus_id', true) as c, current_setting('app.org_level', true) as o`,
+        );
+        return r.rows[0];
+      });
+    expect(await read({ campusId })).toEqual({ c: campusId, o: '' });
+    expect(await read(ALL_CAMPUSES)).toEqual({ c: '', o: 'on' });
+    await expect(read({ campusId: 'not-a-uuid' })).rejects.toThrow(/campusId must be a UUID/);
   });
 });

@@ -28,6 +28,25 @@ export class SecretBox {
     return Buffer.concat([d.update(raw.subarray(28)), d.final()]);
   }
 
+  private piiBox?: SecretBox;
+
+  /**
+   * Personal contact data at rest (phones, addresses). Own HKDF subkey; bound to its institution
+   * AND person, so a value copied into another tenant's or person's row can never be opened.
+   */
+  sealPii<T extends string | null | undefined>(v: T, institutionId: string, userId: string): T {
+    if (v === null || v === undefined || v === '') return v;
+    this.piiBox ??= new SecretBox(this.derive('pii:v1').toString('base64'));
+    return this.piiBox.encrypt(Buffer.from(v), `${institutionId}:${userId}`) as T;
+  }
+
+  /** Opposite of sealPii. Rows written before encryption (no `v1.` prefix) are returned as-is. */
+  openPii<T extends string | null | undefined>(v: T, institutionId: string, userId: string): T {
+    if (!v?.startsWith('v1.')) return v;
+    this.piiBox ??= new SecretBox(this.derive('pii:v1').toString('base64'));
+    return this.piiBox.decrypt(v, `${institutionId}:${userId}`).toString() as T;
+  }
+
   /** Purpose-specific key material (HKDF), so one master key never serves two purposes. */
   derive(purpose: string): Buffer {
     return Buffer.from(hkdfSync('sha256', this.key, Buffer.alloc(0), purpose, 32));

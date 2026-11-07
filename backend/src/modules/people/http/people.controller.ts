@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { actorOf } from '../../../platform/authz/actor.js';
 import { PeopleService } from '../application/people.service.js';
 
 // Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
@@ -55,10 +56,7 @@ const uid = z.string().uuid();
 export class PeopleController {
   constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
 
-  private actor = (a: AuthContext) => ({
-    institutionId: a.institutionId as string,
-    userId: a.userId,
-  });
+  private actor = actorOf;
 
   @RequirePermission('people:read')
   @Get('staff')

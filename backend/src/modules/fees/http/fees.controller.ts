@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { actorOf } from '../../../platform/authz/actor.js';
 import { FeesService } from '../application/fees.service.js';
 
 const id = z.string().uuid();
@@ -25,7 +26,7 @@ const payBody = z.object({
   reference: z.string().trim().max(80).optional(),
 });
 
-const actor = (a: AuthContext) => ({ institutionId: a.institutionId as string, userId: a.userId });
+const actor = actorOf;
 
 @Controller('fees')
 export class FeesController {

@@ -10,6 +10,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { campusCol, campusFk } from '../../../platform/db/columns.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
 // Tenant tables (RLS enabled in the migration). Composite foreign keys pin every row to the SAME
@@ -45,6 +46,7 @@ export const students = pgTable(
     institutionId: uuid('institution_id')
       .notNull()
       .references(() => institutions.id),
+    campusId: campusCol(),
     userId: uuid('user_id').notNull(),
     admissionNo: text('admission_no'),
     gender: text('gender'),
@@ -57,6 +59,7 @@ export const students = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.institutionId, t.userId] }),
     tenantMember(t),
     unique('students_tenant_admission_key').on(t.institutionId, t.admissionNo),

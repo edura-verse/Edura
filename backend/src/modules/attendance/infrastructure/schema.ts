@@ -9,12 +9,14 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { campusCol, campusFk } from '../../../platform/db/columns.js';
 import { courses, enrollments } from '../../courses/infrastructure/schema.js';
 
 export const attendance = pgTable(
   'attendance',
   {
     institutionId: uuid('institution_id').notNull(),
+    campusId: campusCol(),
     courseId: uuid('course_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
     onDate: date('on_date').notNull(),
@@ -23,6 +25,7 @@ export const attendance = pgTable(
     markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.courseId, t.studentUserId, t.onDate] }),
     check('attendance_status_valid', sql`${t.status} in ('present', 'absent', 'late', 'leave')`),
     foreignKey({

@@ -3,7 +3,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
+import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
+import { memberInScope } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
@@ -22,14 +24,31 @@ export const FREE_STAFF_CAP = 25;
 
 export type { Actor } from '../../../platform/authz/actor.js';
 
-import type { Actor } from '../../../platform/authz/actor.js';
+import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 
 @Injectable()
 export class PeopleService {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(SecretBox) private readonly box: SecretBox,
+  ) {}
+
+  /** Contact fields are encrypted at rest, per institution and person (SecretBox.sealPii). */
+  private seal<T extends Record<string, unknown>>(
+    a: Actor,
+    userId: string,
+    input: T,
+    keys: (keyof T)[],
+  ): T {
+    const out = { ...input };
+    for (const k of keys)
+      if (k in out)
+        out[k] = this.box.sealPii(out[k] as string | null, a.institutionId, userId) as T[keyof T];
+    return out;
+  }
 
   listStaff(a: Actor, opts: { archived?: boolean } = {}) {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const r = await tx.execute<{
         membership_id: string;
         user_id: string;
@@ -53,6 +72,7 @@ export class PeopleService {
         join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
         left join staff_profiles p on p.institution_id = m.institution_id and p.user_id = m.user_id
         where r.key not in ('student', 'guardian') and ((p.archived_at is not null) = ${Boolean(opts.archived)})
+          and ${memberInScope('m')}
         order by r.key = 'owner' desc, u.display_name`);
       return r.rows.map((x) => ({
         membershipId: x.membership_id,
@@ -64,7 +84,7 @@ export class PeopleService {
         employeeId: x.employee_id,
         designation: x.designation,
         department: x.department,
-        phone: x.phone,
+        phone: this.box.openPii(x.phone, a.institutionId, x.user_id),
         qualifications: x.qualifications,
         joinedOn: x.joined_on,
         archivedAt: x.archived_at,
@@ -78,7 +98,13 @@ export class PeopleService {
     userId: string,
     input: Partial<Omit<typeof staffProfiles.$inferInsert, 'institutionId' | 'userId'>>,
   ) {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    input = this.seal(a, userId, input, ['phone']);
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
+      const [m] = await tx
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
+      if (!m) throw new AppError('RESOURCE_NOT_FOUND');
       await tx
         .insert(staffProfiles)
         .values({ institutionId: a.institutionId, userId, ...input })
@@ -102,11 +128,11 @@ export class PeopleService {
     userId: string,
     input: Partial<Omit<typeof students.$inferInsert, 'institutionId' | 'userId' | 'createdAt'>>,
   ) {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       if (!Object.keys(input).length) return;
       const r = await tx
         .update(students)
-        .set(input)
+        .set(this.seal(a, userId, input, ['phone', 'address', 'emergencyName', 'emergencyPhone']))
         .where(eq(students.userId, userId))
         .returning({ userId: students.userId });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
@@ -126,12 +152,12 @@ export class PeopleService {
    */
   setArchived(a: Actor, kind: 'student' | 'staff', userId: string, archived: boolean) {
     return this.db
-      .withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+      .withTenant(tenantCtx(a), async (tx) => {
         const [m] = (
           await tx.execute<{ id: string; role: string; status: string }>(sql`
         select m.id, r.key as role, m.status from memberships m
         join membership_roles mr on mr.membership_id = m.id join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
-        where m.user_id = ${userId} limit 1`)
+        where m.user_id = ${userId} and ${memberInScope('m')} limit 1`)
         ).rows;
         if (!m) throw new AppError('RESOURCE_NOT_FOUND');
         if (m.role === 'owner' || userId === a.userId)
@@ -169,7 +195,14 @@ export class PeopleService {
             tx
               .update(sessions)
               .set({ revokedAt: new Date(), revokedReason: 'archived' })
-              .where(and(eq(sessions.userId, userId), sql`${sessions.revokedAt} is null`)),
+              // Only sessions in THIS institution: archiving here must not sign them out elsewhere.
+              .where(
+                and(
+                  eq(sessions.userId, userId),
+                  eq(sessions.activeInstitutionId, a.institutionId),
+                  sql`${sessions.revokedAt} is null`,
+                ),
+              ),
           );
         }
         return r;
@@ -190,7 +223,7 @@ export class PeopleService {
     const email = input.email.trim().toLowerCase();
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       if (tpl) await ensureRole(tx, a.institutionId, tpl);
       else {
         const [role] = await tx
@@ -223,7 +256,7 @@ export class PeopleService {
   }
 
   listStudents(a: Actor, opts: { archived?: boolean } = {}) {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const r = await tx.execute<{
         membership_id: string;
         user_id: string;
@@ -240,7 +273,7 @@ export class PeopleService {
         archived_at: string | null;
         class_name: string | null;
         roll_no: string | null;
-        guardians: { name: string; email: string | null; phone: string }[];
+        guardians: { userId: string; name: string; email: string | null; phone: string }[];
       }>(sql`
         select m.id as membership_id, s.user_id, u.display_name as name, li.username, m.status,
           s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text,
@@ -248,7 +281,7 @@ export class PeopleService {
              where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1) as class_name,
           (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
              where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1) as roll_no,
-          coalesce(json_agg(json_build_object('name', gu.display_name, 'email', gu.email, 'phone', g.phone))
+          coalesce(json_agg(json_build_object('userId', g.user_id, 'name', gu.display_name, 'email', gu.email, 'phone', g.phone))
             filter (where g.user_id is not null), '[]') as guardians
         from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
@@ -269,21 +302,24 @@ export class PeopleService {
         admissionNo: x.admission_no,
         gender: x.gender,
         dateOfBirth: x.date_of_birth,
-        phone: x.phone,
-        address: x.address,
-        emergencyName: x.emergency_name,
-        emergencyPhone: x.emergency_phone,
+        phone: this.box.openPii(x.phone, a.institutionId, x.user_id),
+        address: this.box.openPii(x.address, a.institutionId, x.user_id),
+        emergencyName: this.box.openPii(x.emergency_name, a.institutionId, x.user_id),
+        emergencyPhone: this.box.openPii(x.emergency_phone, a.institutionId, x.user_id),
         archivedAt: x.archived_at,
         className: x.class_name,
         rollNo: x.roll_no,
-        guardians: x.guardians,
+        guardians: x.guardians.map(({ userId, ...g }) => ({
+          ...g,
+          phone: this.box.openPii(g.phone, a.institutionId, userId),
+        })),
       }));
     });
   }
 
   /** The active students this person may see: themselves (student) or their linked children (guardian). */
   ownedStudents(a: Actor) {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const r = await tx.execute<{ user_id: string; name: string }>(sql`
         select s.user_id, u.display_name as name
         from students s
@@ -300,7 +336,7 @@ export class PeopleService {
     const email = input.email.trim().toLowerCase();
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const [{ n } = { n: 0 }] = (
         await tx.execute<{ n: number }>(sql`
           select count(*)::int as n from membership_roles mr
@@ -341,7 +377,7 @@ export class PeopleService {
     const studentHash = await hashPassword(studentPassword);
     const guardianPassword = generateTempPassword();
     const guardianHash = await hashPassword(guardianPassword);
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })
         .from(loginIdentifiers)
@@ -365,7 +401,7 @@ export class PeopleService {
         await tx.insert(guardians).values({
           institutionId: a.institutionId,
           userId: guardianUserId,
-          phone: input.guardian.phone,
+          phone: this.box.sealPii(input.guardian.phone, a.institutionId, guardianUserId),
         });
       }
 
@@ -414,26 +450,23 @@ export class PeopleService {
   async resetPassword(a: Actor, membershipId: string) {
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
-    const userId = await this.db.withTenant(
-      { tenantId: a.institutionId, actorUserId: a.userId },
-      async (tx) => {
-        const [m] = await tx
-          .select({ userId: memberships.userId, role: roles.key })
-          .from(memberships)
-          .innerJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
-          .innerJoin(
-            roles,
-            and(
-              eq(roles.id, membershipRoles.roleId),
-              eq(roles.institutionId, memberships.institutionId),
-            ),
-          )
-          .where(eq(memberships.id, membershipId));
-        if (!m) throw new AppError('RESOURCE_NOT_FOUND');
-        if (m.role === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED');
-        return m.userId;
-      },
-    );
+    const userId = await this.db.withTenant(tenantCtx(a), async (tx) => {
+      const [m] = await tx
+        .select({ userId: memberships.userId, role: roles.key })
+        .from(memberships)
+        .innerJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
+        .innerJoin(
+          roles,
+          and(
+            eq(roles.id, membershipRoles.roleId),
+            eq(roles.institutionId, memberships.institutionId),
+          ),
+        )
+        .where(and(eq(memberships.id, membershipId), memberInScope('memberships')));
+      if (!m) throw new AppError('RESOURCE_NOT_FOUND');
+      if (m.role === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED');
+      return m.userId;
+    });
     // The account must belong to this institution only: a reset must never lock someone out of,
     // or take over, access in another institution.
     const mine = await this.db.withUser(userId, (tx) =>
@@ -451,7 +484,7 @@ export class PeopleService {
         .set({ revokedAt: new Date(), revokedReason: 'password_reset' })
         .where(and(eq(sessions.userId, userId), sql`${sessions.revokedAt} is null`));
     });
-    await this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, (tx) =>
+    await this.db.withTenant(tenantCtx(a), (tx) =>
       recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -497,9 +530,12 @@ export class PeopleService {
       .values({ institutionId: a.institutionId, userId, status })
       .returning({ id: memberships.id });
     if (!m) throw new Error('membership insert failed');
-    await tx
-      .insert(membershipRoles)
-      .values({ institutionId: a.institutionId, membershipId: m.id, roleId: role.id });
+    await tx.insert(membershipRoles).values({
+      institutionId: a.institutionId,
+      membershipId: m.id,
+      roleId: role.id,
+      campusId: assignmentCampus(a, roleKey),
+    });
     return m.id;
   }
 }
@@ -523,4 +559,15 @@ export async function ensureRole(
       tpl.permissions.map((permissionKey) => ({ institutionId, roleId: role.id, permissionKey })),
     );
   return role.id;
+}
+
+/**
+ * Students and guardians are org-level members (their campus comes from the student record);
+ * staff roles are given in the campus the administrator is working in. At organization level a
+ * campus must be chosen first (Slice 2 adds a campus picker).
+ */
+export function assignmentCampus(a: Actor, roleKey: string): string | null {
+  if (roleKey === 'student' || roleKey === 'guardian') return null;
+  if ('campusId' in a.campus) return a.campus.campusId;
+  throw new AppError('CAMPUS_NOT_SELECTED');
 }

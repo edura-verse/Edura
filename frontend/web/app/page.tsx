@@ -6,16 +6,16 @@ import { SiteShell } from './site-shell';
 
 const STEPS = [
   {
-    title: 'Register your organization',
-    text: 'Sign up as the administrator of your school, college or academy.',
+    title: 'Register your school',
+    text: 'Takes about two minutes. You become the administrator; no card, no paperwork.',
   },
   {
     title: 'Add your people',
-    text: 'Create accounts for teachers, students and their guardians in a few clicks.',
+    text: 'Add teachers, students and parents. Everyone gets their own sign-in.',
   },
   {
-    title: 'Everyone signs in',
-    text: 'Each person sees only what their role allows, nothing else.',
+    title: 'Everyone gets going',
+    text: 'Teachers mark attendance, parents see results, you see the whole picture.',
   },
 ];
 
@@ -23,13 +23,13 @@ export default function Home() {
   return (
     <SiteShell>
       <section className="container home-hero">
-        <p className="eyebrow">For schools, colleges and academies</p>
+        <p className="eyebrow">Made for schools, colleges and academies in Pakistan</p>
         <h1>
-          One place for your <mark>whole school</mark>.
+          Run your <mark>whole school</mark> from one calm place.
         </h1>
         <p className="lead">
-          Courses, attendance, results and fees, with a private space for every institution and the
-          right access for every role.
+          Attendance, results, fees and timetables, so teachers teach, parents stay in the loop and
+          you stop chasing registers.
         </p>
         <div className="row center-row">
           <Link className="btn" href="/signup">
@@ -39,12 +39,14 @@ export default function Home() {
             Sign in
           </Link>
         </div>
+        <p className="hint">Free for teachers. Your school's data stays private to your school.</p>
       </section>
 
       <section className="container section" aria-labelledby="doors-title">
         <h2 id="doors-title" className="sr-only">
           Sign in as
         </h2>
+        <p className="doors-lead">Already with us? Pick your door.</p>
         <ul className="doors four">
           {ROLES.map((r) => (
             <li key={r.slug}>
@@ -52,7 +54,10 @@ export default function Home() {
                 <span className={`stat-icon ${r.hue}`}>
                   <Icon name={r.icon} />
                 </span>
-                <strong>{r.label}</strong>
+                <span>
+                  <strong>{r.label}</strong>
+                  <small>{r.blurb}</small>
+                </span>
                 <Icon name="arrow" size={18} />
               </Link>
             </li>
@@ -62,8 +67,8 @@ export default function Home() {
 
       <section id="features" className="container section">
         <div className="section-head center">
-          <h2>Everything your institution needs</h2>
-          <p>We are building these one at a time. The ones marked “Coming soon” are on the way.</p>
+          <h2>Everything a school day needs</h2>
+          <p>Built with teachers and school offices, one module at a time.</p>
         </div>
         <ul className="tiles">
           {MODULES.map((m) => (
@@ -75,7 +80,6 @@ export default function Home() {
                 <h3>{m.name}</h3>
                 <p>{m.blurb}</p>
               </div>
-              <span className="badge">Coming soon</span>
             </li>
           ))}
         </ul>
@@ -83,7 +87,7 @@ export default function Home() {
 
       <section id="how" className="container section">
         <div className="section-head center">
-          <h2>How it works</h2>
+          <h2>Up and running in an afternoon</h2>
         </div>
         <ol className="how">
           {STEPS.map((s, i) => (
@@ -100,7 +104,10 @@ export default function Home() {
 
       <section className="cta">
         <div className="container">
-          <h2>Ready to bring your school onto Edura?</h2>
+          <div>
+            <h2>Ready to give your school a calmer week?</h2>
+            <p>Register today, add your first class tomorrow.</p>
+          </div>
           <Link className="btn yellow" href="/signup">
             Register your school
           </Link>

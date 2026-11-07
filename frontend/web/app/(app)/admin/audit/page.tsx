@@ -11,6 +11,7 @@ interface A {
   entityType: string | null;
   entityId: string | null;
   meta: Record<string, unknown> | null;
+  campus: { id: string; name: string } | null;
 }
 
 export default async function Audit({
@@ -55,6 +56,7 @@ export default async function Audit({
             r: (r) => new Date(r.at).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' }),
           },
           { h: 'Who', r: (r) => r.actor ?? 'System' },
+          { h: 'Campus', r: (r) => r.campus?.name ?? 'Organization' },
           { h: 'Action', r: (r) => r.action },
           {
             h: 'Record',

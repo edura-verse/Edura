@@ -13,12 +13,14 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { campusCol, campusFk } from '../../../platform/db/columns.js';
 import { courses, enrollments } from '../../courses/infrastructure/schema.js';
 
 export const assessments = pgTable(
   'assessments',
   {
     institutionId: uuid('institution_id').notNull(),
+    campusId: campusCol(),
     id: uuid('id').notNull().default(sql`uuidv7()`),
     courseId: uuid('course_id').notNull(),
     title: text('title').notNull(),
@@ -31,6 +33,7 @@ export const assessments = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('assessments_tenant_id_key').on(t.institutionId, t.id),
     check('assessments_kind_valid', sql`${t.kind} in ('assignment', 'quiz', 'test', 'exam')`),
@@ -46,6 +49,7 @@ export const results = pgTable(
   'results',
   {
     institutionId: uuid('institution_id').notNull(),
+    campusId: campusCol(),
     assessmentId: uuid('assessment_id').notNull(),
     courseId: uuid('course_id').notNull(),
     studentUserId: uuid('student_user_id').notNull(),
@@ -54,6 +58,7 @@ export const results = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.assessmentId, t.studentUserId] }),
     check('results_marks_nonnegative', sql`${t.marks} is null or ${t.marks} >= 0`),
     foreignKey({

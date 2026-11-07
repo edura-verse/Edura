@@ -5,9 +5,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeApp, createApp } from '../src/app.js';
 import { users } from '../src/modules/identity/infrastructure/schema.js';
 import { FREE_STAFF_CAP, PeopleService } from '../src/modules/people/application/people.service.js';
+import { guardians } from '../src/modules/people/infrastructure/schema.js';
 import { memberships } from '../src/modules/tenancy/infrastructure/schema.js';
+import { SecretBox } from '../src/platform/crypto/secretbox.js';
 import { Db } from '../src/platform/db/db.js';
-import { newDb, PASSWORD, seedTenant, type Tenant, testEnv } from './fixtures.js';
+import {
+  actorFor,
+  addMember,
+  newDb,
+  PASSWORD,
+  seedTenant,
+  TEST_ENCRYPTION_KEY,
+  type Tenant,
+  testEnv,
+} from './fixtures.js';
 
 let app: NestFastifyApplication;
 let db: Db;
@@ -134,8 +145,8 @@ describe('teachers', () => {
 
   it('stops at the free staff limit', async () => {
     const C = await seedTenant(db, 'capped');
-    const svc = new PeopleService(db);
-    const actor = { institutionId: C.institutionId, userId: C.ownerUserId };
+    const svc = new PeopleService(db, new SecretBox(TEST_ENCRYPTION_KEY));
+    const actor = actorFor(C);
     for (let i = 0; i < FREE_STAFF_CAP; i++) {
       await svc.addTeacher(actor, { name: `T ${i}`, email: `cap-${i}-${uniq()}@example.test` });
     }
@@ -181,6 +192,21 @@ describe('students and guardians', () => {
     const row = list.find((s: { username: string }) => s.username === body.username);
     expect(row).toMatchObject({ status: 'pending_payment', name: 'Ali Khan' });
     expect(row.guardians[0]).toMatchObject({ email: body.guardian.email, phone: '+923001234567' });
+    // At rest the phone is ciphertext bound to (institution, person): not readable from a dump,
+    // and not openable if the value is copied into another tenant's or person's row.
+    const [stored] = await db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx
+        .select({ phone: guardians.phone, userId: guardians.userId })
+        .from(guardians)
+        .innerJoin(users, eq(users.id, guardians.userId))
+        .where(eq(users.email, body.guardian.email)),
+    );
+    const box = new SecretBox(TEST_ENCRYPTION_KEY);
+    expect(stored?.phone).toMatch(/^v1\./);
+    expect(stored?.phone).not.toContain('3001234567');
+    expect(box.openPii(stored?.phone, A.institutionId, stored?.userId ?? '')).toBe('+923001234567');
+    expect(() => box.openPii(stored?.phone, B.institutionId, stored?.userId ?? '')).toThrow();
+    expect(() => box.openPii(stored?.phone, A.institutionId, A.ownerUserId)).toThrow();
     await activate(row.membershipId);
     const [gm] = await db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
       tx
@@ -315,5 +341,24 @@ describe('student sign-in input', () => {
     });
     expect(unknown.res.statusCode).toBe(401);
     expect(unknown.res.json().code).toBe('AUTH_INVALID_CREDENTIALS');
+  });
+});
+
+describe('archiving is scoped to one organization', () => {
+  it('archiving someone in A never signs them out of B', async () => {
+    const x = await addMember(db, A, 'shared', ['people:read']);
+    await db.withPlatform({ actor: 't', action: 't', reason: 'fixture' }, (tx) =>
+      tx.insert(memberships).values({ institutionId: B.institutionId, userId: x.userId }),
+    );
+    const inA = await login({ email: x.email, password: PASSWORD, institutionSlug: A.slug });
+    const inB = await login({ email: x.email, password: PASSWORD, institutionSlug: B.slug });
+    await new PeopleService(db, new SecretBox(TEST_ENCRYPTION_KEY)).setArchived(
+      actorFor(A),
+      'staff',
+      x.userId,
+      true,
+    );
+    expect((await call('GET', '/v1/auth/me', inA.cookie)).statusCode).toBe(401);
+    expect((await call('GET', '/v1/auth/me', inB.cookie)).statusCode).toBe(200);
   });
 });

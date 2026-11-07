@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rank } from '../src/modules/results/application/results.service.js';
+import { ALL_CAMPUSES } from '../src/platform/db/db.js';
 import { harness, uniq } from './harness.js';
 
 let h: Awaited<ReturnType<typeof harness>>;
@@ -261,10 +262,12 @@ describe('review, approval and publishing', () => {
     );
     expect(own.map((x) => x.studentUserId)).toEqual([b.userId]);
     // the audit trail records every step
-    const rows = await h.db.withTenant({ tenantId: h.A.institutionId }, (tx) =>
-      tx.execute<{ action: string }>(
-        `select action from audit_log where entity_id = '${exam}' order by at` as never,
-      ),
+    const rows = await h.db.withTenant(
+      { tenantId: h.A.institutionId, campus: ALL_CAMPUSES },
+      (tx) =>
+        tx.execute<{ action: string }>(
+          `select action from audit_log where entity_id = '${exam}' order by at` as never,
+        ),
     );
     expect(rows.rows.map((r) => r.action)).toEqual(
       expect.arrayContaining([

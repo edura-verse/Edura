@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
+import { tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import type { Actor } from '../../people/application/people.service.js';
@@ -36,7 +37,7 @@ export class CoursesService {
   constructor(@Inject(Db) private readonly db: Db) {}
 
   private tenant<T>(a: Actor, fn: (tx: Tx) => Promise<T>) {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, fn);
+    return this.db.withTenant(tenantCtx(a), fn);
   }
 
   list(s: Scope) {

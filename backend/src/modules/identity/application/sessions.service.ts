@@ -6,6 +6,7 @@ import { Db } from '../../../platform/db/db.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 import { credentials, sessions, users } from '../infrastructure/schema.js';
+import { canUseOrgLevel, pickLevel } from './campus-level.js';
 
 // ponytail: fixed lifetimes; make per-institution (within platform bounds) when settings land.
 const IDLE_MS = 8 * 60 * 60 * 1000;
@@ -20,6 +21,8 @@ export interface NewSession {
   institutionId?: string;
   membershipId?: string;
   mfaVerifiedAt?: Date;
+  /** Chosen campus; null/absent = the member's default level (pickLevel). */
+  activeCampusId?: string | null;
   ip?: string;
   userAgent?: string;
 }
@@ -43,6 +46,7 @@ export class SessionService implements SessionResolver {
           userId: input.userId,
           activeInstitutionId: input.institutionId,
           membershipId: input.membershipId,
+          activeCampusId: input.activeCampusId ?? null,
           mfaVerifiedAt: input.mfaVerifiedAt,
           ip: input.ip,
           userAgent: input.userAgent?.slice(0, 300),
@@ -88,6 +92,10 @@ export class SessionService implements SessionResolver {
       mfaRequired: false,
       roles: [],
       mustChangePassword: s.mustChange ?? false,
+      campusId: null,
+      orgLevel: false,
+      canOrgLevel: false,
+      campuses: [],
     };
     if (session.activeInstitutionId && session.membershipId) {
       // Re-verify on every request: membership still active, institution still active.
@@ -108,10 +116,17 @@ export class SessionService implements SessionResolver {
         return m;
       });
       if (!live) return null;
+      const campusAccess = await this.tenancy.campusAccess(
+        session.activeInstitutionId,
+        session.userId,
+        session.membershipId,
+      );
+      const level = pickLevel(session.activeCampusId, campusAccess);
       const access = await this.tenancy.accessFor(
         session.activeInstitutionId,
         session.userId,
         session.membershipId,
+        level.campusId,
       );
       ctx = {
         ...ctx,
@@ -121,6 +136,10 @@ export class SessionService implements SessionResolver {
         permissions: access.permissions,
         mfaRequired: access.mfaRequired,
         roles: access.roles,
+        campusId: level.campusId,
+        orgLevel: level.orgLevel,
+        canOrgLevel: canUseOrgLevel(campusAccess),
+        campuses: campusAccess.campuses,
       };
     }
 

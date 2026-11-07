@@ -10,6 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { institutions, memberships } from '../../modules/tenancy/infrastructure/schema.js';
+import { campusDefaultCol, campusFk } from '../db/columns.js';
 
 export const roles = pgTable(
   'roles',
@@ -18,6 +19,7 @@ export const roles = pgTable(
     institutionId: uuid('institution_id')
       .notNull()
       .references(() => institutions.id),
+    campusId: campusDefaultCol(),
     key: text('key').notNull(),
     name: text('name').notNull(),
     isSystem: boolean('is_system').notNull().default(false),
@@ -26,6 +28,7 @@ export const roles = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    campusFk(t),
     unique('roles_tenant_id_key').on(t.institutionId, t.id),
     unique('roles_tenant_key_key').on(t.institutionId, t.key),
   ],
@@ -53,6 +56,8 @@ export const membershipRoles = pgTable(
     institutionId: uuid('institution_id').notNull(),
     membershipId: uuid('membership_id').notNull(),
     roleId: uuid('role_id').notNull(),
+    // NULL = the role applies across the whole organization; set = only inside that campus.
+    campusId: uuid('campus_id'),
   },
   (t) => [
     primaryKey({ columns: [t.membershipId, t.roleId] }),
@@ -64,5 +69,6 @@ export const membershipRoles = pgTable(
       columns: [t.institutionId, t.roleId],
       foreignColumns: [roles.institutionId, roles.id],
     }).onDelete('cascade'),
+    campusFk(t),
   ],
 );

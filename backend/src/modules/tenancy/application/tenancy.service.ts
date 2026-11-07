@@ -7,11 +7,11 @@ import {
   TEACHER_PERMISSIONS,
 } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
-import { Db } from '../../../platform/db/db.js';
+import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertPasswordPolicy, hashPassword } from '../../identity/application/password.js';
 import { credentials, users } from '../../identity/infrastructure/schema.js';
-import { institutions, memberships, platformAuditLog } from '../infrastructure/schema.js';
+import { campuses, institutions, memberships, platformAuditLog } from '../infrastructure/schema.js';
 
 export interface CreateInstitutionInput {
   slug: string;
@@ -19,6 +19,13 @@ export interface CreateInstitutionInput {
   type?: 'school' | 'college' | 'academy' | 'tuition_center' | 'institute' | 'other';
   status?: 'pending' | 'active';
   owner: { email: string; displayName: string; password: string };
+}
+
+export interface CampusAccess {
+  /** Holds an org-wide (not student/guardian) role: may work in every campus and at org level. */
+  orgWide: boolean;
+  /** Active campuses this member may work in, by name. */
+  campuses: { id: string; name: string }[];
 }
 
 export interface MembershipSummary {
@@ -50,6 +57,11 @@ export class TenancyService {
           })
           .returning();
         if (!inst) throw new Error('institution insert failed');
+        const [campus] = await tx
+          .insert(campuses)
+          .values({ institutionId: inst.id, name: 'Main campus', code: 'main' })
+          .returning({ id: campuses.id });
+        if (!campus) throw new Error('campus insert failed');
 
         let [user] = await tx.select().from(users).where(eq(users.email, email));
         if (!user) {
@@ -117,7 +129,12 @@ export class TenancyService {
           reason: `create ${input.slug}`,
           targetInstitutionId: inst.id,
         });
-        return { institutionId: inst.id, ownerUserId: user.id, ownerMembershipId: membership.id };
+        return {
+          institutionId: inst.id,
+          ownerUserId: user.id,
+          ownerMembershipId: membership.id,
+          campusId: campus.id,
+        };
       },
     );
   }
@@ -183,26 +200,63 @@ export class TenancyService {
   }
 
   /** Permission keys and MFA requirement for a membership, read inside the tenant context. */
+  /** Spec §4.2: where this member may work. Trusted internal read (pinned ALL_CAMPUSES use). */
+  campusAccess(institutionId: string, userId: string, membershipId: string): Promise<CampusAccess> {
+    const ctx = { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES };
+    return this.db.withTenant(ctx, async (tx) => {
+      const r = await tx.execute<{
+        org_wide: boolean;
+        scoped: string[] | null;
+        own: string[] | null;
+      }>(sql`
+        select
+          coalesce(bool_or(mr.campus_id is null and r.key not in ('student', 'guardian')), false) as org_wide,
+          (array_agg(mr.campus_id) filter (where mr.campus_id is not null))::text[] as scoped,
+          -- a student's own campus; a guardian's linked children's campuses
+          (select array_agg(distinct s.campus_id)::text[] from students s
+            where s.user_id = ${userId}
+               or s.user_id in (select gl.student_user_id from guardian_links gl where gl.guardian_user_id = ${userId})) as own
+        from membership_roles mr
+        join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+        where mr.membership_id = ${membershipId}`);
+      const row = r.rows[0];
+      const orgWide = row?.org_wide ?? false;
+      const ids = new Set([...(row?.scoped ?? []), ...(row?.own ?? [])]);
+      const all = await tx.execute<{ id: string; name: string }>(
+        sql`select id, name from campuses where status = 'active' order by name`,
+      );
+      return { orgWide, campuses: all.rows.filter((c) => orgWide || ids.has(c.id)) };
+    });
+  }
+
+  /** Permissions of the roles that apply at this level (campusId null = organization level). */
   accessFor(
     institutionId: string,
     userId: string,
     membershipId: string,
+    campusId: string | null,
   ): Promise<{ permissions: Set<string>; mfaRequired: boolean; roles: string[] }> {
-    return this.db.withTenant({ tenantId: institutionId, actorUserId: userId }, async (tx) => {
+    // membership_roles / role_permissions are org-only; read-only
+    const ctx = { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES };
+    return this.db.withTenant(ctx, async (tx) => {
       const rows = await tx.execute<{ permission_key: string }>(sql`
         select distinct rp.permission_key
         from membership_roles mr
         join role_permissions rp on rp.role_id = mr.role_id and rp.institution_id = mr.institution_id
-        where mr.membership_id = ${membershipId}`);
+        where mr.membership_id = ${membershipId}
+          and (mr.campus_id is null or mr.campus_id = ${campusId}::uuid)`);
       const mfa = await tx.execute<{ required: boolean }>(sql`
         select coalesce(bool_or(r.requires_mfa), false) as required
         from membership_roles mr
         join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-        where mr.membership_id = ${membershipId}`);
+        where mr.membership_id = ${membershipId}
+          and (mr.campus_id is null or mr.campus_id = ${campusId}::uuid)`);
       const keys = await tx.execute<{ key: string }>(sql`
         select r.key from membership_roles mr
         join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-        where mr.membership_id = ${membershipId} order by r.key`);
+        where mr.membership_id = ${membershipId}
+          and (mr.campus_id is null or mr.campus_id = ${campusId}::uuid)
+        order by r.key`);
       return {
         permissions: new Set(rows.rows.map((r) => r.permission_key)),
         mfaRequired: mfa.rows[0]?.required ?? false,

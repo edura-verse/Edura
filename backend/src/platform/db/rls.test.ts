@@ -1,12 +1,15 @@
 import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CAMPUS_OWNED, ORG_DEFAULT, ORG_ONLY } from '../../../test/campus-tables.js';
 import {
+  actorFor,
   addMember,
   errText,
   failsWith,
   newDb,
   seedTenant,
+  TEST_ENCRYPTION_KEY,
   type Tenant,
 } from '../../../test/fixtures.js';
 import { AcademicsService } from '../../modules/academics/application/academics.service.js';
@@ -32,7 +35,8 @@ import { ResultsService } from '../../modules/results/application/results.servic
 import { institutions, memberships } from '../../modules/tenancy/infrastructure/schema.js';
 import { recordAudit } from '../audit/audit.js';
 import { rolePermissions, roles } from '../authz/schema.js';
-import type { Db } from './db.js';
+import { SecretBox } from '../crypto/secretbox.js';
+import { ALL_CAMPUSES, type Db } from './db.js';
 
 /**
  * Every table that has an `institution_id` column is tenant-owned. Adding one means adding it
@@ -49,6 +53,7 @@ const TENANT_TABLES = [
   'book_loans',
   'books',
   'calendar_events',
+  'campuses',
   'class_attendance',
   'class_attendance_days',
   'class_enrolments',
@@ -106,25 +111,29 @@ beforeAll(async () => {
   B = await seedTenant(db, 'beta');
   // Every tenant table needs rows in both tenants for the generic isolation checks below.
   for (const t of [A, B]) {
-    const actor = { institutionId: t.institutionId, userId: t.ownerUserId };
+    const actor = actorFor(t);
     const scope = { ...actor, all: true };
-    const student = await new PeopleService(db).addStudent(actor, {
-      name: 'Seed Student',
-      username: 'seed.student',
-      guardian: {
-        name: 'Seed Guardian',
-        email: `guardian-${t.slug}@example.test`,
-        phone: '+923001234567',
+    const student = await new PeopleService(db, new SecretBox(TEST_ENCRYPTION_KEY)).addStudent(
+      actor,
+      {
+        name: 'Seed Student',
+        username: 'seed.student',
+        guardian: {
+          name: 'Seed Guardian',
+          email: `guardian-${t.slug}@example.test`,
+          phone: '+923001234567',
+        },
       },
-    });
+    );
     await db.withPlatform({ actor: 'test', action: 'test.activate', reason: 'fixture' }, (tx) =>
       tx
         .update(memberships)
         .set({ status: 'active' })
         .where(eq(memberships.id, student.membershipId)),
     );
-    const students = await db.withTenant({ tenantId: t.institutionId }, (tx) =>
-      tx.select({ userId: studentsTable.userId }).from(studentsTable),
+    const students = await db.withTenant(
+      { tenantId: t.institutionId, campus: ALL_CAMPUSES },
+      (tx) => tx.select({ userId: studentsTable.userId }).from(studentsTable),
     );
     const studentUserId = (students[0] as { userId: string }).userId;
     const course = await new CoursesService(db).create(actor, { name: 'Seed Course' });
@@ -221,7 +230,11 @@ beforeAll(async () => {
       fromClassId: cls.id,
       decisions: [{ studentUserId, action: 'promoted', toClassId: cls2.id }],
     });
-    await new PeopleService(db).updateStaffProfile(actor, t.ownerUserId, { designation: 'Owner' });
+    await new PeopleService(db, new SecretBox(TEST_ENCRYPTION_KEY)).updateStaffProfile(
+      actor,
+      t.ownerUserId,
+      { designation: 'Owner' },
+    );
 
     // Finance and results.
     const fin = new FinanceService(db);
@@ -276,7 +289,7 @@ beforeAll(async () => {
       { ...actor, admin: true },
       { classId: cls.id, title: 'Seed homework', dueOn: '2026-06-01' },
     );
-    await db.withTenant({ tenantId: t.institutionId }, (tx) =>
+    await db.withTenant({ tenantId: t.institutionId, campus: { campusId: t.campusId } }, (tx) =>
       tx.execute(
         sql`insert into homework_submissions (institution_id, homework_id, student_user_id, answer) values (${t.institutionId}, ${hw.id}, ${studentUserId}, 'done')`,
       ),
@@ -308,7 +321,11 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-const ctx = (t: Tenant) => ({ tenantId: t.institutionId, actorUserId: t.ownerUserId });
+const ctx = (t: Tenant) => ({
+  tenantId: t.institutionId,
+  actorUserId: t.ownerUserId,
+  campus: ALL_CAMPUSES,
+});
 const rows = (r: { rows: unknown[] }) => r.rows.length;
 
 describe('table inventory (fails CI when a tenant table lacks RLS or coverage)', () => {
@@ -446,7 +463,7 @@ describe('own memberships and context hygiene', () => {
 
   it('rejects a non-UUID tenant id before touching the database', async () => {
     await failsWith(
-      db.withTenant({ tenantId: "x'; drop table roles;--" }, async () => 1),
+      db.withTenant({ tenantId: "x'; drop table roles;--", campus: ALL_CAMPUSES }, async () => 1),
       /UUID/,
     );
   });
@@ -468,5 +485,193 @@ describe('platform access', () => {
     } finally {
       await pool.end();
     }
+  });
+});
+
+describe('campus inventory (every tenant table is classified and carries the right policies)', () => {
+  it('classification covers every tenant table exactly once', () => {
+    const all: string[] = [...CAMPUS_OWNED, ...ORG_DEFAULT, ...ORG_ONLY];
+    expect(new Set(all).size).toBe(all.length);
+    expect([...all].sort()).toEqual([...TENANT_TABLES].sort());
+  });
+
+  it('policies match the classification', async () => {
+    const r = await db.withPlatform(
+      { actor: 'test', action: 'test.read', reason: 'inventory' },
+      (tx) =>
+        tx.execute<{
+          tablename: string;
+          policyname: string;
+          permissive: string;
+          roles: string[];
+        }>(sql`
+          select tablename, policyname, permissive, roles::text[] as roles from pg_policies
+          where schemaname = 'public' and policyname like 'campus_%'`),
+    );
+    const names = (t: string) =>
+      r.rows
+        .filter((p) => p.tablename === t)
+        .map((p) => p.policyname)
+        .sort();
+    for (const p of r.rows) {
+      expect(p.permissive, p.policyname).toBe('RESTRICTIVE');
+      expect(p.roles, p.policyname).toEqual(['app_runtime']);
+    }
+    for (const t of CAMPUS_OWNED) expect(names(t), t).toEqual(['campus_all']);
+    for (const t of ORG_DEFAULT)
+      expect(names(t), t).toEqual([
+        'campus_delete',
+        'campus_insert',
+        'campus_read',
+        'campus_update',
+      ]);
+    for (const t of ORG_ONLY) expect(names(t), t).toEqual([]);
+  });
+});
+
+describe('campus isolation inside one organization (generic, every campus-owned table)', () => {
+  let A2: string;
+  // The migrator owns the tables: not bound by the runtime-only campus policies or append-only revokes.
+  const moveAll = async (table: string, to: string) => {
+    const c = new pg.Client({ connectionString: process.env.TEST_MIGRATOR_DATABASE_URL });
+    await c.connect();
+    try {
+      await c.query('begin');
+      await c.query(`select set_config('app.tenant_id', $1, true)`, [A.institutionId]);
+      await c.query(`update "${table}" set campus_id = $1 where institution_id = $2`, [
+        to,
+        A.institutionId,
+      ]);
+      await c.query('commit');
+    } finally {
+      await c.end();
+    }
+  };
+  const inCampus = (campusId: string) => ({ tenantId: A.institutionId, campus: { campusId } });
+  const orgLevel = (t: Tenant) => ({ tenantId: t.institutionId, campus: ALL_CAMPUSES });
+  const count = (ctx: Parameters<Db['withTenant']>[0], t: string) =>
+    db.withTenant(ctx, async (tx) =>
+      Number(
+        (await tx.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.raw(`"${t}"`)}`))
+          .rows[0]?.n,
+      ),
+    );
+
+  beforeAll(async () => {
+    const r = await db.withPlatform(
+      { actor: 'test', action: 'test.campus', reason: 'fixture' },
+      (tx) =>
+        tx.execute<{ id: string }>(
+          sql`insert into campuses (institution_id, name, code) values (${A.institutionId}, 'Second', 'second') returning id`,
+        ),
+    );
+    A2 = (r.rows[0] as { id: string }).id;
+  });
+
+  for (const table of CAMPUS_OWNED) {
+    it(`${table}: another campus's rows are invisible and untouchable`, async () => {
+      const before = await count(orgLevel(A), table);
+      expect(before, 'fixture seeds rows in every campus-owned table').toBeGreaterThan(0);
+      await moveAll(table, A2);
+      try {
+        expect(await count(inCampus(A.campusId), table)).toBe(0);
+        expect(await count(inCampus(A2), table)).toBe(before);
+        expect(await count(orgLevel(A), table)).toBe(before);
+        expect(await count(orgLevel(B), table)).toBeGreaterThan(0);
+        // Writes from the other campus touch nothing. Append-only tables (fee_payments,
+        // fee_adjustments, promotions) refuse UPDATE/DELETE outright: "permission denied" also passes.
+        const t = sql.raw(`"${table}"`);
+        const del = await db
+          .withTenant(inCampus(A.campusId), (tx) =>
+            tx.execute(sql`delete from ${t} where campus_id = ${A2}`),
+          )
+          .then(
+            (r) => r.rowCount,
+            (e) => errText(e),
+          );
+        expect(del === 0 || /permission denied/.test(String(del)), String(del)).toBe(true);
+        // A campus cannot push its rows into another campus.
+        await failsWith(
+          db.withTenant(inCampus(A2), (tx) =>
+            tx.execute(sql`update ${t} set campus_id = ${A.campusId}`),
+          ),
+          /row-level security|permission denied/,
+        );
+      } finally {
+        await moveAll(table, A.campusId);
+      }
+      expect(await count(inCampus(A.campusId), table)).toBe(before);
+    });
+  }
+
+  it('org defaults: shared rows readable everywhere, writable only at org level; overrides stay in their campus', async () => {
+    await db.withTenant(orgLevel(A), (tx) =>
+      tx.execute(
+        sql`insert into rooms (institution_id, campus_id, name) values (${A.institutionId}, ${A2}, 'Org-level made room')`,
+      ),
+    );
+    expect(
+      await db.withTenant(
+        inCampus(A2),
+        async (tx) =>
+          (await tx.execute(sql`select 1 from rooms where name = 'Org-level made room'`)).rows
+            .length,
+      ),
+    ).toBe(1);
+    const shared = (
+      await db.withTenant(orgLevel(A), (tx) =>
+        tx.execute<{ id: string; campus_id: string | null }>(
+          sql`insert into subjects (institution_id, name) values (${A.institutionId}, 'Shared Subject') returning id, campus_id`,
+        ),
+      )
+    ).rows[0];
+    expect(shared?.campus_id).toBeNull();
+    const seen = (ctx: Parameters<Db['withTenant']>[0]) =>
+      db.withTenant(ctx, async (tx) =>
+        (
+          await tx.execute<{ name: string }>(
+            sql`select name from subjects where name like '%Subject%' order by name`,
+          )
+        ).rows.map((r) => r.name),
+      );
+    expect(await seen(inCampus(A2))).toContain('Shared Subject');
+    const upd = await db.withTenant(inCampus(A2), (tx) =>
+      tx.execute(sql`update subjects set name = 'Hijacked' where id = ${shared?.id}`),
+    );
+    expect(upd.rowCount).toBe(0);
+    const delShared = await db.withTenant(inCampus(A2), (tx) =>
+      tx.execute(sql`delete from subjects where id = ${shared?.id}`),
+    );
+    expect(delShared.rowCount).toBe(0);
+    await db.withTenant(inCampus(A2), (tx) =>
+      tx.execute(
+        sql`insert into subjects (institution_id, name) values (${A.institutionId}, 'A2 Override Subject')`,
+      ),
+    );
+    expect(await seen(inCampus(A2))).toContain('A2 Override Subject');
+    expect(await seen(inCampus(A.campusId))).not.toContain('A2 Override Subject');
+    expect(await seen(orgLevel(A))).toEqual(
+      expect.arrayContaining(['Shared Subject', 'A2 Override Subject']),
+    );
+    expect(await seen(orgLevel(B))).not.toContain('Shared Subject');
+    await failsWith(
+      db.withTenant(inCampus(A2), (tx) =>
+        tx.execute(
+          sql`insert into subjects (institution_id, campus_id, name) values (${A.institutionId}, ${A.campusId}, 'Planted')`,
+        ),
+      ),
+      /row-level security/,
+    );
+  });
+
+  it('a campus-owned insert at organization level without a campus fails closed', async () => {
+    await failsWith(
+      db.withTenant(orgLevel(A), (tx) =>
+        tx.execute(
+          sql`insert into rooms (institution_id, name) values (${A.institutionId}, 'Nowhere')`,
+        ),
+      ),
+      /campus_id/,
+    );
   });
 });

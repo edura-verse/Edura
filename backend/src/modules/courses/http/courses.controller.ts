@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { actorOf } from '../../../platform/authz/actor.js';
 import { CoursesService, type Scope } from '../application/courses.service.js';
 
 const id = z.string().uuid();
@@ -17,8 +18,7 @@ const updateBody = z.object({
 const studentsBody = z.object({ studentUserIds: z.array(id).min(1).max(500) });
 
 export const scopeOf = (a: AuthContext): Scope => ({
-  institutionId: a.institutionId as string,
-  userId: a.userId,
+  ...actorOf(a),
   all: a.permissions.has('courses:manage'),
 });
 

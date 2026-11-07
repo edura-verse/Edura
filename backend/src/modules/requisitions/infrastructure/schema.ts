@@ -9,12 +9,20 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, memberFk, tenantCol } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+} from '../../../platform/db/columns.js';
 
 export const requisitions = pgTable(
   'requisitions',
   {
     institutionId: tenantCol(),
+    campusId: campusCol(),
     id: idCol(),
     title: text('title').notNull(),
     category: text('category').notNull(),
@@ -30,6 +38,7 @@ export const requisitions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    campusFk(t),
     primaryKey({ columns: [t.id] }),
     memberFk(t, t.requesterUserId),
     memberFk(t, t.reviewerUserId),

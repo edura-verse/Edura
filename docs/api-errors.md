@@ -87,6 +87,8 @@ Every error is `application/problem+json` (RFC 9457):
 | `TENANT_NOT_A_MEMBER` | 403 | The user is not a member of that institution |
 | `TENANT_NOT_SELECTED` | 403 | Select an institution before using this resource |
 | `TENANT_MISMATCH` | 403 | The requested institution does not match the session |
+| `CAMPUS_NOT_SELECTED` | 403 | Choose a campus before doing this |
+| `CAMPUS_NOT_ALLOWED` | 403 | You do not have access to that campus |
 
 ## Authorization
 

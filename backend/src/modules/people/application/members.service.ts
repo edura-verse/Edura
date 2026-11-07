@@ -4,11 +4,11 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
-import { TenantService } from '../../../platform/db/tenant-service.js';
+import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { sessions } from '../../identity/infrastructure/schema.js';
 import { memberships } from '../../tenancy/infrastructure/schema.js';
-import { ensureRole } from './people.service.js';
+import { assignmentCampus, ensureRole } from './people.service.js';
 
 /** Platform accounts of one institution: who they are, their roles, whether they can sign in. */
 @Injectable()
@@ -33,6 +33,7 @@ export class MembersService extends TenantService {
         left join login_identifiers li on li.institution_id = m.institution_id and li.user_id = m.user_id
         left join membership_roles mr on mr.membership_id = m.id
         left join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
+        where ${memberInScope('m')}
         group by m.user_id, u.display_name, u.email, li.username, m.status order by u.display_name`);
       return r.rows.map((x) => ({
         userId: x.user_id,
@@ -71,10 +72,11 @@ export class MembersService extends TenantService {
   }
 
   private async guard(tx: Tx, userId: string) {
+    // Someone outside this campus is reported as not found, never as "exists but forbidden".
     const [m] = await tx
       .select({ id: memberships.id })
       .from(memberships)
-      .where(eq(memberships.userId, userId));
+      .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
     if (!m) throw new AppError('RESOURCE_NOT_FOUND');
     const owner = await tx.execute(sql`
       select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
@@ -99,7 +101,12 @@ export class MembersService extends TenantService {
       if (!perms.every((p) => held.has(p))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
       await tx
         .insert(membershipRoles)
-        .values({ institutionId: a.institutionId, membershipId: g.membershipId, roleId })
+        .values({
+          institutionId: a.institutionId,
+          membershipId: g.membershipId,
+          roleId,
+          campusId: assignmentCampus(a, role.key),
+        })
         .onConflictDoNothing();
       await this.audit(tx, a, 'member.role_assigned', 'user', userId, { role: role.key });
     });

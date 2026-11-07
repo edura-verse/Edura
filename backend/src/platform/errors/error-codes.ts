@@ -130,6 +130,8 @@ export const ERROR_CATALOG = {
   TENANT_NOT_A_MEMBER: { status: 403, title: 'The user is not a member of that institution' },
   TENANT_NOT_SELECTED: { status: 403, title: 'Select an institution before using this resource' },
   TENANT_MISMATCH: { status: 403, title: 'The requested institution does not match the session' },
+  CAMPUS_NOT_SELECTED: { status: 403, title: 'Choose a campus before doing this' },
+  CAMPUS_NOT_ALLOWED: { status: 403, title: 'You do not have access to that campus' },
 
   // ── Authorization ────────────────────────────────────────────────────────
   AUTHZ_PERMISSION_DENIED: {

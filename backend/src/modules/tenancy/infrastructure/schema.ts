@@ -28,6 +28,28 @@ export const institutions = pgTable(
   ],
 );
 
+/** Spec §3.1. A branch of one institution; archived campuses keep their data. */
+export const campuses = pgTable(
+  'campuses',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    institutionId: uuid('institution_id')
+      .notNull()
+      .references(() => institutions.id),
+    name: text('name').notNull(),
+    code: text('code').notNull(),
+    address: text('address'),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('campuses_tenant_id_key').on(t.institutionId, t.id),
+    unique('campuses_tenant_code_key').on(t.institutionId, t.code),
+    check('campuses_status_valid', sql`${t.status} in ('active', 'archived')`),
+    check('campuses_code_format', sql`${t.code} ~ '^[a-z0-9][a-z0-9-]{0,30}$'`),
+  ],
+);
+
 export const memberships = pgTable(
   'memberships',
   {

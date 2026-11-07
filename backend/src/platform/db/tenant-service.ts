@@ -1,5 +1,6 @@
+import { sql } from 'drizzle-orm';
 import { recordAudit } from '../audit/audit.js';
-import type { Actor } from '../authz/actor.js';
+import { type Actor, tenantCtx } from '../authz/actor.js';
 import type { Db, Tx } from './db.js';
 
 /** Shared plumbing for tenant-scoped services: run inside RLS context, write audit rows. */
@@ -7,7 +8,7 @@ export abstract class TenantService {
   constructor(protected readonly db: Db) {}
 
   protected tenant<T>(a: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.db.withTenant({ tenantId: a.institutionId, actorUserId: a.userId }, fn);
+    return this.db.withTenant(tenantCtx(a), fn);
   }
 
   protected audit(
@@ -37,6 +38,27 @@ export function pgConstraint(err: unknown): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Spec §4.2: inside a campus a member is in scope when they hold an org-wide staff role (owner),
+ * a staff role scoped to this campus, or are a student or guardian of this campus (`students` is
+ * campus-owned, so RLS already limits it). At organization level everyone is in scope.
+ * `m` is the memberships alias in the surrounding query (a code constant, never input).
+ */
+export const memberInScope = (m: string) =>
+  sql.raw(`(
+    current_setting('app.org_level', true) = 'on'
+    or exists (select 1 from membership_roles mr
+               join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+               where mr.membership_id = ${m}.id and r.key not in ('student', 'guardian')
+                 and (mr.campus_id is null
+                      or mr.campus_id = nullif(current_setting('app.campus_id', true), '')::uuid))
+    or exists (select 1 from students s
+               where s.institution_id = ${m}.institution_id and s.user_id = ${m}.user_id)
+    or exists (select 1 from guardian_links gl
+               join students s on s.institution_id = gl.institution_id and s.user_id = gl.student_user_id
+               where gl.institution_id = ${m}.institution_id and gl.guardian_user_id = ${m}.user_id)
+  )`);
 
 /** `sql` fragment helper: ids as a comma list. */
 export { sql } from 'drizzle-orm';

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ALL_CAMPUSES } from '../src/platform/db/db.js';
 import { harness, uniq } from './harness.js';
 
 let h: Awaited<ReturnType<typeof harness>>;
@@ -305,10 +306,12 @@ describe('income, expenses and overview', () => {
     expect(csv.body).toContain("'=HYPERLINK"); // formulas are neutralised
     expect(csv.body).toContain('"a, ""quoted"" note"');
     expect(csv.body).toContain('yes'); // voided flag
-    const audit = await h.db.withTenant({ tenantId: h.A.institutionId }, (tx) =>
-      tx.execute<{ n: number }>(
-        `select count(*)::int as n from audit_log where action like 'finance.%'` as never,
-      ),
+    const audit = await h.db.withTenant(
+      { tenantId: h.A.institutionId, campus: ALL_CAMPUSES },
+      (tx) =>
+        tx.execute<{ n: number }>(
+          `select count(*)::int as n from audit_log where action like 'finance.%'` as never,
+        ),
     );
     expect(audit.rows[0]?.n).toBeGreaterThan(0);
     void inc;
