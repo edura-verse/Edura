@@ -13,7 +13,7 @@
 
 ## 1. Summary
 
-One small ARM server in AWS Mumbai runs everything (web, API, PostgreSQL) in Docker. It accepts **no inbound connections at all**: visitors reach it through a Cloudflare Tunnel that the server dials out, and the owner gets a shell through AWS Systems Manager. It **switches itself off 3.5 hours after every start** and a schedule starts it on working days, so it costs a few dollars a month and the $100 Free plan credit lasts the whole Free plan. The network is laid out in three tiers across two zones so it can grow (load balancer, separate database) without renumbering.
+One small ARM server in AWS Sydney (the only region the Free plan allows this account) runs everything (web, API, PostgreSQL) in Docker. It accepts **no inbound connections at all**: visitors reach it through a Cloudflare Tunnel that the server dials out, and the owner gets a shell through AWS Systems Manager. It **switches itself off 3.5 hours after every start** and a schedule starts it on working days, so it costs a few dollars a month and the $100 Free plan credit lasts the whole Free plan. The network is laid out in three tiers across two zones so it can grow (load balancer, separate database) without renumbering.
 
 ## 2. Constraints that shaped the design
 
@@ -21,7 +21,7 @@ One small ARM server in AWS Mumbai runs everything (web, API, PostgreSQL) in Doc
 | --- | --- |
 | AWS **Free plan**: $100 credit, ends 2027-05-08 (182 days from 2026-11-08) **[V]** (AWS Settings) | Every running hour spends credit. The server is off unless needed; no always-on paid services. |
 | Free plan accounts **cannot create IAM identity providers** **[V]** (console: "activate advanced features"); activation is irreversible **[V]** ([FAQ](https://aws.amazon.com/free/free-tier-faqs/)) | Owner decision 2026-11-08: stay on the Free plan. GitHub deploys with the access key of IAM user `edura-github-deploy` (repository secrets), rotated every 90 days. |
-| Enabled regions **[V]** (`ec2 describe-regions` from CI): 17 standard regions incl. **ap-south-1**; UAE/Bahrain not enabled | Region **ap-south-1 (Mumbai)**. |
+| Regions **[V]** (probed from CI 2026-11-08): 17 regions are *enabled*, but the Free plan's organization policy (SCP) **denies every region except ap-southeast-2** | Region **ap-southeast-2 (Sydney)**. Round trips from Pakistan ≈ 250–300 ms **[U]**: fine for testing. After upgrading (or activating advanced features) move to **ap-south-1 (Mumbai)**: change `var.region`, copy the data snapshot across, apply. |
 | No domain yet | Public address is a Cloudflare **quick tunnel** (`https://<random>.trycloudflare.com`, new on every start, for testing only). With a domain it becomes a named tunnel on the real hostname (§11). |
 | Small system | No Kubernetes, no load balancer, no RDS, no NAT gateway. One host; growth path in §11. |
 
@@ -31,7 +31,7 @@ One small ARM server in AWS Mumbai runs everything (web, API, PostgreSQL) in Doc
 Visitor (Pakistan)
   → Cloudflare edge (TLS, DDoS; WAF + cache once the domain zone exists)
   → Cloudflare Tunnel  ◄── dialed OUT by the host (TCP/UDP 7844); nothing listens on the internet
-  → EC2 t4g.small "edura-host", subnet public-a (ap-south-1a), security group: NO inbound rules
+  → EC2 t4g.small "edura-host", subnet public-a (ap-southeast-2a), security group: NO inbound rules
        Docker network "edge":  cloudflared ──► api:8080
        shared namespace:       web (Next.js :8080) ──► api (NestJS 127.0.0.1:4000)
        Docker network "db" (internal, no internet):  api, migrate ──► postgres:5432 (TLS, SCRAM)
@@ -47,7 +47,7 @@ Why one host: the system is small, and splitting web/API/database onto managed s
 
 VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), two availability zones per tier.
 
-| Tier | Block | Subnet a (ap-south-1a) | Subnet b (ap-south-1b) | Route | Used by |
+| Tier | Block | Subnet a (ap-southeast-2a) | Subnet b (ap-southeast-2b) | Route | Used by |
 | --- | --- | --- | --- | --- | --- |
 | public | `10.30.0.0/20` | `10.30.0.0/24` | `10.30.1.0/24` | internet gateway | the host today; a load balancer later |
 | app | `10.30.16.0/20` | `10.30.16.0/24` | `10.30.17.0/24` | none (S3 gateway endpoint) | app servers behind a load balancer later |
@@ -123,20 +123,20 @@ push (app or infra/aws) ─► infra:   Trivy IaC scan → terraform apply (stat
 - Rollback: re-run the workflow for an earlier commit (ECR keeps 3 images), or set `/edura/image-tag` to an older commit and run `edura-up`.
 - GitHub Free private repo: environments/required reviewers unavailable **[V]**; `workflow_dispatch` buttons appear only for files on `main`.
 
-## 10. Cost (ap-south-1)
+## 10. Cost (ap-southeast-2)
 
-Prices **[U]**: t4g.small ≈ $0.0112–0.02/h (sources disagree), public IPv4 $0.005/h, gp3 ≈ $0.09/GB-month, snapshots ≈ $0.05/GB-month, ECR $0.10/GB-month. Estimates below use the high t4g price.
+Prices **[U]** (Sydney is one of the dearer regions): t4g.small ≈ $0.0212/h, public IPv4 $0.005/h, gp3 ≈ $0.096/GB-month, snapshots ≈ $0.055/GB-month, ECR $0.10/GB-month.
 
 | Item | Winter soldier (~120 h/month on) | Always on (730 h) |
 | --- | --- | --- |
-| EC2 t4g.small | $2.40 | $14.60 |
+| EC2 t4g.small | $2.55 | $15.50 |
 | Public IPv4 (only while running) | $0.60 | $3.65 |
-| EBS 20 GB gp3 (always) | $1.80 | $1.80 |
+| EBS 20 GB gp3 (always) | $1.90 | $1.90 |
 | Snapshots (7 daily, incremental) | ≤ $0.50 | ≤ $0.50 |
 | ECR (~1 GB) | $0.10 | $0.10 |
 | S3, Parameter Store, Scheduler, DLM, Budgets, Cloudflare Tunnel + R2 | $0 | $0 |
-| **Monthly** | **≈ $5.40** | **≈ $20.65** |
-| **Free plan (6 months)** | **≈ $33 of $100** | ≈ $124: credit runs out in month 5 |
+| **Monthly** | **≈ $5.65** | **≈ $21.65** |
+| **Free plan (6 months)** | **≈ $34 of $100** | ≈ $130: credit runs out in month 5 |
 
 Cost rules: no NAT gateway, load balancer, RDS, Elastic IP, detailed monitoring or `unlimited` CPU credits during the Free plan; ECR keeps 3 images; snapshots keep 7; budget alarm (`ALERT_EMAIL` repository secret) at 50%/90% of $10/month on **gross** cost (credits excluded, so it shows how fast credit is used). AWS's own Free plan notices also arrive by email.
 
@@ -163,7 +163,7 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | Logs | Session Manager → `sudo docker compose -f /opt/edura/compose.yml logs -f api web` |
 | Redeploy current release | Session Manager → `sudo /usr/local/bin/edura-up` |
 | Rotate the CI key | IAM → `edura-github-deploy` → create new key → `gh secret set` both secrets → delete old key |
-| Restore data | Create a volume from a snapshot in ap-south-1a → stop server → swap the data volume (Terraform `aws_ebs_volume.data`) → start |
+| Restore data | Create a volume from a snapshot in ap-southeast-2a → stop server → swap the data volume (Terraform `aws_ebs_volume.data`) → start |
 | Change the schedule | `infra/aws/main.tf` variables `auto_off_minutes`, `power_on_cron`, `power_on_enabled`, `power_off_cron` → push |
 
 ## 13. Risks and open decisions
@@ -173,6 +173,7 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | Single host = single point of failure | Separate data volume + daily snapshots; rebuild by Terraform in minutes; acceptable for a test system |
 | Quick tunnel address changes and is for testing only | Buy the domain before showing the site to schools |
 | Long-lived CI key with admin rights | 90-day rotation; narrow the policy after the first stable apply; delete immediately if exposed |
+| Sydney is far from Pakistan | Accept for testing; move to Mumbai at the Paid stage (§2) |
 | AWS account verification still pending (CloudShell blocked) | If Terraform is refused, wait for AWS's verification email and re-run |
 | Free plan ends 2027-05-08 | Decision by ~2027-04-01 |
 

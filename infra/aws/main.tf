@@ -1,4 +1,4 @@
-# Edura on AWS (Free plan, ap-south-1 Mumbai) + Cloudflare. Design: infra-architecture.md.
+# Edura on AWS (Free plan, ap-southeast-2 Sydney) + Cloudflare. Design: infra-architecture.md.
 # Applied by .github/workflows/aws.yml; state lives in the Cloudflare R2 bucket edura-tfstate.
 #
 # One small ARM host runs web + API + PostgreSQL in Docker. It has NO inbound ports: visitors arrive
@@ -29,7 +29,7 @@ terraform {
 
 variable "region" {
   type    = string
-  default = "ap-south-1" # Mumbai: nearest enabled region to Pakistan
+  default = "ap-southeast-2" # Sydney: the ONLY region the Free plan allows this account (probed 2026-11-08); Mumbai after upgrading
 }
 
 variable "instance_type" {
