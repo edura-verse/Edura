@@ -111,6 +111,32 @@ jobs:
           fi
           terraform apply -input=false -lock-timeout=5m tfplan
 
+      # Cancelling a run kills Terraform before it can release its state lock, and every later run
+      # then fails on "Error acquiring the state lock". This runs only when the run is cancelled and
+      # releases the lock only if THIS runner holds it, so it never breaks another run's lock.
+      - name: Release the state lock after a cancel
+        if: cancelled()
+        working-directory: infra/aws
+        env:
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+        run: |
+          set -euo pipefail
+          [ -f backend.hcl ] && [ -d .terraform ] || { echo "Terraform never started: no lock to release"; exit 0; }
+          ak=$(sed -n 's/^ *access_key *= *"\(.*\)"$/\1/p' backend.hcl)
+          sk=$(sed -n 's/^ *secret_key *= *"\(.*\)"$/\1/p' backend.hcl)
+          lock=$(env -u AWS_SESSION_TOKEN AWS_ACCESS_KEY_ID="$ak" AWS_SECRET_ACCESS_KEY="$sk" \
+            AWS_REGION=auto AWS_DEFAULT_REGION=auto aws s3 cp --quiet \
+            --endpoint-url "https://$CF_ACCOUNT.r2.cloudflarestorage.com" \
+            s3://edura-tfstate/aws/terraform.tfstate.tflock - 2>/dev/null || true)
+          [ -n "$lock" ] || { echo "No lock is held."; exit 0; }
+          who=$(jq -r '.Who // empty' <<<"$lock")
+          id=$(jq -r '.ID // empty' <<<"$lock")
+          if [ -n "$id" ] && [ "$who" = "$(whoami)@$(hostname)" ]; then
+            terraform force-unlock -force "$id"
+          else
+            echo "The lock belongs to $who, not this run: left alone."
+          fi
+
   build:
     needs: infra
     runs-on: ubuntu-24.04-arm # the server is ARM (Graviton): build natively, no emulation
