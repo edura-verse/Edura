@@ -1,6 +1,6 @@
 import type { IconName } from '../icons';
 
-// The four sign-in doors. A door only changes the wording: the backend decides access from the
+// The five sign-in doors. A door only changes the wording: the backend decides access from the
 // account's own role, so picking the wrong door never grants or removes anything.
 export const ROLES: {
   slug: string;
@@ -38,9 +38,17 @@ export const ROLES: {
     slug: 'administrator',
     label: 'Administrators',
     icon: 'building',
-    blurb: 'Set up your school and manage its people',
+    blurb: 'Run your school or campus day to day',
     hue: 'red',
-    hint: 'Use the email and password you registered with.',
+    hint: 'Use the email and password the school Owner gave you.',
+  },
+  {
+    slug: 'owner',
+    label: 'Owners',
+    icon: 'shield',
+    blurb: 'Own the organization: campuses, administrators and plan',
+    hue: 'teal',
+    hint: 'Use the email and password you registered the organization with.',
   },
 ];
 
