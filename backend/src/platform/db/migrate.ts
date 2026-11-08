@@ -25,11 +25,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     })();
   const cmd = process.argv[2] ?? 'migrate';
   if (cmd === 'bootstrap') {
-    await bootstrap(need('ADMIN_DATABASE_URL'), {
-      migrator: need('MIGRATOR_DATABASE_URL'),
-      runtime: need('DATABASE_URL'),
-      platform: need('PLATFORM_DATABASE_URL'),
-    });
+    await bootstrap(
+      need('ADMIN_DATABASE_URL'),
+      {
+        migrator: need('MIGRATOR_DATABASE_URL'),
+        runtime: need('DATABASE_URL'),
+        platform: need('PLATFORM_DATABASE_URL'),
+      },
+      { managed: env.MANAGED_DATABASE === 'true' },
+    );
     console.log('bootstrap done');
   } else {
     await runMigrations(need('MIGRATOR_DATABASE_URL'));

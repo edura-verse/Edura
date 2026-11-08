@@ -75,50 +75,45 @@ if [ "$fresh" = yes ]; then
     openssl rand -hex 24 | tr -d '\n' >"$g/$k"
   done
   openssl rand -base64 32 | tr -d '\n' >"$g/app-key"
-  # Private CA for the database certificate; its key is thrown away after this one signature.
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj /CN=edura-db-ca \
-    -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign \
-    -keyout "$g/ca.key" -out "$g/db-ca" 2>/dev/null
-  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=postgres \
-    -keyout "$g/db-key" -out "$g/db.csr" 2>/dev/null
-  printf 'subjectAltName=DNS:postgres\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' >"$g/ext"
-  openssl x509 -req -in "$g/db.csr" -CA "$g/db-ca" -CAkey "$g/ca.key" -CAcreateserial -days 3650 \
-    -extfile "$g/ext" -out "$g/db-cert" 2>/dev/null
   # postgres-password last: its presence marks the set as complete.
-  for k in migrator-password runtime-password platform-password app-key db-ca db-cert db-key postgres-password; do
+  for k in migrator-password runtime-password platform-password app-key postgres-password; do
     aws ssm put-parameter --name "/edura/$k" --type SecureString --value "file://$g/$k" --overwrite >/dev/null
   done
   rm -rf "$g"
 fi
 
 R=/opt/edura/run
-mkdir -p "$R/pg"
-PG=$(param postgres-password)
+mkdir -p "$R"
 MIG=$(param migrator-password)
 RT=$(param runtime-password)
 PLAT=$(param platform-password)
-param db-ca >"$R/ca.pem"
-param db-cert >"$R/pg/server.crt"
-param db-key >"$R/pg/server.key"
-cat >"$R/pg/pg_hba.conf" <<'EOF'
-# Unix socket inside the container only (docker exec on this host).
-local   all  all                  trust
-# The internal "db" Docker network only, TLS and password required.
-hostssl all  all  172.30.0.0/24   scram-sha-256
-EOF
-chown -R 999:999 "$R/pg" # postgres user of the official image
-chmod 644 "$R/ca.pem"    # read by the non-root app containers; a CA certificate is not secret
-url() { echo "postgres://$1:$2@postgres:5432/$3?sslmode=verify-full&sslrootcert=/run/edura/ca.pem"; }
-echo "POSTGRES_PASSWORD=$PG" >"$R/postgres.env"
+# The database is Supabase. /edura/supabase-url holds the admin ("postgres") connection string from
+# Project Settings > Database > Connection string > Session pooler; it is put there by hand, never
+# through GitHub. The three app roles' passwords are the ones generated above.
+SUPA=$(param supabase-url || true)
+[ -n "$SUPA" ] || { log "no database: set /edura/supabase-url (Supabase session pooler connection string)"; exit 1; }
+cp /opt/edura/supabase-ca.crt "$R/ca.pem" # Supabase's public root CA, not a secret
+chmod 644 "$R/ca.pem"                      # read by the non-root app containers
+read -r NETLOC DB REF < <(python3 - "$SUPA" <<'PY'
+import sys, urllib.parse as u
+p = u.urlparse(sys.argv[1])
+print(p.netloc, (p.path or "/postgres")[1:] or "postgres", (p.username or "").partition(".")[2] or "-")
+PY
+)
+[ "$REF" = "-" ] && REF="" # pooler logins are "role.projectref"; a direct connection has no suffix
+HOSTPORT=${NETLOC#*@}
+SSL="sslmode=verify-full&sslrootcert=/run/edura/ca.pem"
+url() { echo "postgres://$1${REF:+.$REF}:$2@$HOSTPORT/$DB?$SSL"; }
 {
-  echo "DATABASE_URL=$(url app_runtime "$RT" edura)"
+  echo "DATABASE_URL=$(url app_runtime "$RT")"
   echo "APP_ENCRYPTION_KEY=$(param app-key)"
 } >"$R/api.env"
 {
-  echo "ADMIN_DATABASE_URL=$(url postgres "$PG" postgres)"
-  echo "MIGRATOR_DATABASE_URL=$(url app_migrator "$MIG" edura)"
-  echo "DATABASE_URL=$(url app_runtime "$RT" edura)"
-  echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT" edura)"
+  echo "MANAGED_DATABASE=true"
+  echo "ADMIN_DATABASE_URL=postgres://$NETLOC/$DB?$SSL"
+  echo "MIGRATOR_DATABASE_URL=$(url app_migrator "$MIG")"
+  echo "DATABASE_URL=$(url app_runtime "$RT")"
+  echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
 } >"$R/migrate.env"
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
@@ -142,8 +137,7 @@ dc() { docker compose -f /opt/edura/compose.yml "$@"; }
 aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
 dc pull --quiet
 
-# ---- 5. Database, migrations, tunnel, app.
-dc up -d --wait postgres
+# ---- 5. Migrations, tunnel, app.
 dc run --rm migrate
 dc up -d tunnel
 if [ -n "$TOKEN" ]; then
