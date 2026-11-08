@@ -89,19 +89,9 @@ export class AuthService {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
 
-    // Enrolled users must present a TOTP or recovery code; wrong codes look like wrong passwords.
-    let mfaVerifiedAt: Date | undefined;
-    if (await this.mfa.hasFactor(row.user.id)) {
-      if (!input.code && !input.recoveryCode) throw new AppError('AUTH_MFA_CODE_REQUIRED');
-      if (!(await this.mfa.verifyLogin(row.user.id, input))) {
-        throw new AppError('AUTH_INVALID_CREDENTIALS');
-      }
-      mfaVerifiedAt = new Date();
-    }
-
     let memberships = await this.tenancy.listActiveMemberships(row.user.id);
-    // The door the person picked must match who they are. This runs only after the password (and
-    // code) were right, so it tells nobody anything they did not already prove they know.
+    // The door the person picked must match who they are. This runs only after the password was
+    // right, so it tells nobody anything they did not already prove they know.
     if (input.door && memberships.length) {
       const door = input.door;
       const fits = await Promise.all(
@@ -127,6 +117,17 @@ export class AuthService {
       if (!chosen) throw new AppError('TENANT_NOT_A_MEMBER');
     } else if (memberships.length === 1) {
       chosen = memberships[0];
+    }
+
+    // Enrolled users must present a TOTP or recovery code; wrong codes look like wrong passwords.
+    // Asked for last, so a wrong password, door or school never shows the code prompt.
+    let mfaVerifiedAt: Date | undefined;
+    if (await this.mfa.hasFactor(row.user.id)) {
+      if (!input.code && !input.recoveryCode) throw new AppError('AUTH_MFA_CODE_REQUIRED');
+      if (!(await this.mfa.verifyLogin(row.user.id, input))) {
+        throw new AppError('AUTH_INVALID_CREDENTIALS');
+      }
+      mfaVerifiedAt = new Date();
     }
 
     const session = await this.sessions.create({

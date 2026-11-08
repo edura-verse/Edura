@@ -120,6 +120,15 @@ describe('MFA (owners require it)', () => {
     expect(bad.res.json().code).toBe('AUTH_INVALID_CREDENTIALS');
   });
 
+  it('never asks for a code when the password or the door is wrong', async () => {
+    const wrongPw = await login({ password: 'not the password at all' });
+    expect(wrongPw.res.json().code).toBe('AUTH_INVALID_CREDENTIALS');
+    const wrongDoor = await login({ door: 'teacher' });
+    expect(wrongDoor.res.statusCode).toBe(403);
+    expect(wrongDoor.res.json().code).toBe('AUTH_WRONG_SIGN_IN_DOOR');
+    expect(wrongDoor.cookie).toBe('');
+  });
+
   it('accepts a valid TOTP once; the same code cannot be replayed', async () => {
     const code = totpAt(secret, stepAt(Date.now()) + 1); // later step than the one used at enrolment
     const first = await login({ code });

@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
@@ -29,7 +30,17 @@ const term = z.object({
   endsOn: isoDate,
   isCurrent: z.boolean().optional(),
 });
-const section = z.object({ name, sortOrder: z.number().int().min(0).max(1000).optional() });
+const section = z.object({
+  name,
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+  sessionId: uuid.optional(),
+});
+const copyStructure = z.object({
+  fromSessionId: uuid,
+  includeTeachers: z.boolean().default(false),
+});
+/** `?sessionId=` picks the academic year; absent means the current one. */
+const yearQuery = (q: unknown) => z.object({ sessionId: uuid.optional() }).parse(q ?? {}).sessionId;
 const klass = z.object({
   sectionId: uuid,
   name,
@@ -125,6 +136,13 @@ export class AcademicsController {
   }
 
   @RequirePermission('academics:manage')
+  @Post('academics/sessions/:id/copy-structure')
+  @HttpCode(200)
+  copyStructure(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    return this.svc.copyStructure(actorOf(a), uuid.parse(id), copyStructure.parse(raw));
+  }
+
+  @RequirePermission('academics:manage')
   @Post('academics/terms')
   @HttpCode(201)
   createTerm(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -141,8 +159,8 @@ export class AcademicsController {
   // Sections
   @RequirePermission('academics:read')
   @Get('academics/sections')
-  sections(@Auth() a: AuthContext) {
-    return this.svc.listSections(actorOf(a));
+  sections(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.svc.listSections(actorOf(a), yearQuery(q));
   }
 
   @RequirePermission('academics:manage')
@@ -162,8 +180,8 @@ export class AcademicsController {
   // Classes
   @RequirePermission('academics:read')
   @Get('academics/classes')
-  classes(@Auth() a: AuthContext) {
-    return this.svc.listClasses(actorOf(a));
+  classes(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.svc.listClasses(actorOf(a), yearQuery(q));
   }
 
   @RequirePermission('academics:manage')
@@ -175,8 +193,8 @@ export class AcademicsController {
 
   @RequirePermission('academics:manage')
   @Get('academics/unassigned-students')
-  unassigned(@Auth() a: AuthContext) {
-    return this.svc.unassignedStudents(actorOf(a));
+  unassigned(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.svc.unassignedStudents(actorOf(a), yearQuery(q));
   }
 
   @RequirePermission('academics:read')
@@ -226,6 +244,25 @@ export class AcademicsController {
       .object({ studentUserIds: z.array(uuid).min(1).max(500) })
       .parse(raw);
     return this.svc.enrol(actorOf(a), uuid.parse(id), studentUserIds);
+  }
+
+  @RequirePermission('academics:manage')
+  @Patch('academics/classes/:id/students/:userId')
+  @HttpCode(204)
+  async setRollNo(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Param('userId') uid: string,
+    @Body() raw: unknown,
+  ) {
+    const { rollNo } = z.object({ rollNo: z.string().trim().min(1).max(20).nullable() }).parse(raw);
+    await this.svc.setRollNo(actorOf(a), uuid.parse(id), uuid.parse(uid), rollNo);
+  }
+
+  @RequirePermission('academics:read')
+  @Get('academics/students/:userId/classes')
+  studentHistory(@Auth() a: AuthContext, @Param('userId') uid: string) {
+    return this.svc.studentHistory(actorOf(a), uuid.parse(uid));
   }
 
   @RequirePermission('academics:manage')

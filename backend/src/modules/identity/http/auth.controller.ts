@@ -151,6 +151,57 @@ export class AuthController {
     void reply.clearCookie(this.env.SESSION_COOKIE_NAME, sessionCookieOptions(this.env));
   }
 
+  /** The signed-in person's own account page: who they are, their roles and recent sign-ins. */
+  @SessionOnly()
+  @Get('account')
+  async account(@Auth() auth: AuthContext) {
+    const [user] = (
+      await this.db.global((tx) =>
+        tx.execute<{ email: string | null; name: string; created_at: string }>(
+          sql`select email, display_name as name, created_at::text from users where id = ${auth.userId}`,
+        ),
+      )
+    ).rows;
+    const org =
+      auth.institutionId && auth.membershipId
+        ? await this.db.withTenant(
+            // login_identifiers, membership_roles and audit_log are read for this member only.
+            { tenantId: auth.institutionId, actorUserId: auth.userId, campus: ALL_CAMPUSES },
+            async (tx) => {
+              const username = (
+                await tx.execute<{ username: string }>(
+                  sql`select username from login_identifiers where user_id = ${auth.userId} limit 1`,
+                )
+              ).rows[0]?.username;
+              const roles = (
+                await tx.execute<{ key: string; name: string; campus: string | null }>(sql`
+                  select r.key, r.name, c.name as campus from membership_roles mr
+                  join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+                  left join campuses c on c.id = mr.campus_id
+                  where mr.membership_id = ${auth.membershipId} order by r.name, c.name`)
+              ).rows;
+              const since = (
+                await tx.execute<{ created_at: string }>(
+                  sql`select created_at::text from memberships where id = ${auth.membershipId}`,
+                )
+              ).rows[0]?.created_at;
+              const signIns = (
+                await tx.execute<{ at: string }>(sql`
+                  select at::text from audit_log where actor_user_id = ${auth.userId}
+                    and action = 'auth.session_started' order by at desc limit 5`)
+              ).rows.map((r) => r.at);
+              return { username: username ?? null, roles, memberSince: since ?? null, signIns };
+            },
+          )
+        : { username: null, roles: [], memberSince: null, signIns: [] };
+    return {
+      displayName: user?.name ?? '',
+      email: user?.email ?? null,
+      createdAt: user?.created_at ?? null,
+      ...org,
+    };
+  }
+
   @SessionOnly()
   @AllowWhilePasswordChangeRequired()
   @Get('me')

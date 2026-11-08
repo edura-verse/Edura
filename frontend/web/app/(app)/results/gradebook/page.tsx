@@ -1,16 +1,21 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
-import { PageHead, Pill, Table } from '../../ui';
+import { PageHead, Pill, pickYear, Table, type Year, YearPicker } from '../../ui';
 
 export const metadata = { title: 'Gradebook' };
 
 export default async function Gradebook({
   searchParams,
 }: {
-  searchParams: Promise<{ classId?: string }>;
+  searchParams: Promise<{ classId?: string; year?: string }>;
 }) {
   await requirePermission('results:read');
-  const { classId } = await searchParams;
-  const classes = (await apiGet<{ id: string; name: string }[]>('/academics/classes')) ?? [];
+  const { classId, year: askedYear } = await searchParams;
+  const years = (await apiGet<Year[]>('/academics/sessions')) ?? [];
+  const year = pickYear(years, askedYear);
+  const classes =
+    (await apiGet<{ id: string; name: string }[]>(
+      `/academics/classes${year ? `?sessionId=${year.id}` : ''}`,
+    )) ?? [];
   const g = classId
     ? await apiGet<{
         exams: { id: string; name: string; status: string }[];
@@ -27,7 +32,9 @@ export default async function Gradebook({
         title="Gradebook"
         sub="Every student's percentage and grade in each exam of a class."
       />
+      <YearPicker years={years} value={year?.id} />
       <form method="get" className="inline-form form card card-body">
+        {year && <input type="hidden" name="year" value={year.id} />}
         <label>
           Class
           <select name="classId" defaultValue={classId ?? ''} required>

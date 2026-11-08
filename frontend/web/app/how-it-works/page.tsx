@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { MODULES } from '../(app)/modules';
+import { PILLARS } from '../features';
 import { Icon, type IconName } from '../icons';
 import { SiteShell } from '../site-shell';
 
@@ -58,8 +58,8 @@ const STEPS = [
     text: 'Add teachers and staff for free; they are active at once. Add students with their guardians, and each gets their own sign-in.',
   },
   {
-    title: 'Set up classes',
-    text: 'Create courses, attach lessons and materials, and put teachers and students into them. Timetables sit on the same page.',
+    title: 'Set up the academic year',
+    text: 'Create the year and its terms, then its sections, classes and subjects, or copy them from last year in one step. Timetables come next.',
   },
   {
     title: 'Run the school day',
@@ -72,13 +72,6 @@ const STEPS = [
 ];
 
 const EXTRAS: { name: string; icon: IconName; hue: string; blurb: string }[] = [
-  {
-    name: 'Multi-campus',
-    icon: 'building',
-    hue: 'teal',
-    blurb:
-      'Run several branches under one school with one sign-in; switch campus from the top bar.',
-  },
   {
     name: 'Four doors, one truth',
     icon: 'key',
@@ -99,6 +92,136 @@ const EXTRAS: { name: string; icon: IconName; hue: string; blurb: string }[] = [
     hue: 'orange',
     blurb:
       'An in-app helper that answers in English, Roman Urdu or Urdu, without sending your school’s data to any outside service.',
+  },
+];
+
+const GUIDES: {
+  who: string;
+  icon: IconName;
+  hue: string;
+  items: { task: string; steps: string[] }[];
+}[] = [
+  {
+    who: 'Administrators',
+    icon: 'building',
+    hue: 'red',
+    items: [
+      {
+        task: 'Start a new academic year',
+        steps: [
+          'Academics → Academic Periods: add the new year and its terms, then mark it current.',
+          'Academics → Classes & Year Groups: choose the new year at the top.',
+          'Press "Copy from another year" and pick last year. Sections, classes, capacity and each class’s subjects are copied; tick the box if teachers should come too. Students are never copied.',
+          'Add or rename anything that changed this year.',
+        ],
+      },
+      {
+        task: 'Promote students into the new year',
+        steps: [
+          'Academics → Promotions: pick last year’s class, last year and the new year.',
+          'Open a past class from Classes & Year Groups to see who was in it, with their roll no., attendance and results.',
+          'Tick the students to move, choose their class in the new year, and apply. Anyone you do not tick stays where they are.',
+          'Every decision is kept in the promotion history.',
+        ],
+      },
+      {
+        task: 'Add a student',
+        steps: [
+          'People → Students → Add student.',
+          'Enter the name, a username, the class and a roll no. for the year, and the guardian’s name, email and phone.',
+          'Copy the sign-in details shown once for the student and the guardian.',
+          'Once the student is activated they are placed in that class with that roll no.',
+        ],
+      },
+      {
+        task: 'Add a teacher or office staff',
+        steps: [
+          'People → Staff → Add teacher. Teachers and staff are free and active at once.',
+          'Give the temporary password to the teacher; they choose their own at first sign-in.',
+          'Assign them as a class teacher or subject teacher from Classes & Year Groups.',
+        ],
+      },
+      {
+        task: 'Give someone a custom role',
+        steps: [
+          'People → Roles & Permissions: create the role and tick its permissions.',
+          'People → Users & Roles: find the person and give them the role.',
+        ],
+      },
+    ],
+  },
+  {
+    who: 'Teachers',
+    icon: 'teacher',
+    hue: 'blue',
+    items: [
+      {
+        task: 'Mark attendance',
+        steps: [
+          'Academics → Attendance: pick your class and the date.',
+          'Press "Mark all present", change anyone who is late, absent or on leave, and save.',
+          'Guardians see the day’s record on their own screen.',
+        ],
+      },
+      {
+        task: 'Set and check homework',
+        steps: [
+          'Academics → Homework: choose the class and subject, write the title, instructions and due date.',
+          'Open it later to see submissions and give feedback and marks.',
+        ],
+      },
+      {
+        task: 'Enter marks and publish results',
+        steps: [
+          'Results: open the exam and enter each student’s marks.',
+          'Check them; nothing is visible to families until the results are published.',
+          'Add remarks and aptitude ratings for report cards; the Comment Bank saves typing.',
+        ],
+      },
+    ],
+  },
+  {
+    who: 'Students and guardians',
+    icon: 'students',
+    hue: 'orange',
+    items: [
+      {
+        task: 'Sign in',
+        steps: [
+          'Students: use the Students door with the school code, username and password from the school.',
+          'Guardians: use the Guardians door with your email and password.',
+          'You will be asked to choose your own password the first time.',
+        ],
+      },
+      {
+        task: 'See attendance, results and fees',
+        steps: [
+          'Attendance, My Results and Fees are in the menu.',
+          'Guardians see each of their children; students see their own.',
+        ],
+      },
+    ],
+  },
+  {
+    who: 'Everyone',
+    icon: 'user',
+    hue: 'green',
+    items: [
+      {
+        task: 'Manage your account',
+        steps: [
+          'Click your initial in the top-right corner.',
+          'See your details, your roles and your school, change your password, or turn on two-step verification.',
+          'Sign out of every device from the same menu if a phone is lost.',
+        ],
+      },
+      {
+        task: 'Get help',
+        steps: [
+          'Press Ask Edura in the bottom-right corner and type your question in English, Roman Urdu or Urdu.',
+        ],
+      },
+    ],
   },
 ];
 
@@ -223,13 +346,80 @@ export default function HowItWorks() {
         </ol>
       </section>
 
+      <section className="container section" aria-labelledby="pillars-title">
+        <div className="section-head center">
+          <h2 id="pillars-title">Built to run a whole organization</h2>
+          <p>The four things that let Edura grow from one classroom to many campuses.</p>
+        </div>
+        <div className="pillar-detail">
+          {PILLARS.map((p) => (
+            <article key={p.id} id={p.id} className="pillar-row">
+              <div>
+                <span className={`stat-icon ${p.hue}`}>
+                  <Icon name={p.icon} />
+                </span>
+                <h3>{p.name}</h3>
+                <p>{p.blurb}</p>
+                <ul className="ticks">
+                  {p.points.map((x) => (
+                    <li key={x}>
+                      <Icon name="check" size={14} />
+                      {x}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="pillar-steps">
+                <h4>How to use it</h4>
+                <ol>
+                  {p.steps.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ol>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="guide" className="container section" aria-labelledby="guide-title">
+        <div className="section-head center">
+          <h2 id="guide-title">How to use each feature</h2>
+          <p>Short walk-throughs for the jobs people do most. Open one to see the steps.</p>
+        </div>
+        <div className="guide-groups">
+          {GUIDES.map((g) => (
+            <section key={g.who} className="guide-group">
+              <h3>
+                <span className={`stat-icon ${g.hue}`}>
+                  <Icon name={g.icon} />
+                </span>
+                {g.who}
+              </h3>
+              <div className="faq">
+                {g.items.map((i) => (
+                  <details key={i.task}>
+                    <summary>{i.task}</summary>
+                    <ol>
+                      {i.steps.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ol>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </section>
+
       <section className="container section" aria-labelledby="carries-title">
         <div className="section-head center">
-          <h2 id="carries-title">What it carries</h2>
-          <p>Six modules for the school day, and the foundations underneath them.</p>
+          <h2 id="carries-title">Underneath it all</h2>
+          <p>The foundations every module stands on.</p>
         </div>
         <ul className="tiles">
-          {[...MODULES, ...EXTRAS].map((m) => (
+          {EXTRAS.map((m) => (
             <li key={m.name} className="tile">
               <span className={`stat-icon ${m.hue}`}>
                 <Icon name={m.icon} />

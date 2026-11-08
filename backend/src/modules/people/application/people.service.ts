@@ -7,6 +7,7 @@ import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { currentSessionId } from '../../academics/application/academics.service.js';
 import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
@@ -168,8 +169,11 @@ export class PeopleService {
         if (!m) throw new AppError('RESOURCE_NOT_FOUND');
         if (m.role === 'owner' || userId === a.userId)
           throw new AppError('AUTHZ_PERMISSION_DENIED');
+        // Only an active member is suspended. Someone still waiting for payment approval stays
+        // pending, so restoring them cannot skip the approval.
         if (archived) {
-          await tx.execute(sql`update memberships set status = 'suspended' where id = ${m.id}`);
+          if (m.status === 'active')
+            await tx.execute(sql`update memberships set status = 'suspended' where id = ${m.id}`);
         } else if (m.status === 'suspended') {
           await tx.execute(sql`update memberships set status = 'active' where id = ${m.id}`);
         }
@@ -283,10 +287,14 @@ export class PeopleService {
       }>(sql`
         select m.id as membership_id, s.user_id, u.display_name as name, li.username, m.status,
           s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text,
-          (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
-             where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1) as class_name,
-          (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
-             where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1) as roll_no,
+          coalesce(
+            (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
+               where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
+            (select c.name from classes c where c.id = s.placement_class_id)) as class_name,
+          coalesce(
+            (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
+               where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
+            s.placement_roll_no) as roll_no,
           coalesce(json_agg(json_build_object('userId', g.user_id, 'name', gu.display_name, 'email', gu.email, 'phone', g.phone))
             filter (where g.user_id is not null), '[]') as guardians
         from students s
@@ -375,6 +383,8 @@ export class PeopleService {
       name: string;
       username: string;
       guardian: { name: string; email: string; phone: string };
+      /** Class and roll no. for the class's academic year; applied when the student is activated. */
+      placement?: { classId: string; rollNo: string };
     },
   ) {
     const username = input.username.trim().toLowerCase();
@@ -391,6 +401,9 @@ export class PeopleService {
         .from(loginIdentifiers)
         .where(eq(loginIdentifiers.username, username));
       if (taken) throw new AppError('PEOPLE_USERNAME_TAKEN');
+      const placement = input.placement
+        ? await this.checkPlacement(tx, a, input.placement)
+        : undefined;
 
       const [existing] = await tx
         .select({ userId: guardians.userId })
@@ -428,7 +441,13 @@ export class PeopleService {
       await tx
         .insert(loginIdentifiers)
         .values({ institutionId: a.institutionId, userId: studentUserId, username });
-      await tx.insert(students).values({ institutionId: a.institutionId, userId: studentUserId });
+      await tx.insert(students).values({
+        institutionId: a.institutionId,
+        userId: studentUserId,
+        placementSessionId: placement?.sessionId ?? null,
+        placementClassId: placement?.classId ?? null,
+        placementRollNo: placement?.rollNo ?? null,
+      });
       await tx.insert(guardianLinks).values({
         institutionId: a.institutionId,
         guardianUserId,
@@ -502,6 +521,40 @@ export class PeopleService {
       }),
     );
     return { tempPassword };
+  }
+
+  /**
+   * The class must be in this campus, have room, and the roll no. must be free among the students
+   * in it and those already waiting to join it.
+   */
+  private async checkPlacement(
+    tx: Tx,
+    a: Actor,
+    p: { classId: string; rollNo: string },
+  ): Promise<{ classId: string; sessionId: string; rollNo: string }> {
+    const rollNo = p.rollNo.trim();
+    const [c] = (
+      await tx.execute<{ session_id: string | null; capacity: number | null; campus_id: string }>(
+        sql`select session_id, capacity, campus_id from classes where id = ${p.classId} for update`,
+      )
+    ).rows;
+    if (!c) throw new AppError('RESOURCE_NOT_FOUND');
+    if ('campusId' in a.campus && c.campus_id !== a.campus.campusId)
+      throw new AppError('RESOURCE_NOT_FOUND');
+    const sessionId = c.session_id ?? (await currentSessionId(tx));
+    const [u] = (
+      await tx.execute<{ seats: number; clash: boolean }>(sql`
+        select
+          (select count(*)::int from class_enrolments where class_id = ${p.classId} and session_id = ${sessionId} and status = 'enrolled')
+          + (select count(*)::int from students where placement_class_id = ${p.classId} and archived_at is null) as seats,
+          exists (select 1 from class_enrolments where class_id = ${p.classId} and session_id = ${sessionId}
+                    and status = 'enrolled' and roll_no = ${rollNo})
+          or exists (select 1 from students where placement_class_id = ${p.classId} and placement_roll_no = ${rollNo} and archived_at is null) as clash`)
+    ).rows;
+    if (u?.clash) throw new AppError('ACADEMICS_ROLL_NO_TAKEN');
+    if (c.capacity !== null && (u?.seats ?? 0) >= c.capacity)
+      throw new AppError('ACADEMICS_CLASS_FULL');
+    return { classId: p.classId, sessionId, rollNo };
   }
 
   private async assertEmailFree(tx: Tx, email: string) {

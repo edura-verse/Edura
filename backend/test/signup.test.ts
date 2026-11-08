@@ -81,10 +81,13 @@ describe('organization sign-up', () => {
         .where(eq(institutions.slug, b.schoolCode));
       expect(inst?.status).toBe('active');
       expect(inst?.type).toBe('school');
-      const [owner] = await tx
-        .select()
-        .from(roles)
-        .where(eq(roles.institutionId, inst?.id ?? ''));
+      // (no ORDER BY: look the role up by key, not by position)
+      const owner = (
+        await tx
+          .select()
+          .from(roles)
+          .where(eq(roles.institutionId, inst?.id ?? ''))
+      ).find((r) => r.key === 'owner');
       expect(owner).toMatchObject({ key: 'owner', requiresMfa: true });
       const audit = await tx
         .select()

@@ -112,6 +112,8 @@ export const sections = pgTable(
     institutionId: tenantCol(),
     campusId: campusCol(),
     id: idCol(),
+    // The academic year this section belongs to; NULL only for rows made before years existed.
+    sessionId: uuid('session_id'),
     name: text('name').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: createdAt(),
@@ -120,7 +122,10 @@ export const sections = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('sections_tenant_id_key').on(t.institutionId, t.id),
-    unique('sections_tenant_name_key').on(t.institutionId, t.campusId, t.name),
+    unique('sections_tenant_name_key')
+      .on(t.institutionId, t.campusId, t.sessionId, t.name)
+      .nullsNotDistinct(),
+    tenantFk(t, t.sessionId, academicSessions),
   ],
 );
 
@@ -130,6 +135,8 @@ export const classes = pgTable(
     institutionId: tenantCol(),
     campusId: campusCol(),
     id: idCol(),
+    // Same year as its section; each year has its own classes, so history keeps its class names.
+    sessionId: uuid('session_id'),
     sectionId: uuid('section_id').notNull(),
     name: text('name').notNull(),
     capacity: integer('capacity'),
@@ -140,7 +147,10 @@ export const classes = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('classes_tenant_id_key').on(t.institutionId, t.id),
-    unique('classes_tenant_name_key').on(t.institutionId, t.campusId, t.name),
+    unique('classes_tenant_name_key')
+      .on(t.institutionId, t.campusId, t.sessionId, t.name)
+      .nullsNotDistinct(),
+    tenantFk(t, t.sessionId, academicSessions),
     tenantFk(t, t.sectionId, sections),
     memberFk(t, t.classTeacherUserId),
     check('classes_capacity_positive', sql`${t.capacity} is null or ${t.capacity} > 0`),
@@ -214,6 +224,10 @@ export const classEnrolments = pgTable(
       sql`${t.status} in ('enrolled', 'completed', 'transferred_out')`,
     ),
     index('class_enrolments_class_idx').on(t.classId, t.sessionId),
+    // A roll no. is used once per class and year among the students currently in it.
+    uniqueIndex('class_enrolments_roll_key')
+      .on(t.classId, t.sessionId, t.rollNo)
+      .where(sql`${t.status} = 'enrolled' and ${t.rollNo} is not null`),
   ],
 );
 

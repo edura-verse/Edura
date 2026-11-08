@@ -2,10 +2,10 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/co
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { isoDate } from '../../../platform/http/iso-date.js';
 import { FeesService } from '../application/fees.service.js';
 
 const id = z.string().uuid();
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // Whole rupees on the wire, stored as paisa (minor units).
 const rupees = z.number().int().min(1).max(10_000_000);
 const createBody = z

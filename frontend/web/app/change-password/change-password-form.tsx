@@ -10,7 +10,8 @@ const MESSAGES: Record<string, string> = {
   VALIDATION_FAILED: 'The new password must be at least 10 characters.',
 };
 
-export function ChangePasswordForm() {
+/** `voluntary`: a signed-in person changing their own password from My account. */
+export function ChangePasswordForm({ voluntary = false }: { voluntary?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,11 @@ export function ChangePasswordForm() {
       return;
     }
     if (next === current) {
-      setError('Choose a password different from the temporary one.');
+      setError(
+        voluntary
+          ? 'Choose a password different from the current one.'
+          : 'Choose a password different from the temporary one.',
+      );
       return;
     }
     setBusy(true);
@@ -38,7 +43,7 @@ export function ChangePasswordForm() {
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       if (res.ok) {
-        router.replace('/dashboard');
+        router.replace(voluntary ? '/account' : '/dashboard');
         router.refresh();
         return;
       }
@@ -55,7 +60,7 @@ export function ChangePasswordForm() {
     // method="post": a submit before the script loads must never put a password in the address.
     <form method="post" onSubmit={onSubmit} className="form">
       <label>
-        Temporary password
+        {voluntary ? 'Current password' : 'Temporary password'}
         <PasswordInput name="current" autoComplete="current-password" required />
       </label>
       <label>

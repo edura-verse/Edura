@@ -1,13 +1,10 @@
 import { Body, Controller, Get, HttpCode, Inject, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { isoDate } from '../../../platform/http/iso-date.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { AttendanceService } from '../application/attendance.service.js';
 
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a real date');
 const sheetQuery = z.object({ courseId: z.string().uuid(), date: isoDate });
 const summaryQuery = z.object({ courseId: z.string().uuid() });
 const markBody = z.object({

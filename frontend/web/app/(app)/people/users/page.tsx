@@ -80,15 +80,22 @@ export default async function UsersPage() {
           },
           {
             h: 'Status',
-            r: (m) => <Pill tone={m.status === 'active' ? 'ok' : 'warn'}>{m.status}</Pill>,
+            r: (m) => (
+              <Pill tone={m.status === 'active' ? 'ok' : 'warn'}>
+                {m.status === 'pending_payment' ? 'awaiting approval' : m.status}
+              </Pill>
+            ),
           },
           ...(manage
             ? [
                 {
                   h: '',
                   right: true,
+                  // Owners cannot be switched off, and someone awaiting payment approval is
+                  // released by that approval, not from here.
                   r: (m: Member) =>
-                    m.roles.some((r) => r.key === 'owner') ? null : (
+                    m.roles.some((r) => r.key === 'owner') ||
+                    m.status === 'pending_payment' ? null : (
                       <ActionButton
                         label={m.status === 'active' ? 'Deactivate' : 'Activate'}
                         method="PATCH"

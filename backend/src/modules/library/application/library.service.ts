@@ -92,6 +92,18 @@ export class LibraryService extends TenantService {
         )
       ).rows;
       if (!b) throw new AppError('RESOURCE_NOT_FOUND');
+      // Only an active member of this school can borrow, and a loan cannot be due in the past.
+      const [who] = (
+        await tx.execute<{ status: string }>(
+          sql`select status from memberships where user_id = ${input.borrowerUserId}`,
+        )
+      ).rows;
+      if (!who) throw new AppError('RESOURCE_NOT_FOUND');
+      if (who.status !== 'active') throw new AppError('STUDENT_NOT_ACTIVE');
+      if (input.dueOn < (await todayFor(tx)))
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'dueOn', message: 'must not be before today' },
+        ]);
       const [o] = (
         await tx.execute<{ out: number }>(
           sql`select count(*)::int as out from book_loans where book_id = ${input.bookId} and returned_on is null`,

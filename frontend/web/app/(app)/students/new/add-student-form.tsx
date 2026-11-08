@@ -12,6 +12,9 @@ const MESSAGES: Record<string, string> = {
   PEOPLE_EMAIL_IN_USE:
     'The guardian’s email already belongs to another account that is not a guardian here.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
+  ACADEMICS_ROLL_NO_TAKEN: 'That roll no. is already used in this class. Choose another.',
+  ACADEMICS_CLASS_FULL: 'That class is full. Raise its capacity or choose another class.',
+  RESOURCE_NOT_FOUND: 'That class is not in the chosen campus. Choose a class of that campus.',
 };
 const FIELDS: Record<string, string> = {
   name: 'Please enter the student’s full name.',
@@ -19,7 +22,15 @@ const FIELDS: Record<string, string> = {
   'guardian.name': 'Please enter the guardian’s full name.',
   'guardian.email': 'Please enter a valid guardian email address.',
   'guardian.phone': 'Please enter a Pakistani mobile number, like 0300 1234567.',
+  'placement.rollNo': 'Please enter a roll no. of up to 20 characters.',
 };
+
+interface Year {
+  id: string;
+  name: string;
+  isCurrent: boolean;
+  classes: { id: string; name: string; sectionName: string }[];
+}
 
 interface Result {
   username: string;
@@ -38,12 +49,18 @@ const suggest = (name: string) =>
 export function AddStudentForm({
   schoolCode,
   campuses,
+  years,
 }: {
   schoolCode: string;
   /** Campuses to choose from at organization level; empty inside a campus. */
   campuses: { id: string; name: string }[];
+  /** Academic years with their classes, current year first. */
+  years: Year[];
 }) {
   const router = useRouter();
+  const [yearId, setYearId] = useState(years[0]?.id ?? '');
+  const yearClasses = years.find((y) => y.id === yearId)?.classes ?? [];
+  const anyClasses = years.some((y) => y.classes.length > 0);
   const [username, setUsername] = useState('');
   const [edited, setEdited] = useState(false);
   const [done, setDone] = useState<(Result & { name: string }) | null>(null);
@@ -71,6 +88,9 @@ export function AddStudentForm({
             phone: text('guardianPhone'),
           },
           campusId: text('campusId') || undefined,
+          ...(text('classId')
+            ? { placement: { classId: text('classId'), rollNo: text('rollNo').trim() } }
+            : {}),
         }),
       });
       const body = (await res.json().catch(() => ({}))) as Partial<Result> & {
@@ -180,6 +200,53 @@ export function AddStudentForm({
           email needed.
         </span>
       </label>
+
+      <h2>Class</h2>
+      {anyClasses ? (
+        <>
+          <div className="grid-2 tight">
+            <label>
+              Academic year
+              <select value={yearId} onChange={(e) => setYearId(e.target.value)}>
+                {years.map((y) => (
+                  <option key={y.id} value={y.id}>
+                    {y.name}
+                    {y.isCurrent ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Class and section
+              <select name="classId" key={yearId} defaultValue="" required>
+                <option value="" disabled>
+                  {yearClasses.length ? 'Choose…' : 'No classes in this year'}
+                </option>
+                {yearClasses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.sectionName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Roll no.
+            <input name="rollNo" autoComplete="off" maxLength={20} placeholder="e.g. 12" required />
+            <span className="hint">
+              Must not be used by another student in this class. The student joins the class with
+              this roll no. as soon as their account is activated.
+            </span>
+          </label>
+        </>
+      ) : (
+        <p className="notice">
+          There are no classes yet, so this student will be added without one. Create the academic
+          year and its classes under{' '}
+          <Link href="/academics/classes">Classes &amp; Year Groups</Link> to give students a class
+          and roll no. when you add them.
+        </p>
+      )}
 
       <h2>Guardian</h2>
       <p className="muted">

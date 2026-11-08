@@ -83,6 +83,19 @@ export const ERROR_CATALOG = {
     title: 'Set a current academic session before doing this',
   },
   ACADEMICS_CLASS_FULL: { status: 409, title: 'The class has reached its capacity' },
+  ACADEMICS_ROLL_NO_TAKEN: { status: 409, title: 'That roll no. is already used in this class' },
+  HOMEWORK_ALREADY_GRADED: {
+    status: 409,
+    title: 'This homework has already been marked, so it can no longer be changed',
+  },
+  ACADEMICS_ALREADY_ENROLLED: {
+    status: 409,
+    title: 'The student already has a class in that academic year',
+  },
+  ACADEMICS_WRONG_YEAR: {
+    status: 409,
+    title: 'That class belongs to a different academic year',
+  },
   ACADEMICS_PERIOD_OVERLAP: { status: 409, title: 'That period overlaps another period' },
   TIMETABLE_CLASS_CONFLICT: { status: 409, title: 'The class already has a lesson in that slot' },
   TIMETABLE_TEACHER_CONFLICT: {

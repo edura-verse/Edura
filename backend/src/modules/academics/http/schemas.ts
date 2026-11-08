@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
 export const uuid = z.string().uuid();
-export const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a real date');
+export { isoDate } from '../../../platform/http/iso-date.js';
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const name = z.string().trim().min(1).max(100);
 export const text = (n = 500) => z.string().trim().max(n);

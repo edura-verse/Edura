@@ -1,19 +1,23 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getSession } from '../lib/session';
-import { Logo } from './icons';
+import { EduBackdrop } from './edu-backdrop';
+import { Icon, Logo } from './icons';
+import { ROLES } from './login/roles';
 
 /** Header + footer for the public pages. Shows "Dashboard" instead of Sign in/up when signed in. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const signedIn = (await getSession()) !== null;
   return (
     <div className="site">
+      <EduBackdrop />
       <header className="site-header">
         <div className="container site-bar">
           <Link href="/home" aria-label="Edura home">
             <Logo />
           </Link>
           <nav className="site-nav" aria-label="Site">
+            <Link href="/home">Home</Link>
             <Link href="/home#features">Features</Link>
             <Link href="/how-it-works">How it works</Link>
             {signedIn ? (
@@ -34,16 +38,85 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main>{children}</main>
-      <footer className="site-footer">
-        <div className="container site-bar">
-          <Logo />
-          <p>Made for schools, colleges and academies in Pakistan.</p>
+      <SiteFooter />
+    </div>
+  );
+}
+
+const PRODUCT = [
+  { label: 'Home', href: '/home' },
+  { label: 'Features', href: '/home#features' },
+  { label: 'How it works', href: '/how-it-works' },
+  { label: 'Multi-campus', href: '/how-it-works#campuses' },
+  { label: 'Roles and permissions', href: '/how-it-works#roles' },
+  { label: 'Finance', href: '/how-it-works#finance' },
+];
+const START = [
+  { label: 'Register your school', href: '/signup' },
+  { label: 'Sign in', href: '/login' },
+  { label: 'Getting started guide', href: '/how-it-works#guide' },
+  { label: 'Common questions', href: '/home#faq' },
+];
+
+/** The detailed footer shared by the public pages and (compact) by the signed-in app. */
+export function SiteFooter({ compact = false }: { compact?: boolean }) {
+  const year = new Date().getFullYear();
+  return (
+    <footer className={compact ? 'site-footer compact' : 'site-footer'}>
+      <div className="container">
+        {!compact && (
+          <div className="footer-grid">
+            <div className="footer-brand">
+              <Logo />
+              <p>
+                One calm place for attendance, results, fees and timetables, made for schools,
+                colleges and academies in Pakistan.
+              </p>
+              <ul className="footer-badges">
+                <li>
+                  <Icon name="shield" size={16} /> Two-step verification
+                </li>
+                <li>
+                  <Icon name="lock" size={16} /> Each school's data walled off
+                </li>
+                <li>
+                  <Icon name="search" size={16} /> Help in English, Roman Urdu and Urdu
+                </li>
+              </ul>
+            </div>
+            <FooterCol title="Product" links={PRODUCT} />
+            <FooterCol
+              title="Sign in as"
+              links={ROLES.map((r) => ({ label: r.label, href: `/login/${r.slug}` }))}
+            />
+            <FooterCol title="Get started" links={START} />
+          </div>
+        )}
+        <div className="footer-bottom">
+          <span>© {year} Edura. All rights reserved.</span>
+          {!compact && <span>Teachers and staff are free; schools pay per student.</span>}
           <nav aria-label="Footer">
-            <Link href="/home#features">Features</Link>
             <Link href="/how-it-works">How it works</Link>
+            <Link href="/how-it-works#guide">Guide</Link>
+            <Link href="/home#faq">Questions</Link>
           </nav>
         </div>
-      </footer>
-    </div>
+      </div>
+    </footer>
+  );
+}
+
+function FooterCol({ title, links }: { title: string; links: { label: string; href: string }[] }) {
+  return (
+    <nav className="footer-col" aria-label={title}>
+      <h2>{title}</h2>
+      <ul>
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href}>{l.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

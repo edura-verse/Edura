@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
-import { Card, opts, PageHead, Table } from '../../../ui';
+import { Card, opts, PageHead, Pill, Table } from '../../../ui';
+import { RollNoEdit } from './roll-no-edit';
 
 export const metadata = { title: 'Class' };
 
@@ -13,7 +14,19 @@ interface Detail {
   capacity: number | null;
   classTeacherUserId: string | null;
   classTeacherName: string | null;
-  students: { userId: string; name: string; rollNo: string | null; username: string | null }[];
+  sessionId: string | null;
+  sessionName: string | null;
+  isCurrentYear: boolean;
+  students: {
+    userId: string;
+    name: string;
+    rollNo: string | null;
+    username: string | null;
+    status: 'enrolled' | 'completed' | 'transferred_out';
+    archived: boolean;
+    attendancePercent: number | null;
+    averagePercent: number | null;
+  }[];
   subjects: {
     subjectId: string;
     name: string;
@@ -33,31 +46,79 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
     ? await Promise.all([
         apiGet<{ id: string; name: string }[]>('/academics/subjects'),
         apiGet<{ userId: string; name: string; role: string }[]>('/people/staff'),
-        apiGet<{ userId: string; name: string }[]>('/academics/unassigned-students'),
+        apiGet<{ userId: string; name: string }[]>(
+          `/academics/unassigned-students${c.sessionId ? `?sessionId=${c.sessionId}` : ''}`,
+        ),
       ])
     : [null, null, null];
   const teachers = (staff ?? []).filter((x) => x.role === 'teacher' || x.role === 'owner');
+  // Archived students stay listed (a class keeps its history) but do not count as being in it.
+  const inClass = c.students.filter((x) => x.status === 'enrolled' && !x.archived).length;
+  const pct = (n: number | null) => (n === null ? '—' : `${n}%`);
+  const STATUS = {
+    enrolled: { t: 'In class', tone: 'ok' },
+    completed: { t: 'Moved on', tone: undefined },
+    transferred_out: { t: 'Left', tone: 'warn' },
+  } as const;
   return (
     <div className="stack">
       <PageHead
         title={c.name}
-        sub={`${c.sectionName} · ${c.students.length} student${c.students.length === 1 ? '' : 's'}${c.capacity ? ` of ${c.capacity}` : ''} · Class teacher: ${c.classTeacherName ?? 'not assigned'}`}
+        sub={`${c.sessionName ? `${c.sessionName} · ` : ''}${c.sectionName} · ${inClass} student${inClass === 1 ? '' : 's'}${c.capacity ? ` of ${c.capacity}` : ''} · Class teacher: ${c.classTeacherName ?? 'not assigned'}`}
         actions={
-          <Link className="btn secondary" href="/academics/classes">
-            Back
-          </Link>
+          <span className="row">
+            {manage && c.sessionId && inClass > 0 && (
+              <Link
+                className="btn"
+                href={`/academics/promotions?from=${c.sessionId}&classId=${c.id}`}
+              >
+                Promote students
+              </Link>
+            )}
+            <Link
+              className="btn secondary"
+              href={`/academics/classes${c.sessionId ? `?year=${c.sessionId}` : ''}`}
+            >
+              Back
+            </Link>
+          </span>
         }
       />
+      {!c.isCurrentYear && (
+        <p className="notice">
+          This class is from {c.sessionName ?? 'an earlier year'}. It lists everyone who was in it,
+          with their attendance and average result for the year.
+        </p>
+      )}
       <h2>Students</h2>
       <Table
         rows={c.students}
         id={(x) => x.userId}
-        empty="No students in this class for the current session."
+        empty="No students in this class for its academic year."
         cols={[
-          { h: 'Roll no.', r: (x) => x.rollNo ?? '—' },
-          { h: 'Name', r: (x) => x.name },
+          {
+            h: 'Roll no.',
+            r: (x) =>
+              manage && c.isCurrentYear && x.status === 'enrolled' && !x.archived ? (
+                <RollNoEdit classId={c.id} userId={x.userId} value={x.rollNo} name={x.name} />
+              ) : (
+                (x.rollNo ?? '—')
+              ),
+          },
+          { h: 'Name', r: (x) => <Link href={`/students/${x.userId}`}>{x.name}</Link> },
           { h: 'Username', r: (x) => x.username ?? '—' },
-          ...(manage
+          {
+            h: 'Status',
+            r: (x) =>
+              x.archived ? (
+                <Pill tone="warn">Archived</Pill>
+              ) : (
+                <Pill tone={STATUS[x.status].tone}>{STATUS[x.status].t}</Pill>
+              ),
+          },
+          { h: 'Attendance', r: (x) => pct(x.attendancePercent) },
+          { h: 'Average result', r: (x) => pct(x.averagePercent) },
+          ...(manage && c.isCurrentYear
             ? [
                 {
                   h: '',
@@ -165,7 +226,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           </Card>
           <Card title="Add students to this class">
             {(free ?? []).length === 0 ? (
-              <p className="empty">Every active student already has a class this session.</p>
+              <p className="empty">Every active student already has a class this year.</p>
             ) : (
               <DataForm
                 endpoint={`/academics/classes/${c.id}/students`}

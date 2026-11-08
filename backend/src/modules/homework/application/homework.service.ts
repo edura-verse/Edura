@@ -74,7 +74,9 @@ export class HomeworkService extends TenantService {
           select h.id, h.title, h.class_id, c.name as class_name, sb.name as subject, h.due_on::text,
             (select count(*)::int from homework_submissions x where x.homework_id = h.id) as submitted,
             (select count(*)::int from homework_submissions x where x.homework_id = h.id and x.marks is not null) as graded,
-            (select count(*)::int from class_enrolments e join academic_sessions a on a.id = e.session_id and a.is_current where e.class_id = h.class_id and e.status = 'enrolled') as students
+            (select count(*)::int from class_enrolments e where e.class_id = h.class_id
+               and e.session_id = coalesce(c.session_id, (select y.id from academic_sessions y where y.is_current order by y.campus_id nulls last limit 1))
+               and e.status in ('enrolled', 'completed')) as students
           from homework h join classes c on c.id = h.class_id left join subjects sb on sb.id = h.subject_id
           ${s.admin ? sql`` : sql`where c.class_teacher_user_id = ${s.userId} or exists (select 1 from class_subjects cs where cs.class_id = c.id and cs.teacher_user_id = ${s.userId})`}
           order by h.due_on desc, h.created_at desc limit 200`)
@@ -123,9 +125,12 @@ export class HomeworkService extends TenantService {
         feedback: string | null;
       }>(sql`
         select e.student_user_id as user_id, u.display_name as name, x.answer, x.attachment_ref, x.submitted_at::text, x.is_late, x.marks::text, x.feedback
-        from class_enrolments e join academic_sessions a on a.id = e.session_id and a.is_current join users u on u.id = e.student_user_id
+        from class_enrolments e join users u on u.id = e.student_user_id
         left join homework_submissions x on x.homework_id = ${id} and x.student_user_id = e.student_user_id
-        where e.class_id = ${h.class_id} and e.status = 'enrolled' order by u.display_name`);
+        where e.class_id = ${h.class_id} and e.status in ('enrolled', 'completed')
+          and e.session_id = coalesce((select c.session_id from classes c where c.id = ${h.class_id}),
+                                      (select y.id from academic_sessions y where y.is_current order by y.campus_id nulls last limit 1))
+        order by u.display_name`);
       return {
         id: h.id,
         title: h.title,
@@ -167,7 +172,7 @@ export class HomeworkService extends TenantService {
       if (input.marks !== undefined && h.max !== null && input.marks > Number(h.max))
         throw new AppError('RESULT_MARKS_EXCEED_TOTAL');
       const r = await tx.execute(sql`
-        update homework_submissions set marks = ${input.marks ?? null}, feedback = ${input.feedback ?? null}, graded_by = ${s.userId}, graded_at = now()
+        update homework_submissions set marks = coalesce(${input.marks ?? null}::numeric, marks), feedback = coalesce(${input.feedback ?? null}, feedback), graded_by = ${s.userId}, graded_at = now()
         where homework_id = ${id} and student_user_id = ${studentUserId}`);
       if (!r.rowCount) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, s, 'homework.graded', 'homework', id, { studentUserId });
@@ -242,6 +247,11 @@ export class HomeworkService extends TenantService {
         join academic_sessions x on x.id = e.session_id and x.is_current where h.id = ${id} and e.student_user_id = ${a.userId}`)
       ).rows;
       if (!h) throw new AppError('RESOURCE_NOT_FOUND');
+      // Work that has been marked is final: say so instead of silently ignoring the change.
+      const marked = await tx.execute(
+        sql`select 1 from homework_submissions where homework_id = ${id} and student_user_id = ${a.userId} and marks is not null`,
+      );
+      if (marked.rows.length) throw new AppError('HOMEWORK_ALREADY_GRADED');
       const late = today > h.due_on;
       await tx.execute(sql`
         insert into homework_submissions (institution_id, homework_id, student_user_id, answer, attachment_ref, is_late)

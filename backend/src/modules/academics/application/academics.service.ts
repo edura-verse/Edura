@@ -31,13 +31,57 @@ export async function todayFor(tx: Tx): Promise<string> {
 }
 
 export async function currentSessionId(tx: Tx): Promise<string> {
+  const id = await maybeCurrentSessionId(tx);
+  if (!id) throw new AppError('ACADEMICS_NO_CURRENT_SESSION');
+  return id;
+}
+
+/** The current academic year: the campus's own if it has one, else the organization-wide one. */
+export async function maybeCurrentSessionId(tx: Tx): Promise<string | null> {
   const [s] = await tx
     .select({ id: academicSessions.id })
     .from(academicSessions)
-    .where(eq(academicSessions.isCurrent, true));
-  if (!s) throw new AppError('ACADEMICS_NO_CURRENT_SESSION');
+    .where(eq(academicSessions.isCurrent, true))
+    .orderBy(sql`${academicSessions.campusId} nulls last`)
+    .limit(1);
+  return s?.id ?? null;
+}
+
+/** The year a list or new section is for: the one asked for (must be visible here) or the current one. */
+async function yearFor(tx: Tx, sessionId?: string): Promise<string | null> {
+  if (!sessionId) return maybeCurrentSessionId(tx);
+  const [s] = await tx
+    .select({ id: academicSessions.id })
+    .from(academicSessions)
+    .where(eq(academicSessions.id, sessionId));
+  if (!s) throw new AppError('RESOURCE_NOT_FOUND');
   return s.id;
 }
+
+/**
+ * The academic years "current" means for this person: inside a campus, that campus's current year;
+ * at organization level, every campus's current year (each campus keeps its own).
+ */
+async function currentYearIds(tx: Tx, a: Actor): Promise<string[]> {
+  if ('campusId' in a.campus) {
+    const id = await maybeCurrentSessionId(tx);
+    return id ? [id] : [];
+  }
+  return (
+    await tx.execute<{ id: string }>(sql`select id from academic_sessions where is_current`)
+  ).rows.map((r) => r.id);
+}
+
+/** Rows of the chosen year, or (by default) of the current year(s); rows from before years existed have no year. */
+const yearFilter = (col: string, picked: string | null | undefined, current: string[]) =>
+  picked
+    ? sql`${sql.raw(col)} = ${picked}`
+    : current.length
+      ? sql`(${sql.raw(col)} is null or ${sql.raw(col)} in (${sql.join(
+          current.map((i) => sql`${i}`),
+          sql`, `,
+        )}))`
+      : sql`${sql.raw(col)} is null`;
 
 @Injectable()
 export class AcademicsService extends TenantService {
@@ -91,7 +135,16 @@ export class AcademicsService extends TenantService {
     return this.tenant(a, async (tx) => {
       const ss = await tx.select().from(academicSessions).orderBy(sql`starts_on desc`);
       const ts = await tx.select().from(terms).orderBy(terms.startsOn);
-      return ss.map((s) => ({ ...s, terms: ts.filter((t) => t.sessionId === s.id) }));
+      const camp = new Map(
+        (
+          await tx.execute<{ id: string; name: string }>(sql`select id, name from campuses`)
+        ).rows.map((c) => [c.id, c.name]),
+      );
+      return ss.map((s) => ({
+        ...s,
+        campusName: s.campusId ? (camp.get(s.campusId) ?? null) : null,
+        terms: ts.filter((t) => t.sessionId === s.id),
+      }));
     });
   }
 
@@ -118,6 +171,11 @@ export class AcademicsService extends TenantService {
           isCurrent: makeCurrent,
         })
         .returning({ id: academicSessions.id });
+      if (makeCurrent && row) {
+        // Sections and classes made before any year existed join the first current year.
+        await tx.execute(sql`update sections set session_id = ${row.id} where session_id is null`);
+        await tx.execute(sql`update classes set session_id = ${row.id} where session_id is null`);
+      }
       await this.audit(tx, a, 'session.created', 'academic_session', row?.id);
       return { id: row?.id as string };
     });
@@ -175,21 +233,25 @@ export class AcademicsService extends TenantService {
   }
 
   // ── Sections, classes, subjects, rooms ─────────────────────────────────
-  listSections(a: Actor) {
-    return this.tenant(a, async (tx) =>
-      (
+  /** Sections of one academic year (default: the current one). */
+  listSections(a: Actor, sessionId?: string) {
+    return this.tenant(a, async (tx) => {
+      const picked = sessionId ? await yearFor(tx, sessionId) : null;
+      const current = picked ? [] : await currentYearIds(tx, a);
+      return (
         await tx.execute<{ id: string; name: string; sort_order: number; classes: number }>(sql`
           select s.id, s.name, s.sort_order, (select count(*)::int from classes c where c.section_id = s.id) as classes
-          from sections s order by s.sort_order, s.name`)
-      ).rows.map((x) => ({ id: x.id, name: x.name, sortOrder: x.sort_order, classes: x.classes })),
-    );
+          from sections s where ${yearFilter('s.session_id', picked, current)} order by s.sort_order, s.name`)
+      ).rows.map((x) => ({ id: x.id, name: x.name, sortOrder: x.sort_order, classes: x.classes }));
+    });
   }
 
-  createSection(a: Actor, input: { name: string; sortOrder?: number }) {
+  createSection(a: Actor, input: { name: string; sortOrder?: number; sessionId?: string }) {
     return this.tenant(a, async (tx) => {
+      const sessionId = await yearFor(tx, input.sessionId);
       const [row] = await tx
         .insert(sections)
-        .values({ institutionId: a.institutionId, ...input })
+        .values({ institutionId: a.institutionId, ...input, sessionId })
         .returning({ id: sections.id });
       await this.audit(tx, a, 'section.created', 'section', row?.id);
       return { id: row?.id as string };
@@ -204,8 +266,11 @@ export class AcademicsService extends TenantService {
     });
   }
 
-  listClasses(a: Actor) {
+  /** Classes of one academic year (default: the current one), so every class picker follows the year. */
+  listClasses(a: Actor, sessionId?: string) {
     return this.tenant(a, async (tx) => {
+      const picked = sessionId ? await yearFor(tx, sessionId) : null;
+      const current = picked ? [] : await currentYearIds(tx, a);
       const r = await tx.execute<{
         id: string;
         name: string;
@@ -219,11 +284,13 @@ export class AcademicsService extends TenantService {
       }>(sql`
         select c.id, c.name, c.section_id, s.name as section_name, c.capacity,
                c.class_teacher_user_id as teacher_id, u.display_name as teacher_name,
-               (select count(*)::int from class_enrolments e join academic_sessions x on x.id = e.session_id
-                  where e.class_id = c.id and x.is_current and e.status = 'enrolled') as students,
+               (select count(*)::int from class_enrolments e
+                  join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
+                  where e.class_id = c.id and e.session_id = c.session_id and e.status = 'enrolled') as students,
                (select count(*)::int from class_subjects cs where cs.class_id = c.id) as subjects
         from classes c join sections s on s.id = c.section_id
         left join users u on u.id = c.class_teacher_user_id
+        where ${yearFilter('c.session_id', picked, current)}
         order by s.sort_order, s.name, c.name`);
       return r.rows.map((x) => ({
         id: x.id,
@@ -245,9 +312,15 @@ export class AcademicsService extends TenantService {
   ) {
     return this.tenant(a, async (tx) => {
       if (input.classTeacherUserId) await assertTeacher(tx, input.classTeacherUserId);
+      // A class lives in its section's academic year.
+      const [sec] = await tx
+        .select({ sessionId: sections.sessionId })
+        .from(sections)
+        .where(eq(sections.id, input.sectionId));
+      if (!sec) throw new AppError('RESOURCE_NOT_FOUND');
       const [row] = await tx
         .insert(classes)
-        .values({ institutionId: a.institutionId, ...input })
+        .values({ institutionId: a.institutionId, ...input, sessionId: sec.sessionId })
         .returning({ id: classes.id });
       await this.audit(tx, a, 'class.created', 'class', row?.id);
       return { id: row?.id as string };
@@ -276,18 +349,33 @@ export class AcademicsService extends TenantService {
     return this.tenant(a, async (tx) => {
       const [c] = await this.classRows(tx, id);
       if (!c) throw new AppError('RESOURCE_NOT_FOUND');
+      // Everyone who was in this class in its year, still there or not, with what the year left behind.
+      // A class made before any academic year exists simply has nobody in it yet.
+      const yearId = c.sessionId ?? (await maybeCurrentSessionId(tx));
       const st = await tx.execute<{
         user_id: string;
         name: string;
         roll_no: string | null;
         username: string | null;
+        status: string;
+        archived: boolean;
+        att: number | null;
+        avg: number | null;
       }>(sql`
-        select e.student_user_id as user_id, u.display_name as name, e.roll_no, li.username
-        from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
+        select e.student_user_id as user_id, u.display_name as name, e.roll_no, li.username, e.status,
+          (select (st.archived_at is not null) from students st where st.institution_id = e.institution_id and st.user_id = e.student_user_id) as archived,
+          (select round(100.0 * count(*) filter (where ca.status in ('present','late')) / nullif(count(*), 0))::int
+             from class_attendance ca where ca.student_user_id = e.student_user_id and ca.class_id = e.class_id) as att,
+          (select round(100.0 * sum(m.marks) / nullif(sum(p.max_marks), 0))::int
+             from exam_marks m join exams x on x.id = m.exam_id and x.status = 'published' and x.class_id = e.class_id
+             join exam_papers p on p.exam_id = m.exam_id and p.subject_id = m.subject_id
+             where m.student_user_id = e.student_user_id and not m.absent) as avg
+        from class_enrolments e
         join users u on u.id = e.student_user_id
         left join login_identifiers li on li.institution_id = e.institution_id and li.user_id = e.student_user_id
-        where e.class_id = ${id} and e.status = 'enrolled'
-        order by nullif(regexp_replace(e.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`);
+        where e.class_id = ${id} and e.session_id = ${yearId}
+        order by (e.status = 'enrolled') desc,
+          nullif(regexp_replace(e.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`);
       const sub = await tx.execute<{
         subject_id: string;
         subject: string;
@@ -305,6 +393,10 @@ export class AcademicsService extends TenantService {
           name: x.name,
           rollNo: x.roll_no,
           username: x.username,
+          status: x.status,
+          archived: x.archived,
+          attendancePercent: x.att,
+          averagePercent: x.avg,
         })),
         subjects: sub.rows.map((x) => ({
           subjectId: x.subject_id,
@@ -325,12 +417,20 @@ export class AcademicsService extends TenantService {
       capacity: number | null;
       teacher_id: string | null;
       teacher_name: string | null;
+      session_id: string | null;
+      session_name: string | null;
+      is_current: boolean | null;
     }>(sql`
-      select c.id, c.name, s.name as section_name, c.capacity, c.class_teacher_user_id as teacher_id, u.display_name as teacher_name
-      from classes c join sections s on s.id = c.section_id left join users u on u.id = c.class_teacher_user_id where c.id = ${id}`);
+      select c.id, c.name, s.name as section_name, c.capacity, c.class_teacher_user_id as teacher_id, u.display_name as teacher_name,
+             c.session_id, y.name as session_name, y.is_current
+      from classes c join sections s on s.id = c.section_id left join users u on u.id = c.class_teacher_user_id
+      left join academic_sessions y on y.id = c.session_id where c.id = ${id}`);
     return r.rows.map((x) => ({
       id: x.id,
       name: x.name,
+      sessionId: x.session_id,
+      sessionName: x.session_name,
+      isCurrentYear: x.is_current ?? true,
       sectionName: x.section_name,
       capacity: x.capacity,
       classTeacherUserId: x.teacher_id,
@@ -353,7 +453,8 @@ export class AcademicsService extends TenantService {
             classes: number;
           }>(sql`
           select s.id, s.name, s.code, s.category, s.description, s.active,
-                 (select count(*)::int from class_subjects cs where cs.subject_id = s.id) as classes
+                 (select count(*)::int from class_subjects cs join classes c on c.id = cs.class_id
+                   where cs.subject_id = s.id and (c.session_id is null or exists (select 1 from academic_sessions y where y.id = c.session_id and y.is_current))) as classes
           from subjects s order by s.name`)
         ).rows,
     );
@@ -449,16 +550,194 @@ export class AcademicsService extends TenantService {
     });
   }
 
+  /**
+   * Copies one year's sections, classes (name, capacity) and each class's subjects into another
+   * year. Teachers come along only when asked; students never do. Anything already present in the
+   * target year (same name) is kept as it is, so running it twice changes nothing.
+   */
+  copyStructure(
+    a: Actor,
+    toSessionId: string,
+    input: { fromSessionId: string; includeTeachers: boolean },
+  ) {
+    return this.tenant(a, async (tx) => {
+      const to = await yearFor(tx, toSessionId);
+      const from = await yearFor(tx, input.fromSessionId);
+      if (!to || !from || to === from)
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'fromSessionId', message: 'choose a different year to copy from' },
+        ]);
+      const [target] = (
+        await tx.execute<{ campus_id: string | null }>(
+          sql`select campus_id from academic_sessions where id = ${to}`,
+        )
+      ).rows;
+      // A year that belongs to one campus only receives that campus's sections and classes.
+      const onlyCampus = target?.campus_id ?? null;
+      const keepTeachers = input.includeTeachers;
+      // Teachers who have left (archived or deactivated) are not carried into the new year.
+      const active = new Set(
+        (
+          await tx.execute<{ user_id: string }>(
+            sql`select user_id from memberships where status = 'active'`,
+          )
+        ).rows.map((r) => r.user_id),
+      );
+      const teacher = (id: string | null) => (keepTeachers && id && active.has(id) ? id : null);
+      const secs = await tx
+        .select()
+        .from(sections)
+        .where(
+          and(
+            eq(sections.sessionId, from),
+            onlyCampus ? eq(sections.campusId, onlyCampus) : undefined,
+          ),
+        )
+        .orderBy(sections.sortOrder, sections.name);
+      const counts = { sections: 0, classes: 0, subjects: 0 };
+      const secMap = new Map<string, string>();
+      for (const s of secs) {
+        const made = await tx
+          .insert(sections)
+          .values({
+            institutionId: a.institutionId,
+            campusId: s.campusId,
+            sessionId: to,
+            name: s.name,
+            sortOrder: s.sortOrder,
+          })
+          .onConflictDoNothing()
+          .returning({ id: sections.id });
+        if (made[0]) counts.sections++;
+        const [target] = made.length
+          ? made
+          : await tx
+              .select({ id: sections.id })
+              .from(sections)
+              .where(
+                and(
+                  eq(sections.sessionId, to),
+                  eq(sections.campusId, s.campusId),
+                  eq(sections.name, s.name),
+                ),
+              );
+        if (target) secMap.set(s.id, target.id);
+      }
+      const cls = await tx
+        .select()
+        .from(classes)
+        .where(
+          and(
+            eq(classes.sessionId, from),
+            onlyCampus ? eq(classes.campusId, onlyCampus) : undefined,
+          ),
+        );
+      for (const c of cls) {
+        const sectionId = secMap.get(c.sectionId);
+        if (!sectionId) continue;
+        const made = await tx
+          .insert(classes)
+          .values({
+            institutionId: a.institutionId,
+            campusId: c.campusId,
+            sessionId: to,
+            sectionId,
+            name: c.name,
+            capacity: c.capacity,
+            classTeacherUserId: teacher(c.classTeacherUserId),
+          })
+          .onConflictDoNothing()
+          .returning({ id: classes.id });
+        const target = made[0];
+        if (!target) continue; // already there: leave its subjects alone
+        counts.classes++;
+        const subs = await tx.select().from(classSubjects).where(eq(classSubjects.classId, c.id));
+        if (subs.length) {
+          await tx.insert(classSubjects).values(
+            subs.map((x) => ({
+              institutionId: a.institutionId,
+              campusId: x.campusId,
+              classId: target.id,
+              subjectId: x.subjectId,
+              teacherUserId: teacher(x.teacherUserId),
+            })),
+          );
+          counts.subjects += subs.length;
+        }
+      }
+      await this.audit(tx, a, 'academics.structure_copied', 'academic_session', to, {
+        from,
+        includeTeachers: keepTeachers,
+        ...counts,
+      });
+      return counts;
+    });
+  }
+
+  /** Every class a student has been in, newest year first, with how each year ended. */
+  studentHistory(a: Actor, studentUserId: string) {
+    return this.tenant(a, async (tx) => {
+      const r = await tx.execute<{
+        session_id: string;
+        session: string;
+        starts_on: string;
+        class_id: string;
+        class_name: string;
+        section: string;
+        roll_no: string | null;
+        status: string;
+        decision: string | null;
+        to_class: string | null;
+        to_session: string | null;
+        att: number | null;
+      }>(sql`
+        select e.session_id, y.name as session, y.starts_on::text, e.class_id, c.name as class_name, s.name as section,
+          e.roll_no, e.status,
+          (select p.action from promotions p where p.student_user_id = e.student_user_id and p.from_class_id = e.class_id
+             and p.from_session_id = e.session_id order by p.decided_at desc limit 1) as decision,
+          (select tc.name from promotions p join classes tc on tc.id = p.to_class_id where p.student_user_id = e.student_user_id
+             and p.from_class_id = e.class_id and p.from_session_id = e.session_id order by p.decided_at desc limit 1) as to_class,
+          (select ty.name from promotions p join academic_sessions ty on ty.id = p.to_session_id where p.student_user_id = e.student_user_id
+             and p.from_class_id = e.class_id and p.from_session_id = e.session_id order by p.decided_at desc limit 1) as to_session,
+          (select round(100.0 * count(*) filter (where ca.status in ('present','late')) / nullif(count(*), 0))::int
+             from class_attendance ca where ca.student_user_id = e.student_user_id and ca.class_id = e.class_id) as att
+        from class_enrolments e
+        join academic_sessions y on y.id = e.session_id
+        join classes c on c.id = e.class_id join sections s on s.id = c.section_id
+        where e.student_user_id = ${studentUserId}
+        order by y.starts_on desc, e.created_at desc`);
+      return r.rows.map((x) => ({
+        sessionId: x.session_id,
+        session: x.session,
+        classId: x.class_id,
+        className: x.class_name,
+        section: x.section,
+        rollNo: x.roll_no,
+        status: x.status,
+        decision: x.decision,
+        movedTo: x.to_class ? `${x.to_class}${x.to_session ? ` (${x.to_session})` : ''}` : null,
+        attendancePercent: x.att,
+      }));
+    });
+  }
+
   // ── Class enrolment (current session) ──────────────────────────────────
   /** Active students with no class yet in the current session. */
-  unassignedStudents(a: Actor) {
+  unassignedStudents(a: Actor, sessionId?: string) {
     return this.tenant(a, async (tx) => {
-      const sid = await currentSessionId(tx);
+      // Without a year picked: students with no class in any current year.
+      const picked = sessionId ? await yearFor(tx, sessionId) : null;
+      const current = picked ? [picked] : await currentYearIds(tx, a);
+      if (!current.length) return [];
       const r = await tx.execute<{ user_id: string; name: string }>(sql`
         select s.user_id, u.display_name as name from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id and m.status = 'active'
         join users u on u.id = s.user_id
-        where not exists (select 1 from class_enrolments e where e.session_id = ${sid} and e.student_user_id = s.user_id)
+        where s.archived_at is null and not exists (
+          select 1 from class_enrolments e where e.session_id in (${sql.join(
+            current.map((i) => sql`${i}`),
+            sql`, `,
+          )}) and e.student_user_id = s.user_id)
         order by u.display_name`);
       return r.rows.map((x) => ({ userId: x.user_id, name: x.name }));
     });
@@ -471,16 +750,39 @@ export class AcademicsService extends TenantService {
         a,
         classId,
         [...new Set(studentUserIds)],
-        sessionId ?? (await currentSessionId(tx)),
+        sessionId ?? (await classYear(tx, classId)),
       );
       await this.audit(tx, a, 'class.students_enrolled', 'class', classId, r);
       return r;
     });
   }
 
+  /** Corrects a student's roll no. in a class. It must stay unique among the class's students. */
+  setRollNo(a: Actor, classId: string, studentUserId: string, rollNo: string | null) {
+    return this.tenant(a, async (tx) => {
+      const sid = await classYear(tx, classId);
+      const [e] = (
+        await tx.execute<{ id: string }>(sql`
+          select id from class_enrolments where class_id = ${classId} and session_id = ${sid}
+            and student_user_id = ${studentUserId} and status = 'enrolled' for update`)
+      ).rows;
+      if (!e) throw new AppError('STUDENT_NOT_IN_CLASS');
+      if (rollNo !== null) {
+        const clash = await tx.execute(sql`
+          select 1 from class_enrolments where class_id = ${classId} and session_id = ${sid}
+            and status = 'enrolled' and roll_no = ${rollNo} and id <> ${e.id}
+          union all
+          select 1 from students where placement_class_id = ${classId} and placement_roll_no = ${rollNo} and archived_at is null`);
+        if (clash.rows.length) throw new AppError('ACADEMICS_ROLL_NO_TAKEN');
+      }
+      await tx.execute(sql`update class_enrolments set roll_no = ${rollNo} where id = ${e.id}`);
+      await this.audit(tx, a, 'class.roll_no_changed', 'class', classId, { studentUserId, rollNo });
+    });
+  }
+
   removeFromClass(a: Actor, classId: string, studentUserId: string) {
     return this.tenant(a, async (tx) => {
-      const sid = await currentSessionId(tx);
+      const sid = await classYear(tx, classId);
       const r = await tx
         .delete(classEnrolments)
         .where(
@@ -497,6 +799,16 @@ export class AcademicsService extends TenantService {
   }
 }
 
+/** The academic year a class belongs to (classes from before years existed use the current year). */
+export async function classYear(tx: Tx, classId: string): Promise<string> {
+  const [c] = await tx
+    .select({ sessionId: classes.sessionId })
+    .from(classes)
+    .where(eq(classes.id, classId));
+  if (!c) throw new AppError('RESOURCE_NOT_FOUND');
+  return c.sessionId ?? (await currentSessionId(tx));
+}
+
 /** Places students in a class for a session, enforcing capacity and active status; assigns roll numbers. */
 export async function enrolInTx(
   tx: Tx,
@@ -504,13 +816,15 @@ export async function enrolInTx(
   classId: string,
   ids: string[],
   sessionId: string,
+  opts: { strict?: boolean } = {},
 ) {
   const [cls] = (
-    await tx.execute<{ capacity: number | null }>(
-      sql`select capacity from classes where id = ${classId} for update`,
+    await tx.execute<{ capacity: number | null; session_id: string | null }>(
+      sql`select capacity, session_id from classes where id = ${classId} for update`,
     )
   ).rows;
   if (!cls) throw new AppError('RESOURCE_NOT_FOUND');
+  if (cls.session_id && cls.session_id !== sessionId) throw new AppError('ACADEMICS_WRONG_YEAR');
   if (!ids.length) return { added: 0, skipped: 0 };
   const active = (
     await tx.execute<{ user_id: string }>(sql`
@@ -525,12 +839,22 @@ export async function enrolInTx(
     select student_user_id from class_enrolments where session_id = ${sessionId} and student_user_id in (${inList(ids)})`)
     ).rows.map((r) => r.student_user_id),
   );
+  // Promotion must not quietly skip someone who already has a class that year.
+  if (opts.strict && already.size) throw new AppError('ACADEMICS_ALREADY_ENROLLED');
   const fresh = ids.filter((i) => !already.has(i));
+  // Next free roll no.: above every roll no. in the class, including those reserved for students
+  // who were added with this class and are still waiting to be activated.
   const [{ n, maxRoll } = { n: 0, maxRoll: 0 }] = (
     await tx.execute<{ n: number; maxRoll: number }>(sql`
-    select count(*)::int as n,
-           coalesce(max(nullif(regexp_replace(roll_no, '\\D', '', 'g'), '')::int), 0)::int as "maxRoll"
-    from class_enrolments where class_id = ${classId} and session_id = ${sessionId} and status = 'enrolled'`)
+    select (select count(*)::int from class_enrolments e
+              join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
+              where e.class_id = ${classId} and e.session_id = ${sessionId} and e.status = 'enrolled') as n,
+           greatest(
+             coalesce((select max(nullif(regexp_replace(roll_no, '\\D', '', 'g'), '')::int) from class_enrolments
+                        where class_id = ${classId} and session_id = ${sessionId} and status = 'enrolled'), 0),
+             coalesce((select max(nullif(regexp_replace(placement_roll_no, '\\D', '', 'g'), '')::int) from students
+                        where placement_class_id = ${classId} and archived_at is null), 0)
+           )::int as "maxRoll"`)
   ).rows;
   if (cls.capacity !== null && n + fresh.length > cls.capacity)
     throw new AppError('ACADEMICS_CLASS_FULL');

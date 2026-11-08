@@ -146,6 +146,14 @@ export class MembersService extends TenantService {
     await this.tenant(a, async (tx) => {
       const g = await this.guard(tx, userId);
       if (g.isOwner) throw new AppError('AUTHZ_PERMISSION_DENIED');
+      // Only an active or deactivated account can be switched. Someone still waiting for payment
+      // approval is released by that approval alone, never from this screen.
+      const [cur] = await tx
+        .select({ status: memberships.status })
+        .from(memberships)
+        .where(eq(memberships.id, g.membershipId));
+      if (cur?.status !== 'active' && cur?.status !== 'suspended')
+        throw new AppError('AUTHZ_PERMISSION_DENIED');
       await tx.update(memberships).set({ status }).where(eq(memberships.id, g.membershipId));
       await this.audit(
         tx,

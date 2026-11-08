@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, PageHead, Pill } from '../../ui';
+import { Card, PageHead, Pill, Table } from '../../ui';
 
 export const metadata = { title: 'Student' };
 
@@ -23,6 +23,35 @@ interface S {
   guardians: { name: string; email: string | null; phone: string }[];
 }
 
+interface Enrolment {
+  sessionId: string;
+  session: string;
+  classId: string;
+  className: string;
+  section: string;
+  rollNo: string | null;
+  status: 'enrolled' | 'completed' | 'transferred_out';
+  decision: string | null;
+  movedTo: string | null;
+  attendancePercent: number | null;
+}
+const YEAR_END: Record<string, string> = {
+  enrolled: 'In this class',
+  completed: 'Moved on',
+  transferred_out: 'Left',
+};
+const DECISION: Record<string, string> = {
+  promoted: 'Promoted',
+  repeated: 'Repeated the year',
+  transferred: 'Transferred',
+  left: 'Left the school',
+};
+const ACCOUNT: Record<string, [string, 'ok' | 'warn']> = {
+  active: ['Active', 'ok'],
+  pending_payment: ['Pending payment', 'warn'],
+  suspended: ['Deactivated', 'warn'],
+};
+
 export default async function StudentPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const s = await requirePermission('people:read');
@@ -30,6 +59,10 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
   const x = all.find((r) => r.userId === userId);
   if (!x) notFound();
   const manage = can(s, 'people:manage');
+  const history = can(s, 'academics:read')
+    ? ((await apiGet<Enrolment[]>(`/academics/students/${userId}/classes`)) ?? [])
+    : [];
+  const [accountLabel, accountTone] = ACCOUNT[x.status] ?? [x.status, 'warn' as const];
   return (
     <div className="stack">
       <PageHead
@@ -45,7 +78,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
         <Card title="Guardians and emergency contact">
           <ul className="todo">
             {x.guardians.map((g) => (
-              <li key={g.phone}>
+              <li key={`${g.name}-${g.phone}`}>
                 <span>
                   {g.name} · {g.phone}
                   {g.email ? ` · ${g.email}` : ''}
@@ -54,12 +87,12 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
             ))}
           </ul>
           <p>
-            Status:{' '}
-            <Pill tone={x.status === 'active' ? 'ok' : 'warn'}>
-              {x.status === 'active' ? 'Active' : 'Pending payment'}
-            </Pill>
+            Status: <Pill tone={accountTone}>{accountLabel}</Pill>
           </p>
-          <p className="muted">Fee, attendance and results history are in their own modules.</p>
+          <p className="muted">
+            Fee and results history are in their own modules; every class they have been in is
+            listed below.
+          </p>
           {manage && (
             <ActionButton
               label="Archive student"
@@ -125,6 +158,39 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           </Card>
         )}
       </div>
+      {can(s, 'academics:read') && (
+        <section className="stack-sm">
+          <h2>Class history</h2>
+          <Table
+            rows={history}
+            id={(e) => `${e.sessionId}-${e.classId}`}
+            empty="Not in any class yet."
+            cols={[
+              { h: 'Academic year', r: (e) => e.session },
+              {
+                h: 'Class',
+                r: (e) => (
+                  <Link href={`/academics/classes/${e.classId}`}>
+                    {e.className} · {e.section}
+                  </Link>
+                ),
+              },
+              { h: 'Roll no.', r: (e) => e.rollNo ?? '—' },
+              {
+                h: 'How the year ended',
+                r: (e) =>
+                  e.decision
+                    ? `${DECISION[e.decision] ?? e.decision}${e.movedTo ? ` → ${e.movedTo}` : ''}`
+                    : YEAR_END[e.status],
+              },
+              {
+                h: 'Attendance',
+                r: (e) => (e.attendancePercent === null ? '—' : `${e.attendancePercent}%`),
+              },
+            ]}
+          />
+        </section>
+      )}
     </div>
   );
 }

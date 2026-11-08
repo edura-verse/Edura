@@ -187,7 +187,9 @@ beforeAll(async () => {
     });
     const sec = await ac.createSection(actor, { name: 'Primary' });
     const cls = await ac.createClass(actor, { sectionId: sec.id, name: 'Class 5-A', capacity: 40 });
-    const cls2 = await ac.createClass(actor, { sectionId: sec.id, name: 'Class 6-A' });
+    // Next year's class: each academic year has its own sections and classes.
+    const sec2 = await ac.createSection(actor, { name: 'Primary', sessionId: sess2.id });
+    const cls2 = await ac.createClass(actor, { sectionId: sec2.id, name: 'Class 6-A' });
     const subj = await ac.createSubject(actor, { name: 'Mathematics', code: 'MATH' });
     await ac.assignSubject(actor, cls.id, subj.id);
     await ac.enrol(actor, cls.id, [studentUserId]);

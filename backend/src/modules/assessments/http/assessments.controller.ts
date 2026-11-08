@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import { isoDate } from '../../../platform/http/iso-date.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { AssessmentsService } from '../application/assessments.service.js';
 
@@ -10,10 +11,7 @@ const createBody = z.object({
   title: z.string().trim().min(2).max(120),
   kind: z.enum(['assignment', 'quiz', 'test', 'exam']),
   totalMarks: z.number().int().min(1).max(10000),
-  dueOn: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  dueOn: isoDate.optional(),
 });
 const resultsBody = z.object({
   results: z

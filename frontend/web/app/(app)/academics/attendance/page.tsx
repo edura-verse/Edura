@@ -1,6 +1,6 @@
 import { todayPk } from '../../../../lib/format';
 import { apiGet, can, requireSession } from '../../../../lib/session';
-import { PageHead, Pill, Table } from '../../ui';
+import { PageHead, Pill, pickYear, Table, type Year, YearPicker } from '../../ui';
 import { ClassSheet } from './sheet';
 
 export const metadata = { title: 'Attendance' };
@@ -10,7 +10,7 @@ interface Cls {
   name: string;
   classTeacherUserId: string | null;
 }
-type Sp = { classId?: string; date?: string; from?: string; to?: string };
+type Sp = { classId?: string; date?: string; from?: string; to?: string; year?: string };
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Sp> }) {
   const s = await requireSession();
@@ -60,7 +60,10 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const admin = can(s, 'academics:manage');
   const date = sp.date ?? todayPk();
-  const all = (await apiGet<Cls[]>('/academics/classes')) ?? [];
+  const years = (await apiGet<Year[]>('/academics/sessions')) ?? [];
+  const year = pickYear(years, sp.year);
+  const all =
+    (await apiGet<Cls[]>(`/academics/classes${year ? `?sessionId=${year.id}` : ''}`)) ?? [];
   const classes = admin ? all : all.filter((c) => c.classTeacherUserId === s.userId);
   const sheet = sp.classId
     ? await apiGet<{
@@ -74,6 +77,10 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       }>(`/class-attendance/sheet?classId=${sp.classId}&date=${date}`)
     : null;
   const month = date.slice(0, 7);
+  // The real last day of the month: "-31" is not a date in February, April, June, September or November.
+  const lastDay = new Date(
+    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0),
+  ).getUTCDate();
   const report = sp.classId
     ? ((await apiGet<
         {
@@ -85,7 +92,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           leave: number;
           percent: number | null;
         }[]
-      >(`/class-attendance/report?classId=${sp.classId}&from=${month}-01&to=${month}-31`)) ?? [])
+      >(
+        `/class-attendance/report?classId=${sp.classId}&from=${month}-01&to=${month}-${String(lastDay).padStart(2, '0')}`,
+      )) ?? [])
     : [];
   return (
     <div className="stack">
@@ -97,6 +106,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             : 'Take daily attendance for the class you teach.'
         }
       />
+      <YearPicker years={years} value={year?.id} />
       {classes.length === 0 && (
         <p className="empty-state card">
           {admin
@@ -105,6 +115,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         </p>
       )}
       <form method="get" className="inline-form form card card-body">
+        {year && <input type="hidden" name="year" value={year.id} />}
         <label>
           Class
           <select name="classId" defaultValue={sp.classId ?? ''} required>

@@ -65,7 +65,18 @@ export function LoginForm({ door }: { door: string }) {
 
   return (
     // method="post": a submit before the script loads must never put a password in the address.
-    <form method="post" onSubmit={onSubmit} className="form">
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      // Changing who is signing in starts over: the code box returns only after the server asks again.
+      onChange={(e) => {
+        if (needsCode && (e.target as Element).getAttribute('name') !== 'code') {
+          setNeedsCode(false);
+          setError(null);
+        }
+      }}
+      className="form"
+    >
       {student ? (
         <>
           <label>

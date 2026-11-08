@@ -142,6 +142,25 @@ export class ResultsService extends TenantService {
     },
   ) {
     return this.tenant(a, async (tx) => {
+      // Marks are entered for the students of the class in its academic year, so the exam must be
+      // for that year, and a term must be one of that year's terms.
+      const [c] = (
+        await tx.execute<{ session_id: string | null }>(
+          sql`select session_id from classes where id = ${input.classId}`,
+        )
+      ).rows;
+      if (!c) throw new AppError('RESOURCE_NOT_FOUND');
+      if (c.session_id && c.session_id !== input.sessionId)
+        throw new AppError('ACADEMICS_WRONG_YEAR');
+      if (input.termId) {
+        const t = await tx.execute(
+          sql`select 1 from terms where id = ${input.termId} and session_id = ${input.sessionId}`,
+        );
+        if (!t.rows.length)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'termId', message: 'that term belongs to a different academic year' },
+          ]);
+      }
       const [e] = await tx
         .insert(exams)
         .values({
@@ -368,10 +387,16 @@ export class ResultsService extends TenantService {
       await tx.execute<{ id: string; name: string; max_marks: number; pass_marks: number }>(sql`
       select s.id, s.name, p.max_marks, p.pass_marks from exam_papers p join subjects s on s.id = p.subject_id where p.exam_id = ${examId} order by s.name`)
     ).rows.map((x) => ({ id: x.id, name: x.name, maxMarks: x.max_marks, passMarks: x.pass_marks }));
+    // Who is on the sheet. While marks are being entered, everyone in the class. Once the exam
+    // has moved on, exactly the students who have marks (or an absence) recorded for it: someone
+    // who joined later is not in the exam, and someone who has since moved class or left still is.
     const students = (
       await tx.execute<{ user_id: string; name: string; roll_no: string | null }>(sql`
-      select en.student_user_id as user_id, u.display_name as name, en.roll_no from class_enrolments en join users u on u.id = en.student_user_id
-      where en.class_id = ${e.class_id} and en.session_id = ${e.session_id} and en.status in ('enrolled', 'completed')
+      select u.id as user_id, u.display_name as name, en.roll_no
+      from users u
+      left join class_enrolments en on en.student_user_id = u.id and en.class_id = ${e.class_id} and en.session_id = ${e.session_id}
+      where exists (select 1 from exam_marks m where m.exam_id = ${examId} and m.student_user_id = u.id)
+         or (${e.status === 'draft'} and en.status in ('enrolled', 'completed'))
       order by nullif(regexp_replace(en.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`)
     ).rows;
     const marks = (
@@ -497,9 +522,9 @@ export class ResultsService extends TenantService {
     if (!studentIds.length) return Promise.resolve([]);
     return this.tenant(a, async (tx) => {
       const r = await tx.execute<{ exam_id: string; student_user_id: string }>(sql`
-        select distinct e.id as exam_id, en.student_user_id from exams e
-        join class_enrolments en on en.class_id = e.class_id and en.session_id = e.session_id and en.status in ('enrolled', 'completed')
-        where e.status = 'published' and en.student_user_id in (${sql.join(
+        select distinct e.id as exam_id, m.student_user_id from exams e
+        join exam_marks m on m.exam_id = e.id
+        where e.status = 'published' and m.student_user_id in (${sql.join(
           studentIds.map((i) => sql`${i}`),
           sql`, `,
         )})`);

@@ -27,13 +27,18 @@ type Sp = { classId?: string; from?: string; to?: string };
 export default async function PromotionsPage({ searchParams }: { searchParams: Promise<Sp> }) {
   await requirePermission('academics:manage');
   const sp = await searchParams;
-  const [classes, sessions, history, report] = await Promise.all([
-    apiGet<{ id: string; name: string }[]>('/academics/classes'),
+  type Cls = { id: string; name: string; sectionName: string; students: number };
+  const [sessions, history, report] = await Promise.all([
     apiGet<Sess[]>('/academics/sessions'),
     apiGet<Hist[]>('/promotions/history'),
     apiGet<{ fromSession: string; toSession: string | null; action: string; count: number }[]>(
       '/promotions/report',
     ),
+  ]);
+  // Classes belong to a year: the class list follows "From year", targets come from "To year".
+  const [fromClasses, toClasses] = await Promise.all([
+    sp.from ? apiGet<Cls[]>(`/academics/classes?sessionId=${sp.from}`) : Promise.resolve(null),
+    sp.to ? apiGet<Cls[]>(`/academics/classes?sessionId=${sp.to}`) : Promise.resolve(null),
   ]);
   const ready = sp.classId && sp.from && sp.to;
   const cands = ready
@@ -45,34 +50,46 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
     <div className="stack">
       <PageHead
         title="Promotions"
-        sub="Move students to the next session and class. Nothing happens automatically: you decide for each student."
+        sub="Move students from last year's classes into the new year's classes and sections. Nothing happens automatically: you decide for each student."
       />
       {(sessions ?? []).length < 2 && (
         <p className="notice">
-          You need at least two academic sessions (the one finishing and the one starting). Create
-          them under Academic Periods.
+          You need at least two academic years (the one finishing and the one starting). Create them
+          under Academic Periods, then copy last year's classes into the new year from Classes &amp;
+          Year Groups.
         </p>
       )}
       <form method="get" className="inline-form form card card-body">
-        <Sel label="Class" name="classId" rows={classes ?? []} val={sp.classId} />
-        <Sel label="From session" name="from" rows={sessions ?? []} val={sp.from} />
-        <Sel label="To session" name="to" rows={sessions ?? []} val={sp.to} />
+        <Sel label="From year" name="from" rows={sessions ?? []} val={sp.from} />
+        <Sel label="To year" name="to" rows={sessions ?? []} val={sp.to} />
+        {fromClasses && (
+          <Sel
+            label="Class"
+            name="classId"
+            rows={fromClasses.map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` }))}
+            val={sp.classId}
+          />
+        )}
         <button className="btn" type="submit">
-          Review students
+          {fromClasses ? 'Review students' : 'Show classes'}
         </button>
       </form>
-      {ready &&
-        (cands.length === 0 ? (
-          <p className="empty-state card">No enrolled students in that class for that session.</p>
-        ) : (
-          <PromotionForm
-            fromSessionId={sp.from as string}
-            toSessionId={sp.to as string}
-            fromClassId={sp.classId as string}
-            candidates={cands}
-            classes={classes ?? []}
-          />
-        ))}
+      {sp.to && toClasses && toClasses.length === 0 && (
+        <p className="notice">
+          The year you are promoting into has no classes yet. Open Classes &amp; Year Groups, choose
+          that year and copy the structure from last year first.
+        </p>
+      )}
+      {ready && (
+        <PromotionForm
+          fromSessionId={sp.from as string}
+          toSessionId={sp.to as string}
+          fromClassId={sp.classId as string}
+          candidates={cands}
+          nextClasses={toClasses ?? []}
+          sameYearClasses={fromClasses ?? []}
+        />
+      )}
       <h2>Promotion report</h2>
       <Table
         rows={report ?? []}
