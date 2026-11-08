@@ -24,6 +24,10 @@ export const ERROR_CATALOG = {
   // ── Authentication ───────────────────────────────────────────────────────
   AUTH_UNAUTHENTICATED: { status: 401, title: 'A valid session is required' },
   AUTH_INVALID_CREDENTIALS: { status: 401, title: 'The credentials are invalid' },
+  AUTH_WRONG_SIGN_IN_DOOR: {
+    status: 403,
+    title: 'This account signs in through a different door',
+  },
   AUTH_MFA_CODE_REQUIRED: {
     status: 401,
     title: 'A one-time or recovery code is required to sign in',

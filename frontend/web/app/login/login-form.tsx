@@ -9,10 +9,13 @@ const MESSAGES: Record<string, string> = {
   AUTH_INVALID_CREDENTIALS:
     'These details are not correct, or the account is not active yet. Check them and try again.',
   RATE_LIMITED: 'Too many attempts. Please wait a few minutes and try again.',
+  AUTH_WRONG_SIGN_IN_DOOR:
+    'This account signs in through a different door. Go back and pick the one that matches your role.',
   ORIGIN_NOT_ALLOWED: 'This page is not allowed to sign in. Reload and try again.',
 };
 
-export function LoginForm({ student = false }: { student?: boolean }) {
+export function LoginForm({ door }: { door: string }) {
+  const student = door === 'student';
   const router = useRouter();
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,7 @@ export function LoginForm({ student = false }: { student?: boolean }) {
               }
             : { email: String(form.get('email') ?? '') }),
           password: String(form.get('password') ?? ''),
+          door,
           ...(code ? { code } : {}),
         }),
       });

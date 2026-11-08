@@ -46,6 +46,7 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------- |
 | `AUTH_UNAUTHENTICATED` | 401 | A valid session is required |
 | `AUTH_INVALID_CREDENTIALS` | 401 | The credentials are invalid |
+| `AUTH_WRONG_SIGN_IN_DOOR` | 403 | This account signs in through a different door |
 | `AUTH_MFA_CODE_REQUIRED` | 401 | A one-time or recovery code is required to sign in |
 | `AUTH_MFA_INVALID_CODE` | 401 | The one-time code is invalid or already used |
 | `AUTH_MFA_VERIFICATION_REQUIRED` | 403 | Multi-factor authentication must be completed before this action |
