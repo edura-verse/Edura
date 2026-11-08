@@ -65,6 +65,7 @@ import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 
 @Module({})
+// biome-ignore lint/complexity/noStaticOnlyClass: NestJS dynamic modules are classes with a static forRoot
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
     return {

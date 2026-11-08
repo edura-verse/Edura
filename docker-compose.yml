@@ -24,8 +24,7 @@ services:
       DATABASE_URL: postgres://app_runtime:${RUNTIME_PASSWORD:?set RUNTIME_PASSWORD in .env}@postgres:5432/edura
       PLATFORM_DATABASE_URL: postgres://app_platform:${PLATFORM_PASSWORD:?set PLATFORM_PASSWORD in .env}@postgres:5432/edura
     command: sh -c "node dist/platform/db/migrate.js bootstrap && node dist/platform/db/migrate.js"
-    <<: &locked-down
-      # Least privilege: no Linux capabilities, no privilege escalation, read-only filesystem.
+    <<: &locked-down # Least privilege: no Linux capabilities, no privilege escalation, read-only filesystem.
       cap_drop: [ALL]
       security_opt: ["no-new-privileges:true"]
       read_only: true
