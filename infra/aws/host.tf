@@ -204,3 +204,13 @@ resource "aws_dlm_lifecycle_policy" "data" {
     }
   }
 }
+
+# The database connection string the host reads at every boot (up.sh). Kept as a SecureString; the
+# value comes from the GitHub secret SUPABASE_URL and also sits in the Terraform state in R2.
+resource "aws_ssm_parameter" "supabase_url" {
+  count       = var.supabase_url == "" ? 0 : 1
+  name        = "/edura/supabase-url"
+  description = "Supabase session pooler connection string (admin), read by up.sh"
+  type        = "SecureString"
+  value       = var.supabase_url
+}

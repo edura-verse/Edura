@@ -43,6 +43,17 @@ variable "alert_email" {
   description = "Budget alerts go here (GitHub secret ALERT_EMAIL). Empty = no budget."
 }
 
+variable "supabase_url" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Supabase session pooler connection string for the admin role (GitHub secret SUPABASE_URL). Empty = Terraform leaves /edura/supabase-url alone."
+  validation {
+    condition     = var.supabase_url == "" || can(regex("^postgres(ql)?://postgres\\.[a-z0-9]+:[^@/]+@[a-z0-9.-]+\\.pooler\\.supabase\\.com:5432/[a-z0-9_]+$", var.supabase_url))
+    error_message = "supabase_url must be the Supabase session pooler string: postgresql://postgres.<ref>:<password>@<region>.pooler.supabase.com:5432/postgres (the direct db.<ref>.supabase.co host is IPv6-only)."
+  }
+}
+
 variable "monthly_budget_usd" {
   type    = number
   default = 10
