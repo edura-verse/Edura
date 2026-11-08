@@ -99,7 +99,7 @@ resource "aws_network_acl" "data" {
 # The host: nothing may connect in. It only dials out.
 resource "aws_security_group" "host" {
   name        = "${local.name}-host"
-  description = "No inbound. Outbound HTTPS and the Cloudflare Tunnel only."
+  description = "No inbound. Outbound HTTPS, the Cloudflare Tunnel and the Supabase database only."
   vpc_id      = aws_vpc.main.id
   tags        = { Name = "${local.name}-host" }
 }
@@ -109,6 +109,7 @@ resource "aws_vpc_security_group_egress_rule" "host" {
     https       = { proto = "tcp", port = 443 }  # AWS APIs, ECR, S3, packages, GitHub, Docker images
     tunnel-tcp  = { proto = "tcp", port = 7844 } # Cloudflare Tunnel (HTTP/2)
     tunnel-quic = { proto = "udp", port = 7844 } # Cloudflare Tunnel (QUIC)
+    supabase    = { proto = "tcp", port = 5432 } # Supabase session pooler (PostgreSQL over TLS)
   }
   security_group_id = aws_security_group.host.id
   cidr_ipv4         = "0.0.0.0/0"

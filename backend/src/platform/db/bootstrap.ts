@@ -1,15 +1,23 @@
 import pg from 'pg';
 
 interface Target {
+  /** The login name in the URL. Behind a connection pooler it is "role.projectref". */
   user: string;
+  /** The PostgreSQL role itself: the login name without the pooler's project suffix. */
+  role: string;
   password: string;
   database: string;
 }
 
+/** "app_runtime.abcdefgh" (pooler login) -> "app_runtime". Our role names contain no dot. */
+export const roleOf = (login: string): string => login.split('.')[0] ?? login;
+
 function parse(url: string): Target {
   const u = new URL(url);
+  const user = decodeURIComponent(u.username);
   return {
-    user: decodeURIComponent(u.username),
+    user,
+    role: roleOf(user),
     password: decodeURIComponent(u.password),
     database: u.pathname.slice(1),
   };
@@ -25,7 +33,9 @@ const q = (s: string) => `"${s.replaceAll('"', '""')}"`;
 export async function bootstrap(
   adminUrl: string,
   urls: { migrator: string; runtime: string; platform: string },
+  opts: { managed?: boolean } = {},
 ): Promise<void> {
+  const managed = opts.managed ?? false;
   const migrator = parse(urls.migrator);
   const runtime = parse(urls.runtime);
   const platform = parse(urls.platform);
@@ -40,25 +50,52 @@ export async function bootstrap(
       ['app_runtime', runtime],
       ['app_platform', platform],
     ] as const) {
-      if (cfg.user !== role) throw new Error(`expected user ${role} but got ${cfg.user}`);
+      if (cfg.role !== role) throw new Error(`expected user ${role} but got ${cfg.user}`);
       const exists = await admin.query('select 1 from pg_roles where rolname = $1', [role]);
       const pw = admin.escapeLiteral(cfg.password);
       const attrs = 'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS';
-      await admin.query(
-        `${exists.rowCount ? 'ALTER' : 'CREATE'} ROLE ${q(role)} ${attrs} PASSWORD ${pw}`,
+      // A managed host's admin may create roles with these attributes but may not restate them on
+      // an existing role, so there a rerun only refreshes the password. The check below still
+      // fails the run if a role ever has more power than it should.
+      const change = exists.rowCount && managed ? 'PASSWORD' : `${attrs} PASSWORD`;
+      await admin.query(`${exists.rowCount ? 'ALTER' : 'CREATE'} ROLE ${q(role)} ${change} ${pw}`);
+    }
+    const powers = await admin.query(
+      `select rolname from pg_roles where rolname = any($1)
+         and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or not rolcanlogin)`,
+      [['app_migrator', 'app_runtime', 'app_platform']],
+    );
+    if (powers.rowCount) {
+      throw new Error(
+        `role attributes are wrong for: ${powers.rows.map((r) => r.rolname).join(', ')}`,
       );
     }
     const db = migrator.database;
     const has = await admin.query('select 1 from pg_database where datname = $1', [db]);
     if (!has.rowCount) await admin.query(`CREATE DATABASE ${q(db)} OWNER app_migrator`);
-    await admin.query(`REVOKE CONNECT ON DATABASE ${q(db)} FROM PUBLIC`);
+    // Managed hosts (Supabase) run their own roles on this database: they connect through PUBLIC,
+    // so it stays open. Our roles are still the only ones that own or write anything of ours.
+    if (!managed) await admin.query(`REVOKE CONNECT ON DATABASE ${q(db)} FROM PUBLIC`);
+    if (managed) {
+      // The migration runner creates its own history schema, which needs CREATE on the database.
+      // Elsewhere the migrator owns the database, so it already has it.
+      await admin.query(`GRANT CREATE ON DATABASE ${q(db)} TO app_migrator`);
+      const ok = await admin.query('select has_database_privilege($1, $2, $3) as ok', [
+        'app_migrator',
+        db,
+        'CREATE',
+      ]);
+      if (!ok.rows[0]?.ok) {
+        throw new Error(`the admin could not give app_migrator CREATE on database ${db}`);
+      }
+    }
     await admin.query(
       `GRANT CONNECT ON DATABASE ${q(db)} TO app_migrator, app_runtime, app_platform`,
     );
   } finally {
     await admin.end();
   }
-  await hardenDatabase(adminUrl, migrator.database);
+  await hardenDatabase(adminUrl, migrator.database, managed);
 }
 
 /**
@@ -69,7 +106,7 @@ export async function bootstrap(
  *  - runtime roles get statement, lock and idle-in-transaction timeouts so a bug or attack cannot
  *    hold connections or locks indefinitely, and every role a connection ceiling
  */
-async function hardenDatabase(adminUrl: string, database: string): Promise<void> {
+async function hardenDatabase(adminUrl: string, database: string, managed: boolean): Promise<void> {
   const url = new URL(adminUrl);
   url.pathname = `/${database}`;
   const admin = new pg.Client({ connectionString: url.toString() });
@@ -83,6 +120,7 @@ async function hardenDatabase(adminUrl: string, database: string): Promise<void>
       admin.query(
         `ALTER ROLE ${q(role)} IN DATABASE ${db} SET ${name} = ${admin.escapeLiteral(value)}`,
       );
+    if (managed) await closeApiRoles(admin);
     for (const role of ['app_runtime', 'app_platform', 'app_migrator']) {
       await set(role, 'search_path', 'public');
       await set(role, 'lock_timeout', role === 'app_migrator' ? '30s' : '5s');
@@ -102,5 +140,23 @@ async function hardenDatabase(adminUrl: string, database: string): Promise<void>
     }
   } finally {
     await admin.end();
+  }
+}
+
+/**
+ * Supabase puts its public web API (anon, authenticated, service_role) in front of the public
+ * schema. We never use it: the app talks to the database directly as its own roles. Taking the
+ * schema away from those roles keeps our tables out of that API even if it is switched on.
+ */
+async function closeApiRoles(admin: pg.Client): Promise<void> {
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    const has = await admin.query('select 1 from pg_roles where rolname = $1', [role]);
+    if (!has.rowCount) continue;
+    try {
+      await admin.query(`REVOKE ALL ON SCHEMA public FROM ${q(role)}`);
+    } catch (e) {
+      // Loud, not fatal: the API stays closed in project settings too (see infra-architecture.md).
+      console.warn(`could not close the public schema to ${role}: ${(e as Error).message}`);
+    }
   }
 }

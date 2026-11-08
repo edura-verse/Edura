@@ -13,7 +13,7 @@
 
 ## 1. Summary
 
-One small ARM server in AWS Sydney (the only region the Free plan allows this account) runs everything (web, API, PostgreSQL) in Docker. It accepts **no inbound connections at all**: visitors reach it through a Cloudflare Tunnel that the server dials out, and the owner gets a shell through AWS Systems Manager. It **switches itself off 3.5 hours after every start** and a schedule starts it on working days, so it costs a few dollars a month and the $100 Free plan credit lasts the whole Free plan. The network is laid out in three tiers across two zones so it can grow (load balancer, separate database) without renumbering.
+One small ARM server in AWS Sydney (the only region the Free plan allows this account) runs the web app and API in Docker; the database is **Supabase** (managed PostgreSQL), reached outbound over TLS so it stays on while the server sleeps. It accepts **no inbound connections at all**: visitors reach it through a Cloudflare Tunnel that the server dials out, and the owner gets a shell through AWS Systems Manager. It **switches itself off 3.5 hours after every start** and a schedule starts it on working days, so it costs a few dollars a month and the $100 Free plan credit lasts the whole Free plan. The network is laid out in three tiers across two zones so it can grow (load balancer, separate database) without renumbering.
 
 ## 2. Constraints that shaped the design
 
@@ -34,8 +34,8 @@ Visitor (Pakistan)
   → EC2 t4g.small "edura-host", subnet public-a (ap-southeast-2a), security group: NO inbound rules
        Docker network "edge":  cloudflared ──► api:8080
        shared namespace:       web (Next.js :8080) ──► api (NestJS 127.0.0.1:4000)
-       Docker network "db" (internal, no internet):  api, migrate ──► postgres:5432 (TLS, SCRAM)
-       EBS gp3 10 GB root (encrypted) + EBS gp3 10 GB data volume /var/lib/edura (encrypted, daily snapshots)
+       api, migrate ──► Supabase session pooler :5432 (outbound, TLS verify-full against Supabase's root CA)
+       EBS gp3 10 GB root (encrypted) + EBS gp3 10 GB data volume /var/lib/edura (no longer used by the app)
 Owner shell: AWS SSM Session Manager (no SSH, no port 22, no key pairs)
 Releases: GitHub Actions → ECR (arm64 images) → SSM Run Command on the host
 State: Terraform state in Cloudflare R2 (edura-tfstate); host files in S3 (edura-host-<account>)
@@ -65,22 +65,23 @@ VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), t
 | --- | --- | --- |
 | Instance | **t4g.small** (2 vCPU burstable ARM, 2 GiB), Amazon Linux 2023 arm64 | Cheapest size that fits web + API + PostgreSQL; Graviton is cheaper per hour than x86 **[U]** |
 | CPU credits | **standard** | `unlimited` can bill for sustained bursts; standard throttles instead |
-| Memory | postgres 512 MiB, api 384 MiB, web 384 MiB, cloudflared 128 MiB + 1 GiB swap | Fits 2 GiB with room for the OS |
+| Memory | api 384 MiB, web 384 MiB, cloudflared 128 MiB + 1 GiB swap | Fits 2 GiB with room for the OS |
 | Boot | `cloud-init.sh` (first boot only): Docker, Compose v5.7.0 (checksum-pinned), log rotation, swap, `edura.service` | Everything that changes lives in S3 (`compose.yml`, `up.sh`), so changes never need a new server |
 | Every boot and deploy | `edura-up` → syncs `host/` from S3 → `up.sh` | Mounts the data volume, writes runtime env files from Parameter Store, pulls the release, migrates, starts the tunnel and the app |
 | Containers | `cap_drop: ALL`, `no-new-privileges`, read-only filesystems, memory limits, no published ports | A compromised app process can do very little |
-| Database | PostgreSQL 18 container on the internal `db` network; TLS required (private CA, certificate for `postgres`), SCRAM passwords; `max_connections` 40, `shared_buffers` 128 MB | The app's production checks (`DATABASE_SSL=require`, verified certificate) hold even on one machine |
+| Database | **Supabase** project (managed PostgreSQL), reached through its session pooler on TCP 5432, TLS `verify-full` against Supabase's root CA (`host/supabase-ca.crt`, valid to 2031). The app's three roles are created there by `migrate.js bootstrap` with `MANAGED_DATABASE=true` | Stays on and backed up while the server powers off; the app's production checks (`DATABASE_SSL=require`, verified certificate) still hold |
 | Roles | The repo's model unchanged: `migrate` (one-shot) gets admin/migrator/platform URLs; `api` gets only `app_runtime` | Least privilege as in `docker-compose.yml` |
 | Web ↔ API | `web` shares the `api` container's network namespace; API on `127.0.0.1:4000` | `API_ORIGIN` loopback rule and `TRUSTED_PROXIES=127.0.0.1` work as designed |
 | Client IP | `CLIENT_IP_HEADER=cf-connecting-ip` | Safe because the only way in is the tunnel, and Cloudflare sets this header |
 
 ## 6. Data, secrets and backups
 
-- **Secrets** are generated **on the host** at its first start (passwords, `APP_ENCRYPTION_KEY`, database CA and certificate) and stored in **SSM Parameter Store** as `SecureString` under `/edura/` (standard tier: free). They never pass through GitHub, never appear in logs, and survive replacing the server. The script regenerates only when Parameter Store answers "not found", never on a network error. The CA private key is discarded after signing.
-- **Data volume** `edura-data` is separate from the server (`prevent_destroy`), so the server can be rebuilt without touching data.
-- **Backups:** AWS Data Lifecycle Manager snapshots the data volume daily at 02:00 PKT and keeps 7 (incremental, cents a month). Snapshots are crash-consistent; PostgreSQL recovers them like a power cut.
+- **Database connection:** the owner puts the Supabase admin connection string (Project Settings → Database → Connection string → **Session pooler**, with the database password) into Parameter Store as `/edura/supabase-url` (`SecureString`), by hand in the AWS console. It never passes through GitHub. Supabase's web API keys are not used: the app talks to PostgreSQL directly, and bootstrap takes the `public` schema away from Supabase's API roles. Turning the Data API off in Supabase project settings closes it twice.
+- **Secrets** are generated **on the host** at its first start (the app roles' passwords, `APP_ENCRYPTION_KEY`) and stored in **SSM Parameter Store** as `SecureString` under `/edura/` (standard tier: free). They never pass through GitHub, never appear in logs, and survive replacing the server. The script regenerates only when Parameter Store answers "not found", never on a network error.
+- **Data volume** `edura-data` held the old PostgreSQL container's data. It is kept (`prevent_destroy`) until the owner decides it can go.
+- **Backups:** Supabase's own. The Free plan has no confirmed backups **[U]**; the Pro plan keeps daily backups for 7 days **[U]**. Move to Pro before real school data.
 - **Off-site copy (next step):** nightly `pg_dump` to the Cloudflare R2 bucket `edura-backups` (APAC, created). Needs a scoped R2 key the owner creates (Cloudflare dashboard → R2 → Manage API tokens, Object Read & Write on `edura-backups` only).
-- **Restore drill** (before real data): create a volume from the newest snapshot, attach to a test server, start PostgreSQL, run the app's read checks; record the time taken.
+- **Restore drill** (before real data): restore a Supabase backup into a new project, point a test server at it, run the app's read checks; record the time taken.
 
 ## 7. Power management: "winter soldier" (`infra/aws/power.tf`, `host/up.sh`)
 
@@ -91,7 +92,7 @@ VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), t
 | **Backstop stop** (EventBridge Scheduler → `ec2:StopInstances`) | 23:59 daily, in case the host ever hangs | $0 |
 | **Manual** | `Power` workflow (on / off / status; button appears once merged to `main`) or EC2 console → Instance state | $0 |
 
-While stopped: no compute, no public IPv4 charge; only the 20 GB of disks (~$1.8/month **[U]**) and snapshots are billed. Stopping cleanly gives PostgreSQL 60 s to shut down. Each start gets a new quick-tunnel address until the domain exists; the Power workflow and the deploy summary print it.
+While stopped: no compute, no public IPv4 charge; only the 20 GB of disks (~$1.8/month **[U]**) and snapshots are billed. Each start gets a new quick-tunnel address until the domain exists; the Power workflow and the deploy summary print it.
 
 ## 8. Security controls (SecOps)
 
@@ -102,7 +103,7 @@ While stopped: no compute, no public IPv4 charge; only the 20 GB of disks (~$1.8
 | Instance metadata | IMDSv2 required, hop limit 1 (containers cannot read the host's AWS credentials) |
 | Encryption | EBS encryption on by default for the region; both volumes encrypted; S3 server-side encryption; database traffic TLS 1.2+; secrets as `SecureString` |
 | S3 | Host bucket private with its own public access block; new buckets block public access by default (the account-wide block is AWS-managed on the Free plan and not tracked by Terraform) |
-| Containers | Dropped capabilities, no privilege escalation, read-only, memory caps, log rotation; PostgreSQL network has no internet route |
+| Containers | Dropped capabilities, no privilege escalation, read-only, memory caps, log rotation |
 | Supply chain | Compose binary checksum-pinned; cloudflared version-pinned; ECR tags immutable; ECR scan on push; Trivy blocks releases with fixable CRITICAL vulnerabilities; Trivy scans the Terraform (report) |
 | Patching | `dnf upgrade --security` on first boot; images rebuilt on every release from current base images |
 | CI credentials | Access key of `edura-github-deploy` (AdministratorAccess) in repository secrets; **rotate every 90 days**; narrow to the services above once the stack is stable; never pasted into chat or logs |
