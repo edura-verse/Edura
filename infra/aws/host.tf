@@ -144,7 +144,10 @@ resource "aws_instance" "host" {
   })
 
   lifecycle {
-    ignore_changes = [ami, user_data] # a newer AMI or boot script never replaces a running server
+    # ami, user_data: a newer AMI or boot script never replaces a running server.
+    # associate_public_ip_address: AWS reports false while the server is stopped (the address is
+    # released), which Terraform would treat as a change that forces replacing the server.
+    ignore_changes = [ami, user_data, associate_public_ip_address]
   }
 
   tags = { Name = "${local.name}-host" }
