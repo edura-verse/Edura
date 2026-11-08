@@ -1,6 +1,10 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
+  AUTH_MFA_VERIFICATION_REQUIRED:
+    'Your role needs two-step verification. Turn it on from your account (the round button at the top right), then try again.',
+  AUTH_PASSWORD_CHANGE_REQUIRED: 'Change your temporary password first, then try again.',
+  AUTH_UNAUTHENTICATED: 'Your session has ended. Sign in again.',
   VALIDATION_FAILED: 'Please check the details you entered.',
   RESOURCE_NOT_FOUND: 'That item was not found. It may have been removed.',
   AUTHZ_PERMISSION_DENIED: 'You do not have permission to do that.',
