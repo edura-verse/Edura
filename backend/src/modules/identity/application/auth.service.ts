@@ -15,6 +15,7 @@ import { canUseOrgLevel } from './campus-level.js';
 import { MfaService } from './mfa.service.js';
 import { assertPasswordPolicy, dummyHash, hashPassword, verifyPassword } from './password.js';
 import { SessionService } from './sessions.service.js';
+import { doorAllows, type SignInDoor } from './sign-in-door.js';
 
 export interface ClientMeta {
   ip?: string;
@@ -77,6 +78,7 @@ export class AuthService {
       institutionSlug?: string;
       code?: string;
       recoveryCode?: string;
+      door?: SignInDoor;
     },
     meta: ClientMeta,
   ) {
@@ -97,7 +99,22 @@ export class AuthService {
       mfaVerifiedAt = new Date();
     }
 
-    const memberships = await this.tenancy.listActiveMemberships(row.user.id);
+    let memberships = await this.tenancy.listActiveMemberships(row.user.id);
+    // The door the person picked must match who they are. This runs only after the password (and
+    // code) were right, so it tells nobody anything they did not already prove they know.
+    if (input.door && memberships.length) {
+      const door = input.door;
+      const fits = await Promise.all(
+        memberships.map(async (m) =>
+          doorAllows(
+            door,
+            await this.tenancy.roleKeys(m.institutionId, row.user.id, m.membershipId),
+          ),
+        ),
+      );
+      memberships = memberships.filter((_, i) => fits[i]);
+      if (!memberships.length) throw new AppError('AUTH_WRONG_SIGN_IN_DOOR');
+    }
     // No active membership (e.g. a student or guardian still pending payment): indistinguishable
     // from a wrong password, so the pending state is not leaked.
     if (!memberships.length) throw new AppError('AUTH_INVALID_CREDENTIALS');

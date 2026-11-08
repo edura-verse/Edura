@@ -9,7 +9,7 @@ export default function SignUp() {
       <section className="container section narrow">
         <div className="section-head center">
           <h1>Register your organization</h1>
-          <p>Create your school’s space and your administrator account. It takes a minute.</p>
+          <p>Create your school’s space and your Owner account. It takes a minute.</p>
         </div>
         <SignupForm />
       </section>

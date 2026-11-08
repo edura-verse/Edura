@@ -9,7 +9,7 @@ on:
       action:
         description: on, off or status
         type: choice
-        options: [status, on, off]
+        options: ["status", "on", "off"] # quoted: bare on/off are YAML booleans
         default: status
 
 permissions:

@@ -54,7 +54,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
             <h1>{role.label} sign in</h1>
             <p>{role.hint}</p>
           </div>
-          <LoginForm student={role.slug === 'student'} />
+          <LoginForm door={role.slug} />
         </div>
       </main>
     </div>

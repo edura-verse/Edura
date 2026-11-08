@@ -18,6 +18,7 @@ import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { AuthService } from '../application/auth.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import { SessionService } from '../application/sessions.service.js';
+import { SIGN_IN_DOORS } from '../application/sign-in-door.js';
 
 const NAMES_TTL_MS = 30_000;
 const names = new TtlCache<{ name?: string; institution?: string }>(NAMES_TTL_MS);
@@ -43,6 +44,7 @@ const loginBody = z
     institutionSlug: z.string().max(60).optional(),
     code: code6.optional(),
     recoveryCode: z.string().max(20).optional(),
+    door: z.enum(SIGN_IN_DOORS).optional(),
   })
   .refine((b) => Boolean(b.email) !== Boolean(b.school && b.username), {
     message: 'give an email, or a school code and username',

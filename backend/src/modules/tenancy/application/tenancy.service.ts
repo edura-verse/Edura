@@ -237,6 +237,18 @@ export class TenancyService {
     );
   }
 
+  /** Role keys a membership holds in any campus (the sign-in door check; trusted internal read). */
+  roleKeys(institutionId: string, userId: string, membershipId: string): Promise<string[]> {
+    const ctx = { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES };
+    return this.db.withTenant(ctx, async (tx) => {
+      const r = await tx.execute<{ key: string }>(sql`
+        select distinct r.key from membership_roles mr
+        join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+        where mr.membership_id = ${membershipId}`);
+      return r.rows.map((x) => x.key);
+    });
+  }
+
   /** Permission keys and MFA requirement for a membership, read inside the tenant context. */
   /** Spec §4.2: where this member may work. Trusted internal read (pinned ALL_CAMPUSES use). */
   campusAccess(institutionId: string, userId: string, membershipId: string): Promise<CampusAccess> {
