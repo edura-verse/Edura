@@ -60,5 +60,17 @@ export const memberInScope = (m: string) =>
                where gl.institution_id = ${m}.institution_id and gl.guardian_user_id = ${m}.user_id)
   )`);
 
+/**
+ * A role assignment applies at the current level: org-wide assignments everywhere, a campus's own
+ * assignments inside that campus, and every assignment at organization level.
+ * `mr` is the membership_roles alias in the surrounding query (a code constant, never input).
+ */
+export const roleApplies = (mr: string) =>
+  sql.raw(`(
+    ${mr}.campus_id is null
+    or current_setting('app.org_level', true) = 'on'
+    or ${mr}.campus_id = nullif(current_setting('app.campus_id', true), '')::uuid
+  )`);
+
 /** `sql` fragment helper: ids as a comma list. */
 export { sql } from 'drizzle-orm';

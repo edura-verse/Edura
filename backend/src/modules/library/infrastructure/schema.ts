@@ -38,7 +38,7 @@ export const books = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('books_tenant_id_key').on(t.institutionId, t.id),
-    unique('books_tenant_isbn_key').on(t.institutionId, t.isbn),
+    unique('books_tenant_isbn_key').on(t.institutionId, t.campusId, t.isbn),
     check('books_copies', sql`${t.copies} >= 0`),
   ],
 );

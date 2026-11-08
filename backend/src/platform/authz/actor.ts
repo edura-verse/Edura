@@ -20,6 +20,19 @@ export function actorOf(a: AuthContext): Actor {
   return { institutionId: a.institutionId, userId: a.userId, campus };
 }
 
+/**
+ * The actor narrowed to a campus the caller picked in a form (spec §4.4: add forms at organization
+ * level show a campus picker). Only campuses this member may switch into are accepted; inside a
+ * campus the only valid choice is the current one.
+ */
+export function actorIn(a: AuthContext, campusId?: string | null): Actor {
+  const actor = actorOf(a);
+  if (!campusId) return actor;
+  if (!a.campuses.some((c) => c.id === campusId)) throw new AppError('CAMPUS_NOT_ALLOWED');
+  if (!a.orgLevel && a.campusId !== campusId) throw new AppError('CAMPUS_NOT_ALLOWED');
+  return { ...actor, campus: { campusId } };
+}
+
 /** The tenant transaction context for an actor (the only way services should build one). */
 export const tenantCtx = (a: Actor): TenantContext => ({
   tenantId: a.institutionId,

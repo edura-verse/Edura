@@ -5,10 +5,11 @@ import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
-import { memberInScope } from '../../../platform/db/tenant-service.js';
+import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
+import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { memberships } from '../../tenancy/infrastructure/schema.js';
 import {
   guardianLinks,
@@ -64,16 +65,21 @@ export class PeopleService {
         joined_on: string | null;
         archived_at: string | null;
       }>(sql`
-        select m.id as membership_id, m.user_id, u.display_name as name, u.email, m.status, r.key as role,
-          p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text
-        from memberships m
-        join users u on u.id = m.user_id
-        join membership_roles mr on mr.membership_id = m.id
-        join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
-        left join staff_profiles p on p.institution_id = m.institution_id and p.user_id = m.user_id
-        where r.key not in ('student', 'guardian') and ((p.archived_at is not null) = ${Boolean(opts.archived)})
-          and ${memberInScope('m')}
-        order by r.key = 'owner' desc, u.display_name`);
+        select * from (
+          -- One row per person (their most senior role here), even when they hold roles in
+          -- several campuses or several roles in one.
+          select distinct on (m.id) m.id as membership_id, m.user_id, u.display_name as name, u.email, m.status, r.key as role,
+            p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text
+          from memberships m
+          join users u on u.id = m.user_id
+          join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
+          join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
+          left join staff_profiles p on p.institution_id = m.institution_id and p.user_id = m.user_id
+          where r.key not in ('student', 'guardian') and ((p.archived_at is not null) = ${Boolean(opts.archived)})
+            and ${memberInScope('m')}
+          order by m.id, r.key = 'owner' desc, r.key = 'campus_admin' desc, r.key = 'administrator' desc, r.key
+        ) x
+        order by role = 'owner' desc, name`);
       return r.rows.map((x) => ({
         membershipId: x.membership_id,
         userId: x.user_id,
@@ -223,9 +229,9 @@ export class PeopleService {
     const email = input.email.trim().toLowerCase();
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
+    if (tpl) await ensureTemplateRole(this.db, a.institutionId, a.userId, tpl);
     return this.db.withTenant(tenantCtx(a), async (tx) => {
-      if (tpl) await ensureRole(tx, a.institutionId, tpl);
-      else {
+      if (!tpl) {
         const [role] = await tx
           .select({ id: roles.id, key: roles.key })
           .from(roles)
@@ -339,7 +345,7 @@ export class PeopleService {
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       const [{ n } = { n: 0 }] = (
         await tx.execute<{ n: number }>(sql`
-          select count(*)::int as n from membership_roles mr
+          select count(distinct mr.membership_id)::int as n from membership_roles mr
           join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
           where r.key = 'teacher'`)
       ).rows;
@@ -377,6 +383,8 @@ export class PeopleService {
     const studentHash = await hashPassword(studentPassword);
     const guardianPassword = generateTempPassword();
     const guardianHash = await hashPassword(guardianPassword);
+    // A student belongs to exactly one campus (D1): at organization level one must be chosen.
+    if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })
@@ -540,31 +548,10 @@ export class PeopleService {
   }
 }
 
-/** Creates a template role (with its permissions) in the institution if it does not exist yet. */
-export async function ensureRole(
-  tx: Tx,
-  institutionId: string,
-  tpl: { key: string; name: string; permissions: readonly string[] },
-) {
-  const [existing] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, tpl.key));
-  if (existing) return existing.id;
-  const [role] = await tx
-    .insert(roles)
-    .values({ institutionId, key: tpl.key, name: tpl.name, isSystem: true })
-    .returning({ id: roles.id });
-  if (!role) throw new Error('role insert failed');
-  await tx
-    .insert(rolePermissions)
-    .values(
-      tpl.permissions.map((permissionKey) => ({ institutionId, roleId: role.id, permissionKey })),
-    );
-  return role.id;
-}
-
 /**
  * Students and guardians are org-level members (their campus comes from the student record);
- * staff roles are given in the campus the administrator is working in. At organization level a
- * campus must be chosen first (Slice 2 adds a campus picker).
+ * staff roles are given in the campus the administrator is working in (at organization level the
+ * add forms pick one: the controller narrows the actor to that campus, see actorIn).
  */
 export function assignmentCampus(a: Actor, roleKey: string): string | null {
   if (roleKey === 'student' || roleKey === 'guardian') return null;

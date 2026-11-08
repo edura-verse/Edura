@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
-import { actorOf } from '../../../platform/authz/actor.js';
+import { actorIn, actorOf } from '../../../platform/authz/actor.js';
 import { PeopleService } from '../application/people.service.js';
 
 // Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
@@ -15,7 +15,9 @@ const phone = z
 const name = z.string().trim().min(2).max(100);
 const email = z.string().trim().email().max(254);
 
-const teacherBody = z.object({ name, email });
+// At organization level the add forms pick the campus; inside a campus it is implied.
+const campusId = z.string().uuid().optional();
+const teacherBody = z.object({ name, email, campusId });
 const studentBody = z.object({
   name,
   username: z
@@ -24,9 +26,15 @@ const studentBody = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
   guardian: z.object({ name, email, phone }),
+  campusId,
 });
 
-const staffBody = z.object({ name, email, roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/) });
+const staffBody = z.object({
+  name,
+  email,
+  roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
+  campusId,
+});
 const optText = (n: number) => z.string().trim().max(n).nullable().optional();
 const isoDate = z
   .string()
@@ -76,7 +84,8 @@ export class PeopleController {
   @Post('staff')
   @HttpCode(201)
   addStaff(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.people.addStaff(this.actor(a), staffBody.parse(raw), a.permissions);
+    const { campusId: c, ...body } = staffBody.parse(raw);
+    return this.people.addStaff(actorIn(a, c), body, a.permissions);
   }
 
   @RequirePermission('people:manage')
@@ -121,14 +130,16 @@ export class PeopleController {
   @Post('teachers')
   @HttpCode(201)
   addTeacher(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.people.addTeacher(this.actor(a), teacherBody.parse(raw));
+    const { campusId: c, ...body } = teacherBody.parse(raw);
+    return this.people.addTeacher(actorIn(a, c), body);
   }
 
   @RequirePermission('people:manage')
   @Post('students')
   @HttpCode(201)
   addStudent(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.people.addStudent(this.actor(a), studentBody.parse(raw));
+    const { campusId: c, ...body } = studentBody.parse(raw);
+    return this.people.addStudent(actorIn(a, c), body);
   }
 
   @RequirePermission('people:manage')

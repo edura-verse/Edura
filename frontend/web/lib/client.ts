@@ -22,6 +22,9 @@ const COMMON: Record<string, string> = {
   ROLE_GRANT_EXCEEDS_HELD: 'You cannot give someone more access than you have yourself.',
   CAMPUS_NOT_SELECTED: 'Choose a campus first: pick one from the menu at the top, then try again.',
   CAMPUS_NOT_ALLOWED: 'You do not have access to that campus.',
+  CAMPUS_CODE_TAKEN: 'Another campus already uses that code. Choose a different one.',
+  CAMPUS_LAST_ACTIVE: 'Your organization must keep at least one active campus.',
+  CAMPUS_ARCHIVED: 'That campus is archived. Restore it first.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

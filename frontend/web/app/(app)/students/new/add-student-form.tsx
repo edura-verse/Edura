@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { CredentialsCard, PrintButton } from '../../people-ui';
+import { CampusPicker, CredentialsCard, PrintButton } from '../../people-ui';
 
 const MESSAGES: Record<string, string> = {
+  CAMPUS_NOT_SELECTED: 'Choose the campus this person belongs to.',
+  CAMPUS_NOT_ALLOWED: 'You do not have access to that campus.',
   PEOPLE_USERNAME_TAKEN: 'That username is already used. Please choose another.',
   PEOPLE_EMAIL_IN_USE:
     'The guardian’s email already belongs to another account that is not a guardian here.',
@@ -33,7 +35,14 @@ const suggest = (name: string) =>
     .replace(/^\.+|\.+$/g, '')
     .slice(0, 30);
 
-export function AddStudentForm({ schoolCode }: { schoolCode: string }) {
+export function AddStudentForm({
+  schoolCode,
+  campuses,
+}: {
+  schoolCode: string;
+  /** Campuses to choose from at organization level; empty inside a campus. */
+  campuses: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [edited, setEdited] = useState(false);
@@ -61,6 +70,7 @@ export function AddStudentForm({ schoolCode }: { schoolCode: string }) {
             email: text('guardianEmail'),
             phone: text('guardianPhone'),
           },
+          campusId: text('campusId') || undefined,
         }),
       });
       const body = (await res.json().catch(() => ({}))) as Partial<Result> & {
@@ -136,6 +146,7 @@ export function AddStudentForm({ schoolCode }: { schoolCode: string }) {
 
   return (
     <form onSubmit={onSubmit} className="form card card-body">
+      <CampusPicker campuses={campuses} />
       <h2>Student</h2>
       <label>
         Full name

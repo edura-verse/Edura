@@ -4,7 +4,7 @@ import { AddTeacherForm } from './add-teacher-form';
 export const metadata = { title: 'Add teacher' };
 
 export default async function NewTeacherPage() {
-  await requirePermission('people:manage');
+  const session = await requirePermission('people:manage');
   // Custom roles (needs roles:read; without it only the standard roles are offered).
   const custom = (
     (await apiGet<{ key: string; name: string; isSystem: boolean }[]>('/roles')) ?? []
@@ -15,7 +15,7 @@ export default async function NewTeacherPage() {
         <h1>Add teacher</h1>
         <p>Teachers are free and can sign in straight away.</p>
       </div>
-      <AddTeacherForm customRoles={custom} />
+      <AddTeacherForm customRoles={custom} campuses={session.orgLevel ? session.campuses : []} />
     </div>
   );
 }

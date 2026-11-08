@@ -63,9 +63,17 @@ export const academicSessions = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('academic_sessions_tenant_id_key').on(t.institutionId, t.id),
-    unique('academic_sessions_tenant_name_key').on(t.institutionId, t.name),
+    unique('academic_sessions_tenant_name_key')
+      .on(t.institutionId, t.campusId, t.name)
+      .nullsNotDistinct(),
     check('academic_sessions_dates', sql`${t.endsOn} > ${t.startsOn}`),
-    uniqueIndex('academic_sessions_one_current').on(t.institutionId).where(sql`${t.isCurrent}`),
+    // One current session per campus, and one shared organization default (campus NULL).
+    uniqueIndex('academic_sessions_one_current')
+      .on(
+        t.institutionId,
+        sql`coalesce(${t.campusId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      )
+      .where(sql`${t.isCurrent}`),
   ],
 );
 
@@ -89,7 +97,12 @@ export const terms = pgTable(
     unique('terms_session_name_key').on(t.sessionId, t.name),
     tenantFk(t, t.sessionId, academicSessions),
     check('terms_dates', sql`${t.endsOn} > ${t.startsOn}`),
-    uniqueIndex('terms_one_current').on(t.institutionId).where(sql`${t.isCurrent}`),
+    uniqueIndex('terms_one_current')
+      .on(
+        t.institutionId,
+        sql`coalesce(${t.campusId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      )
+      .where(sql`${t.isCurrent}`),
   ],
 );
 
@@ -107,7 +120,7 @@ export const sections = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('sections_tenant_id_key').on(t.institutionId, t.id),
-    unique('sections_tenant_name_key').on(t.institutionId, t.name),
+    unique('sections_tenant_name_key').on(t.institutionId, t.campusId, t.name),
   ],
 );
 
@@ -127,7 +140,7 @@ export const classes = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('classes_tenant_id_key').on(t.institutionId, t.id),
-    unique('classes_tenant_name_key').on(t.institutionId, t.name),
+    unique('classes_tenant_name_key').on(t.institutionId, t.campusId, t.name),
     tenantFk(t, t.sectionId, sections),
     memberFk(t, t.classTeacherUserId),
     check('classes_capacity_positive', sql`${t.capacity} is null or ${t.capacity} > 0`),
@@ -151,7 +164,7 @@ export const subjects = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('subjects_tenant_id_key').on(t.institutionId, t.id),
-    unique('subjects_tenant_name_key').on(t.institutionId, t.name),
+    unique('subjects_tenant_name_key').on(t.institutionId, t.campusId, t.name).nullsNotDistinct(),
   ],
 );
 
@@ -244,7 +257,7 @@ export const rooms = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('rooms_tenant_id_key').on(t.institutionId, t.id),
-    unique('rooms_tenant_name_key').on(t.institutionId, t.name),
+    unique('rooms_tenant_name_key').on(t.institutionId, t.campusId, t.name),
   ],
 );
 
@@ -264,7 +277,9 @@ export const timetablePeriods = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('timetable_periods_tenant_id_key').on(t.institutionId, t.id),
-    unique('timetable_periods_tenant_no_key').on(t.institutionId, t.periodNo),
+    unique('timetable_periods_tenant_no_key')
+      .on(t.institutionId, t.campusId, t.periodNo)
+      .nullsNotDistinct(),
     check('timetable_periods_times', sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );

@@ -4,12 +4,13 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
-import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
+import { memberInScope, roleApplies, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { AccessCache } from '../../identity/application/sessions.service.js';
 import { sessions } from '../../identity/infrastructure/schema.js';
+import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { memberships } from '../../tenancy/infrastructure/schema.js';
-import { assignmentCampus, ensureRole } from './people.service.js';
+import { assignmentCampus } from './people.service.js';
 
 /** Platform accounts of one institution: who they are, their roles, whether they can sign in. */
 @Injectable()
@@ -29,14 +30,15 @@ export class MembersService extends TenantService {
         email: string | null;
         username: string | null;
         status: string;
-        roles: { id: string; key: string; name: string }[];
+        roles: { id: string; key: string; name: string; campus: string | null }[];
       }>(sql`
         select m.user_id, u.display_name as name, u.email, li.username, m.status,
-          coalesce(json_agg(json_build_object('id', r.id, 'key', r.key, 'name', r.name)) filter (where r.id is not null), '[]') as roles
+          coalesce(json_agg(json_build_object('id', r.id, 'key', r.key, 'name', r.name, 'campus', c.name)) filter (where r.id is not null), '[]') as roles
         from memberships m join users u on u.id = m.user_id
         left join login_identifiers li on li.institution_id = m.institution_id and li.user_id = m.user_id
-        left join membership_roles mr on mr.membership_id = m.id
+        left join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
         left join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
+        left join campuses c on c.institution_id = mr.institution_id and c.id = mr.campus_id
         where ${memberInScope('m')}
         group by m.user_id, u.display_name, u.email, li.username, m.status order by u.display_name`);
       return r.rows.map((x) => ({
@@ -63,13 +65,13 @@ export class MembersService extends TenantService {
     });
   }
 
-  addTemplate(a: Actor, key: string, held: ReadonlySet<string>) {
+  async addTemplate(a: Actor, key: string, held: ReadonlySet<string>) {
     const tpl = ROLE_TEMPLATES.find((t) => t.key === key);
     if (!tpl) throw new AppError('RESOURCE_NOT_FOUND');
     // Same rule as custom roles: you cannot create a role more powerful than yourself.
     if (!tpl.permissions.every((p) => held.has(p))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
+    const id = await ensureTemplateRole(this.db, a.institutionId, a.userId, tpl);
     return this.tenant(a, async (tx) => {
-      const id = await ensureRole(tx, a.institutionId, tpl);
       await this.audit(tx, a, 'role.template_added', 'role', id, { key });
       return { id };
     });
@@ -123,10 +125,15 @@ export class MembersService extends TenantService {
       const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
       if (!role) throw new AppError('RESOURCE_NOT_FOUND');
       if (role.key === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED'); // an institution always keeps its owner
+      // Only the assignments that apply here: org-wide ones, and this campus's own.
       await tx
         .delete(membershipRoles)
         .where(
-          and(eq(membershipRoles.membershipId, g.membershipId), eq(membershipRoles.roleId, roleId)),
+          and(
+            eq(membershipRoles.membershipId, g.membershipId),
+            eq(membershipRoles.roleId, roleId),
+            roleApplies('membership_roles'),
+          ),
         );
       await this.audit(tx, a, 'member.role_removed', 'user', userId, { role: role.key });
     });

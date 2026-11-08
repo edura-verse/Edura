@@ -35,6 +35,44 @@ export interface MembershipSummary {
   name: string;
 }
 
+/**
+ * Standard (template) roles are shared definitions, one per organization and assignable in every
+ * campus, so they are created at organization level (campus NULL) whichever campus the actor is
+ * in. Trusted internal write (pinned ALL_CAMPUSES use): the definitions are code-owned and the
+ * caller has already checked that the actor holds every permission the role carries.
+ */
+export async function ensureTemplateRole(
+  db: Db,
+  institutionId: string,
+  actorUserId: string,
+  tpl: { key: string; name: string; permissions: readonly string[] },
+): Promise<string> {
+  const ctx = { tenantId: institutionId, actorUserId, campus: ALL_CAMPUSES };
+  return db.withTenant(ctx, async (tx) => {
+    const find = async () =>
+      (await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, tpl.key)))[0]?.id;
+    const existing = await find();
+    if (existing) return existing;
+    const [role] = await tx
+      .insert(roles)
+      .values({ institutionId, campusId: null, key: tpl.key, name: tpl.name, isSystem: true })
+      .onConflictDoNothing()
+      .returning({ id: roles.id });
+    if (!role) {
+      // Created concurrently by another request.
+      const id = await find();
+      if (!id) throw new Error('role insert failed');
+      return id;
+    }
+    await tx
+      .insert(rolePermissions)
+      .values(
+        tpl.permissions.map((permissionKey) => ({ institutionId, roleId: role.id, permissionKey })),
+      );
+    return role.id;
+  });
+}
+
 @Injectable()
 export class TenancyService {
   constructor(@Inject(Db) private readonly db: Db) {}

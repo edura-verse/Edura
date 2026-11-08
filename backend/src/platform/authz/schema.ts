@@ -60,7 +60,10 @@ export const membershipRoles = pgTable(
     campusId: uuid('campus_id'),
   },
   (t) => [
-    primaryKey({ columns: [t.membershipId, t.roleId] }),
+    // The same role may be held org-wide (NULL) or in several campuses: one row per scope.
+    unique('membership_roles_scope_key')
+      .on(t.membershipId, t.roleId, t.campusId)
+      .nullsNotDistinct(),
     foreignKey({
       columns: [t.institutionId, t.membershipId],
       foreignColumns: [memberships.institutionId, memberships.id],

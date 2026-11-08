@@ -178,3 +178,26 @@ export function ResetPasswordButton({
     </>
   );
 }
+
+/**
+ * At organization level a new person must be placed in a campus (inside a campus it is implied,
+ * so nothing is shown). The backend checks the choice against the campuses you may use.
+ */
+export function CampusPicker({ campuses }: { campuses: { id: string; name: string }[] }) {
+  if (campuses.length === 0) return null;
+  return (
+    <label>
+      Campus
+      <select name="campusId" required defaultValue="">
+        <option value="" disabled>
+          Choose a campus
+        </option>
+        {campuses.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
