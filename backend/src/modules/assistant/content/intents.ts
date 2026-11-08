@@ -3,7 +3,7 @@ import type { Lang } from '../text.js';
 
 /**
  * Training phrases. This file IS the training data: add phrases (and any instruction data the owner
- * supplies) here, and engine.test.ts shows the accuracy on held-out phrases.
+ * supplies) here.
  * Access: `perm` = staff with that permission; `family` = students and guardians; neither = anyone.
  */
 export interface Intent {

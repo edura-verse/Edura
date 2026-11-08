@@ -87,7 +87,7 @@ for (const [c, words] of Object.entries(CONCEPTS))
     CONCEPT_OF.set(normalize(w.replace(/_/g, ' ')).replace(/ /g, '_'), c);
 /**
  * How much a concept token counts compared with one character n-gram (a word yields ~15 n-grams).
- * Tuned on the realistic-phrasing tests in engine.test.ts.
+ * Tuned on realistic phrasings.
  */
 export const boost = (term: string) => (term.startsWith('c:') ? 6 : 1);
 
