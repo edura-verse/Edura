@@ -9,6 +9,15 @@ name: AWS
 # AWS access: IAM user edura-github-deploy (Free plan accounts cannot create OIDC providers).
 on:
   workflow_dispatch:
+    inputs:
+      allow_destroy:
+        description: Let Terraform delete or replace resources (the run stops on any delete otherwise)
+        type: boolean
+        default: false
+      unlock_id:
+        description: Release this stale Terraform state lock first (ID from a failed run's "Lock Info")
+        type: string
+        default: ""
   push:
     branches: [feat/security-hardening-and-multi-campus]
     paths:
@@ -70,16 +79,37 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.16.1
+          terraform_wrapper: false # plain stdout, so the plan JSON below is parseable
 
-      - name: Terraform apply
+      # Plan first, refuse any delete or replace unless the run explicitly allows it, then apply
+      # exactly that plan. A changed attribute that AWS cannot edit in place (a security group's
+      # description, say) shows up here as a delete, instead of taking the server's network away.
+      - name: Terraform plan, check, apply
         working-directory: infra/aws
         env:
           TF_IN_AUTOMATION: "1"
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+          ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
+          UNLOCK_ID: ${{ inputs.unlock_id || '' }}
         run: |
+          set -euo pipefail
           terraform fmt -check -recursive
           terraform init -input=false -backend-config=backend.hcl
-          terraform apply -input=false -auto-approve -lock-timeout=5m
+          if [ -n "$UNLOCK_ID" ]; then
+            [[ "$UNLOCK_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
+              || { echo "::error::unlock_id is not a lock ID"; exit 1; }
+            terraform force-unlock -force "$UNLOCK_ID"
+          fi
+          terraform plan -input=false -lock-timeout=5m -out=tfplan
+          deletes=$(terraform show -json tfplan | jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | .address')
+          if [ -n "$deletes" ]; then
+            { echo "### Terraform plan deletes or replaces:"; echo '```'; echo "$deletes"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+            if [ "$ALLOW_DESTROY" != "true" ]; then
+              echo "::error::The plan deletes or replaces resources (listed in the summary). Nothing was applied. Re-run with allow_destroy only if that is intended."
+              exit 1
+            fi
+          fi
+          terraform apply -input=false -lock-timeout=5m tfplan
 
   build:
     needs: infra
