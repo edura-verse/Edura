@@ -118,8 +118,8 @@ export const gradeBands = pgTable(
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.id] }),
-    unique('grade_bands_min_key').on(t.institutionId, t.minPercent),
-    unique('grade_bands_grade_key').on(t.institutionId, t.grade),
+    unique('grade_bands_min_key').on(t.institutionId, t.campusId, t.minPercent).nullsNotDistinct(),
+    unique('grade_bands_grade_key').on(t.institutionId, t.campusId, t.grade).nullsNotDistinct(),
     check('grade_bands_range', sql`${t.minPercent} between 0 and 100`),
   ],
 );
@@ -185,7 +185,7 @@ export const aptitudeSkills = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('aptitude_skills_tenant_id_key').on(t.institutionId, t.id),
-    unique('aptitude_skills_name_key').on(t.institutionId, t.name),
+    unique('aptitude_skills_name_key').on(t.institutionId, t.campusId, t.name).nullsNotDistinct(),
     check('aptitude_skills_scale', sql`${t.maxRating} between 2 and 10`),
   ],
 );

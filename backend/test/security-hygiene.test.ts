@@ -121,6 +121,8 @@ describe('campus scope', () => {
       'src/modules/identity/application/auth.service.ts',
       'src/modules/identity/application/mfa.service.ts',
       'src/modules/tenancy/application/tenancy.service.ts',
+      // Campus management (campuses:manage) and the shared template roles are organization-level.
+      'src/modules/tenancy/application/campuses.service.ts',
     ]);
     const hits = execFileSync('grep', ['-rl', 'ALL_CAMPUSES', 'src', '--include=*.ts'], {
       cwd: join(root, 'backend'),

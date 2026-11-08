@@ -1,6 +1,6 @@
 # Multiple campuses: levels, vice administrators, organization view, student transfer
 
-Status: **Approved by the owner 2026-11-07; Slice 1 built** · Date: 2026-11-07 · Decisions by the owner in chat on 2026-11-07. Clarifications made while planning Slice 1 are folded in below (§3.3, §4.2, §4.3, §7).
+Status: **Approved by the owner 2026-11-07; Slices 1 and 2 built** · Date: 2026-11-07 · Decisions by the owner in chat on 2026-11-07. Clarifications made while planning Slice 1 are folded in below (§3.3, §4.2, §4.3, §7).
 
 ## 1. Goal
 
@@ -156,6 +156,17 @@ Original plan:
 7. Teachers and staff get a `staff_campuses` row for Main campus.
 
 The migration runs as the migrator (table owner), so the append-only revokes on payments and adjustments do not block the backfill.
+
+### 7.1 Slice 2 as built (2026-11-08, migration `0016_m10_campus_management.sql`)
+
+- `/admin/campuses` and `GET/POST/PATCH /v1/campuses`, `POST /v1/campuses/:id/{archive,restore}`, `POST/DELETE /v1/campuses/:id/administrators` (permission `campuses:manage`, granted to every Owner role). An organization always keeps one active campus.
+- **Campus Administrator** template (`campus_admin`): everything except `campuses:manage` and `settings:manage`.
+- **Template roles are organization-wide** (campus `NULL`), created at organization scope whichever campus the actor is in; the migration moves existing template roles to `NULL`. Custom roles created inside a campus stay that campus's own (Slice 1 stamping).
+- `membership_roles` primary key replaced by `UNIQUE NULLS NOT DISTINCT (membership_id, role_id, campus_id)`: the same role can be held org-wide or in several campuses.
+- **Deviation: no `staff_campuses` table.** A staff member's campuses are exactly the campuses of their scoped role assignments (§4.2 already derives access from them); giving someone a second campus is a second scoped assignment. Fewer moving parts, one source of truth.
+- Step 5 done: per-campus uniqueness for sections, classes, rooms, books (ISBN) and admission numbers; org-default tables (sessions, subjects, periods, grade bands, aptitude skills) are unique per `(institution, campus)` with `NULL` counted once; one current session and term per campus.
+- Add-staff, add-teacher and add-student accept `campusId` (picker at organization level); inside a campus it is implied, and a student at organization level without a campus answers `CAMPUS_NOT_SELECTED`.
+- Residual: if both an organization default and a campus override are marked current, a campus sees two current sessions; single-campus organizations (which create everything inside Main campus) never hit this.
 
 ## 8. Testing
 
