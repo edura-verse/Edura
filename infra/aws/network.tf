@@ -96,10 +96,11 @@ resource "aws_network_acl" "data" {
   tags = { Name = "${local.name}-data" }
 }
 
-# The host: nothing may connect in. It only dials out.
+# The host: nothing may connect in. It only dials out (rules below, including Supabase on 5432).
+# Never edit the description: AWS cannot change it in place, so Terraform would replace the group.
 resource "aws_security_group" "host" {
   name        = "${local.name}-host"
-  description = "No inbound. Outbound HTTPS, the Cloudflare Tunnel and the Supabase database only."
+  description = "No inbound. Outbound HTTPS and the Cloudflare Tunnel only."
   vpc_id      = aws_vpc.main.id
   tags        = { Name = "${local.name}-host" }
 }
