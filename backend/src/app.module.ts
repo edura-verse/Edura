@@ -49,7 +49,9 @@ import { RequisitionsController } from './modules/requisitions/http/requisitions
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
+import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
+import { CampusesController } from './modules/tenancy/http/campuses.controller.js';
 import { SignupController } from './modules/tenancy/http/signup.controller.js';
 import { AuditController } from './platform/audit/audit.controller.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
@@ -96,6 +98,7 @@ export class AppModule {
         BillingController,
         AuditController,
         AssistantController,
+        CampusesController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -105,6 +108,7 @@ export class AppModule {
         },
         RateLimits,
         TenancyService,
+        CampusesService,
         PeopleService,
         CoursesService,
         AttendanceService,

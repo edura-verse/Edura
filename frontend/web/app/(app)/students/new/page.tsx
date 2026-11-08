@@ -11,7 +11,10 @@ export default async function NewStudentPage() {
         <h1>Add student</h1>
         <p>Add the student and their guardian together.</p>
       </div>
-      <AddStudentForm schoolCode={session.institutionSlug ?? ''} />
+      <AddStudentForm
+        schoolCode={session.institutionSlug ?? ''}
+        campuses={session.orgLevel ? session.campuses : []}
+      />
     </div>
   );
 }

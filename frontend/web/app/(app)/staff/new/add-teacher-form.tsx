@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { CredentialsCard, PrintButton } from '../../people-ui';
+import { CampusPicker, CredentialsCard, PrintButton } from '../../people-ui';
 
 const MESSAGES: Record<string, string> = {
+  CAMPUS_NOT_SELECTED: 'Choose the campus this person belongs to.',
+  CAMPUS_NOT_ALLOWED: 'You do not have access to that campus.',
   PEOPLE_EMAIL_IN_USE: 'That email already belongs to another Edura account.',
   PEOPLE_STAFF_LIMIT_REACHED:
     'This institution has reached its limit of free teacher accounts for now.',
@@ -14,7 +16,14 @@ const MESSAGES: Record<string, string> = {
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
 };
 
-export function AddTeacherForm({ customRoles }: { customRoles: { key: string; name: string }[] }) {
+export function AddTeacherForm({
+  customRoles,
+  campuses,
+}: {
+  customRoles: { key: string; name: string }[];
+  /** Campuses to choose from at organization level; empty inside a campus. */
+  campuses: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(
     null,
@@ -37,6 +46,7 @@ export function AddTeacherForm({ customRoles }: { customRoles: { key: string; na
           name,
           email: String(f.get('email') ?? ''),
           roleKey: String(f.get('roleKey') ?? 'teacher'),
+          campusId: String(f.get('campusId') ?? '') || undefined,
         }),
       });
       const body = (await res.json().catch(() => ({}))) as {
@@ -84,6 +94,7 @@ export function AddTeacherForm({ customRoles }: { customRoles: { key: string; na
 
   return (
     <form onSubmit={onSubmit} className="form card card-body">
+      <CampusPicker campuses={campuses} />
       <label>
         Full name
         <input name="name" autoComplete="off" minLength={2} maxLength={100} required />
@@ -96,6 +107,7 @@ export function AddTeacherForm({ customRoles }: { customRoles: { key: string; na
           <option value="principal">Principal</option>
           <option value="accountant">Accountant</option>
           <option value="librarian">Librarian</option>
+          <option value="campus_admin">Campus Administrator</option>
           {customRoles.map((r) => (
             <option key={r.key} value={r.key}>
               {r.name}

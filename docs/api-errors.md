@@ -89,6 +89,9 @@ Every error is `application/problem+json` (RFC 9457):
 | `TENANT_MISMATCH` | 403 | The requested institution does not match the session |
 | `CAMPUS_NOT_SELECTED` | 403 | Choose a campus before doing this |
 | `CAMPUS_NOT_ALLOWED` | 403 | You do not have access to that campus |
+| `CAMPUS_CODE_TAKEN` | 409 | Another campus already uses this code |
+| `CAMPUS_LAST_ACTIVE` | 409 | An organization must keep at least one active campus |
+| `CAMPUS_ARCHIVED` | 409 | The campus is archived |
 
 ## Authorization
 

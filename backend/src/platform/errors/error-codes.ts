@@ -132,6 +132,12 @@ export const ERROR_CATALOG = {
   TENANT_MISMATCH: { status: 403, title: 'The requested institution does not match the session' },
   CAMPUS_NOT_SELECTED: { status: 403, title: 'Choose a campus before doing this' },
   CAMPUS_NOT_ALLOWED: { status: 403, title: 'You do not have access to that campus' },
+  CAMPUS_CODE_TAKEN: { status: 409, title: 'Another campus already uses this code' },
+  CAMPUS_LAST_ACTIVE: {
+    status: 409,
+    title: 'An organization must keep at least one active campus',
+  },
+  CAMPUS_ARCHIVED: { status: 409, title: 'The campus is archived' },
 
   // ── Authorization ────────────────────────────────────────────────────────
   AUTHZ_PERMISSION_DENIED: {

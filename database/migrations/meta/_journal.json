@@ -113,6 +113,13 @@
       "when": 1794059682289,
       "tag": "0015_m9_otp_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794118845480,
+      "tag": "0016_m10_campus_management",
+      "breakpoints": true
     }
   ]
 }

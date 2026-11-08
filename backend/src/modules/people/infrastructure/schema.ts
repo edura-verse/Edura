@@ -62,7 +62,7 @@ export const students = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.institutionId, t.userId] }),
     tenantMember(t),
-    unique('students_tenant_admission_key').on(t.institutionId, t.admissionNo),
+    unique('students_tenant_admission_key').on(t.institutionId, t.campusId, t.admissionNo),
     check(
       'students_gender',
       sql`${t.gender} is null or ${t.gender} in ('male', 'female', 'other')`,

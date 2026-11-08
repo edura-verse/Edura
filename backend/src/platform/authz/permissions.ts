@@ -35,6 +35,8 @@ export const PERMISSIONS = [
   'settings:read',
   'settings:manage',
   'staffattendance:manage',
+  // Create, rename and archive campuses; appoint vice administrators. Owner only by default.
+  'campuses:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -71,7 +73,16 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
   {
     key: 'administrator',
     name: 'School Administrator',
-    permissions: PERMISSIONS.filter((p) => !['roles:manage', 'settings:manage'].includes(p)),
+    permissions: PERMISSIONS.filter(
+      (p) => !['roles:manage', 'settings:manage', 'campuses:manage'].includes(p),
+    ),
+  },
+  {
+    // Spec §4.1, D5: a vice administrator runs everything inside their campus (people, roles,
+    // fees, finance) but not the organization: no campuses, no organization settings or plan.
+    key: 'campus_admin',
+    name: 'Campus Administrator',
+    permissions: PERMISSIONS.filter((p) => !['campuses:manage', 'settings:manage'].includes(p)),
   },
   {
     key: 'principal',

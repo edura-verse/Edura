@@ -74,7 +74,13 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Admin',
-    items: [{ label: 'Settings', href: '/admin/settings', perm: 'settings:read' }],
+    items: [
+      { label: 'Settings', href: '/admin/settings', perm: 'settings:read' },
+      { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
+      { label: 'Subscription', href: '/admin/subscription', perm: 'settings:read' },
+      { label: 'Incidents', href: '/admin/incidents', perm: 'incidents:report' },
+      { label: 'Audit Log', href: '/admin/audit', perm: 'audit:read' },
+    ],
   },
 ];
 
