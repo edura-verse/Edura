@@ -69,8 +69,47 @@ describe('bootstrap on a managed database', () => {
       runtime: url(`app_runtime.${REF}`, 'run'),
       platform: url(`app_platform.${REF}`, 'plat'),
     };
-    await bootstrap(url('sbadmin', 'adminpw'), urls, { managed: true });
-    await bootstrap(url('sbadmin', 'adminpw'), urls, { managed: true }); // idempotent
+    // Pooler login names ("role.ref") parse to the right roles, but this plain server has no
+    // pooler, so they cannot sign in: bootstrap creates the roles, then says so plainly.
+    await expect(bootstrap(url('sbadmin', 'adminpw'), urls, { managed: true })).rejects.toThrow(
+      /cannot sign in after its password was set/,
+    );
+    const verifier = async () => {
+      const c = new pg.Client({
+        connectionString: `postgres://postgres:postgres@localhost:${port}/appdb`,
+      });
+      await c.connect();
+      const r = await c.query(
+        `select rolname, rolpassword from pg_authid where rolname like 'app\\_%' order by 1`,
+      );
+      await c.end();
+      return r.rows;
+    };
+    const direct = {
+      migrator: url('app_migrator', 'mig'),
+      runtime: url('app_runtime', 'run'),
+      platform: url('app_platform', 'plat'),
+    };
+    // Roles that already sign in keep their stored password: rewriting it would re-salt it and
+    // trip Supabase's pooler cache on every boot.
+    const before = await verifier();
+    await bootstrap(url('sbadmin', 'adminpw'), direct, { managed: true });
+    await bootstrap(url('sbadmin', 'adminpw'), direct, { managed: true });
+    expect(await verifier()).toEqual(before);
+    // A real change is applied, and the role signs in with the new password before bootstrap ends.
+    await bootstrap(
+      url('sbadmin', 'adminpw'),
+      { ...direct, runtime: url('app_runtime', 'run2') },
+      { managed: true },
+    );
+    const after = await verifier();
+    expect(after.find((r) => r.rolname === 'app_runtime')).not.toEqual(
+      before.find((r) => r.rolname === 'app_runtime'),
+    );
+    expect(after.find((r) => r.rolname === 'app_migrator')).toEqual(
+      before.find((r) => r.rolname === 'app_migrator'),
+    );
+    await bootstrap(url('sbadmin', 'adminpw'), direct, { managed: true }); // back to 'run'
 
     const su = new pg.Client({
       connectionString: `postgres://postgres:postgres@localhost:${port}/appdb`,
