@@ -8,6 +8,7 @@
       "!**/.next",
       "!**/coverage",
       "!pnpm-lock.yaml",
+      "!frontend/web/next-env.d.ts",
       "!**/*.md",
       "!database/migrations/meta"
     ]

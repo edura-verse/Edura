@@ -85,7 +85,7 @@ export class AuthService {
     const { row, institutionId } = await this.findAccount(input);
     // Always verify something, so timing does not reveal whether the account exists.
     const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
-    if (!row || !row.hash || !ok || row.user.status !== 'active') {
+    if (!row?.hash || !ok || row.user.status !== 'active') {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
 
