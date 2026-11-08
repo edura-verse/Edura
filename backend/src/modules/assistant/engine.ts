@@ -15,7 +15,7 @@ export type Understood =
   | { kind: 'denied'; lang: Lang }
   | { kind: 'unsure'; lang: Lang; suggestions: string[] };
 
-// Tuned on the held-out phrases in engine.test.ts. Below INTENT_MIN the question is not one we know.
+// Tuned on held-out phrases. Below INTENT_MIN the question is not one we know.
 const INTENT_MIN = 0.4;
 const GUIDE_MIN = 0.3;
 
