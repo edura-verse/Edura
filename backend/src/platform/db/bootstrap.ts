@@ -113,6 +113,23 @@ async function hardenDatabase(adminUrl: string, database: string, managed: boole
   await admin.connect();
   try {
     await admin.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
+    // uuidv7() is built in from PostgreSQL 18; every table's id defaults to it. Older servers
+    // (Supabase runs 17) get the same function in SQL: a millisecond timestamp, then random bits.
+    const v = await admin.query<{ n: number }>(
+      "select current_setting('server_version_num')::int as n",
+    );
+    if ((v.rows[0]?.n ?? 0) < 180000) {
+      await admin.query(`CREATE OR REPLACE FUNCTION public.uuidv7() RETURNS uuid
+        LANGUAGE sql VOLATILE PARALLEL SAFE AS $$
+          SELECT encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+            placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3)
+            from 1 for 6), 52, 1), 53, 1), 'hex')::uuid
+        $$`);
+      await admin.query('REVOKE ALL ON FUNCTION public.uuidv7() FROM PUBLIC');
+      await admin.query(
+        'GRANT EXECUTE ON FUNCTION public.uuidv7() TO app_migrator, app_runtime, app_platform',
+      );
+    }
     await admin.query('GRANT USAGE ON SCHEMA public TO app_runtime, app_platform');
     await admin.query('GRANT USAGE, CREATE ON SCHEMA public TO app_migrator');
     const db = q(database);

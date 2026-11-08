@@ -18,7 +18,10 @@ const url = (user: string, password: string) =>
 const REF = 'projref';
 
 beforeAll(async () => {
-  const { default: EmbeddedPostgres } = await import('embedded-postgres');
+  // EMBEDDED_PG may point at another build, e.g. PostgreSQL 17 to match Supabase.
+  const { default: EmbeddedPostgres } = await import(
+    process.env.EMBEDDED_PG ?? 'embedded-postgres'
+  );
   const dir = mkdtempSync(join(tmpdir(), 'edura-managed-'));
   port = 55000 + Math.floor(Math.random() * 900);
   const server = new EmbeddedPostgres({
@@ -130,6 +133,10 @@ describe('bootstrap on a managed database', () => {
       `select count(*)::int as n from pg_tables where schemaname = 'public'`,
     );
     expect(t.rows[0].n).toBeGreaterThan(50);
+    // Ids are version-7 UUIDs whatever the server version, and they sort by time.
+    const ids = await as.query('select uuidv7()::text as a, uuidv7()::text as b');
+    expect(ids.rows[0].a.charAt(14)).toBe('7');
+    expect(ids.rows[0].a.slice(0, 13) <= ids.rows[0].b.slice(0, 13)).toBe(true);
     await as.end();
   }, 120_000);
 });
