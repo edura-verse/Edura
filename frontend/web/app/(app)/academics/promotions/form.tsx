@@ -10,30 +10,65 @@ interface Cand {
   rollNo: string | null;
   attendancePercent: number | null;
 }
+interface Cls {
+  id: string;
+  name: string;
+  sectionName?: string;
+}
+type Action = '' | 'promoted' | 'repeated' | 'transferred' | 'left';
+interface Choice {
+  action: Action;
+  toClassId: string;
+}
 
-/** Each student needs an explicit decision. Anyone left on "Decide later" stays exactly where they are. */
+const label = (c: Cls) => (c.sectionName ? `${c.name} · ${c.sectionName}` : c.name);
+
+/**
+ * Each student needs an explicit decision. Tick students, pick a decision and a class of the new
+ * year, and apply it to the ticked ones; anyone left on "Decide later" stays exactly where they are.
+ */
 export function PromotionForm({
   fromSessionId,
   toSessionId,
   fromClassId,
   candidates,
-  classes,
+  nextClasses,
+  sameYearClasses,
 }: {
   fromSessionId: string;
   toSessionId: string;
   fromClassId: string;
   candidates: Cand[];
-  classes: { id: string; name: string }[];
+  /** Classes of the year students move into (promote / repeat). */
+  nextClasses: Cls[];
+  /** Classes of the same year (transfer). */
+  sameYearClasses: Cls[];
 }) {
   const router = useRouter();
-  const [choice, setChoice] = useState<Record<string, string>>({});
-  const [target, setTarget] = useState('');
+  const [choice, setChoice] = useState<Record<string, Choice>>({});
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<Choice>({ action: 'promoted', toClassId: '' });
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const decided = candidates.filter((c) => choice[c.userId]);
-  const needsTarget = decided.some(
-    (c) => choice[c.userId] === 'promoted' || choice[c.userId] === 'transferred',
-  );
+
+  const get = (id: string): Choice => choice[id] ?? { action: '', toClassId: '' };
+  const set = (id: string, c: Partial<Choice>) =>
+    setChoice((cur) => ({ ...cur, [id]: { ...get(id), ...c } }));
+  const targets = (a: Action) => (a === 'transferred' ? sameYearClasses : nextClasses);
+  const decided = candidates.filter((c) => get(c.userId).action);
+  // Promote and transfer need a class; repeat defaults to the same-named class of the new year.
+  const missing = decided.filter((c) => {
+    const x = get(c.userId);
+    return (x.action === 'promoted' || x.action === 'transferred') && !x.toClassId;
+  });
+
+  function applyBulk() {
+    setChoice((cur) => {
+      const next = { ...cur };
+      for (const id of ticked) next[id] = { ...bulk };
+      return next;
+    });
+  }
 
   async function apply() {
     setBusy(true);
@@ -42,38 +77,87 @@ export function PromotionForm({
       fromSessionId,
       toSessionId,
       fromClassId,
-      decisions: decided.map((c) => ({
-        studentUserId: c.userId,
-        action: choice[c.userId],
-        ...(target ? { toClassId: target } : {}),
-      })),
+      decisions: decided.map((c) => {
+        const x = get(c.userId);
+        return {
+          studentUserId: c.userId,
+          action: x.action,
+          ...(x.toClassId && x.action !== 'left' ? { toClassId: x.toClassId } : {}),
+        };
+      }),
     });
     setBusy(false);
     if (r.ok) {
       setMsg({
         ok: true,
         t: `Applied: ${Object.entries(r.data)
+          .filter(([, v]) => Number(v) > 0)
           .map(([k, v]) => `${v} ${k}`)
           .join(', ')}.`,
       });
       setChoice({});
+      setTicked(new Set());
       router.refresh();
     } else setMsg({ ok: false, t: messageFor(r.data.code) });
   }
-  const setAll = (v: string) => setChoice(Object.fromEntries(candidates.map((c) => [c.userId, v])));
+
+  const allTicked = ticked.size === candidates.length && candidates.length > 0;
+
+  // Nobody left to decide (none enrolled, or every decision was just applied). The component stays
+  // mounted through the refresh, so the confirmation of what was just applied stays visible.
+  if (candidates.length === 0)
+    return (
+      <section className="card card-body stack-sm">
+        {msg ? (
+          <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'notice-ok' : 'alert'}>
+            {msg.t} Everyone in this class has now been decided.
+          </p>
+        ) : (
+          <p className="empty-state">No enrolled students in that class for that session.</p>
+        )}
+      </section>
+    );
 
   return (
     <section className="card">
-      <div className="toolbar">
+      <div className="toolbar promo-bulk">
         <span className="muted">
-          {decided.length} of {candidates.length} decided
+          {ticked.size} ticked · {decided.length} of {candidates.length} decided
         </span>
         <span className="row">
-          <button type="button" className="btn small secondary" onClick={() => setAll('promoted')}>
-            Promote all
-          </button>
-          <button type="button" className="btn small secondary" onClick={() => setAll('')}>
-            Clear
+          <select
+            aria-label="Decision for ticked students"
+            value={bulk.action}
+            onChange={(e) => setBulk({ action: e.target.value as Action, toClassId: '' })}
+          >
+            <option value="promoted">Promote</option>
+            <option value="repeated">Repeat the year</option>
+            <option value="transferred">Transfer (same year)</option>
+            <option value="left">Leaves the school</option>
+          </select>
+          {bulk.action !== 'left' && (
+            <select
+              aria-label="Class for ticked students"
+              value={bulk.toClassId}
+              onChange={(e) => setBulk({ ...bulk, toClassId: e.target.value })}
+            >
+              <option value="">
+                {bulk.action === 'repeated' ? 'Same class name' : 'Choose class…'}
+              </option>
+              {targets(bulk.action).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {label(c)}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            className="btn small secondary"
+            disabled={ticked.size === 0}
+            onClick={applyBulk}
+          >
+            Set for ticked
           </button>
         </span>
       </div>
@@ -81,49 +165,91 @@ export function PromotionForm({
         <table className="table">
           <thead>
             <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Tick every student"
+                  checked={allTicked}
+                  onChange={() =>
+                    setTicked(allTicked ? new Set() : new Set(candidates.map((c) => c.userId)))
+                  }
+                />
+              </th>
               <th>Roll</th>
               <th>Student</th>
               <th>Attendance</th>
               <th>Decision</th>
+              <th>New class</th>
             </tr>
           </thead>
           <tbody>
-            {candidates.map((c) => (
-              <tr key={c.userId}>
-                <td>{c.rollNo ?? '—'}</td>
-                <td>{c.name}</td>
-                <td>{c.attendancePercent === null ? '—' : `${c.attendancePercent}%`}</td>
-                <td>
-                  <select
-                    aria-label={`Decision for ${c.name}`}
-                    value={choice[c.userId] ?? ''}
-                    onChange={(e) => setChoice({ ...choice, [c.userId]: e.target.value })}
-                  >
-                    <option value="">Decide later</option>
-                    <option value="promoted">Promote to next class</option>
-                    <option value="repeated">Repeat this class</option>
-                    <option value="transferred">Transfer to another class (same session)</option>
-                    <option value="left">Leaves the institution</option>
-                  </select>
-                </td>
-              </tr>
-            ))}
+            {candidates.map((c) => {
+              const x = get(c.userId);
+              return (
+                <tr key={c.userId}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Tick ${c.name}`}
+                      checked={ticked.has(c.userId)}
+                      onChange={() =>
+                        setTicked((cur) => {
+                          const n = new Set(cur);
+                          if (!n.delete(c.userId)) n.add(c.userId);
+                          return n;
+                        })
+                      }
+                    />
+                  </td>
+                  <td>{c.rollNo ?? '—'}</td>
+                  <td>{c.name}</td>
+                  <td>{c.attendancePercent === null ? '—' : `${c.attendancePercent}%`}</td>
+                  <td>
+                    <select
+                      aria-label={`Decision for ${c.name}`}
+                      value={x.action}
+                      onChange={(e) =>
+                        set(c.userId, { action: e.target.value as Action, toClassId: '' })
+                      }
+                    >
+                      <option value="">Decide later</option>
+                      <option value="promoted">Promote</option>
+                      <option value="repeated">Repeat the year</option>
+                      <option value="transferred">Transfer (same year)</option>
+                      <option value="left">Leaves the school</option>
+                    </select>
+                  </td>
+                  <td>
+                    {x.action && x.action !== 'left' ? (
+                      <select
+                        aria-label={`New class for ${c.name}`}
+                        value={x.toClassId}
+                        onChange={(e) => set(c.userId, { toClassId: e.target.value })}
+                      >
+                        <option value="">
+                          {x.action === 'repeated' ? 'Same class name' : 'Choose class…'}
+                        </option>
+                        {targets(x.action).map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {label(t)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       <div className="card-body form">
-        {needsTarget && (
-          <label>
-            Target class for promoted / transferred students
-            <select value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="">Choose…</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        {missing.length > 0 && (
+          <p className="hint">
+            Choose a new class for {missing.length} student{missing.length === 1 ? '' : 's'}.
+          </p>
         )}
         {msg && (
           <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'notice-ok' : 'alert'}>
@@ -134,7 +260,7 @@ export function PromotionForm({
           <button
             type="button"
             className="btn"
-            disabled={busy || decided.length === 0 || (needsTarget && !target)}
+            disabled={busy || decided.length === 0 || missing.length > 0}
             onClick={apply}
           >
             Apply {decided.length} decision{decided.length === 1 ? '' : 's'}

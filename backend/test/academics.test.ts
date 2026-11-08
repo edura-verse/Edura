@@ -375,7 +375,6 @@ describe('daily attendance', () => {
 
 describe('promotions need an explicit decision', () => {
   it('promotes into the next session, keeps history, and cannot promote someone twice', async () => {
-    const { mk } = await setup();
     const s1 = (
       await h.ok<{ id: string }>(
         h.call('POST', '/academics/sessions', admin, {
@@ -397,8 +396,28 @@ describe('promotions need an explicit decision', () => {
         201,
       )
     ).id;
+    const { mk } = await setup(); // in s1, the current year
     const from = await mk('From');
-    const to = await mk('To');
+    const toLastYear = await mk('To');
+    // The new year gets its own classes, copied from s1.
+    await h.ok(
+      h.call('POST', `/academics/sessions/${s2}/copy-structure`, admin, { fromSessionId: s1 }),
+    );
+    type C = { id: string; name: string };
+    const named = new Map(
+      (await h.ok<C[]>(h.call('GET', `/academics/classes?sessionId=${s2}`, admin))).map((c) => [
+        c.name,
+        c.id,
+      ]),
+    );
+    const oldNames = new Map(
+      (await h.ok<C[]>(h.call('GET', `/academics/classes?sessionId=${s1}`, admin))).map((c) => [
+        c.id,
+        c.name,
+      ]),
+    );
+    const to = named.get(oldNames.get(toLastYear) as string) as string;
+    const fromNext = named.get(oldNames.get(from) as string) as string;
     const [a, b, c, d] = [
       await h.student(admin),
       await h.student(admin),
@@ -427,15 +446,17 @@ describe('promotions need an explicit decision', () => {
       }),
     );
     expect(res).toMatchObject({ promoted: 1, repeated: 1, left: 1 });
-    const next = await h.ok<{ students: { userId: string }[] }>(
-      h.call('GET', `/academics/classes/${to}`, admin),
-    );
-    expect(next.students).toEqual([]); // the new session is not current yet: nothing moved implicitly
-    await h.ok(h.call('POST', `/academics/sessions/${s2}/current`, admin, {}), 204);
+    // Each class shows its own year: the new-year class holds the promoted student at once.
     const now = await h.ok<{ students: { userId: string }[] }>(
       h.call('GET', `/academics/classes/${to}`, admin),
     );
     expect(now.students.map((s) => s.userId)).toEqual([a.userId]);
+    // Repeating lands in the new year's class with the same name.
+    const repeat = await h.ok<{ students: { userId: string }[] }>(
+      h.call('GET', `/academics/classes/${fromNext}`, admin),
+    );
+    expect(repeat.students.map((s) => s.userId)).toEqual([b.userId]);
+    await h.ok(h.call('POST', `/academics/sessions/${s2}/current`, admin, {}), 204);
     const hist = await h.ok<{ action: string }[]>(h.call('GET', '/promotions/history', admin));
     expect(
       hist.filter((x) => ['promoted', 'repeated', 'left'].includes(x.action)).length,

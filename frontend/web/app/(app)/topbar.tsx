@@ -7,6 +7,12 @@ import { LogoutButton } from '../logout-button';
 import { useView } from '../url-mask';
 import { CampusSwitch } from './campus-switch';
 import { NAV, visible } from './nav-config';
+import { roleLabel } from './role-label';
+
+async function signOutEverywhere() {
+  await fetch('/api/auth/logout-all', { method: 'POST', credentials: 'same-origin' });
+  window.location.assign('/login');
+}
 
 export function Topbar({
   permissions,
@@ -118,14 +124,67 @@ export function Topbar({
             <small title={institution}>{institution}</small>
           </div>
           <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
-          <Link
-            href="/security"
-            className="avatar-btn"
-            aria-label="My account and security"
-            title="My account"
-          >
-            {name.trim().charAt(0).toUpperCase() || '?'}
-          </Link>
+          <div className="dd account-dd">
+            <button
+              type="button"
+              className="avatar-btn"
+              aria-label="My account"
+              aria-expanded={open === 'account'}
+              aria-haspopup="true"
+              title="My account"
+              onClick={() => setOpen(open === 'account' ? null : 'account')}
+            >
+              {name.trim().charAt(0).toUpperCase() || '?'}
+            </button>
+            {open === 'account' && (
+              <div className="dd-menu account-menu">
+                <div className="account-head">
+                  <span className="avatar-btn big" aria-hidden="true">
+                    {name.trim().charAt(0).toUpperCase() || '?'}
+                  </span>
+                  <div>
+                    <strong>{name}</strong>
+                    <small>{institution}</small>
+                    {campus && <small>{campus.name}</small>}
+                  </div>
+                </div>
+                <ul className="account-roles" aria-label="Your roles">
+                  {roles.map((r) => (
+                    <li key={r}>{roleLabel(r)}</li>
+                  ))}
+                </ul>
+                <ul>
+                  <li>
+                    <Link href="/account">
+                      <Icon name="user" size={16} /> My account
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/account/password">
+                      <Icon name="key" size={16} /> Change password
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/security">
+                      <Icon name="shield" size={16} /> Two-step verification
+                    </Link>
+                  </li>
+                  {staff && (
+                    <li>
+                      <Link href="/people/staff-attendance">
+                        <Icon name="attendance" size={16} /> My attendance
+                      </Link>
+                    </li>
+                  )}
+                  <li>
+                    <button type="button" onClick={signOutEverywhere}>
+                      <Icon name="logout" size={16} /> Sign out of all devices
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            )}
+          </div>
           {staff && (
             <Link className="outline-btn" href="/people/staff-attendance">
               My Attendance

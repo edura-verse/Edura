@@ -4,7 +4,7 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { currentSessionId, todayFor } from '../../academics/application/academics.service.js';
+import { classYear, todayFor } from '../../academics/application/academics.service.js';
 import {
   classAttendance,
   classAttendanceDays,
@@ -38,7 +38,7 @@ export class DailyAttendanceService extends TenantService {
   sheet(s: DailyScope, classId: string, date: string) {
     return this.tenant(s, async (tx) => {
       await this.assertClass(tx, s, classId);
-      const sid = await currentSessionId(tx);
+      const sid = await classYear(tx, classId);
       const r = await tx.execute<{
         user_id: string;
         name: string;
@@ -47,6 +47,7 @@ export class DailyAttendanceService extends TenantService {
       }>(sql`
         select e.student_user_id as user_id, u.display_name as name, e.roll_no, a.status
         from class_enrolments e join users u on u.id = e.student_user_id
+        join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
         left join class_attendance a on a.class_id = e.class_id and a.student_user_id = e.student_user_id and a.on_date = ${date}::date
         where e.class_id = ${classId} and e.session_id = ${sid} and e.status = 'enrolled'
         order by nullif(regexp_replace(e.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`);
@@ -86,11 +87,13 @@ export class DailyAttendanceService extends TenantService {
           )
         ).rows.length > 0;
       if (fin && !s.admin) throw new AppError('ATTENDANCE_FINALIZED');
-      const sid = await currentSessionId(tx);
+      const sid = await classYear(tx, input.classId);
       const enrolled = new Set(
         (
           await tx.execute<{ student_user_id: string }>(sql`
-        select student_user_id from class_enrolments where class_id = ${input.classId} and session_id = ${sid} and status = 'enrolled'`)
+        select e.student_user_id from class_enrolments e
+        join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
+        where e.class_id = ${input.classId} and e.session_id = ${sid} and e.status = 'enrolled'`)
         ).rows.map((r) => r.student_user_id),
       );
       if (input.marks.some((m) => !enrolled.has(m.studentUserId)))
@@ -175,7 +178,7 @@ export class DailyAttendanceService extends TenantService {
   report(s: DailyScope, classId: string, from: string, to: string) {
     return this.tenant(s, async (tx) => {
       await this.assertClass(tx, s, classId);
-      const sid = await currentSessionId(tx);
+      const sid = await classYear(tx, classId);
       const r = await tx.execute<{
         user_id: string;
         name: string;
@@ -189,7 +192,7 @@ export class DailyAttendanceService extends TenantService {
           count(*) filter (where a.status = 'late')::int as late, count(*) filter (where a.status = 'leave')::int as leave
         from class_enrolments e join users u on u.id = e.student_user_id
         left join class_attendance a on a.class_id = e.class_id and a.student_user_id = e.student_user_id and a.on_date between ${from}::date and ${to}::date
-        where e.class_id = ${classId} and e.session_id = ${sid} and e.status = 'enrolled'
+        where e.class_id = ${classId} and e.session_id = ${sid}
         group by 1, 2 order by 2`);
       return r.rows.map((x) => ({
         studentUserId: x.user_id,
@@ -220,10 +223,13 @@ export class DailyAttendanceService extends TenantService {
             count(*) filter (where a.status = 'present')::int as present, count(*) filter (where a.status = 'absent')::int as absent,
             count(*) filter (where a.status = 'late')::int as late, count(*) filter (where a.status = 'leave')::int as leave
           from class_attendance a join users u on u.id = a.student_user_id
-          where a.student_user_id in (${sql.join(
-            studentIds.map((i) => sql`${i}`),
-            sql`, `,
-          )}) group by 1, 2 order by 2`)
+          where (not exists (select 1 from academic_sessions y where y.is_current)
+                 or a.on_date between (select y.starts_on from academic_sessions y where y.is_current order by y.campus_id nulls last limit 1)
+                                  and (select y.ends_on from academic_sessions y where y.is_current order by y.campus_id nulls last limit 1))
+            and a.student_user_id in (${sql.join(
+              studentIds.map((i) => sql`${i}`),
+              sql`, `,
+            )}) group by 1, 2 order by 2`)
       ).rows.map((x) => ({
         studentUserId: x.student_user_id,
         studentName: x.student_name,

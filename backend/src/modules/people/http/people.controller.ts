@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } fr
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
+import { isoDate } from '../../../platform/http/iso-date.js';
 import { PeopleService } from '../application/people.service.js';
 
 // Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
@@ -27,6 +28,12 @@ const studentBody = z.object({
     .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
   guardian: z.object({ name, email, phone }),
   campusId,
+  placement: z
+    .object({
+      classId: z.string().uuid(),
+      rollNo: z.string().trim().min(1).max(20),
+    })
+    .optional(),
 });
 
 const staffBody = z.object({
@@ -36,14 +43,16 @@ const staffBody = z.object({
   campusId,
 });
 const optText = (n: number) => z.string().trim().max(n).nullable().optional();
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a real date');
 const studentProfile = z.object({
   admissionNo: optText(30),
   gender: z.enum(['male', 'female', 'other']).nullable().optional(),
-  dateOfBirth: isoDate.nullable().optional(),
+  // A student cannot be born in the future (or before 1950).
+  dateOfBirth: isoDate
+    .refine((d) => d >= '1950-01-01' && d <= new Date().toISOString().slice(0, 10), {
+      message: 'must be a real date of birth',
+    })
+    .nullable()
+    .optional(),
   phone: phone.nullable().optional(),
   address: optText(300),
   emergencyName: optText(100),

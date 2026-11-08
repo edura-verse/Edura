@@ -33,8 +33,10 @@ export class PromotionsService extends TenantService {
           (select round(100.0 * count(*) filter (where ca.status in ('present','late')) / nullif(count(*), 0))::int
              from class_attendance ca where ca.student_user_id = e.student_user_id and ca.class_id = e.class_id) as att
         from class_enrolments e join users u on u.id = e.student_user_id
+        join memberships m on m.institution_id = e.institution_id and m.user_id = e.student_user_id and m.status = 'active'
+        join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
         where e.class_id = ${classId} and e.session_id = ${sessionId} and e.status = 'enrolled'
-        order by u.display_name`);
+        order by nullif(regexp_replace(e.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`);
       return r.rows.map((x) => ({
         userId: x.user_id,
         name: x.name,
@@ -73,14 +75,38 @@ export class PromotionsService extends TenantService {
             throw new AppError('VALIDATION_FAILED', [
               { path: 'toSessionId', message: 'promotion needs a different session' },
             ]);
-          toClassId = d.action === 'repeated' ? input.fromClassId : (d.toClassId ?? null);
+          // Each year has its own classes: repeating means the same-named class of the new year
+          // (or the same class, for classes made before years existed).
+          toClassId = d.toClassId ?? null;
+          if (!toClassId && d.action === 'repeated') {
+            const [o] = (
+              await tx.execute<{ session_id: string | null }>(
+                sql`select session_id from classes where id = ${input.fromClassId}`,
+              )
+            ).rows;
+            const [same] = (
+              await tx.execute<{ id: string }>(sql`
+                select n.id from classes o join classes n on n.name = o.name and n.campus_id = o.campus_id
+                  and n.session_id = ${input.toSessionId}
+                where o.id = ${input.fromClassId}`)
+            ).rows;
+            // A class made before years existed has no year, so it can simply be repeated.
+            toClassId = same?.id ?? (o?.session_id ? null : input.fromClassId);
+            if (!toClassId)
+              throw new AppError('VALIDATION_FAILED', [
+                {
+                  path: 'toClassId',
+                  message: 'the new year has no class with this name: copy the structure first',
+                },
+              ]);
+          }
           if (!toClassId)
             throw new AppError('VALIDATION_FAILED', [{ path: 'toClassId', message: 'required' }]);
           toSessionId = input.toSessionId;
           await tx.execute(
             sql`update class_enrolments set status = 'completed' where id = ${enr.id}`,
           );
-          await enrolInTx(tx, a, toClassId, [d.studentUserId], toSessionId);
+          await enrolInTx(tx, a, toClassId, [d.studentUserId], toSessionId, { strict: true });
         } else if (d.action === 'transferred') {
           if (!d.toClassId)
             throw new AppError('VALIDATION_FAILED', [{ path: 'toClassId', message: 'required' }]);
@@ -88,7 +114,7 @@ export class PromotionsService extends TenantService {
           toSessionId = input.fromSessionId;
           // Same session, different class: move the enrolment (history is the promotion record).
           await tx.execute(sql`delete from class_enrolments where id = ${enr.id}`);
-          await enrolInTx(tx, a, toClassId, [d.studentUserId], toSessionId);
+          await enrolInTx(tx, a, toClassId, [d.studentUserId], toSessionId, { strict: true });
         } else {
           await tx.execute(
             sql`update class_enrolments set status = 'transferred_out' where id = ${enr.id}`,

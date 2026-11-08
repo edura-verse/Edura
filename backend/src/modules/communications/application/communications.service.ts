@@ -34,12 +34,21 @@ export class CommunicationsService extends TenantService {
     return this.tenant(a, async (tx) => {
       const ids = new Set<string>();
       if (input.classId) {
+        // A message to a class reaches only the audiences chosen: its students, their guardians,
+        // and (for staff) the teachers of that class.
         for (const u of await classRecipients(
           tx,
           input.classId,
           input.audience.includes('guardians'),
+          input.audience.includes('students'),
         ))
           ids.add(u);
+        if (input.audience.includes('staff')) {
+          const t = await tx.execute<{ u: string }>(sql`
+            select class_teacher_user_id as u from classes where id = ${input.classId} and class_teacher_user_id is not null
+            union select teacher_user_id from class_subjects where class_id = ${input.classId} and teacher_user_id is not null`);
+          for (const x of t.rows) ids.add(x.u);
+        }
       } else {
         for (const aud of input.audience) {
           const roles = ROLE_OF[aud];

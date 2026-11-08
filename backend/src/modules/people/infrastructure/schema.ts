@@ -10,7 +10,8 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { campusCol, campusFk } from '../../../platform/db/columns.js';
+import { campusCol, campusFk, tenantFk } from '../../../platform/db/columns.js';
+import { academicSessions, classes } from '../../academics/infrastructure/schema.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
 // Tenant tables (RLS enabled in the migration). Composite foreign keys pin every row to the SAME
@@ -55,6 +56,11 @@ export const students = pgTable(
     address: text('address'),
     emergencyName: text('emergency_name'),
     emergencyPhone: text('emergency_phone'),
+    // Chosen on the Add student form; a database trigger enrols the student here on activation
+    // (migration 0018) and then clears these.
+    placementSessionId: uuid('placement_session_id'),
+    placementClassId: uuid('placement_class_id'),
+    placementRollNo: text('placement_roll_no'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -63,6 +69,8 @@ export const students = pgTable(
     primaryKey({ columns: [t.institutionId, t.userId] }),
     tenantMember(t),
     unique('students_tenant_admission_key').on(t.institutionId, t.campusId, t.admissionNo),
+    tenantFk(t, t.placementSessionId, academicSessions),
+    tenantFk(t, t.placementClassId, classes),
     check(
       'students_gender',
       sql`${t.gender} is null or ${t.gender} in ('male', 'female', 'other')`,

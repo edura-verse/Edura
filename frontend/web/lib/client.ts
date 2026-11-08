@@ -12,6 +12,23 @@ const COMMON: Record<string, string> = {
   ACADEMICS_NO_CURRENT_SESSION:
     'Set a current academic session first (Academics, then Academic Periods).',
   ACADEMICS_CLASS_FULL: 'That class is full. Raise its capacity or choose another class.',
+  ACADEMICS_ROLL_NO_TAKEN: 'Another student in this class already has that roll no.',
+  ACADEMICS_WRONG_YEAR:
+    'That class belongs to a different academic year. Choose a class of the same year.',
+  ACADEMICS_ALREADY_ENROLLED:
+    'That student already has a class in the new year. Remove them from it first.',
+  HOMEWORK_ALREADY_GRADED: 'This homework has already been marked, so it can no longer be changed.',
+  LIBRARY_NO_COPIES: 'No copies of that book are available right now.',
+  LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
+  LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
+  FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
+  FEE_ADJUSTMENT_EXCEEDS:
+    'That adjustment would take the fee below zero or below what is already paid.',
+  RESULTS_LOCKED: 'These results are no longer in draft, so marks cannot be changed.',
+  RESULTS_INCOMPLETE: 'Every subject needs marks (or an absence) for every student first.',
+  RESULTS_INVALID_TRANSITION: 'That step is not allowed from the exam’s current status.',
+  RESULTS_NOT_YOUR_SUBJECT: 'You can enter marks only for the subjects you teach in this class.',
+  RESULT_MARKS_EXCEED_TOTAL: 'Marks cannot be higher than the maximum for this paper.',
   ACADEMICS_PERIOD_OVERLAP: 'That period overlaps another period in the day.',
   TIMETABLE_CLASS_CONFLICT: 'That class already has a lesson in this slot.',
   TIMETABLE_TEACHER_CONFLICT: 'That teacher is already teaching another class in this slot.',

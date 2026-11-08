@@ -25,6 +25,7 @@ const INFO = new Set(['/', '/home', '/how-it-works']);
 /** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
 const PAGES = new Set([
   'academics',
+  'account',
   'admin',
   'assessments',
   'attendance',

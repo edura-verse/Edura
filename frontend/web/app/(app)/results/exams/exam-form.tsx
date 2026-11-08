@@ -14,13 +14,18 @@ export function ExamForm({
   classId,
   sessions,
   subjects,
+  defaultSessionId,
 }: {
   classId: string;
+  /** The class's own academic year: exams are for the year their class belongs to. */
+  defaultSessionId?: string | null;
   sessions: { id: string; name: string; terms: { id: string; name: string }[] }[];
   subjects: Subj[];
 }) {
   const router = useRouter();
-  const [sid, setSid] = useState(sessions[0]?.id ?? '');
+  const [sid, setSid] = useState(
+    sessions.find((s) => s.id === defaultSessionId)?.id ?? sessions[0]?.id ?? '',
+  );
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const terms = sessions.find((s) => s.id === sid)?.terms ?? [];

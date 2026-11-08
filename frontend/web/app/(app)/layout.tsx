@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { apiGet, requireSession } from '../../lib/session';
+import { EduBackdrop } from '../edu-backdrop';
 import { Icon } from '../icons';
+import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
 import { MfaPrompt } from './mfa-prompt';
 import { Topbar } from './topbar';
@@ -26,6 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       : null;
   return (
     <div className="app">
+      <EduBackdrop quiet />
       <Topbar
         permissions={session.permissions}
         roles={session.roles}
@@ -48,6 +51,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       <main className="content">{children}</main>
+      <SiteFooter compact />
       <Assistant />
       {session.mfaRequired && !session.mfaVerified && <MfaPrompt />}
     </div>

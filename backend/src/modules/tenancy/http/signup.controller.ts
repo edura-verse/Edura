@@ -14,6 +14,7 @@ import { TenancyService } from '../application/tenancy.service.js';
 // organization at /<code>, so every top-level page segment of the web app is reserved too.
 const RESERVED = new Set([
   'academics',
+  'account',
   'admin',
   'administrator',
   'api',

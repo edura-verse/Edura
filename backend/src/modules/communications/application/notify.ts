@@ -64,6 +64,7 @@ export async function classRecipients(
   tx: Tx,
   classId: string,
   withGuardians: boolean,
+  withStudents = true,
 ): Promise<string[]> {
   const st = (
     await tx.execute<{ u: string }>(sql`
@@ -71,5 +72,5 @@ export async function classRecipients(
       join memberships m on m.institution_id = e.institution_id and m.user_id = e.student_user_id and m.status = 'active'
       where e.class_id = ${classId} and e.status = 'enrolled'`)
   ).rows.map((r) => r.u);
-  return withGuardians ? [...st, ...(await guardiansOf(tx, st))] : st;
+  return [...(withStudents ? st : []), ...(withGuardians ? await guardiansOf(tx, st) : [])];
 }

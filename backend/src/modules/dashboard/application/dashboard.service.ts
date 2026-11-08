@@ -67,6 +67,18 @@ export class DashboardService extends TenantService {
   summary(a: Actor) {
     return this.tenant(a, async (tx) => {
       const today = await todayFor(tx);
+      // Class figures are for the current academic year(s): each year has its own classes, and at
+      // organization level every campus's current year counts.
+      const years = (
+        await tx.execute<{ id: string }>(sql`select id from academic_sessions where is_current`)
+      ).rows.map((r) => r.id);
+      const inCurrent = (col: string) =>
+        years.length
+          ? sql`(${sql.raw(col)} is null or ${sql.raw(col)} in (${sql.join(
+              years.map((i) => sql`${i}`),
+              sql`, `,
+            )}))`
+          : sql`${sql.raw(col)} is null`;
       const one = async <T>(q: ReturnType<typeof sql>) =>
         (await tx.execute<T & Record<string, unknown>>(q)).rows[0] as T;
       const counts = await one<{
@@ -86,7 +98,7 @@ export class DashboardService extends TenantService {
       }>(sql`
         select
           exists (select 1 from institution_settings where address is not null and phone is not null) as profile,
-          (select count(*)::int from sections) as sections, (select count(*)::int from classes) as classes,
+          (select count(*)::int from sections) as sections, (select count(*)::int from classes where ${inCurrent('session_id')}) as classes,
           (select count(*)::int from subjects where active) as subjects,
           exists (select 1 from academic_sessions) as session, exists (select 1 from terms) as term,
           (select count(distinct m.user_id)::int from memberships m
@@ -121,7 +133,9 @@ export class DashboardService extends TenantService {
           coalesce((select sum(balance_minor) from fee_voucher_balances), 0)::int as outstanding`);
       const byClass = await tx.execute<{ name: string; n: number }>(sql`
         select c.name, count(e.id)::int as n from classes c
-        left join class_enrolments e on e.class_id = c.id and e.status = 'enrolled' and e.session_id = (select id from academic_sessions where is_current)
+        left join class_enrolments e on e.class_id = c.id and e.status = 'enrolled' and e.session_id = c.session_id
+          and not exists (select 1 from students st where st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is not null)
+        where ${inCurrent('c.session_id')}
         group by c.id, c.name, c.created_at order by c.name`);
       const gender = await tx.execute<{ g: string; n: number }>(sql`
         select coalesce(s.gender, 'unspecified') as g, count(*)::int as n from students s

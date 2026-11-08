@@ -109,6 +109,10 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------- |
 | `ACADEMICS_NO_CURRENT_SESSION` | 409 | Set a current academic session before doing this |
 | `ACADEMICS_CLASS_FULL` | 409 | The class has reached its capacity |
+| `ACADEMICS_ROLL_NO_TAKEN` | 409 | That roll no. is already used in this class |
+| `HOMEWORK_ALREADY_GRADED` | 409 | This homework has already been marked, so it can no longer be changed |
+| `ACADEMICS_ALREADY_ENROLLED` | 409 | The student already has a class in that academic year |
+| `ACADEMICS_WRONG_YEAR` | 409 | That class belongs to a different academic year |
 | `ACADEMICS_PERIOD_OVERLAP` | 409 | That period overlaps another period |
 | `TIMETABLE_CLASS_CONFLICT` | 409 | The class already has a lesson in that slot |
 | `TIMETABLE_TEACHER_CONFLICT` | 409 | The teacher is already teaching another class in that slot |

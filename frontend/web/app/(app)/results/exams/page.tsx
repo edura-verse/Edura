@@ -33,7 +33,9 @@ export default async function ExamsPage({
         )
       : Promise.resolve(null),
     manage && classId
-      ? apiGet<{ subjects: { subjectId: string; name: string }[] }>(`/academics/classes/${classId}`)
+      ? apiGet<{ sessionId: string | null; subjects: { subjectId: string; name: string }[] }>(
+          `/academics/classes/${classId}`,
+        )
       : Promise.resolve(null),
   ]);
   return (
@@ -78,7 +80,12 @@ export default async function ExamsPage({
             </button>
           </form>
           {classId && detail && (sessions ?? []).length > 0 && (
-            <ExamForm classId={classId} sessions={sessions ?? []} subjects={detail.subjects} />
+            <ExamForm
+              classId={classId}
+              sessions={sessions ?? []}
+              subjects={detail.subjects}
+              defaultSessionId={detail.sessionId}
+            />
           )}
           {classId && (sessions ?? []).length === 0 && (
             <p className="notice">Create an academic session first.</p>

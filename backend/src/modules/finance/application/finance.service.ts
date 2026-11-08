@@ -4,7 +4,7 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { currentSessionId, todayFor } from '../../academics/application/academics.service.js';
+import { todayFor } from '../../academics/application/academics.service.js';
 import { feeAdjustments, feeStructures, ledgerEntries } from '../infrastructure/schema.js';
 
 export type AdjustmentKind =
@@ -105,11 +105,12 @@ export class FinanceService extends TenantService {
       if (f.studentUserId) {
         ids = [f.studentUserId];
       } else if (f.classId) {
-        const sid = await currentSessionId(tx);
+        // The class's own year must be a current one: nobody is billed for a past or future year.
         ids = (
           await tx.execute<{ student_user_id: string }>(sql`
           select e.student_user_id from class_enrolments e join memberships m on m.institution_id = e.institution_id and m.user_id = e.student_user_id and m.status = 'active'
-          where e.class_id = ${f.classId} and e.session_id = ${sid} and e.status = 'enrolled'`)
+          join academic_sessions y on y.id = e.session_id and y.is_current
+          where e.class_id = ${f.classId} and e.status = 'enrolled'`)
         ).rows.map((r) => r.student_user_id);
       } else {
         ids = (
