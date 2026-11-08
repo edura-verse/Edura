@@ -100,6 +100,9 @@ export default function Home() {
             </li>
           ))}
         </ol>
+        <p className="center how-more">
+          <Link href="/how-it-works">See how Edura works in detail</Link>
+        </p>
       </section>
 
       <section className="cta">

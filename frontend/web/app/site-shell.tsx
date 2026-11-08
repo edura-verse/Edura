@@ -15,7 +15,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
           </Link>
           <nav className="site-nav" aria-label="Site">
             <Link href="/home#features">Features</Link>
-            <Link href="/home#how">How it works</Link>
+            <Link href="/how-it-works">How it works</Link>
             {signedIn ? (
               <Link className="btn" href="/dashboard">
                 Dashboard
@@ -38,6 +38,10 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         <div className="container site-bar">
           <Logo />
           <p>Made for schools, colleges and academies in Pakistan.</p>
+          <nav aria-label="Footer">
+            <Link href="/home#features">Features</Link>
+            <Link href="/how-it-works">How it works</Link>
+          </nav>
         </div>
       </footer>
     </div>

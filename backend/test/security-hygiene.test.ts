@@ -84,7 +84,7 @@ describe('secrets hygiene', () => {
 describe('login is checked on the server for every page', () => {
   // Adding a public page is a security decision: it must be listed here deliberately.
   // Public marketing pages never show private data; they use getSession() only to vary the header.
-  const PUBLIC_PAGES = ['page.tsx', 'signup/page.tsx']; // relative to frontend/web/app
+  const PUBLIC_PAGES = ['page.tsx', 'home/page.tsx', 'how-it-works/page.tsx', 'signup/page.tsx']; // relative to frontend/web/app
 
   it('every page calls requireSession(), except the listed public pages and the sign-in pages', () => {
     const pages = files(join(web, 'app'), (p) => /\/page\.(tsx|ts)$/.test(p));

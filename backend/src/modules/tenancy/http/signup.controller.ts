@@ -31,6 +31,7 @@ const RESERVED = new Set([
   'finance',
   'help',
   'home',
+  'how-it-works',
   'login',
   'mail',
   'people',

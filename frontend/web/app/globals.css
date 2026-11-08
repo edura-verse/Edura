@@ -2269,3 +2269,62 @@ select:focus-visible {
   width: 100%;
   margin-top: 4px;
 }
+
+/* ---------- how it works ---------- */
+.how.steps {
+  grid-template-columns: 1fr;
+  max-width: 680px;
+  margin: 0 auto;
+}
+.how-more {
+  margin-top: 20px;
+}
+.site-footer nav {
+  display: flex;
+  gap: 16px;
+}
+.site-footer nav a {
+  color: var(--muted);
+}
+.compare-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.compare {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.compare th,
+.compare td {
+  padding: 14px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.compare tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.compare thead th {
+  font-weight: 600;
+  background: var(--surface-2);
+}
+.compare tbody th {
+  font-weight: 600;
+  width: 22%;
+}
+.compare td {
+  color: var(--muted);
+}
+.compare .us {
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+}
+.compare td.us {
+  display: flex;
+  gap: 8px;
+  font-weight: 500;
+}
