@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -5,13 +6,37 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   // Loopback by default so a dev API is never exposed to the network; containers set 0.0.0.0.
   HOST: z.string().default('127.0.0.1'),
-  // How many reverse proxies sit in front (client IP is taken from X-Forwarded-For only that far).
-  // 0 = trust none. Trusting more than really exist lets attackers spoof their IP past rate limits.
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  // Addresses (IPs or CIDRs) of the reverse proxies allowed to tell the API the client's IP via
+  // X-Forwarded-For: in practice the web app, which forwards every visitor's real address. Empty =
+  // trust none (direct callers). Never list an address that untrusted clients can connect from:
+  // they could then spoof their IP past the rate limits. Local web app on this host: 127.0.0.1,::1
+  TRUSTED_PROXIES: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .refine(
+      (list) =>
+        list.every((a) => {
+          const [ip, bits, extra] = a.split('/');
+          return (
+            extra === undefined &&
+            isIP(ip ?? '') !== 0 &&
+            (bits === undefined || /^\d{1,3}$/.test(bits))
+          );
+        }),
+      'TRUSTED_PROXIES must be a comma-separated list of IP addresses or CIDR ranges',
+    ),
   DATABASE_SSL: z.enum(['disable', 'require']).default('disable'),
   RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().positive().default(600),
   RATE_LIMIT_USER_PER_MINUTE: z.coerce.number().int().positive().default(300),
   RATE_LIMIT_TENANT_PER_MINUTE: z.coerce.number().int().positive().default(3000),
+  // Changes (POST/PUT/PATCH/DELETE) per signed-in person: far below reads, against scripted abuse.
+  RATE_LIMIT_USER_WRITES_PER_MINUTE: z.coerce.number().int().positive().default(60),
   DATABASE_URL: z.string().min(1),
   // Deliberately no PLATFORM_DATABASE_URL: the tenant-facing API process never holds the
   // cross-tenant role. Only the seed/CLI scripts and a future separate platform service do.

@@ -105,10 +105,12 @@ export class AuthGuard implements CanActivate {
       throw new AppError('AUTH_PASSWORD_CHANGE_REQUIRED');
     }
 
-    // Per-user and per-tenant ceilings (the per-IP ceiling runs earlier, before authentication).
+    // Per-user, per-tenant and per-user-writes ceilings (the per-IP one runs before authentication).
+    const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     for (const [limiter, key] of [
       [this.limits.user, auth.userId],
       [this.limits.tenant, auth.institutionId],
+      [this.limits.userWrites, write ? auth.userId : undefined],
     ] as const) {
       if (!key) continue;
       const r = limiter.check(key);

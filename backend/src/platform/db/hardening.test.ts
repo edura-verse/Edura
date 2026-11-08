@@ -48,6 +48,18 @@ describe('database hardening', () => {
     expect(r.rows[0]).toEqual({ st: '15s', lt: '5s', it: '30s', sp: 'public' });
   });
 
+  it('every application role has a connection ceiling that leaves room for an administrator', async () => {
+    const r = await runtime.query(
+      `select rolname, rolconnlimit from pg_roles
+       where rolname in ('app_runtime', 'app_platform', 'app_migrator') order by rolname`,
+    );
+    expect(r.rows).toEqual([
+      { rolname: 'app_migrator', rolconnlimit: 5 },
+      { rolname: 'app_platform', rolconnlimit: 10 },
+      { rolname: 'app_runtime', rolconnlimit: 80 },
+    ]);
+  });
+
   it('a runaway statement is cancelled by the statement timeout', async () => {
     const c = await runtime.connect();
     try {

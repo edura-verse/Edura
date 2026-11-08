@@ -61,7 +61,8 @@ describe('secrets hygiene', () => {
   });
 
   it('the frontend only reads an allow-listed set of environment variables', () => {
-    const allowed = new Set(['NODE_ENV', 'API_ORIGIN']);
+    // CLIENT_IP_HEADER names a request header (lib/client-ip.ts, server-side); it holds no secret.
+    const allowed = new Set(['NODE_ENV', 'API_ORIGIN', 'CLIENT_IP_HEADER']);
     const used = new Set<string>();
     for (const f of files(web, (p) => /\.(ts|tsx|mjs|js)$/.test(p))) {
       for (const m of readFileSync(f, 'utf8').matchAll(/process\.env\.([A-Z0-9_]+)/g))
@@ -83,7 +84,7 @@ describe('secrets hygiene', () => {
 describe('login is checked on the server for every page', () => {
   // Adding a public page is a security decision: it must be listed here deliberately.
   // Public marketing pages never show private data; they use getSession() only to vary the header.
-  const PUBLIC_PAGES = ['page.tsx', 'signup/page.tsx']; // relative to frontend/web/app
+  const PUBLIC_PAGES = ['page.tsx', 'home/page.tsx', 'how-it-works/page.tsx', 'signup/page.tsx']; // relative to frontend/web/app
 
   it('every page calls requireSession(), except the listed public pages and the sign-in pages', () => {
     const pages = files(join(web, 'app'), (p) => /\/page\.(tsx|ts)$/.test(p));

@@ -10,25 +10,40 @@ import { AuthService } from '../../identity/application/auth.service.js';
 import { sessionCookieOptions } from '../../identity/http/auth.controller.js';
 import { TenancyService } from '../application/tenancy.service.js';
 
-// Codes that would look official or collide with future routes/subdomains.
+// Codes that would look official or collide with routes/subdomains. The web app shows a signed-in
+// organization at /<code>, so every top-level page segment of the web app is reserved too.
 const RESERVED = new Set([
+  'academics',
   'admin',
   'administrator',
   'api',
   'app',
+  'assessments',
+  'attendance',
   'auth',
   'billing',
+  'change-password',
+  'communications',
+  'courses',
   'dashboard',
   'edura',
+  'fees',
+  'finance',
   'help',
+  'home',
+  'how-it-works',
   'login',
   'mail',
+  'people',
   'platform',
+  'requisitions',
+  'results',
   'root',
   'security',
   'signup',
   'staff',
   'status',
+  'students',
   'support',
   'system',
   'www',

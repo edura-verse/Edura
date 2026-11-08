@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { PasswordInput } from '../password-input';
 
 const MESSAGES: Record<string, string> = {
   AUTH_CURRENT_PASSWORD_INCORRECT: 'The current password is not correct.',
@@ -51,16 +52,16 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="form">
+    // method="post": a submit before the script loads must never put a password in the address.
+    <form method="post" onSubmit={onSubmit} className="form">
       <label>
         Temporary password
-        <input name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput name="current" autoComplete="current-password" required />
       </label>
       <label>
         New password
-        <input
+        <PasswordInput
           name="next"
-          type="password"
           autoComplete="new-password"
           minLength={10}
           maxLength={256}
@@ -70,7 +71,7 @@ export function ChangePasswordForm() {
       </label>
       <label>
         Confirm new password
-        <input name="confirm" type="password" autoComplete="new-password" minLength={10} required />
+        <PasswordInput name="confirm" autoComplete="new-password" minLength={10} required />
       </label>
       {error && (
         <p role="alert" className="alert">

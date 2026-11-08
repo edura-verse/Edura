@@ -1,0 +1,73 @@
+name: Cloudflare
+
+# Applies infra/cloudflare. Pushes to the feature branch that touch it apply; workflow_dispatch
+# works once this file is on main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/security-hardening-and-multi-campus]
+    paths:
+      - infra/cloudflare/**
+      - .github/workflows/cloudflare.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+      TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACC_ID }}
+      TF_IN_AUTOMATION: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      # R2 accepts a Cloudflare API token as S3 credentials: key ID = token ID, secret = SHA-256
+      # of the token value. Creates the state bucket on the first run.
+      - name: Terraform state bucket on R2
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          id=$(curl -sf "${auth[@]}" "$api/user/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || id=$(curl -sf "${auth[@]}" "$api/accounts/$CF_ACCOUNT/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || { echo "Cloudflare token could not be verified"; exit 1; }
+          key=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$id"; echo "::add-mask::$key"
+          { echo "AWS_ACCESS_KEY_ID=$id"; echo "AWS_SECRET_ACCESS_KEY=$key"; } >> "$GITHUB_ENV"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "$api/accounts/$CF_ACCOUNT/r2/buckets/edura-tfstate")
+          if [ "$code" = 404 ]; then
+            curl -sf "${auth[@]}" -H 'Content-Type: application/json' -d '{"name":"edura-tfstate"}' \
+              "$api/accounts/$CF_ACCOUNT/r2/buckets" >/dev/null
+            echo "created R2 bucket edura-tfstate"
+          elif [ "$code" != 200 ]; then
+            echo "R2 bucket check returned HTTP $code (does the token have R2 edit permission?)"; exit 1
+          fi
+          printf 'endpoints = { s3 = "https://%s.r2.cloudflarestorage.com" }\n' "$CF_ACCOUNT" > infra/cloudflare/backend.hcl
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.1
+
+      - name: Terraform apply
+        working-directory: infra/cloudflare
+        run: |
+          terraform fmt -check
+          terraform init -input=false -backend-config=backend.hcl
+          terraform apply -input=false -auto-approve -lock-timeout=5m
+
+      - name: Check the buckets exist
+        run: |
+          set -euo pipefail
+          names=$(curl -sf -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/r2/buckets" | jq -r '.result.buckets[].name')
+          for b in edura-tfstate edura-files edura-backups; do
+            grep -qx "$b" <<<"$names" && echo "ok: $b" || { echo "missing: $b"; exit 1; }
+          done

@@ -14,11 +14,9 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(env),
     new FastifyAdapter({
-      // A hop count, never `true`: trusting every X-Forwarded-For lets clients spoof their IP.
-      trustProxy:
-        env.TRUST_PROXY_HOPS > 0
-          ? (_addr: string, hop: number) => hop < env.TRUST_PROXY_HOPS
-          : false,
+      // Named proxy addresses only, never `true` or a hop count: X-Forwarded-For is believed only
+      // when the connection really comes from one of them (e.g. the web app on loopback).
+      trustProxy: env.TRUSTED_PROXIES.length > 0 ? env.TRUSTED_PROXIES : false,
       bodyLimit: 256 * 1024, // JSON API; file uploads will use a dedicated limited route
       requestTimeout: 30_000,
       connectionTimeout: 30_000,

@@ -6,6 +6,7 @@ import { membershipRoles, rolePermissions, roles } from '../../../platform/authz
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { AccessCache } from '../../identity/application/sessions.service.js';
 import { sessions } from '../../identity/infrastructure/schema.js';
 import { memberships } from '../../tenancy/infrastructure/schema.js';
 import { assignmentCampus, ensureRole } from './people.service.js';
@@ -13,7 +14,10 @@ import { assignmentCampus, ensureRole } from './people.service.js';
 /** Platform accounts of one institution: who they are, their roles, whether they can sign in. */
 @Injectable()
 export class MembersService extends TenantService {
-  constructor(@Inject(Db) db: Db) {
+  constructor(
+    @Inject(Db) db: Db,
+    @Inject(AccessCache) private readonly accessCache: AccessCache,
+  ) {
     super(db);
   }
 
@@ -86,8 +90,8 @@ export class MembersService extends TenantService {
   }
 
   /** Grant a role. The actor must hold every permission the role carries and cannot grant Owner. */
-  assignRole(a: Actor, held: ReadonlySet<string>, userId: string, roleId: string) {
-    return this.tenant(a, async (tx) => {
+  async assignRole(a: Actor, held: ReadonlySet<string>, userId: string, roleId: string) {
+    await this.tenant(a, async (tx) => {
       const g = await this.guard(tx, userId);
       const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
       if (!role) throw new AppError('RESOURCE_NOT_FOUND');
@@ -110,10 +114,11 @@ export class MembersService extends TenantService {
         .onConflictDoNothing();
       await this.audit(tx, a, 'member.role_assigned', 'user', userId, { role: role.key });
     });
+    this.accessCache.forgetInstitution(a.institutionId);
   }
 
-  removeRole(a: Actor, userId: string, roleId: string) {
-    return this.tenant(a, async (tx) => {
+  async removeRole(a: Actor, userId: string, roleId: string) {
+    await this.tenant(a, async (tx) => {
       const g = await this.guard(tx, userId);
       const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
       if (!role) throw new AppError('RESOURCE_NOT_FOUND');
@@ -125,6 +130,7 @@ export class MembersService extends TenantService {
         );
       await this.audit(tx, a, 'member.role_removed', 'user', userId, { role: role.key });
     });
+    this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /** Activate or deactivate sign-in for one member. Deactivating revokes their live sessions. */
@@ -142,6 +148,7 @@ export class MembersService extends TenantService {
         userId,
       );
     });
+    this.accessCache.forgetInstitution(a.institutionId);
     if (status === 'suspended') {
       await this.db.global((tx) =>
         tx

@@ -67,7 +67,7 @@ export async function bootstrap(
  *    the migrator may create objects, so a compromised runtime role cannot create tables or functions
  *  - a fixed search_path stops lookups being hijacked through other schemas
  *  - runtime roles get statement, lock and idle-in-transaction timeouts so a bug or attack cannot
- *    hold connections or locks indefinitely
+ *    hold connections or locks indefinitely, and every role a connection ceiling
  */
 async function hardenDatabase(adminUrl: string, database: string): Promise<void> {
   const url = new URL(adminUrl);
@@ -90,6 +90,15 @@ async function hardenDatabase(adminUrl: string, database: string): Promise<void>
     for (const role of ['app_runtime', 'app_platform']) {
       await set(role, 'statement_timeout', '15s');
       await set(role, 'idle_in_transaction_session_timeout', '30s');
+    }
+    // Connection ceilings below PostgreSQL's default max_connections (100): a connection leak or
+    // flood through the app can never take the slots an administrator needs to step in.
+    for (const [role, limit] of [
+      ['app_runtime', 80],
+      ['app_platform', 10],
+      ['app_migrator', 5],
+    ] as const) {
+      await admin.query(`ALTER ROLE ${q(role)} CONNECTION LIMIT ${limit}`);
     }
   } finally {
     await admin.end();

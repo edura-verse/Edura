@@ -131,6 +131,48 @@ describe('rate limiting', () => {
     expect(codes).toEqual([401, 401, 401, 429, 429]);
   });
 
+  it('believes X-Forwarded-For only from a listed proxy, and only its own (rightmost) entry', async () => {
+    // app.inject connects from 127.0.0.1, standing in for the web app on the same host.
+    const app = await boot({ RATE_LIMIT_IP_PER_MINUTE: '2', TRUSTED_PROXIES: '127.0.0.1,::1' });
+    const hit = (xff: string) =>
+      app
+        .inject({ url: '/v1/roles', headers: { 'x-forwarded-for': xff } })
+        .then((r) => r.statusCode);
+    // Two visitors behind the web app get their own budgets (no shared "proxy IP" bucket).
+    expect([await hit('203.0.113.1'), await hit('203.0.113.1'), await hit('203.0.113.1')]).toEqual([
+      401, 401, 429,
+    ]);
+    expect(await hit('203.0.113.2')).toBe(401);
+    // A visitor who prepends a fake address is still counted as the address the proxy appended.
+    expect(await hit('198.51.100.9, 203.0.113.1')).toBe(429);
+  });
+
+  it('rejects a malformed trusted-proxy list', () => {
+    const base = { DATABASE_URL: 'postgres://x', APP_ENCRYPTION_KEY: 'k' };
+    expect(() => loadEnv({ ...base, TRUSTED_PROXIES: 'true' })).toThrow(/TRUSTED_PROXIES/);
+    expect(loadEnv({ ...base, TRUSTED_PROXIES: '10.0.0.0/8, ::1' }).TRUSTED_PROXIES).toEqual([
+      '10.0.0.0/8',
+      '::1',
+    ]);
+  });
+
+  it('limits changes per person well below reads', async () => {
+    const app = await boot({ RATE_LIMIT_USER_WRITES_PER_MINUTE: '2' });
+    const cookie = await login(app, T.ownerEmail);
+    const ask = () =>
+      app
+        .inject({
+          method: 'POST',
+          url: '/v1/assistant/ask',
+          headers: { ...ORIGIN, cookie, 'content-type': 'application/json' },
+          payload: { text: 'hello' },
+        })
+        .then((r) => r.statusCode);
+    expect([await ask(), await ask(), await ask()]).toEqual([200, 200, 429]);
+    // Reads are not counted against the write budget.
+    expect((await app.inject({ url: '/v1/auth/me', headers: { cookie } })).statusCode).toBe(200);
+  });
+
   it('limits per authenticated user', async () => {
     const app = await boot({ RATE_LIMIT_USER_PER_MINUTE: '3' });
     const cookie = await login(app, T.ownerEmail);
@@ -138,6 +180,45 @@ describe('rate limiting', () => {
     for (let i = 0; i < 5; i++)
       codes.push((await app.inject({ url: '/v1/auth/me', headers: { cookie } })).statusCode);
     expect(codes).toEqual([200, 200, 200, 429, 429]);
+  });
+
+  it('a role granted or removed in the app applies on the very next request (access cache)', async () => {
+    const app = await boot();
+    const admin = await addMember(db, T, 'cacheadmin', [
+      'members:read',
+      'members:manage',
+      'roles:read',
+      'roles:manage',
+    ]);
+    const target = await addMember(db, T, 'cachetarget', ['roles:read']);
+    const [a, t] = [await login(app, admin.email), await login(app, target.email)];
+    const call = (
+      method: 'GET' | 'POST' | 'DELETE',
+      url: string,
+      cookie: string,
+      payload?: object,
+    ) =>
+      app.inject({
+        method,
+        url: `/v1${url}`,
+        headers: { ...ORIGIN, cookie, ...(payload ? { 'content-type': 'application/json' } : {}) },
+        ...(payload ? { payload } : {}),
+      });
+
+    expect((await call('GET', '/members', t)).statusCode).toBe(403); // also warms the cache
+    const role = (
+      await call('POST', '/roles', a, { name: 'Viewer', permissions: ['members:read'] })
+    ).json<{
+      id: string;
+    }>();
+    expect(
+      (await call('POST', `/members/${target.userId}/roles`, a, { roleId: role.id })).statusCode,
+    ).toBe(204);
+    expect((await call('GET', '/members', t)).statusCode).toBe(200);
+    expect((await call('DELETE', `/members/${target.userId}/roles/${role.id}`, a)).statusCode).toBe(
+      204,
+    );
+    expect((await call('GET', '/members', t)).statusCode).toBe(403);
   });
 
   it('limits per tenant across different users', async () => {
@@ -247,7 +328,7 @@ describe('configuration safety', () => {
   it('binds to loopback by default and the API env cannot carry the cross-tenant role', () => {
     const env = loadEnv({ ...base, PLATFORM_DATABASE_URL: 'postgres://platform' });
     expect(env.HOST).toBe('127.0.0.1');
-    expect(env.TRUST_PROXY_HOPS).toBe(0);
+    expect(env.TRUSTED_PROXIES).toEqual([]);
     expect(Object.keys(env)).not.toContain('PLATFORM_DATABASE_URL');
   });
 });

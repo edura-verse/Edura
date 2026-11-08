@@ -9,6 +9,7 @@ import {
   Public,
   SessionOnly,
 } from '../../../platform/authz/access.js';
+import { TtlCache } from '../../../platform/cache/ttl-cache.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
@@ -17,6 +18,9 @@ import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { AuthService } from '../application/auth.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import { SessionService } from '../application/sessions.service.js';
+
+const NAMES_TTL_MS = 30_000;
+const names = new TtlCache<{ name?: string; institution?: string }>(NAMES_TTL_MS);
 
 /** One definition for set AND clear: a `__Host-` cookie is ignored by browsers unless Secure. */
 export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
@@ -149,26 +153,35 @@ export class AuthController {
   @AllowWhilePasswordChangeRequired()
   @Get('me')
   async me(@Auth() auth: AuthContext) {
-    // Display details for the app bar: the person's name and the institution's name.
-    const name = (
-      await this.db.global((tx) =>
-        tx.execute<{ name: string }>(
-          sql`select display_name as name from users where id = ${auth.userId}`,
-        ),
-      )
-    ).rows[0]?.name;
-    const institution = auth.institutionId
-      ? (
-          await this.db.withTenant(
-            // institution_settings is org-only
-            { tenantId: auth.institutionId, actorUserId: auth.userId, campus: ALL_CAMPUSES },
-            (tx) =>
-              tx.execute<{ name: string }>(sql`
-              select coalesce((select display_name from institution_settings), i.legal_name) as name
-              from institutions i where i.id = ${auth.institutionId}`),
+    // Display details for the app bar. Cosmetic, so a rename shows within NAMES_TTL_MS.
+    const { name, institution } = await names.getOrLoad(
+      `${auth.userId}:${auth.institutionId ?? ''}`,
+      async () => ({
+        name: (
+          await this.db.global((tx) =>
+            tx.execute<{ name: string }>(
+              sql`select display_name as name from users where id = ${auth.userId}`,
+            ),
           )
-        ).rows[0]?.name
-      : null;
+        ).rows[0]?.name,
+        institution: auth.institutionId
+          ? (
+              await this.db.withTenant(
+                // institution_settings is org-only
+                {
+                  tenantId: auth.institutionId,
+                  actorUserId: auth.userId,
+                  campus: ALL_CAMPUSES,
+                },
+                (tx) =>
+                  tx.execute<{ name: string }>(sql`
+                  select coalesce((select display_name from institution_settings), i.legal_name) as name
+                  from institutions i where i.id = ${auth.institutionId}`),
+              )
+            ).rows[0]?.name
+          : undefined,
+      }),
+    );
     return {
       displayName: name ?? '',
       institutionName: institution ?? null,
