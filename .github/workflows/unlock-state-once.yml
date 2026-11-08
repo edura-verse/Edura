@@ -1,0 +1,56 @@
+name: Unlock state once
+
+# One-off. Run 42460548053 was cancelled mid-apply and left the Terraform state lock behind
+# (created 07:53:01 UTC, nothing else was running). Releases only that lock ID, then this file
+# is deleted.
+on:
+  push:
+    branches: [feat/security-hardening-and-multi-campus]
+    paths: [.github/workflows/unlock-state-once.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws
+  cancel-in-progress: false
+
+jobs:
+  unlock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-southeast-2
+      - name: Terraform state backend (R2)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4
+          id=$(curl -sf -H "Authorization: Bearer $CF_TOKEN" "$api/user/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || id=$(curl -sf -H "Authorization: Bearer $CF_TOKEN" "$api/accounts/$CF_ACCOUNT/tokens/verify" | jq -r '.result.id // empty' || true)
+          [ -n "$id" ] || { echo "Cloudflare token could not be verified"; exit 1; }
+          key=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$id"; echo "::add-mask::$key"
+          umask 077
+          cat > infra/aws/backend.hcl <<EOT
+          endpoints  = { s3 = "https://$CF_ACCOUNT.r2.cloudflarestorage.com" }
+          access_key = "$id"
+          secret_key = "$key"
+          EOT
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.1
+      - name: Release the stale lock
+        working-directory: infra/aws
+        env:
+          TF_IN_AUTOMATION: "1"
+        run: |
+          terraform init -input=false -backend-config=backend.hcl
+          terraform force-unlock -force 88ba393e-a97b-40a6-99c1-83f3cc63a505
