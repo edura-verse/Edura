@@ -45,13 +45,19 @@ export async function bootstrap(
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   try {
-    for (const [role, cfg] of [
-      ['app_migrator', migrator],
-      ['app_runtime', runtime],
-      ['app_platform', platform],
+    const changed: string[] = [];
+    for (const [role, cfg, url] of [
+      ['app_migrator', migrator, urls.migrator],
+      ['app_runtime', runtime, urls.runtime],
+      ['app_platform', platform, urls.platform],
     ] as const) {
       if (cfg.role !== role) throw new Error(`expected user ${role} but got ${cfg.user}`);
       const exists = await admin.query('select 1 from pg_roles where rolname = $1', [role]);
+      // Supabase's pooler caches each login's password and rejects the first sign-in after a
+      // change. Rewriting an unchanged password re-salts it and trips that on every boot, so a
+      // role that can already sign in with its password is left alone.
+      if (exists.rowCount && managed && (await canLogin(url))) continue;
+      changed.push(url);
       const pw = admin.escapeLiteral(cfg.password);
       const attrs = 'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS';
       // A managed host's admin may create roles with these attributes but may not restate them on
@@ -92,10 +98,33 @@ export async function bootstrap(
     await admin.query(
       `GRANT CONNECT ON DATABASE ${q(db)} TO app_migrator, app_runtime, app_platform`,
     );
+    // After a real change, sign in until the pooler has the new password, so migrations and the
+    // API never meet the stale one.
+    if (managed) for (const url of changed) await waitForLogin(url);
   } finally {
     await admin.end();
   }
   await hardenDatabase(adminUrl, migrator.database, managed);
+}
+
+async function canLogin(url: string): Promise<boolean> {
+  const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+  try {
+    await c.connect();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
+async function waitForLogin(url: string, tries = 6): Promise<void> {
+  for (let i = 0; i < tries; i++) {
+    if (await canLogin(url)) return;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error(`${parse(url).user} cannot sign in after its password was set`);
 }
 
 /**
