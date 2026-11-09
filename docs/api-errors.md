@@ -93,6 +93,8 @@ Every error is `application/problem+json` (RFC 9457):
 | `CAMPUS_CODE_TAKEN` | 409 | Another campus already uses this code |
 | `CAMPUS_LAST_ACTIVE` | 409 | An organization must keep at least one active campus |
 | `CAMPUS_ARCHIVED` | 409 | The campus is archived |
+| `QUOTE_LOCKED` | 409 | This quote is approved and can no longer be changed |
+| `QUOTE_EMPTY` | 409 | A quote needs at least one student |
 | `CAMPUS_SHARED_OWNER_ONLY` | 403 | Only the owner can add a record shared by all campuses |
 | `CAMPUS_KEY_CLASH` | 409 | That name or code is already used in this campus or by a record shared by all campuses |
 

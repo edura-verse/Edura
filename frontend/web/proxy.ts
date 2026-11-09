@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { API_ORIGIN } from './lib/api-origin';
 import { clientIp } from './lib/client-ip';
+import { isPortalPath } from './lib/portal-path';
 
 /**
  * The address bar only ever shows the domain (signed out) or the domain plus the organization's
@@ -39,11 +40,13 @@ const PAGES = new Set([
   'how-it-works',
   'login',
   'people',
+  'quotes',
   'requisitions',
   'results',
   'security',
   'signup',
   'staff',
+  'store',
   'students',
 ]);
 const COOKIE = {
@@ -96,6 +99,17 @@ export async function proxy(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/api/')) {
     const headers = new Headers(req.headers);
     headers.set('x-forwarded-for', ip);
+    headers.delete('x-edura-pass');
+    return NextResponse.next({ request: { headers } });
+  }
+  // The internal portal (hidden path) has its own sign-in and no URL mask: pass it straight through,
+  // after the page rate limit, marked so the mask stays off on its pages.
+  if (isPortalPath(req.nextUrl.pathname)) {
+    const wait = pageLimited(ip);
+    if (wait !== null) return new NextResponse('Too many requests.', { status: 429 });
+    const headers = new Headers(req.headers);
+    headers.set('x-forwarded-for', ip);
+    headers.set('x-edura-view', 'portal');
     headers.delete('x-edura-pass');
     return NextResponse.next({ request: { headers } });
   }

@@ -20,6 +20,7 @@ const email = z.string().trim().email().max(254);
 // At organization level the add forms pick the campus; inside a campus it is implied.
 const campusId = z.string().uuid().optional();
 const optText = (n: number) => z.string().trim().max(n).nullable().optional();
+const salary = z.number().int().min(0).max(1_000_000_000);
 /** Employment details: asked when a staff member is added, editable later (PATCH .../profile). */
 const staffProfile = z.object({
   employeeId: optText(30),
@@ -28,12 +29,34 @@ const staffProfile = z.object({
   phone: phone.nullable().optional(),
   qualifications: optText(300),
   joinedOn: isoDate.nullable().optional(),
-  // Monthly, in paisa (up to PKR 10 million).
-  salaryMinor: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+  // Monthly, in paisa (up to PKR 10 million). Required for new staff and never cleared afterwards.
+  // An emptied field (null) leaves the salary as it is: a salary can be changed, not cleared.
+  salaryMinor: salary
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
   specialization: optText(200),
   subjectIds: z.array(z.string().uuid()).max(40).optional(),
 });
-const teacherBody = z.object({ name, email, campusId, details: staffProfile.optional() });
+/** Adding someone: the details are asked up front, and the monthly salary is compulsory. */
+const newStaffDetails = staffProfile.extend({ salaryMinor: salary });
+const teacherBody = z.object({ name, email, campusId, details: newStaffDetails });
+/** One enrolment form (Add student, and each form in the Student Store). */
+export const studentForm = z.object({
+  name,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
+  guardian: z.object({ name, email, phone }),
+  placement: z
+    .object({
+      classId: z.string().uuid(),
+      rollNo: z.string().trim().min(1).max(20),
+    })
+    .optional(),
+});
 const studentBody = z.object({
   name,
   username: z
@@ -56,7 +79,7 @@ const staffBody = z.object({
   email,
   roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   campusId,
-  details: staffProfile.optional(),
+  details: newStaffDetails,
 });
 const studentProfile = z.object({
   admissionNo: optText(30),

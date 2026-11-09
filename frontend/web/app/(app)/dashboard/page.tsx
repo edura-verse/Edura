@@ -60,7 +60,7 @@ const QUICK: { label: string; href: string; icon: IconName; perm: string }[] = [
     perm: 'assessments:manage',
   },
   { label: 'Record fee payment', href: '/fees', icon: 'fees', perm: 'fees:manage' },
-  { label: 'Add a new student', href: '/students/new', icon: 'students', perm: 'people:manage' },
+  { label: 'Enrol new students', href: '/store', icon: 'students', perm: 'people:manage' },
   { label: 'School settings', href: '/admin/settings', icon: 'settings', perm: 'settings:read' },
 ];
 
@@ -332,7 +332,7 @@ export default async function Dashboard() {
         <Card title="Recently added students" more={may('people:read', '/students')}>
           {d.recentStudents.length === 0 ? (
             <p className="empty">
-              No students yet. <Link href="/students/new">Add the first student</Link>.
+              No students yet. <Link href="/store">Enrol your first students</Link>.
             </p>
           ) : (
             <ul className="todo">

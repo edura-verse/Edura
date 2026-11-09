@@ -3,9 +3,26 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { fieldProblems } from '../../../../lib/client';
 import { DateInput } from '../../../date-input';
 import { CampusChoice } from '../../kit';
 import { CredentialsCard, PrintButton } from '../../people-ui';
+
+/** What the form calls each field, for "Please check Phone: ..." messages. */
+const LABELS: Record<string, string> = {
+  name: 'Full name',
+  email: 'Email',
+  roleKey: 'Role',
+  campusId: 'Campus',
+  designation: 'Designation',
+  department: 'Department',
+  phone: 'Phone',
+  qualifications: 'Qualifications',
+  specialization: 'Specialization',
+  subjectIds: 'Subjects',
+  joinedOn: 'Joining date',
+  salaryMinor: 'Monthly salary',
+};
 
 const MESSAGES: Record<string, string> = {
   CAMPUS_NOT_SELECTED: 'Choose the campus this person belongs to.',
@@ -14,7 +31,7 @@ const MESSAGES: Record<string, string> = {
   PEOPLE_STAFF_LIMIT_REACHED:
     'This institution has reached its limit of free teacher accounts for now.',
   VALIDATION_FAILED:
-    'Please check the details: a full name, a valid email, and (if given) a Pakistani mobile number like 0300 1234567.',
+    'Please check the details: a full name, a valid email, the monthly salary, and (if given) a Pakistani mobile number like 0300 1234567.',
   CAMPUS_SHARED_OWNER_ONLY:
     'Only the super admin can add staff to all campuses. Choose one campus.',
   RESOURCE_CONFLICT: 'That employee ID is already used by someone else.',
@@ -73,6 +90,7 @@ export function AddTeacherForm({
       });
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
+        detail?: unknown;
         email?: string;
         tempPassword?: string;
         employeeId?: string;
@@ -86,7 +104,11 @@ export function AddTeacherForm({
         });
         router.refresh();
       } else {
-        setError(MESSAGES[body.code ?? ''] ?? 'Could not add the staff member. Please try again.');
+        setError(
+          fieldProblems(body, LABELS) ??
+            MESSAGES[body.code ?? ''] ??
+            'Could not add the staff member. Please try again.',
+        );
       }
     } catch {
       setError('Could not reach the server. Please try again.');
@@ -209,8 +231,8 @@ export function AddTeacherForm({
         <DateInput name="joinedOn" />
       </label>
       <label>
-        Monthly salary (PKR) <span className="hint">(optional)</span>
-        <input name="salary" type="number" min={0} step="0.01" placeholder="e.g. 45000" />
+        Monthly salary (PKR)
+        <input name="salary" type="number" min={0} step="0.01" placeholder="e.g. 45000" required />
         <span className="hint">Only people who manage staff can see it.</span>
       </label>
       {error && (

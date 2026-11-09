@@ -54,6 +54,8 @@ export const NAV: NavGroup[] = [
     label: 'People',
     items: [
       { label: 'Students', href: '/students', perm: 'people:read' },
+      { label: 'Student Store', href: '/store', perm: 'people:manage' },
+      { label: 'Quotes', href: '/quotes', perm: 'people:manage' },
       { label: 'Staff', href: '/staff', perm: 'people:read' },
       { label: 'Staff Attendance', href: '/people/staff-attendance', perm: 'people:read' },
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },

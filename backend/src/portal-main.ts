@@ -1,0 +1,241 @@
+import 'reflect-metadata';
+import fastifyCookie from '@fastify/cookie';
+import {
+  Body,
+  type CanActivate,
+  Controller,
+  createParamDecorator,
+  Delete,
+  type ExecutionContext,
+  Get,
+  HttpCode,
+  Inject,
+  Injectable,
+  Module,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { PortalService, type Staff } from './modules/portal/application/portal.service.js';
+import { SecretBox } from './platform/crypto/secretbox.js';
+import { createDb } from './platform/db/db.js';
+import { AppError, problem } from './platform/errors/app-error.js';
+import { ProblemFilter } from './platform/http/problem.js';
+import { RateLimiter } from './platform/http/rate-limit.js';
+
+/**
+ * Edura's internal portal API (spec 2026-11-09 Q6/Q7): a separate process, the only one holding the
+ * platform database role, listening on loopback. The web app forwards the hidden PORTAL_PATH to it.
+ */
+const env = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORTAL_PORT: z.coerce.number().int().positive().default(4100),
+    PORTAL_HOST: z.string().default('127.0.0.1'),
+    DATABASE_URL: z.string().min(1),
+    PLATFORM_DATABASE_URL: z.string().min(1),
+    DATABASE_SSL: z.enum(['disable', 'require']).default('disable'),
+    APP_ENCRYPTION_KEY: z.string().min(1),
+    WEB_ORIGINS: z
+      .string()
+      .default('http://localhost:3000')
+      .transform((v) => v.split(',').map((s) => s.trim())),
+  })
+  .parse(process.env);
+
+const COOKIE = 'edura_portal';
+const SERVICE = Symbol('PortalService');
+const loginLimit = new RateLimiter(10, 15 * 60_000); // sign-in attempts per IP
+const ipLimit = new RateLimiter(300, 60_000); // every request per IP
+
+const StaffParam = createParamDecorator(
+  (_d: unknown, ctx: ExecutionContext) =>
+    (ctx.switchToHttp().getRequest<FastifyRequest>() as FastifyRequest & { staff: Staff }).staff,
+);
+
+@Injectable()
+class StaffGuard implements CanActivate {
+  constructor(@Inject(SERVICE) private readonly svc: PortalService) {}
+  async canActivate(ctx: ExecutionContext) {
+    const req = ctx.switchToHttp().getRequest<FastifyRequest & { staff?: Staff }>();
+    const staff = await this.svc.session(req.cookies?.[COOKIE]);
+    if (!staff) throw new AppError('AUTH_UNAUTHENTICATED');
+    req.staff = staff;
+    return true;
+  }
+}
+
+const uid = z.string().uuid();
+const qr = z
+  .string()
+  .max(700_000)
+  .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, 'must be a PNG or JPEG image');
+
+@Controller('portal')
+class PortalController {
+  constructor(@Inject(SERVICE) private readonly svc: PortalService) {}
+
+  @Post('auth/login')
+  @HttpCode(200)
+  async login(
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const limit = loginLimit.check(req.ip);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    const b = z
+      .object({
+        email: z.string().email().max(254),
+        password: z.string().min(1).max(256),
+        code: z.string().regex(/^\d{6}$/),
+      })
+      .parse(raw);
+    const s = await this.svc.login(b.email, b.password, b.code, {
+      ip: req.ip,
+      ua: req.headers['user-agent'],
+    });
+    void reply.setCookie(COOKIE, s.token, {
+      httpOnly: true,
+      secure: env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: s.maxAgeS,
+    });
+    return { ok: true };
+  }
+
+  @Post('auth/logout')
+  @HttpCode(204)
+  async logout(@Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const t = req.cookies?.[COOKIE];
+    if (t) await this.svc.logout(t);
+    void reply.clearCookie(COOKIE, { path: '/' });
+  }
+
+  @UseGuards(StaffGuard)
+  @Get('auth/me')
+  me(@StaffParam() s: Staff) {
+    return s;
+  }
+
+  @UseGuards(StaffGuard)
+  @Get('quotes')
+  quotes(@StaffParam() s: Staff, @Query('status') status?: string) {
+    const st = z
+      .enum(['submitted', 'approved', 'returned'])
+      .optional()
+      .parse(status || undefined);
+    return this.svc.listQuotes(s, st);
+  }
+
+  @UseGuards(StaffGuard)
+  @Get('quotes/:id')
+  quote(@StaffParam() s: Staff, @Param('id') id: string) {
+    return this.svc.getQuote(s, uid.parse(id));
+  }
+
+  @UseGuards(StaffGuard)
+  @Post('quotes/:id/approve')
+  @HttpCode(200)
+  approve(@StaffParam() s: Staff, @Param('id') id: string, @Body() raw: unknown) {
+    const b = z
+      .object({
+        paymentReference: z.string().trim().min(2).max(120),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(raw);
+    return this.svc.approve(s, uid.parse(id), b);
+  }
+
+  @UseGuards(StaffGuard)
+  @Post('quotes/:id/return')
+  @HttpCode(204)
+  async sendBack(@StaffParam() s: Staff, @Param('id') id: string, @Body() raw: unknown) {
+    const { reason } = z.object({ reason: z.string().trim().min(2).max(500) }).parse(raw);
+    await this.svc.sendBack(s, uid.parse(id), reason);
+  }
+
+  @UseGuards(StaffGuard)
+  @Delete('quotes/:id')
+  @HttpCode(204)
+  async remove(@StaffParam() s: Staff, @Param('id') id: string) {
+    await this.svc.remove(s, uid.parse(id));
+  }
+
+  @UseGuards(StaffGuard)
+  @Get('settings')
+  settings(@StaffParam() s: Staff) {
+    return this.svc.settings(s);
+  }
+
+  @UseGuards(StaffGuard)
+  @Put('settings')
+  @HttpCode(204)
+  async saveSettings(@StaffParam() s: Staff, @Body() raw: unknown) {
+    const text = (n: number) => z.string().trim().max(n).nullable().optional();
+    const b = z
+      .object({
+        paymentContact: text(120),
+        paymentInstructions: text(1000),
+        // Left out = keep the current image; null = remove it.
+        paymentQr: qr.nullable().optional(),
+      })
+      .parse(raw);
+    await this.svc.saveSettings(s, b);
+  }
+}
+
+@Module({
+  controllers: [PortalController],
+  providers: [
+    {
+      provide: SERVICE,
+      useFactory: () =>
+        new PortalService(
+          createDb(env.DATABASE_URL, env.PLATFORM_DATABASE_URL, env.DATABASE_SSL),
+          new SecretBox(env.APP_ENCRYPTION_KEY),
+        ),
+    },
+    StaffGuard,
+  ],
+})
+class PortalModule {}
+
+const app = await NestFactory.create<NestFastifyApplication>(
+  PortalModule,
+  // Only the web app on this machine talks to it, so the forwarded address is believed from loopback.
+  new FastifyAdapter({ trustProxy: ['127.0.0.1', '::1'], bodyLimit: 1024 * 1024 }),
+  { logger: ['warn', 'error'] },
+);
+await app.register(fastifyCookie as never);
+app.setGlobalPrefix('v1');
+app.useGlobalFilters(new ProblemFilter());
+const fastify = app.getHttpAdapter().getInstance();
+fastify.addHook('onRequest', async (req, reply) => {
+  const origin = req.headers.origin;
+  const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  const limited = !ipLimit.check(req.ip).allowed;
+  if ((write && origin && !env.WEB_ORIGINS.includes(origin)) || limited) {
+    return reply
+      .status(limited ? 429 : 403)
+      .header('content-type', 'application/problem+json')
+      .send(problem(limited ? 'RATE_LIMITED' : 'ORIGIN_NOT_ALLOWED', undefined, req.id));
+  }
+});
+fastify.addHook('onSend', async (_req, reply) => {
+  reply.header('cache-control', 'no-store');
+  reply.header('x-content-type-options', 'nosniff');
+  reply.header('x-frame-options', 'DENY');
+  reply.header('x-robots-tag', 'noindex, nofollow');
+});
+await app.listen(env.PORTAL_PORT, env.PORTAL_HOST);
+console.log(`portal API on ${env.PORTAL_HOST}:${env.PORTAL_PORT}`);

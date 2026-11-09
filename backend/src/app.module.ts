@@ -44,6 +44,8 @@ import { MembersService } from './modules/people/application/members.service.js'
 import { PeopleService } from './modules/people/application/people.service.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
+import { QuotesService } from './modules/quotes/application/quotes.service.js';
+import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
 import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
@@ -100,6 +102,7 @@ export class AppModule {
         AuditController,
         AssistantController,
         CampusesController,
+        QuotesController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -111,6 +114,7 @@ export class AppModule {
         TenancyService,
         CampusesService,
         PeopleService,
+        QuotesService,
         CoursesService,
         AttendanceService,
         AssessmentsService,

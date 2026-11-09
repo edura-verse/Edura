@@ -3184,3 +3184,42 @@ select:focus-visible {
 .bars > div > a:hover {
   color: var(--primary-ink);
 }
+
+/* Student Store: one card per enrolment form, and the running total. */
+.store-card {
+  border-width: 1px;
+}
+.store-card.has-error {
+  border-color: var(--danger);
+}
+.store-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+.store-total {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 8px 24px rgb(16 24 40 / 0.12);
+}
+.store-total p {
+  margin: 0;
+}
+/* Quote payment box: Edura's QR code beside the amount and instructions. */
+.pay-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+.pay-qr {
+  width: 220px;
+  max-width: 100%;
+  border-radius: 12px;
+}

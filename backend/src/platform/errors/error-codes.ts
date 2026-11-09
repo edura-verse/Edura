@@ -157,6 +157,8 @@ export const ERROR_CATALOG = {
     title: 'An organization must keep at least one active campus',
   },
   CAMPUS_ARCHIVED: { status: 409, title: 'The campus is archived' },
+  QUOTE_LOCKED: { status: 409, title: 'This quote is approved and can no longer be changed' },
+  QUOTE_EMPTY: { status: 409, title: 'A quote needs at least one student' },
   CAMPUS_SHARED_OWNER_ONLY: {
     status: 403,
     title: 'Only the owner can add a record shared by all campuses',

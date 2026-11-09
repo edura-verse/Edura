@@ -55,6 +55,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <CampusProvider
           campuses={session.orgLevel ? session.campuses : []}
           owner={session.roles.includes('owner')}
+          current={session.campus?.name}
         >
           {children}
         </CampusProvider>

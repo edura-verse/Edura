@@ -27,6 +27,14 @@ export const FREE_STAFF_CAP = 25;
 
 export type { Actor } from '../../../platform/authz/actor.js';
 
+export interface NewStudent {
+  name: string;
+  username: string;
+  guardian: { name: string; email: string; phone: string };
+  /** Class and roll no. for the class's academic year; applied when the student is activated. */
+  placement?: { classId: string; rollNo: string };
+}
+
 /** Employment details, asked when a staff member is added and editable afterwards. */
 export type StaffDetails = Partial<
   Omit<typeof staffProfiles.$inferInsert, 'institutionId' | 'userId' | 'archivedAt'>
@@ -445,25 +453,38 @@ export class PeopleService {
    * reused if present (siblings), otherwise created. Both start as pending_payment: they cannot
    * sign in until the quote covering the student is approved.
    */
-  async addStudent(
+  async addStudent(a: Actor, input: NewStudent) {
+    // A student belongs to exactly one campus (D1): at organization level one must be chosen.
+    if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
+    const secrets = await this.studentSecrets();
+    return this.db.withTenant(tenantCtx(a), (tx) => this.insertStudent(tx, a, input, secrets));
+  }
+
+  /** Temporary passwords for a new student and guardian, hashed (slow: done outside transactions). */
+  async studentSecrets() {
+    const studentPassword = generateTempPassword();
+    const guardianPassword = generateTempPassword();
+    const [studentHash, guardianHash] = await Promise.all([
+      hashPassword(studentPassword),
+      hashPassword(guardianPassword),
+    ]);
+    return { studentPassword, studentHash, guardianPassword, guardianHash };
+  }
+
+  /**
+   * Creates one pending student (and their guardian, reused by email for siblings) inside the
+   * caller's transaction. The actor must be inside the student's campus.
+   */
+  async insertStudent(
+    tx: Tx,
     a: Actor,
-    input: {
-      name: string;
-      username: string;
-      guardian: { name: string; email: string; phone: string };
-      /** Class and roll no. for the class's academic year; applied when the student is activated. */
-      placement?: { classId: string; rollNo: string };
-    },
+    input: NewStudent,
+    secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>,
   ) {
     const username = input.username.trim().toLowerCase();
     const guardianEmail = input.guardian.email.trim().toLowerCase();
-    const studentPassword = generateTempPassword();
-    const studentHash = await hashPassword(studentPassword);
-    const guardianPassword = generateTempPassword();
-    const guardianHash = await hashPassword(guardianPassword);
-    // A student belongs to exactly one campus (D1): at organization level one must be chosen.
-    if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
-    return this.db.withTenant(tenantCtx(a), async (tx) => {
+    const { studentPassword, studentHash, guardianPassword, guardianHash } = secrets;
+    {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })
         .from(loginIdentifiers)
@@ -537,8 +558,9 @@ export class PeopleService {
           existing: Boolean(existing),
           tempPassword: existing ? null : guardianPassword,
         },
+        userId: studentUserId,
       };
-    });
+    }
   }
 
   /** Administrators can reset teachers, students and guardians, never owners. */

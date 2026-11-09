@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { createContext, type FormEvent, type ReactNode, useContext, useRef, useState } from 'react';
-import { messageFor, send } from '../../lib/client';
+import { fieldProblems, messageFor, send } from '../../lib/client';
 import { DateInput } from '../date-input';
 
 export interface Field {
@@ -39,6 +39,8 @@ interface CampusOptions {
   campuses: { id: string; name: string }[];
   /** Only the owner (super admin) may share a record with all campuses. */
   owner: boolean;
+  /** Inside a campus: its name, shown on add forms so it is clear where a new record goes. */
+  current?: string | null;
 }
 const CampusCtx = createContext<CampusOptions>({ campuses: [], owner: false });
 export const CampusProvider = ({ children, ...value }: CampusOptions & { children: ReactNode }) => (
@@ -52,8 +54,13 @@ export const CampusProvider = ({ children, ...value }: CampusOptions & { childre
  * Sent as `campusId`; the backend checks the member may use that campus.
  */
 export function CampusChoice({ kind }: { kind: 'one' | 'shared' }) {
-  const { campuses, owner } = useContext(CampusCtx);
-  if (campuses.length < 2) return null;
+  const { campuses, owner, current } = useContext(CampusCtx);
+  if (campuses.length < 2)
+    return current ? (
+      <p className="hint">
+        Campus: <strong>{current}</strong>
+      </p>
+    ) : null;
   const all = kind === 'shared' && owner;
   return (
     <label>
@@ -153,7 +160,11 @@ export function DataForm({
       if (goto) router.push(goto.replace('{id}', String(res.data.id ?? '')));
       else router.refresh();
     } else {
-      setMsg({ ok: false, text: messageFor(res.data.code) });
+      const labels = Object.fromEntries(fields.map((fd) => [fd.name, fd.label]));
+      setMsg({
+        ok: false,
+        text: fieldProblems(res.data, labels) ?? messageFor(res.data.code),
+      });
     }
   }
 

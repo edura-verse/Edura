@@ -162,6 +162,20 @@
       "when": 1794242285503,
       "tag": "0022_m14_staff_details",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794245041523,
+      "tag": "0023_m15_quotes_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794245369873,
+      "tag": "0024_m16_quote_global_number",
+      "breakpoints": true
     }
   ]
 }

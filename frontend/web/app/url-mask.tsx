@@ -21,9 +21,12 @@ export function UrlMask({ initial, children }: { initial: string; children: Reac
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const [view, setView] = useState(initial);
+  // The internal portal keeps its real address (proxy.ts marks its pages).
+  const off = initial === 'portal';
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run after every navigation
   useEffect(() => {
+    if (off) return;
     const mask = read('edura_mask') ?? '/';
     const atMask = location.pathname === mask;
     if (atMask && !location.search && history.state?.view === view) return; // already done
@@ -42,6 +45,7 @@ export function UrlMask({ initial, children }: { initial: string; children: Reac
 
   // Back/forward restores a page without a navigation: the history entry says which.
   useEffect(() => {
+    if (off) return;
     const pop = () => {
       const real = history.state?.view;
       if (typeof real !== 'string') return;
@@ -51,7 +55,7 @@ export function UrlMask({ initial, children }: { initial: string; children: Reac
     };
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
-  }, []);
+  }, [off]);
 
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>;
 }

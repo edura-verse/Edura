@@ -80,6 +80,25 @@ export async function send(
   }
 }
 
+/**
+ * For VALIDATION_FAILED: which fields the server refused and why, e.g. "Phone: must be a
+ * Pakistani mobile number". `labels` maps field names to what the form calls them.
+ */
+export function fieldProblems(
+  data: { code?: string; detail?: unknown },
+  labels: Record<string, string>,
+): string | null {
+  if (data.code !== 'VALIDATION_FAILED' || !Array.isArray(data.detail)) return null;
+  const parts = (data.detail as { path?: string; message?: string }[])
+    .filter((i) => i.path)
+    .map((i) => {
+      const key = String(i.path).split('.').pop() ?? '';
+      const label = labels[key] ?? labels[String(i.path).split('.')[0] ?? ''] ?? key;
+      return `${label}: ${i.message ?? 'not valid'}`;
+    });
+  return parts.length ? `Please check ${parts.join('; ')}.` : null;
+}
+
 /** Clients branch on the stable error `code`, never on message text (docs/api-errors.md). */
 export const messageFor = (code: string | undefined, own: Record<string, string> = {}): string =>
   own[code ?? ''] ?? COMMON[code ?? ''] ?? 'Something went wrong. Please try again.';

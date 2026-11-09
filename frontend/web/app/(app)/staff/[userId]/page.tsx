@@ -38,12 +38,11 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
   const manage = can(s, 'people:manage');
   const campusIds = x.campusIds ?? [];
   const everywhere = campusIds.includes(null);
-  const where =
-    s.campuses.length > 1
-      ? everywhere
-        ? 'All campuses'
-        : campusIds.map((c) => campusLabel(c, s.campuses)).join(', ')
-      : null;
+  const where = everywhere
+    ? s.campuses.length > 1
+      ? 'All campuses'
+      : (s.campuses[0]?.name ?? s.campus?.name ?? null)
+    : campusIds.map((c) => campusLabel(c, s.campuses)).join(', ') || null;
   // Moving between campuses changes their roles: organization level, never the owner.
   const canMove =
     s.orgLevel && s.campuses.length > 1 && can(s, 'members:manage') && x.role !== 'owner';
@@ -85,7 +84,14 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                 defaultValue: x.department ?? '',
                 maxLength: 100,
               },
-              { name: 'phone', label: 'Phone', type: 'tel', defaultValue: x.phone ?? '' },
+              {
+                name: 'phone',
+                label: 'Phone',
+                type: 'tel',
+                defaultValue: x.phone ?? '',
+                placeholder: '0300 1234567',
+                hint: 'A Pakistani mobile number.',
+              },
               {
                 name: 'qualifications',
                 label: 'Qualifications',
@@ -126,6 +132,8 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                 type: 'number',
                 money: true,
                 min: 0,
+                // Compulsory for staff; the owner (super admin) may have none.
+                required: x.role !== 'owner',
                 defaultValue: x.salaryMinor === null ? '' : x.salaryMinor / 100,
               },
             ]}
@@ -151,6 +159,34 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                 .join(' · ')}
             </p>
           )}
+        </Card>
+      )}
+      {manage && !canMove && (
+        <Card title="Campus">
+          <p>
+            Works at: <strong>{where ?? 'No campus yet'}</strong>
+          </p>
+          <p className="muted">
+            {s.campuses.length < 2 ? (
+              <>
+                Your organization has one campus, so there is nowhere to move {x.name} yet.
+                {can(s, 'campuses:manage') && (
+                  <>
+                    {' '}
+                    Add a campus under <Link href="/admin/campuses">Admin, Campuses</Link>; then you
+                    can move staff and choose the campus when adding them.
+                  </>
+                )}
+              </>
+            ) : x.role === 'owner' ? (
+              'The owner works at every campus.'
+            ) : (
+              <>
+                To move {x.name} to another campus, switch to <strong>Whole organization</strong>{' '}
+                from the campus menu at the top, then open this page again.
+              </>
+            )}
+          </p>
         </Card>
       )}
       {canMove && (
