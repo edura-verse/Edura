@@ -76,7 +76,7 @@ jobs:
       - name: Scan infrastructure code (report only)
         run: docker run --rm -v "$PWD/infra/aws:/src:ro" "$TRIVY" config --quiet --severity HIGH,CRITICAL /src
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.16.1
           terraform_wrapper: false # plain stdout, so the plan JSON below is parseable

@@ -52,7 +52,7 @@ jobs:
           fi
           printf 'endpoints = { s3 = "https://%s.r2.cloudflarestorage.com" }\n' "$CF_ACCOUNT" > infra/cloudflare/backend.hcl
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.16.1
 
