@@ -1,0 +1,17 @@
+.assign-teacher {
+  display: grid;
+  gap: 4px;
+  min-width: 180px;
+}
+.assign-teacher select {
+  height: 34px;
+  font-size: 0.8125rem;
+}
+.assign-teacher select.unassigned {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+.assign-teacher .error-text {
+  color: var(--danger);
+}

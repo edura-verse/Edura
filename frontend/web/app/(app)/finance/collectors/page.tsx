@@ -1,5 +1,6 @@
 import { pkr } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { PageHead, Table } from '../../ui';
 
 export const metadata = { title: 'Fee Collectors' };
@@ -27,11 +28,11 @@ export default async function Collectors({
       <form method="get" className="inline-form form card card-body">
         <label>
           From
-          <input type="date" name="from" defaultValue={sp.from} />
+          <DateInput name="from" defaultValue={sp.from} />
         </label>
         <label>
           To
-          <input type="date" name="to" defaultValue={sp.to} />
+          <DateInput name="to" defaultValue={sp.to} />
         </label>
         <button className="btn" type="submit">
           Filter

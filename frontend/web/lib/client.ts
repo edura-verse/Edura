@@ -12,6 +12,10 @@ const COMMON: Record<string, string> = {
   ACADEMICS_NO_CURRENT_SESSION:
     'Set a current academic session first (Academics, then Academic Periods).',
   ACADEMICS_CLASS_FULL: 'That class is full. Raise its capacity or choose another class.',
+  ACADEMICS_CLASS_HAS_STUDENTS:
+    'This class has students (now or in the past), so it cannot be deleted. Move them to another class first.',
+  ACADEMICS_CLASS_IN_USE:
+    'This class is already used by attendance, exams, homework, fees, the timetable or courses, so it cannot be deleted.',
   ACADEMICS_ROLL_NO_TAKEN: 'Another student in this class already has that roll no.',
   ACADEMICS_WRONG_YEAR:
     'That class belongs to a different academic year. Choose a class of the same year.',
@@ -46,6 +50,10 @@ const COMMON: Record<string, string> = {
   CAMPUS_CODE_TAKEN: 'Another campus already uses that code. Choose a different one.',
   CAMPUS_LAST_ACTIVE: 'Your organization must keep at least one active campus.',
   CAMPUS_ARCHIVED: 'That campus is archived. Restore it first.',
+  CAMPUS_SHARED_OWNER_ONLY:
+    'Only the super admin can add something for all campuses. Choose one campus instead.',
+  CAMPUS_KEY_CLASH:
+    'That name or code is already used, either in this campus or by something shared by all campuses. Use a different one.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

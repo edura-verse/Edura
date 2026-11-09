@@ -32,7 +32,9 @@ export function UrlMask({ initial, children }: { initial: string; children: Reac
       : location.search
         ? view.split('?')[0] + location.search // router.push('?…') on the open page
         : initial;
-    history.replaceState({ view: real }, '', mask);
+    const hash = location.hash;
+    history.replaceState({ view: real }, '', mask); // drops the #fragment, so scroll to it ourselves
+    if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
     // biome-ignore lint/suspicious/noDocumentCookie: one fixed cookie; cookieStore is not universal
     document.cookie = `edura_view=${encodeURIComponent(real)}; path=/; samesite=lax`;
     setView(real);

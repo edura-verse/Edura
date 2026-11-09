@@ -34,7 +34,7 @@ interface Summary {
     feeCollectedThisMonthMinor: number;
     outstandingMinor: number;
   };
-  studentsByClass: { name: string; count: number }[];
+  studentsByClass: { id: string; name: string; count: number }[];
   gender: { gender: string; count: number }[];
   recentPayments: {
     id: string;
@@ -141,6 +141,12 @@ export default async function Dashboard() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const first = session.displayName.split(' ')[0] || 'there';
   const maxByClass = Math.max(1, ...d.studentsByClass.map((c) => c.count));
+  // The dashboard shows the biggest classes; the full list is on the classes page.
+  const TOP_CLASSES = 8;
+  const topClasses = [...d.studentsByClass].sort((a, b) => b.count - a.count).slice(0, TOP_CLASSES);
+  const hiddenClasses = d.studentsByClass.length - topClasses.length;
+  const may = (perm: string, href: string) =>
+    session.permissions.includes(perm) ? href : undefined;
   const genderTotal = d.gender.reduce((n, g) => n + g.count, 0);
   return (
     <div className="stack">
@@ -249,26 +255,35 @@ export default async function Dashboard() {
       </Card>
 
       <div className="grid-2">
-        <Card title="Students by class">
+        <Card title="Students by class" more={may('academics:read', '/academics/classes')}>
           {d.studentsByClass.length === 0 ? (
             <p className="empty">
               No classes yet. <Link href="/academics/classes">Create the first class</Link>.
             </p>
           ) : (
             <div className="bars">
-              {d.studentsByClass.map((c) => (
-                <div key={c.name}>
-                  <span>{c.name}</span>
+              {topClasses.map((c) => (
+                <div key={c.id}>
+                  {session.permissions.includes('academics:read') ? (
+                    <Link href={`/academics/classes/${c.id}`}>{c.name}</Link>
+                  ) : (
+                    <span>{c.name}</span>
+                  )}
                   <span className="progress">
                     <span style={{ width: `${(100 * c.count) / maxByClass}%` }} />
                   </span>
                   <strong>{c.count}</strong>
                 </div>
               ))}
+              {hiddenClasses > 0 && (
+                <p className="muted">
+                  and {hiddenClasses} more class{hiddenClasses === 1 ? '' : 'es'}
+                </p>
+              )}
             </div>
           )}
         </Card>
-        <Card title="Gender breakdown">
+        <Card title="Gender breakdown" more={may('people:read', '/students')}>
           {genderTotal === 0 ? (
             <p className="empty">No active students yet.</p>
           ) : (
@@ -285,7 +300,7 @@ export default async function Dashboard() {
             </div>
           )}
         </Card>
-        <Card title="Today's attendance">
+        <Card title="Today's attendance" more={may('attendance:read', '/academics/attendance')}>
           {s.attendanceToday.marked === 0 ? (
             <p className="empty">
               Attendance has not been taken today.{' '}
@@ -298,7 +313,7 @@ export default async function Dashboard() {
             </p>
           )}
         </Card>
-        <Card title="Recent payments">
+        <Card title="Recent payments" more={may('fees:read', '/fees')}>
           {d.recentPayments.length === 0 ? (
             <p className="empty">No payments recorded yet.</p>
           ) : (
@@ -314,7 +329,7 @@ export default async function Dashboard() {
             </ul>
           )}
         </Card>
-        <Card title="Recently added students">
+        <Card title="Recently added students" more={may('people:read', '/students')}>
           {d.recentStudents.length === 0 ? (
             <p className="empty">
               No students yet. <Link href="/students/new">Add the first student</Link>.
@@ -324,7 +339,12 @@ export default async function Dashboard() {
               {d.recentStudents.map((r) => (
                 <li key={r.userId}>
                   <span>
-                    {r.name} {r.className && <Pill>{r.className}</Pill>}
+                    {session.permissions.includes('people:read') ? (
+                      <Link href={`/students/${r.userId}`}>{r.name}</Link>
+                    ) : (
+                      r.name
+                    )}{' '}
+                    {r.className && <Pill>{r.className}</Pill>}
                   </span>
                 </li>
               ))}

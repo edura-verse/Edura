@@ -1,11 +1,12 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { PageHead, Pill, Table } from '../../ui';
+import { campusCol, PageHead, Pill, Table } from '../../ui';
 
 export const metadata = { title: 'Subjects' };
 
 interface Subject {
   id: string;
+  campusId?: string | null;
   name: string;
   code: string | null;
   category: string | null;
@@ -29,6 +30,7 @@ export default async function SubjectsPage() {
         id={(x) => x.id}
         empty="No subjects yet."
         cols={[
+          ...campusCol<Subject>(s.campuses),
           {
             h: 'Subject',
             r: (x) => (
@@ -68,6 +70,7 @@ export default async function SubjectsPage() {
       {manage && (
         <DataForm
           endpoint="/academics/subjects"
+          campus="shared"
           submit="Add subject"
           fields={[
             { name: 'name', label: 'Subject name', required: true, maxLength: 100 },

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { DateInput } from '../../../date-input';
+import { CampusChoice } from '../../kit';
 
 export function VoucherForm({
   students,
@@ -30,6 +32,7 @@ export function VoucherForm({
       amountPkr: Number(f.get('amount')),
       dueOn: String(f.get('due') ?? ''),
       ...(all ? { allActive: true } : { studentUserIds: [...picked] }),
+      ...(f.get('campusId') ? { campusId: String(f.get('campusId')) } : {}),
     });
     setBusy(false);
     if (ok) router.replace('/fees');
@@ -41,6 +44,7 @@ export function VoucherForm({
 
   return (
     <form onSubmit={onSubmit} className="form card card-body">
+      <CampusChoice kind="one" />
       <label>
         Voucher title
         <input
@@ -57,7 +61,7 @@ export function VoucherForm({
       </label>
       <label>
         Due date
-        <input name="due" type="date" required />
+        <DateInput name="due" required />
       </label>
       <fieldset className="choice">
         <legend>Who is billed</legend>

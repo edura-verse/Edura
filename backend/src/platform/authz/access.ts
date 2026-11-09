@@ -131,6 +131,22 @@ export class AuthGuard implements CanActivate {
       if (!auth.permissions.has(access.permission)) throw new AppError('AUTHZ_PERMISSION_DENIED');
     }
     req.auth = auth;
+
+    // Spec §4.4: at organization level an add form may say which campus the new record belongs to
+    // (`campusId` in the body). Narrowing only, and only into a campus this member may switch into;
+    // left out, the record stays at organization level (an org default is then shared by all
+    // campuses, and a campus-owned record is refused by the database: fail closed).
+    const picked = (req.body as { campusId?: unknown } | undefined)?.campusId;
+    if (
+      write &&
+      access.kind === 'permission' &&
+      auth.orgLevel &&
+      typeof picked === 'string' &&
+      picked
+    ) {
+      if (!auth.campuses.some((c) => c.id === picked)) throw new AppError('CAMPUS_NOT_ALLOWED');
+      req.auth = { ...auth, orgLevel: false, campusId: picked };
+    }
     return true;
   }
 }

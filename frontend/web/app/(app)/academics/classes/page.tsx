@@ -1,15 +1,18 @@
 import Link from 'next/link';
 import { apiGet, requirePermission } from '../../../../lib/session';
-import { DataForm } from '../../kit';
-import { opts, PageHead, Pill, Table, type Year, yearLabel } from '../../ui';
+import { ActionButton, DataForm } from '../../kit';
+import { campusCol, opts, PageHead, Pill, Table, type Year, yearLabel } from '../../ui';
+import { AssignTeacher } from './assign-teacher';
 
 export const metadata = { title: 'Classes & Year Groups' };
 
 interface Cls {
   id: string;
+  campusId?: string | null;
   name: string;
   sectionName: string;
   capacity: number | null;
+  classTeacherUserId: string | null;
   classTeacherName: string | null;
   students: number;
   subjects: number;
@@ -82,11 +85,22 @@ export default async function ClassesPage({
             : 'No classes yet. Add a section, then a class.'
         }
         cols={[
+          ...campusCol<Cls>(s.campuses),
           { h: 'Class', r: (c) => <Link href={`/academics/classes/${c.id}`}>{c.name}</Link> },
           { h: 'Section', r: (c) => c.sectionName },
           {
             h: 'Class teacher',
-            r: (c) => c.classTeacherName ?? <span className="muted">Not assigned</span>,
+            r: (c) =>
+              manage ? (
+                <AssignTeacher
+                  classId={c.id}
+                  className={c.name}
+                  current={c.classTeacherUserId}
+                  teachers={teachers}
+                />
+              ) : (
+                (c.classTeacherName ?? <span className="muted">Not assigned</span>)
+              ),
           },
           {
             h: 'Students',
@@ -100,6 +114,22 @@ export default async function ClassesPage({
               ),
           },
           { h: 'Subjects', r: (c) => c.subjects },
+          ...(manage
+            ? [
+                {
+                  h: '',
+                  r: (c: Cls) => (
+                    <ActionButton
+                      label="Delete"
+                      tone="danger"
+                      method="DELETE"
+                      endpoint={`/academics/classes/${c.id}`}
+                      confirm={`Delete ${c.name} (${c.sectionName})? Only a class that has never been used can be deleted.`}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       {manage && year && others.length > 0 && (
@@ -136,12 +166,52 @@ export default async function ClassesPage({
           />
         </section>
       )}
+      {manage && year && s.orgLevel && s.campuses.length > 1 && (
+        <section className="card card-body stack-sm">
+          <h2>Use this class structure in other campuses</h2>
+          <p className="muted">
+            Copies one campus's sections, classes, capacity and each class's shared subjects (from{' '}
+            {year.name}) into the campuses you tick, in their current year. A campus without a
+            current year gets one with the same name and dates. Students and teachers are never
+            copied, and classes a campus already has are left as they are.
+          </p>
+          <DataForm
+            endpoint={`/academics/sessions/${year.id}/copy-to-campuses`}
+            submit="Copy to these campuses"
+            reset={false}
+            done="Copied. Those campuses now have the same sections and classes."
+            fields={[
+              {
+                name: 'fromCampusId',
+                label: 'Copy the structure of',
+                type: 'select',
+                required: true,
+                options: s.campuses.map((c) => ({ value: c.id, label: c.name })),
+              },
+              {
+                name: 'toCampusIds',
+                label: 'Into',
+                type: 'checks',
+                options: s.campuses.map((c) => ({ value: c.id, label: c.name })),
+              },
+            ]}
+          />
+        </section>
+      )}
+      {manage && !s.orgLevel && s.canOrgLevel && (
+        <p className="notice">
+          To use this campus's classes in your other campuses, switch to{' '}
+          <strong>Whole organization</strong> from the campus menu at the top, then use "Use this
+          class structure in other campuses" on this page.
+        </p>
+      )}
       {manage && (
         <div className="grid-2">
           <div className="stack-sm">
             <h2>Add a section{year ? ` to ${year.name}` : ''}</h2>
             <DataForm
               endpoint="/academics/sections"
+              campus="one"
               extra={year ? { sessionId: year.id } : undefined}
               submit="Add section"
               fields={[
@@ -163,6 +233,7 @@ export default async function ClassesPage({
             <h2>Add a class{year ? ` to ${year.name}` : ''}</h2>
             <DataForm
               endpoint="/academics/classes"
+              campus="one"
               submit="Add class"
               fields={[
                 {

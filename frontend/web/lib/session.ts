@@ -90,6 +90,18 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   }
 }
 
+/**
+ * The current year's classes, labelled "Grade 1 · A": class names repeat across sections, so a bare
+ * name would be ambiguous in a dropdown.
+ */
+export async function apiClasses() {
+  const r =
+    await apiGet<
+      { id: string; name: string; sectionName: string; classTeacherUserId: string | null }[]
+    >('/academics/classes');
+  return r?.map((c) => ({ ...c, name: `${c.name} · ${c.sectionName}` })) ?? null;
+}
+
 /** Students and guardians see their own data in each module instead of the staff screens. */
 export const isFamily = (s: Session): boolean =>
   s.roles.some((r) => r === 'student' || r === 'guardian');

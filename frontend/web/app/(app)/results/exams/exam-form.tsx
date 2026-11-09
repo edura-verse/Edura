@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { DateInput } from '../../../date-input';
 
 interface Subj {
   subjectId: string;
@@ -146,11 +147,7 @@ export function ExamForm({
                     />
                   </td>
                   <td>
-                    <input
-                      type="date"
-                      name={`date-${s.subjectId}`}
-                      aria-label={`Date for ${s.name}`}
-                    />
+                    <DateInput name={`date-${s.subjectId}`} aria-label={`Date for ${s.name}`} />
                   </td>
                 </tr>
               ))}

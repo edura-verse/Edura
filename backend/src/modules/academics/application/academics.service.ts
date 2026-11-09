@@ -266,6 +266,35 @@ export class AcademicsService extends TenantService {
     });
   }
 
+  /**
+   * Removes a class made by mistake. Its subject list goes with it; students (current or past) or any
+   * record that uses it (attendance, exams, homework, fees, timetable, courses...) block the delete,
+   * so no history is ever lost. The foreign keys are the final guard.
+   */
+  async deleteClass(a: Actor, id: string) {
+    try {
+      await this.tenant(a, async (tx) => {
+        const [row] = (
+          await tx.execute<{ n: number }>(
+            sql`select count(*)::int as n from class_enrolments where class_id = ${id}`,
+          )
+        ).rows;
+        if (row?.n) throw new AppError('ACADEMICS_CLASS_HAS_STUDENTS');
+        await tx.delete(classSubjects).where(eq(classSubjects.classId, id));
+        const r = await tx.delete(classes).where(eq(classes.id, id)).returning({ id: classes.id });
+        if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+        await this.audit(tx, a, 'class.deleted', 'class', id);
+      });
+    } catch (e) {
+      // the transaction has already rolled back here
+      for (let c: unknown = e; c; c = (c as { cause?: unknown }).cause) {
+        if ((c as { code?: unknown }).code === '23503')
+          throw new AppError('ACADEMICS_CLASS_IN_USE');
+      }
+      throw e;
+    }
+  }
+
   /** Classes of one academic year (default: the current one), so every class picker follows the year. */
   listClasses(a: Actor, sessionId?: string) {
     return this.tenant(a, async (tx) => {
@@ -281,8 +310,9 @@ export class AcademicsService extends TenantService {
         teacher_name: string | null;
         students: number;
         subjects: number;
+        campus_id: string;
       }>(sql`
-        select c.id, c.name, c.section_id, s.name as section_name, c.capacity,
+        select c.id, c.campus_id, c.name, c.section_id, s.name as section_name, c.capacity,
                c.class_teacher_user_id as teacher_id, u.display_name as teacher_name,
                (select count(*)::int from class_enrolments e
                   join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
@@ -302,6 +332,7 @@ export class AcademicsService extends TenantService {
         classTeacherName: x.teacher_name,
         students: x.students,
         subjects: x.subjects,
+        campusId: x.campus_id,
       }));
     });
   }
@@ -451,8 +482,9 @@ export class AcademicsService extends TenantService {
             description: string | null;
             active: boolean;
             classes: number;
+            campusId: string | null;
           }>(sql`
-          select s.id, s.name, s.code, s.category, s.description, s.active,
+          select s.id, s.campus_id as "campusId", s.name, s.code, s.category, s.description, s.active,
                  (select count(*)::int from class_subjects cs join classes c on c.id = cs.class_id
                    where cs.subject_id = s.id and (c.session_id is null or exists (select 1 from academic_sessions y where y.id = c.session_id and y.is_current))) as classes
           from subjects s order by s.name`)
@@ -560,10 +592,76 @@ export class AcademicsService extends TenantService {
     toSessionId: string,
     input: { fromSessionId: string; includeTeachers: boolean },
   ) {
+    return this.tenant(a, (tx) => this.copyInto(tx, a, toSessionId, input));
+  }
+
+  /**
+   * "Use this class structure in other campuses": copies one campus's sections, classes and their
+   * shared subjects into each chosen campus's current year (made from the source year's name and
+   * dates when that campus has none). Teachers are not copied: they belong to their own campus.
+   * Organization level only, where every campus is visible.
+   */
+  copyToCampuses(
+    a: Actor,
+    input: { fromSessionId: string; fromCampusId: string; toCampusIds: string[] },
+  ) {
+    if ('campusId' in a.campus) throw new AppError('CAMPUS_NOT_ALLOWED');
     return this.tenant(a, async (tx) => {
+      const [src] = (
+        await tx.execute<{ name: string; starts_on: string; ends_on: string }>(sql`
+          select name, starts_on::text, ends_on::text from academic_sessions where id = ${input.fromSessionId}`)
+      ).rows;
+      if (!src) throw new AppError('RESOURCE_NOT_FOUND');
+      const done: { campusId: string; sections: number; classes: number; subjects: number }[] = [];
+      for (const campusId of input.toCampusIds) {
+        if (campusId === input.fromCampusId) continue;
+        let [year] = (
+          await tx.execute<{ id: string }>(sql`
+            select id from academic_sessions where is_current and (campus_id = ${campusId} or campus_id is null)
+            order by campus_id nulls last limit 1`)
+        ).rows;
+        if (!year)
+          [year] = await tx
+            .insert(academicSessions)
+            .values({
+              institutionId: a.institutionId,
+              campusId,
+              name: src.name,
+              startsOn: src.starts_on,
+              endsOn: src.ends_on,
+              isCurrent: true,
+            })
+            .returning({ id: academicSessions.id });
+        if (!year) continue;
+        const counts = await this.copyInto(tx, a, year.id, {
+          fromSessionId: input.fromSessionId,
+          includeTeachers: false,
+          fromCampusId: input.fromCampusId,
+          toCampusId: campusId,
+        });
+        done.push({ campusId, ...counts });
+      }
+      return done;
+    });
+  }
+
+  private async copyInto(
+    tx: Tx,
+    a: Actor,
+    toSessionId: string,
+    input: {
+      fromSessionId: string;
+      includeTeachers: boolean;
+      /** Copy between campuses: only this campus's structure, re-stamped for toCampusId. */
+      fromCampusId?: string;
+      toCampusId?: string;
+    },
+  ) {
+    {
       const to = await yearFor(tx, toSessionId);
       const from = await yearFor(tx, input.fromSessionId);
-      if (!to || !from || to === from)
+      const acrossCampuses = Boolean(input.toCampusId);
+      if (!to || !from || (to === from && !acrossCampuses))
         throw new AppError('VALIDATION_FAILED', [
           { path: 'fromSessionId', message: 'choose a different year to copy from' },
         ]);
@@ -573,7 +671,18 @@ export class AcademicsService extends TenantService {
         )
       ).rows;
       // A year that belongs to one campus only receives that campus's sections and classes.
-      const onlyCampus = target?.campus_id ?? null;
+      const onlyCampus = input.fromCampusId ?? target?.campus_id ?? null;
+      const campusFor = (own: string) => input.toCampusId ?? own;
+      // Across campuses, a class keeps only the subjects the new campus can see (shared or its own).
+      const visibleSubjects = acrossCampuses
+        ? new Set(
+            (
+              await tx.execute<{ id: string }>(
+                sql`select id from subjects where campus_id is null or campus_id = ${input.toCampusId}`,
+              )
+            ).rows.map((r) => r.id),
+          )
+        : null;
       const keepTeachers = input.includeTeachers;
       // Teachers who have left (archived or deactivated) are not carried into the new year.
       const active = new Set(
@@ -601,7 +710,7 @@ export class AcademicsService extends TenantService {
           .insert(sections)
           .values({
             institutionId: a.institutionId,
-            campusId: s.campusId,
+            campusId: campusFor(s.campusId),
             sessionId: to,
             name: s.name,
             sortOrder: s.sortOrder,
@@ -617,7 +726,7 @@ export class AcademicsService extends TenantService {
               .where(
                 and(
                   eq(sections.sessionId, to),
-                  eq(sections.campusId, s.campusId),
+                  eq(sections.campusId, campusFor(s.campusId)),
                   eq(sections.name, s.name),
                 ),
               );
@@ -639,7 +748,7 @@ export class AcademicsService extends TenantService {
           .insert(classes)
           .values({
             institutionId: a.institutionId,
-            campusId: c.campusId,
+            campusId: campusFor(c.campusId),
             sessionId: to,
             sectionId,
             name: c.name,
@@ -651,12 +760,14 @@ export class AcademicsService extends TenantService {
         const target = made[0];
         if (!target) continue; // already there: leave its subjects alone
         counts.classes++;
-        const subs = await tx.select().from(classSubjects).where(eq(classSubjects.classId, c.id));
+        const subs = (
+          await tx.select().from(classSubjects).where(eq(classSubjects.classId, c.id))
+        ).filter((x) => !visibleSubjects || visibleSubjects.has(x.subjectId));
         if (subs.length) {
           await tx.insert(classSubjects).values(
             subs.map((x) => ({
               institutionId: a.institutionId,
-              campusId: x.campusId,
+              campusId: campusFor(x.campusId),
               classId: target.id,
               subjectId: x.subjectId,
               teacherUserId: teacher(x.teacherUserId),
@@ -668,10 +779,13 @@ export class AcademicsService extends TenantService {
       await this.audit(tx, a, 'academics.structure_copied', 'academic_session', to, {
         from,
         includeTeachers: keepTeachers,
+        ...(acrossCampuses
+          ? { fromCampusId: input.fromCampusId, toCampusId: input.toCampusId }
+          : {}),
         ...counts,
       });
       return counts;
-    });
+    }
   }
 
   /** Every class a student has been in, newest year first, with how each year ended. */

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { fmtDate } from '../../../../lib/format';
+import { DateInput } from '../../../date-input';
 import { Person } from '../../people-ui';
 
 const OPTIONS = [
@@ -64,12 +65,7 @@ export function Sheet({
       <div className="toolbar">
         <label className="inline">
           Date
-          <input
-            type="date"
-            value={date}
-            max={today}
-            onChange={(e) => e.target.value && router.push(`?date=${e.target.value}`)}
-          />
+          <DateInput value={date} max={today} onChange={(d) => d && router.push(`?date=${d}`)} />
         </label>
         <span className="muted">
           {fmtDate(date)} · {count('present')} present · {count('late')} late · {count('absent')}{' '}

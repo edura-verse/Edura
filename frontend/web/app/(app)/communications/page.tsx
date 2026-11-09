@@ -1,5 +1,5 @@
 import { fmtDate } from '../../../lib/format';
-import { apiGet, can, requirePermission } from '../../../lib/session';
+import { apiClasses, apiGet, can, requirePermission } from '../../../lib/session';
 import { ActionButton, DataForm } from '../kit';
 import { Card, opts, PageHead, Pill, Table } from '../ui';
 
@@ -20,10 +20,7 @@ interface H {
 
 export default async function Communications() {
   const s = await requirePermission('comms:send');
-  const [hist, classes] = await Promise.all([
-    apiGet<H[]>('/communications/history'),
-    apiGet<{ id: string; name: string }[]>('/academics/classes'),
-  ]);
+  const [hist, classes] = await Promise.all([apiGet<H[]>('/communications/history'), apiClasses()]);
   return (
     <div className="stack">
       <PageHead
@@ -34,6 +31,7 @@ export default async function Communications() {
         <Card title="New message">
           <DataForm
             endpoint="/communications"
+            campus="shared"
             submit="Send"
             done="Sent."
             fields={[

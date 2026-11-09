@@ -5,6 +5,7 @@ import { EduBackdrop } from '../edu-backdrop';
 import { Icon } from '../icons';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
+import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
 import { Topbar } from './topbar';
 
@@ -50,7 +51,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </Link>
         </div>
       )}
-      <main className="content">{children}</main>
+      <main className="content">
+        <CampusProvider
+          campuses={session.orgLevel ? session.campuses : []}
+          owner={session.roles.includes('owner')}
+        >
+          {children}
+        </CampusProvider>
+      </main>
       <SiteFooter compact />
       <Assistant />
       {session.mfaRequired && !session.mfaVerified && <MfaPrompt />}

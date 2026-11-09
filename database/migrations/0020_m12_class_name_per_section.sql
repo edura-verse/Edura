@@ -1,0 +1,2 @@
+ALTER TABLE "classes" DROP CONSTRAINT "classes_tenant_name_key";--> statement-breakpoint
+ALTER TABLE "classes" ADD CONSTRAINT "classes_tenant_name_key" UNIQUE NULLS NOT DISTINCT("institution_id","campus_id","session_id","section_id","name");

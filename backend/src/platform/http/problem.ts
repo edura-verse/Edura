@@ -30,9 +30,9 @@ const PG_CHECK_VIOLATION = '23514';
 const PG_NOT_NULL_VIOLATION = '23502';
 const PG_RLS_VIOLATION = '42501';
 
-function pgColumn(err: unknown): string | undefined {
+function pgField(err: unknown, key: 'column' | 'constraint'): string | undefined {
   for (let e: unknown = err; e; e = (e as { cause?: unknown }).cause) {
-    const c = (e as { column?: unknown }).column;
+    const c = (e as Record<string, unknown>)[key];
     if (typeof c === 'string') return c;
   }
   return undefined;
@@ -63,9 +63,14 @@ export class ProblemFilter implements ExceptionFilter {
     } else if (err instanceof ZodError) {
       const issues = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
       body = problem('VALIDATION_FAILED', issues, requestId);
-    } else if (pgCode(err) === PG_NOT_NULL_VIOLATION && pgColumn(err) === 'campus_id') {
+    } else if (pgCode(err) === PG_NOT_NULL_VIOLATION && pgField(err, 'column') === 'campus_id') {
       // A campus-owned row created at organization level (spec §3.3, fail closed).
       body = problem('CAMPUS_NOT_SELECTED', undefined, requestId);
+    } else if (pgField(err, 'constraint') === 'campus_shared_owner_only') {
+      // Migration 0021: only the owner may share a record with all campuses.
+      body = problem('CAMPUS_SHARED_OWNER_ONLY', undefined, requestId);
+    } else if (pgField(err, 'constraint')?.endsWith('_campus_clash')) {
+      body = problem('CAMPUS_KEY_CLASH', undefined, requestId);
     } else if (pgCode(err) === PG_RLS_VIOLATION) {
       body = problem('AUTHZ_PERMISSION_DENIED', undefined, requestId);
     } else if (pgCode(err) === PG_UNIQUE_VIOLATION || pgCode(err) === PG_FK_VIOLATION) {

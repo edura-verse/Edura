@@ -47,7 +47,7 @@ export default async function StudentsPage() {
           <dd>{rows.length - active}</dd>
         </div>
       </dl>
-      <StudentsTable rows={rows} canManage={canManage} />
+      <StudentsTable rows={rows} canManage={canManage} campuses={session.campuses} />
     </div>
   );
 }

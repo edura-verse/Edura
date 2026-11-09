@@ -40,7 +40,7 @@ export default async function StaffPage() {
           <dd>{rows.length - teachers}</dd>
         </div>
       </dl>
-      <StaffTable rows={rows} canManage={canManage} />
+      <StaffTable rows={rows} canManage={canManage} campuses={session.campuses} />
     </div>
   );
 }

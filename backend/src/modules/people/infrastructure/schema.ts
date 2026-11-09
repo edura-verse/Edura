@@ -3,6 +3,7 @@ import {
   check,
   date,
   foreignKey,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -11,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { campusCol, campusFk, tenantFk } from '../../../platform/db/columns.js';
-import { academicSessions, classes } from '../../academics/infrastructure/schema.js';
+import { academicSessions, classes, subjects } from '../../academics/infrastructure/schema.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
 // Tenant tables (RLS enabled in the migration). Composite foreign keys pin every row to the SAME
@@ -92,12 +93,37 @@ export const staffProfiles = pgTable(
     phone: text('phone'),
     qualifications: text('qualifications'),
     joinedOn: date('joined_on'),
+    /** Monthly salary in paisa; shown only to people who manage staff. */
+    salaryMinor: integer('salary_minor'),
+    /** What they specialise in, in their own words (e.g. "Physics, O-level"). */
+    specialization: text('specialization'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.institutionId, t.userId] }),
     tenantMember(t),
     unique('staff_profiles_tenant_employee_key').on(t.institutionId, t.employeeId),
+    check('staff_profiles_salary', sql`${t.salaryMinor} is null or ${t.salaryMinor} >= 0`),
+  ],
+);
+
+/** The subjects a staff member teaches (or will teach). Org only: they may work at several campuses. */
+export const staffSubjects = pgTable(
+  'staff_subjects',
+  {
+    institutionId: uuid('institution_id')
+      .notNull()
+      .references(() => institutions.id),
+    userId: uuid('user_id').notNull(),
+    subjectId: uuid('subject_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.institutionId, t.userId, t.subjectId] }),
+    tenantMember(t),
+    foreignKey({
+      columns: [t.institutionId, t.subjectId],
+      foreignColumns: [subjects.institutionId, subjects.id],
+    }).onDelete('cascade'),
   ],
 );
 

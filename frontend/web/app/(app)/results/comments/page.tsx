@@ -43,6 +43,7 @@ export default async function Comments() {
       {write && (
         <DataForm
           endpoint="/results/comments"
+          campus="shared"
           submit="Add comment"
           fields={[
             {

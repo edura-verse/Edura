@@ -134,6 +134,34 @@
       "when": 1794152701858,
       "tag": "0018_m11_academic_years",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794232594212,
+      "tag": "0019_m12_course_class",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794233331239,
+      "tag": "0020_m12_class_name_per_section",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794240001659,
+      "tag": "0021_m13_campus_shared_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794242285503,
+      "tag": "0022_m14_staff_details",
+      "breakpoints": true
     }
   ]
 }

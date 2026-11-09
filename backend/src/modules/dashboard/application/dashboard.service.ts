@@ -131,12 +131,14 @@ export class DashboardService extends TenantService {
         select
           coalesce((select sum(amount_minor) from fee_payments where date_trunc('month', received_on) = date_trunc('month', ${today}::date)), 0)::int as collected,
           coalesce((select sum(balance_minor) from fee_voucher_balances), 0)::int as outstanding`);
-      const byClass = await tx.execute<{ name: string; n: number }>(sql`
-        select c.name, count(e.id)::int as n from classes c
+      // Class names repeat across sections (Grade 1 in A and in B), so label with the section.
+      const byClass = await tx.execute<{ id: string; name: string; n: number }>(sql`
+        select c.id, c.name || ' · ' || sec.name as name, count(e.id)::int as n from classes c
+        join sections sec on sec.id = c.section_id
         left join class_enrolments e on e.class_id = c.id and e.status = 'enrolled' and e.session_id = c.session_id
           and not exists (select 1 from students st where st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is not null)
         where ${inCurrent('c.session_id')}
-        group by c.id, c.name, c.created_at order by c.name`);
+        group by c.id, c.name, sec.name, c.created_at order by c.name, sec.name`);
       const gender = await tx.execute<{ g: string; n: number }>(sql`
         select coalesce(s.gender, 'unspecified') as g, count(*)::int as n from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id and m.status = 'active' group by 1 order by 1`);
@@ -183,7 +185,7 @@ export class DashboardService extends TenantService {
           feeCollectedThisMonthMinor: fees.collected,
           outstandingMinor: fees.outstanding,
         },
-        studentsByClass: byClass.rows.map((x) => ({ name: x.name, count: x.n })),
+        studentsByClass: byClass.rows.map((x) => ({ id: x.id, name: x.name, count: x.n })),
         gender: gender.rows.map((x) => ({ gender: x.g, count: x.n })),
         recentPayments: payments.rows.map((x) => ({
           id: x.id,

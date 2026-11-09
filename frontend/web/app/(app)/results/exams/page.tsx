@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { apiClasses, apiGet, can, requirePermission } from '../../../../lib/session';
 import { PageHead, Pill, Table } from '../../ui';
 import { STATUS } from '../status';
 import { ExamForm } from './exam-form';
@@ -26,7 +26,7 @@ export default async function ExamsPage({
   const manage = can(s, 'results:manage');
   const [exams, classes, sessions, detail] = await Promise.all([
     apiGet<Ex[]>('/results/exams'),
-    manage ? apiGet<{ id: string; name: string }[]>('/academics/classes') : Promise.resolve(null),
+    manage ? apiClasses() : Promise.resolve(null),
     manage
       ? apiGet<{ id: string; name: string; terms: { id: string; name: string }[] }[]>(
           '/academics/sessions',

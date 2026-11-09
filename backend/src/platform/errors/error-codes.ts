@@ -83,6 +83,8 @@ export const ERROR_CATALOG = {
     title: 'Set a current academic session before doing this',
   },
   ACADEMICS_CLASS_FULL: { status: 409, title: 'The class has reached its capacity' },
+  ACADEMICS_CLASS_HAS_STUDENTS: { status: 409, title: 'The class has (or had) students' },
+  ACADEMICS_CLASS_IN_USE: { status: 409, title: 'Records already use this class' },
   ACADEMICS_ROLL_NO_TAKEN: { status: 409, title: 'That roll no. is already used in this class' },
   HOMEWORK_ALREADY_GRADED: {
     status: 409,
@@ -155,6 +157,14 @@ export const ERROR_CATALOG = {
     title: 'An organization must keep at least one active campus',
   },
   CAMPUS_ARCHIVED: { status: 409, title: 'The campus is archived' },
+  CAMPUS_SHARED_OWNER_ONLY: {
+    status: 403,
+    title: 'Only the owner can add a record shared by all campuses',
+  },
+  CAMPUS_KEY_CLASH: {
+    status: 409,
+    title: 'That name or code is already used in this campus or by a record shared by all campuses',
+  },
 
   // ── Authorization ────────────────────────────────────────────────────────
   AUTHZ_PERMISSION_DENIED: {

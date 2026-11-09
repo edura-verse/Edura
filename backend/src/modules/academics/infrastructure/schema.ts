@@ -147,8 +147,9 @@ export const classes = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('classes_tenant_id_key').on(t.institutionId, t.id),
+    // The same class name may repeat across sections (Grade 1 in A and in B), not within one.
     unique('classes_tenant_name_key')
-      .on(t.institutionId, t.campusId, t.sessionId, t.name)
+      .on(t.institutionId, t.campusId, t.sessionId, t.sectionId, t.name)
       .nullsNotDistinct(),
     tenantFk(t, t.sessionId, academicSessions),
     tenantFk(t, t.sectionId, sections),
