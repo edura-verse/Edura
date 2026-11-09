@@ -27,7 +27,7 @@ jobs:
       TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACC_ID }}
       TF_IN_AUTOMATION: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # R2 accepts a Cloudflare API token as S3 credentials: key ID = token ID, secret = SHA-256
       # of the token value. Creates the state bucket on the first run.
