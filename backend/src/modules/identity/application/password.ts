@@ -1,8 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 
-// argon2id (library default) at OWASP's minimum parameters; raise after measuring prod hardware.
-const OPTIONS = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
+// argon2id (library default), 46 MiB x 2 passes: above OWASP's minimum (19 MiB x 2). Hashing runs on
+// libuv's 4 threads, so at most ~184 MiB is in use at once on the 2 GiB host. Old hashes still verify
+// (their parameters are stored in the hash) and upgrade on the next password change.
+// ponytail: no rehash-on-login; add if you want every account upgraded without waiting.
+const OPTIONS = { memoryCost: 47_104, timeCost: 2, parallelism: 1 } as const;
 
 export const hashPassword = (password: string): Promise<string> => hash(password, OPTIONS);
 
