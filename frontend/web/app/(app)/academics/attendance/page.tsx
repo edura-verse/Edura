@@ -1,5 +1,6 @@
 import { todayPk } from '../../../../lib/format';
 import { apiGet, can, requireSession } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { PageHead, Pill, pickYear, Table, type Year, YearPicker } from '../../ui';
 import { ClassSheet } from './sheet';
 
@@ -129,7 +130,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         </label>
         <label>
           Date
-          <input type="date" name="date" defaultValue={date} max={todayPk()} />
+          <DateInput name="date" defaultValue={date} max={todayPk()} />
         </label>
         <button className="btn" type="submit">
           Open register

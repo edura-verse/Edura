@@ -8,11 +8,13 @@ const id = z.string().uuid();
 const createBody = z.object({
   name: z.string().trim().min(2).max(100),
   code: z.string().trim().max(20).optional(),
+  classId: id,
   teacherUserId: id.optional(),
 });
 const updateBody = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   code: z.string().trim().max(20).nullable().optional(),
+  classId: id.optional(),
   teacherUserId: id.nullable().optional(),
 });
 const studentsBody = z.object({ studentUserIds: z.array(id).min(1).max(500) });

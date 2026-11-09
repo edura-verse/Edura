@@ -9,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { campusCol, campusFk } from '../../../platform/db/columns.js';
+import { classes } from '../../academics/infrastructure/schema.js';
 import { students } from '../../people/infrastructure/schema.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
@@ -24,6 +25,8 @@ export const courses = pgTable(
     name: text('name').notNull(),
     code: text('code'),
     teacherUserId: uuid('teacher_user_id'),
+    // The class the course is taught to. Required for new courses (API); older ones may have none.
+    classId: uuid('class_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -33,6 +36,10 @@ export const courses = pgTable(
     foreignKey({
       columns: [t.institutionId, t.teacherUserId],
       foreignColumns: [memberships.institutionId, memberships.userId],
+    }),
+    foreignKey({
+      columns: [t.institutionId, t.classId],
+      foreignColumns: [classes.institutionId, classes.id],
     }),
   ],
 );

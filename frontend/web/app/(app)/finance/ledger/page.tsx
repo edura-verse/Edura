@@ -1,5 +1,6 @@
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { ActionButton, DataForm } from '../../kit';
 import { PageHead, Pill, Table } from '../../ui';
 
@@ -48,11 +49,11 @@ export default async function Ledger({
       <form method="get" className="inline-form form card card-body">
         <label>
           From
-          <input type="date" name="from" defaultValue={sp.from} />
+          <DateInput name="from" defaultValue={sp.from} />
         </label>
         <label>
           To
-          <input type="date" name="to" defaultValue={sp.to} />
+          <DateInput name="to" defaultValue={sp.to} />
         </label>
         <label>
           Type
@@ -92,6 +93,7 @@ export default async function Ledger({
           <h2>Add an entry</h2>
           <DataForm
             endpoint="/finance/ledger"
+            campus="shared"
             submit="Save entry"
             fields={[
               {

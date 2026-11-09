@@ -8,10 +8,12 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { MembersService } from '../application/members.service.js';
 
 const uid = z.string().uuid();
@@ -50,6 +52,18 @@ export class MembersController {
       uid.parse(id),
       z.object({ roleId: uid }).parse(raw).roleId,
     );
+  }
+
+  /** Moves a staff member to other campuses (organization level: Whole organization). */
+  @RequirePermission('members:manage')
+  @Put(':userId/campuses')
+  @HttpCode(204)
+  async campuses(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
+    const { campusIds } = z.object({ campusIds: z.array(uid).min(1).max(50) }).parse(raw);
+    if (!a.orgLevel) throw new AppError('CAMPUS_NOT_ALLOWED');
+    if (campusIds.some((c) => !a.campuses.some((x) => x.id === c)))
+      throw new AppError('CAMPUS_NOT_ALLOWED');
+    await this.svc.setStaffCampuses(actorOf(a), uid.parse(id), [...new Set(campusIds)]);
   }
 
   @RequirePermission('members:manage')

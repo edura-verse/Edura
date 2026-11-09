@@ -1,0 +1,36 @@
+'use client';
+
+/** Browser calls to the portal API through the hidden path (see api/[...path]/route.ts). */
+export async function portalSend(
+  slug: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<{ ok: boolean; data: { code?: string; detail?: unknown; [k: string]: unknown } }> {
+  try {
+    const res = await fetch(`/${slug}/api/${path}`, {
+      method,
+      credentials: 'same-origin',
+      ...(body === undefined
+        ? {}
+        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    return { ok: res.ok, data };
+  } catch {
+    return { ok: false, data: { code: 'NETWORK' } };
+  }
+}
+
+const MESSAGES: Record<string, string> = {
+  AUTH_INVALID_CREDENTIALS: 'Wrong email, password or authenticator code.',
+  RATE_LIMITED: 'Too many attempts. Wait 15 minutes and try again.',
+  AUTH_UNAUTHENTICATED: 'Your portal session has ended. Sign in again.',
+  QUOTE_LOCKED: 'This quote is already approved, or has changed. Reload the page.',
+  RESOURCE_NOT_FOUND:
+    'That quote is no longer waiting for you (it may have been edited or withdrawn).',
+  VALIDATION_FAILED: 'Please check what you entered.',
+  NETWORK: 'Could not reach the portal service. Is it running?',
+};
+export const portalMessage = (code?: string) =>
+  MESSAGES[code ?? ''] ?? 'Something went wrong. Please try again.';

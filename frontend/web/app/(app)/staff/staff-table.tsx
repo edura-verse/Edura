@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { phoneKeys, search } from '../../../lib/search';
 import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
 
@@ -9,16 +10,48 @@ export interface StaffRow {
   membershipId: string;
   userId: string;
   designation?: string | null;
+  employeeId?: string | null;
+  department?: string | null;
+  phone?: string | null;
   name: string;
   email: string | null;
   status: string;
   role: string;
+  specialization?: string | null;
+  subjects?: { id: string; name: string }[];
+  /** Where their staff roles apply; null = every campus. */
+  campusIds?: (string | null)[] | null;
 }
 
-export function StaffTable({ rows, canManage }: { rows: StaffRow[]; canManage: boolean }) {
+export function StaffTable({
+  rows,
+  canManage,
+  campuses = [],
+}: {
+  rows: StaffRow[];
+  canManage: boolean;
+  /** Shown as a label when the viewer works across 2+ campuses. */
+  campuses?: { id: string; name: string }[];
+}) {
   const [q, setQ] = useState('');
-  const needle = q.trim().toLowerCase();
-  const shown = rows.filter((r) => `${r.name} ${r.email ?? ''}`.toLowerCase().includes(needle));
+  const campusOf = (r: StaffRow) =>
+    campuses.length < 2 || !r.campusIds
+      ? null
+      : r.campusIds.includes(null)
+        ? 'All campuses'
+        : r.campusIds.map((id) => campuses.find((c) => c.id === id)?.name ?? '').join(', ');
+  const shown = search(q, rows, (r) => [
+    r.name,
+    r.email,
+    r.employeeId,
+    r.designation,
+    r.department,
+    r.role === 'owner' ? 'administrator' : 'teacher',
+    r.specialization,
+    campusOf(r),
+    ...(r.subjects ?? []).map((j) => j.name),
+    ...phoneKeys(r.phone),
+  ]);
   return (
     <section className="card">
       <div className="toolbar">
@@ -26,7 +59,7 @@ export function StaffTable({ rows, canManage }: { rows: StaffRow[]; canManage: b
           <Icon name="search" size={18} />
           <input
             type="search"
-            placeholder="Search by name or email"
+            placeholder="Name, employee ID, email, subject, designation, campus or phone"
             aria-label="Search staff"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -56,7 +89,9 @@ export function StaffTable({ rows, canManage }: { rows: StaffRow[]; canManage: b
                   >
                     <Person
                       name={r.name}
-                      sub={[r.email, r.designation].filter(Boolean).join(' · ')}
+                      sub={[r.email, r.employeeId, r.designation, campusOf(r)]
+                        .filter(Boolean)
+                        .join(' · ')}
                     />
                   </Link>
                 </td>

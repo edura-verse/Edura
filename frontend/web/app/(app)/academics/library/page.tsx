@@ -130,6 +130,7 @@ export default async function Library({
           <Card title="Lend a book">
             <DataForm
               endpoint="/library/loans"
+              campus="one"
               submit="Lend"
               fields={[
                 {
@@ -168,6 +169,7 @@ export default async function Library({
           <Card title="Add a book">
             <DataForm
               endpoint="/library/books"
+              campus="one"
               submit="Add book"
               fields={[
                 { name: 'title', label: 'Title', required: true },

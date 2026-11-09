@@ -11,12 +11,13 @@ import { currentSessionId } from '../../academics/application/academics.service.
 import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
-import { memberships } from '../../tenancy/infrastructure/schema.js';
+import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
 import {
   guardianLinks,
   guardians,
   loginIdentifiers,
   staffProfiles,
+  staffSubjects,
   students,
 } from '../infrastructure/schema.js';
 
@@ -25,6 +26,19 @@ import {
 export const FREE_STAFF_CAP = 25;
 
 export type { Actor } from '../../../platform/authz/actor.js';
+
+export interface NewStudent {
+  name: string;
+  username: string;
+  guardian: { name: string; email: string; phone: string };
+  /** Class and roll no. for the class's academic year; applied when the student is activated. */
+  placement?: { classId: string; rollNo: string };
+}
+
+/** Employment details, asked when a staff member is added and editable afterwards. */
+export type StaffDetails = Partial<
+  Omit<typeof staffProfiles.$inferInsert, 'institutionId' | 'userId' | 'archivedAt'>
+> & { subjectIds?: string[] };
 
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 
@@ -65,12 +79,24 @@ export class PeopleService {
         qualifications: string | null;
         joined_on: string | null;
         archived_at: string | null;
+        salary_minor: number | null;
+        specialization: string | null;
+        subjects: { id: string; name: string }[];
+        campus_ids: (string | null)[];
       }>(sql`
         select * from (
           -- One row per person (their most senior role here), even when they hold roles in
           -- several campuses or several roles in one.
           select distinct on (m.id) m.id as membership_id, m.user_id, u.display_name as name, u.email, m.status, r.key as role,
-            p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text
+            p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text,
+            p.salary_minor, p.specialization,
+            (select coalesce(json_agg(json_build_object('id', s.id, 'name', s.name) order by s.name), '[]')
+               from staff_subjects ss join subjects s on s.id = ss.subject_id
+               where ss.institution_id = m.institution_id and ss.user_id = m.user_id) as subjects,
+            -- Where their staff roles apply; NULL = every campus (an org-wide role).
+            (select array_agg(distinct mr2.campus_id) from membership_roles mr2
+               join roles r2 on r2.id = mr2.role_id and r2.institution_id = mr2.institution_id
+               where mr2.membership_id = m.id and r2.key not in ('student', 'guardian')) as campus_ids
           from memberships m
           join users u on u.id = m.user_id
           join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
@@ -95,30 +121,23 @@ export class PeopleService {
         qualifications: x.qualifications,
         joinedOn: x.joined_on,
         archivedAt: x.archived_at,
+        salaryMinor: x.salary_minor,
+        specialization: x.specialization,
+        subjects: x.subjects,
+        campusIds: x.campus_ids,
       }));
     });
   }
 
   /** Employment details (admin-edited; the account itself is created by addTeacher/addStaff). */
-  updateStaffProfile(
-    a: Actor,
-    userId: string,
-    input: Partial<Omit<typeof staffProfiles.$inferInsert, 'institutionId' | 'userId'>>,
-  ) {
-    input = this.seal(a, userId, input, ['phone']);
+  updateStaffProfile(a: Actor, userId: string, input: StaffDetails) {
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       const [m] = await tx
         .select({ id: memberships.id })
         .from(memberships)
         .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
-      await tx
-        .insert(staffProfiles)
-        .values({ institutionId: a.institutionId, userId, ...input })
-        .onConflictDoUpdate({
-          target: [staffProfiles.institutionId, staffProfiles.userId],
-          set: input,
-        });
+      await this.saveStaffDetails(tx, a, userId, input);
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -220,9 +239,62 @@ export class PeopleService {
   }
 
   /** Staff of any role (teacher, accountant, librarian, principal, administrator). Template roles are created on first use. */
+  /** Upserts the profile (phone sealed) and, when given, replaces the subjects they teach. */
+  private async saveStaffDetails(tx: Tx, a: Actor, userId: string, input: StaffDetails) {
+    const { subjectIds, ...rest } = input;
+    const profile = this.seal(a, userId, rest, ['phone']);
+    if (Object.keys(profile).length)
+      await tx
+        .insert(staffProfiles)
+        .values({ institutionId: a.institutionId, userId, ...profile })
+        .onConflictDoUpdate({
+          target: [staffProfiles.institutionId, staffProfiles.userId],
+          set: profile,
+        });
+    if (subjectIds) {
+      await tx.delete(staffSubjects).where(eq(staffSubjects.userId, userId));
+      if (subjectIds.length)
+        await tx.insert(staffSubjects).values(
+          [...new Set(subjectIds)].map((subjectId) => ({
+            institutionId: a.institutionId,
+            userId,
+            subjectId,
+          })),
+        );
+    }
+  }
+
+  /**
+   * The next automatic employee ID: the organization name's first three letters and a running
+   * number (demoschool -> DEM-0001). The lock serialises two additions made at the same moment.
+   */
+  private async nextEmployeeId(tx: Tx, institutionId: string): Promise<string> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`employee-id:${institutionId}`}))`,
+    );
+    const [r] = (
+      await tx.execute<{ prefix: string; n: number }>(sql`
+        with p as (
+          select coalesce(nullif(upper(left(regexp_replace(legal_name, '[^A-Za-z0-9]', '', 'g'), 3)), ''), 'EMP') as prefix
+          from institutions where id = ${institutionId})
+        select p.prefix, coalesce(max(substring(sp.employee_id from '^' || p.prefix || '-(\d+)$')::int), 0) + 1 as n
+        from p left join staff_profiles sp on sp.institution_id = ${institutionId}
+        group by p.prefix`)
+    ).rows;
+    if (!r) throw new Error('institution missing');
+    return `${r.prefix}-${String(r.n).padStart(4, '0')}`;
+  }
+
+  /** A new staff member's profile: an automatic employee ID unless one was given. */
+  private async createStaffProfile(tx: Tx, a: Actor, userId: string, details: StaffDetails) {
+    const employeeId = details.employeeId || (await this.nextEmployeeId(tx, a.institutionId));
+    await this.saveStaffDetails(tx, a, userId, { ...details, employeeId });
+    return employeeId;
+  }
+
   async addStaff(
     a: Actor,
-    input: { name: string; email: string; roleKey: string },
+    input: { name: string; email: string; roleKey: string; details?: StaffDetails },
     held: ReadonlySet<string>,
   ) {
     if (input.roleKey === 'teacher') return this.addTeacher(a, input);
@@ -253,6 +325,7 @@ export class PeopleService {
       await this.assertEmailFree(tx, email);
       const userId = await this.createUser(tx, { name: input.name, email, passwordHash });
       const membershipId = await this.createMembership(tx, a, userId, input.roleKey, 'active');
+      const employeeId = await this.createStaffProfile(tx, a, userId, input.details ?? {});
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -261,7 +334,7 @@ export class PeopleService {
         entityId: membershipId,
         meta: { role: input.roleKey },
       });
-      return { membershipId, email, tempPassword };
+      return { membershipId, email, tempPassword, employeeId };
     });
   }
 
@@ -283,9 +356,10 @@ export class PeopleService {
         archived_at: string | null;
         class_name: string | null;
         roll_no: string | null;
+        campus_id: string;
         guardians: { userId: string; name: string; email: string | null; phone: string }[];
       }>(sql`
-        select m.id as membership_id, s.user_id, u.display_name as name, li.username, m.status,
+        select m.id as membership_id, s.user_id, s.campus_id, u.display_name as name, li.username, m.status,
           s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text,
           coalesce(
             (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
@@ -305,7 +379,7 @@ export class PeopleService {
         left join guardians g on g.institution_id = gl.institution_id and g.user_id = gl.guardian_user_id
         left join users gu on gu.id = g.user_id
         where ((s.archived_at is not null) = ${Boolean(opts.archived)})
-        group by m.id, s.institution_id, s.user_id, u.display_name, li.username, m.status
+        group by m.id, s.institution_id, s.user_id, s.campus_id, u.display_name, li.username, m.status
         order by u.display_name`);
       return r.rows.map((x) => ({
         membershipId: x.membership_id,
@@ -323,6 +397,7 @@ export class PeopleService {
         archivedAt: x.archived_at,
         className: x.class_name,
         rollNo: x.roll_no,
+        campusId: x.campus_id,
         guardians: x.guardians.map(({ userId, ...g }) => ({
           ...g,
           phone: this.box.openPii(g.phone, a.institutionId, userId),
@@ -346,7 +421,7 @@ export class PeopleService {
     });
   }
 
-  async addTeacher(a: Actor, input: { name: string; email: string }) {
+  async addTeacher(a: Actor, input: { name: string; email: string; details?: StaffDetails }) {
     const email = input.email.trim().toLowerCase();
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
@@ -361,6 +436,7 @@ export class PeopleService {
       await this.assertEmailFree(tx, email);
       const userId = await this.createUser(tx, { name: input.name, email, passwordHash });
       const membershipId = await this.createMembership(tx, a, userId, 'teacher', 'active');
+      const employeeId = await this.createStaffProfile(tx, a, userId, input.details ?? {});
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -368,7 +444,7 @@ export class PeopleService {
         entityType: 'membership',
         entityId: membershipId,
       });
-      return { membershipId, email, tempPassword };
+      return { membershipId, email, tempPassword, employeeId };
     });
   }
 
@@ -377,25 +453,38 @@ export class PeopleService {
    * reused if present (siblings), otherwise created. Both start as pending_payment: they cannot
    * sign in until the quote covering the student is approved.
    */
-  async addStudent(
+  async addStudent(a: Actor, input: NewStudent) {
+    // A student belongs to exactly one campus (D1): at organization level one must be chosen.
+    if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
+    const secrets = await this.studentSecrets();
+    return this.db.withTenant(tenantCtx(a), (tx) => this.insertStudent(tx, a, input, secrets));
+  }
+
+  /** Temporary passwords for a new student and guardian, hashed (slow: done outside transactions). */
+  async studentSecrets() {
+    const studentPassword = generateTempPassword();
+    const guardianPassword = generateTempPassword();
+    const [studentHash, guardianHash] = await Promise.all([
+      hashPassword(studentPassword),
+      hashPassword(guardianPassword),
+    ]);
+    return { studentPassword, studentHash, guardianPassword, guardianHash };
+  }
+
+  /**
+   * Creates one pending student (and their guardian, reused by email for siblings) inside the
+   * caller's transaction. The actor must be inside the student's campus.
+   */
+  async insertStudent(
+    tx: Tx,
     a: Actor,
-    input: {
-      name: string;
-      username: string;
-      guardian: { name: string; email: string; phone: string };
-      /** Class and roll no. for the class's academic year; applied when the student is activated. */
-      placement?: { classId: string; rollNo: string };
-    },
+    input: NewStudent,
+    secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>,
   ) {
     const username = input.username.trim().toLowerCase();
     const guardianEmail = input.guardian.email.trim().toLowerCase();
-    const studentPassword = generateTempPassword();
-    const studentHash = await hashPassword(studentPassword);
-    const guardianPassword = generateTempPassword();
-    const guardianHash = await hashPassword(guardianPassword);
-    // A student belongs to exactly one campus (D1): at organization level one must be chosen.
-    if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
-    return this.db.withTenant(tenantCtx(a), async (tx) => {
+    const { studentPassword, studentHash, guardianPassword, guardianHash } = secrets;
+    {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })
         .from(loginIdentifiers)
@@ -469,8 +558,9 @@ export class PeopleService {
           existing: Boolean(existing),
           tempPassword: existing ? null : guardianPassword,
         },
+        userId: studentUserId,
       };
-    });
+    }
   }
 
   /** Administrators can reset teachers, students and guardians, never owners. */
@@ -591,12 +681,24 @@ export class PeopleService {
       .values({ institutionId: a.institutionId, userId, status })
       .returning({ id: memberships.id });
     if (!m) throw new Error('membership insert failed');
-    await tx.insert(membershipRoles).values({
-      institutionId: a.institutionId,
-      membershipId: m.id,
-      roleId: role.id,
-      campusId: assignmentCampus(a, roleKey),
-    });
+    // Staff added at organization level with "All campuses" get the role in every active campus,
+    // never org-wide (an org-wide role would open organization level to them).
+    const everyCampus =
+      roleKey !== 'student' && roleKey !== 'guardian' && !('campusId' in a.campus);
+    const scopes = everyCampus
+      ? (
+          await tx.select({ id: campuses.id }).from(campuses).where(eq(campuses.status, 'active'))
+        ).map((c) => c.id)
+      : [assignmentCampus(a, roleKey)];
+    if (!scopes.length) throw new AppError('CAMPUS_NOT_SELECTED');
+    await tx.insert(membershipRoles).values(
+      scopes.map((campusId) => ({
+        institutionId: a.institutionId,
+        membershipId: m.id,
+        roleId: role.id,
+        campusId,
+      })),
+    );
     return m.id;
   }
 }

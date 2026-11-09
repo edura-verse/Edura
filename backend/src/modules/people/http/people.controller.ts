@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } fr
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { PeopleService } from '../application/people.service.js';
 
@@ -18,7 +19,44 @@ const email = z.string().trim().email().max(254);
 
 // At organization level the add forms pick the campus; inside a campus it is implied.
 const campusId = z.string().uuid().optional();
-const teacherBody = z.object({ name, email, campusId });
+const optText = (n: number) => z.string().trim().max(n).nullable().optional();
+const salary = z.number().int().min(0).max(1_000_000_000);
+/** Employment details: asked when a staff member is added, editable later (PATCH .../profile). */
+const staffProfile = z.object({
+  employeeId: optText(30),
+  designation: optText(100),
+  department: optText(100),
+  phone: phone.nullable().optional(),
+  qualifications: optText(300),
+  joinedOn: isoDate.nullable().optional(),
+  // Monthly, in paisa (up to PKR 10 million). Required for new staff and never cleared afterwards.
+  // An emptied field (null) leaves the salary as it is: a salary can be changed, not cleared.
+  salaryMinor: salary
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
+  specialization: optText(200),
+  subjectIds: z.array(z.string().uuid()).max(40).optional(),
+});
+/** Adding someone: the details are asked up front, and the monthly salary is compulsory. */
+const newStaffDetails = staffProfile.extend({ salaryMinor: salary });
+const teacherBody = z.object({ name, email, campusId, details: newStaffDetails });
+/** One enrolment form (Add student, and each form in the Student Store). */
+export const studentForm = z.object({
+  name,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
+  guardian: z.object({ name, email, phone }),
+  placement: z
+    .object({
+      classId: z.string().uuid(),
+      rollNo: z.string().trim().min(1).max(20),
+    })
+    .optional(),
+});
 const studentBody = z.object({
   name,
   username: z
@@ -41,8 +79,8 @@ const staffBody = z.object({
   email,
   roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   campusId,
+  details: newStaffDetails,
 });
-const optText = (n: number) => z.string().trim().max(n).nullable().optional();
 const studentProfile = z.object({
   admissionNo: optText(30),
   gender: z.enum(['male', 'female', 'other']).nullable().optional(),
@@ -58,16 +96,17 @@ const studentProfile = z.object({
   emergencyName: optText(100),
   emergencyPhone: phone.nullable().optional(),
 });
-const staffProfile = z.object({
-  employeeId: optText(30),
-  designation: optText(100),
-  department: optText(100),
-  phone: phone.nullable().optional(),
-  qualifications: optText(300),
-  joinedOn: isoDate.nullable().optional(),
-});
 const listQ = z.object({ archived: z.enum(['true', 'false']).optional() });
 const uid = z.string().uuid();
+
+/**
+ * Staff added at organization level without a campus get their role in every campus (see
+ * createMembership); like every "All campuses" choice, only the owner may make it. A picked campus
+ * has already narrowed the session to that campus (AuthGuard), so orgLevel means none was picked.
+ */
+function allCampusesOwnerOnly(a: AuthContext) {
+  if (a.orgLevel && !a.roles.includes('owner')) throw new AppError('CAMPUS_SHARED_OWNER_ONLY');
+}
 
 @Controller('people')
 export class PeopleController {
@@ -77,8 +116,14 @@ export class PeopleController {
 
   @RequirePermission('people:read')
   @Get('staff')
-  staff(@Auth() a: AuthContext, @Query() q: unknown) {
-    return this.people.listStaff(this.actor(a), { archived: listQ.parse(q).archived === 'true' });
+  async staff(@Auth() a: AuthContext, @Query() q: unknown) {
+    const rows = await this.people.listStaff(this.actor(a), {
+      archived: listQ.parse(q).archived === 'true',
+    });
+    // Salaries are for the people who manage staff, not everyone who can see the staff list.
+    return a.permissions.has('people:manage')
+      ? rows
+      : rows.map((r) => ({ ...r, salaryMinor: null }));
   }
 
   @RequirePermission('people:read')
@@ -94,6 +139,7 @@ export class PeopleController {
   @HttpCode(201)
   addStaff(@Auth() a: AuthContext, @Body() raw: unknown) {
     const { campusId: c, ...body } = staffBody.parse(raw);
+    allCampusesOwnerOnly(a);
     return this.people.addStaff(actorIn(a, c), body, a.permissions);
   }
 
@@ -140,6 +186,7 @@ export class PeopleController {
   @HttpCode(201)
   addTeacher(@Auth() a: AuthContext, @Body() raw: unknown) {
     const { campusId: c, ...body } = teacherBody.parse(raw);
+    allCampusesOwnerOnly(a);
     return this.people.addTeacher(actorIn(a, c), body);
   }
 

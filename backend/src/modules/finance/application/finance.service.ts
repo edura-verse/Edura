@@ -43,8 +43,9 @@ export class FinanceService extends TenantService {
           active: boolean;
           class_name: string | null;
           student_name: string | null;
+          campus_id: string | null;
         }>(sql`
-          select f.id, f.name, f.kind, f.amount_minor, f.active, c.name as class_name, u.display_name as student_name
+          select f.id, f.campus_id, f.name, f.kind, f.amount_minor, f.active, c.name as class_name, u.display_name as student_name
           from fee_structures f left join classes c on c.id = f.class_id left join users u on u.id = f.student_user_id
           order by f.active desc, f.name`)
       ).rows.map((x) => ({
@@ -55,6 +56,7 @@ export class FinanceService extends TenantService {
         active: x.active,
         className: x.class_name,
         studentName: x.student_name,
+        campusId: x.campus_id,
       })),
     );
   }

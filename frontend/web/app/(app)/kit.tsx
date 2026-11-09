@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useRef, useState } from 'react';
-import { messageFor, send } from '../../lib/client';
+import { createContext, type FormEvent, type ReactNode, useContext, useRef, useState } from 'react';
+import { fieldProblems, messageFor, send } from '../../lib/client';
+import { DateInput } from '../date-input';
 
 export interface Field {
   name: string;
@@ -33,6 +34,55 @@ export interface Field {
   money?: boolean;
 }
 
+interface CampusOptions {
+  /** At organization level (2+ campuses), the campuses an add form may put a new record in. */
+  campuses: { id: string; name: string }[];
+  /** Only the owner (super admin) may share a record with all campuses. */
+  owner: boolean;
+  /** Inside a campus: its name, shown on add forms so it is clear where a new record goes. */
+  current?: string | null;
+}
+const CampusCtx = createContext<CampusOptions>({ campuses: [], owner: false });
+export const CampusProvider = ({ children, ...value }: CampusOptions & { children: ReactNode }) => (
+  <CampusCtx.Provider value={value}>{children}</CampusCtx.Provider>
+);
+
+/**
+ * Which campus a new record goes in, asked only at organization level (inside a campus it is that
+ * campus). `one`: the record belongs to exactly one campus (students, classes, courses, books...).
+ * `shared`: the owner may also share it with every campus (subjects, fee structures, years...).
+ * Sent as `campusId`; the backend checks the member may use that campus.
+ */
+export function CampusChoice({ kind }: { kind: 'one' | 'shared' }) {
+  const { campuses, owner, current } = useContext(CampusCtx);
+  if (campuses.length < 2)
+    return current ? (
+      <p className="hint">
+        Campus: <strong>{current}</strong>
+      </p>
+    ) : null;
+  const all = kind === 'shared' && owner;
+  return (
+    <label>
+      Campus
+      <select name="campusId" required={!all} defaultValue="">
+        {!all ? (
+          <option value="" disabled>
+            Choose a campus
+          </option>
+        ) : (
+          <option value="">All campuses</option>
+        )}
+        {campuses.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /**
  * One form for every "create / update something" screen. It builds the JSON body from the fields,
  * sends it to the backend (which validates again and enforces permissions), shows the backend's
@@ -48,6 +98,7 @@ export function DataForm({
   goto,
   inline,
   reset = true,
+  campus,
 }: {
   endpoint: string;
   method?: 'POST' | 'PUT' | 'PATCH';
@@ -60,6 +111,8 @@ export function DataForm({
   goto?: string;
   inline?: boolean;
   reset?: boolean;
+  /** Creates a campus record: ask which campus at organization level (see CampusChoice). */
+  campus?: 'one' | 'shared';
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -72,6 +125,8 @@ export function DataForm({
     setMsg(null);
     const f = new FormData(e.currentTarget);
     const body: Record<string, unknown> = { ...extra };
+    const campusId = f.get('campusId');
+    if (campusId) body.campusId = campusId;
     for (const fd of fields) {
       if (fd.type === 'checkbox') body[fd.name] = f.get(fd.name) === 'on';
       else if (fd.type === 'checks') body[fd.name] = f.getAll(fd.name).map(String);
@@ -105,7 +160,11 @@ export function DataForm({
       if (goto) router.push(goto.replace('{id}', String(res.data.id ?? '')));
       else router.refresh();
     } else {
-      setMsg({ ok: false, text: messageFor(res.data.code) });
+      const labels = Object.fromEntries(fields.map((fd) => [fd.name, fd.label]));
+      setMsg({
+        ok: false,
+        text: fieldProblems(res.data, labels) ?? messageFor(res.data.code),
+      });
     }
   }
 
@@ -115,6 +174,7 @@ export function DataForm({
       onSubmit={onSubmit}
       className={inline ? 'form inline-form' : 'form card card-body'}
     >
+      {campus && <CampusChoice kind={campus} />}
       {fields.map((fd) => (
         <FieldInput key={fd.name} fd={fd} />
       ))}
@@ -172,6 +232,13 @@ function FieldInput({ fd }: { fd: Field }) {
           rows={3}
           required={fd.required}
           maxLength={fd.maxLength ?? 2000}
+          placeholder={fd.placeholder}
+          defaultValue={fd.defaultValue as string | undefined}
+        />
+      ) : t === 'date' ? (
+        <DateInput
+          name={fd.name}
+          required={fd.required}
           placeholder={fd.placeholder}
           defaultValue={fd.defaultValue as string | undefined}
         />

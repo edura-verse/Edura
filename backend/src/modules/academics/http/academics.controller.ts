@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { AcademicsService } from '../application/academics.service.js';
 import { isoDate, name, phone, text, uuid } from './schemas.js';
 
@@ -142,6 +143,25 @@ export class AcademicsController {
     return this.svc.copyStructure(actorOf(a), uuid.parse(id), copyStructure.parse(raw));
   }
 
+  /** "Use this class structure in other campuses" (organization level). */
+  @RequirePermission('academics:manage')
+  @Post('academics/sessions/:id/copy-to-campuses')
+  @HttpCode(200)
+  copyToCampuses(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    const body = z
+      .object({ fromCampusId: uuid, toCampusIds: z.array(uuid).min(1).max(50) })
+      .parse(raw);
+    if (!a.orgLevel) throw new AppError('CAMPUS_NOT_ALLOWED');
+    const mine = (c: string) => a.campuses.some((x) => x.id === c);
+    if (!mine(body.fromCampusId) || !body.toCampusIds.every(mine))
+      throw new AppError('CAMPUS_NOT_ALLOWED');
+    return this.svc.copyToCampuses(actorOf(a), {
+      fromSessionId: uuid.parse(id),
+      fromCampusId: body.fromCampusId,
+      toCampusIds: [...new Set(body.toCampusIds)],
+    });
+  }
+
   @RequirePermission('academics:manage')
   @Post('academics/terms')
   @HttpCode(201)
@@ -208,6 +228,13 @@ export class AcademicsController {
   @HttpCode(204)
   async updateClass(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
     await this.svc.updateClass(actorOf(a), uuid.parse(id), klassPatch.parse(raw));
+  }
+
+  @RequirePermission('academics:manage')
+  @Delete('academics/classes/:id')
+  @HttpCode(204)
+  async deleteClass(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.deleteClass(actorOf(a), uuid.parse(id));
   }
 
   @RequirePermission('academics:manage')

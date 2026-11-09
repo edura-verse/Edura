@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { pkr } from '../../../../lib/format';
+import { DateInput } from '../../../date-input';
 
 export function PaymentForm({
   id,
@@ -61,7 +62,7 @@ export function PaymentForm({
       </label>
       <label>
         Date received
-        <input name="date" type="date" max={today} defaultValue={today} required />
+        <DateInput name="date" max={today} defaultValue={today} required />
       </label>
       <label>
         Method

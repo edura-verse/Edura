@@ -65,6 +65,7 @@ export default async function Incidents() {
       <h2>Report an incident</h2>
       <DataForm
         endpoint="/incidents"
+        campus="one"
         submit="Report"
         goto="/admin/incidents/{id}"
         fields={[

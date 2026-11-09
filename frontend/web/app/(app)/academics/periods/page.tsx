@@ -75,6 +75,7 @@ export default async function PeriodsPage() {
             <h2>New academic session</h2>
             <DataForm
               endpoint="/academics/sessions"
+              campus="shared"
               submit="Create session"
               fields={[
                 { name: 'name', label: 'Name', required: true, placeholder: 'e.g. 2026-27' },
@@ -88,6 +89,7 @@ export default async function PeriodsPage() {
             <h2>New term or semester</h2>
             <DataForm
               endpoint="/academics/terms"
+              campus="shared"
               submit="Create term"
               fields={[
                 {

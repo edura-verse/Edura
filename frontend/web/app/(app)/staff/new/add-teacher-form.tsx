@@ -3,7 +3,26 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { CampusPicker, CredentialsCard, PrintButton } from '../../people-ui';
+import { fieldProblems } from '../../../../lib/client';
+import { DateInput } from '../../../date-input';
+import { CampusChoice } from '../../kit';
+import { CredentialsCard, PrintButton } from '../../people-ui';
+
+/** What the form calls each field, for "Please check Phone: ..." messages. */
+const LABELS: Record<string, string> = {
+  name: 'Full name',
+  email: 'Email',
+  roleKey: 'Role',
+  campusId: 'Campus',
+  designation: 'Designation',
+  department: 'Department',
+  phone: 'Phone',
+  qualifications: 'Qualifications',
+  specialization: 'Specialization',
+  subjectIds: 'Subjects',
+  joinedOn: 'Joining date',
+  salaryMinor: 'Monthly salary',
+};
 
 const MESSAGES: Record<string, string> = {
   CAMPUS_NOT_SELECTED: 'Choose the campus this person belongs to.',
@@ -11,23 +30,30 @@ const MESSAGES: Record<string, string> = {
   PEOPLE_EMAIL_IN_USE: 'That email already belongs to another Edura account.',
   PEOPLE_STAFF_LIMIT_REACHED:
     'This institution has reached its limit of free teacher accounts for now.',
-  VALIDATION_FAILED: 'Please enter the teacher’s full name and a valid email address.',
+  VALIDATION_FAILED:
+    'Please check the details: a full name, a valid email, the monthly salary, and (if given) a Pakistani mobile number like 0300 1234567.',
+  CAMPUS_SHARED_OWNER_ONLY:
+    'Only the super admin can add staff to all campuses. Choose one campus.',
+  RESOURCE_CONFLICT: 'That employee ID is already used by someone else.',
   ROLE_GRANT_EXCEEDS_HELD: 'You cannot give someone more access than you have yourself.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
 };
 
 export function AddTeacherForm({
   customRoles,
-  campuses,
+  subjects,
 }: {
   customRoles: { key: string; name: string }[];
-  /** Campuses to choose from at organization level; empty inside a campus. */
-  campuses: { id: string; name: string }[];
+  /** Subjects to choose from for "Subjects they will teach". */
+  subjects: { id: string; name: string; code: string | null }[];
 }) {
   const router = useRouter();
-  const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(
-    null,
-  );
+  const [created, setCreated] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    employeeId: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +63,18 @@ export function AddTeacherForm({
     setError(null);
     const f = new FormData(e.currentTarget);
     const name = String(f.get('name') ?? '');
+    const text = (k: string) => String(f.get(k) ?? '').trim() || undefined;
+    const salary = text('salary');
+    const details = {
+      designation: text('designation'),
+      department: text('department'),
+      phone: text('phone'),
+      qualifications: text('qualifications'),
+      specialization: text('specialization'),
+      joinedOn: text('joinedOn'),
+      salaryMinor: salary === undefined ? undefined : Math.round(Number(salary) * 100),
+      subjectIds: f.getAll('subjectIds').map(String),
+    };
     try {
       const res = await fetch('/api/people/staff', {
         method: 'POST',
@@ -47,18 +85,30 @@ export function AddTeacherForm({
           email: String(f.get('email') ?? ''),
           roleKey: String(f.get('roleKey') ?? 'teacher'),
           campusId: String(f.get('campusId') ?? '') || undefined,
+          details,
         }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
+        detail?: unknown;
         email?: string;
         tempPassword?: string;
+        employeeId?: string;
       };
       if (res.ok && body.tempPassword) {
-        setCreated({ name, email: body.email ?? '', password: body.tempPassword });
+        setCreated({
+          name,
+          email: body.email ?? '',
+          password: body.tempPassword,
+          employeeId: body.employeeId ?? '',
+        });
         router.refresh();
       } else {
-        setError(MESSAGES[body.code ?? ''] ?? 'Could not add the staff member. Please try again.');
+        setError(
+          fieldProblems(body, LABELS) ??
+            MESSAGES[body.code ?? ''] ??
+            'Could not add the staff member. Please try again.',
+        );
       }
     } catch {
       setError('Could not reach the server. Please try again.');
@@ -74,6 +124,7 @@ export function AddTeacherForm({
         <CredentialsCard
           title={created.name}
           rows={[
+            { label: 'Employee ID', value: created.employeeId },
             { label: 'Sign in with email', value: created.email },
             { label: 'Temporary password', value: created.password, secret: true },
           ]}
@@ -94,7 +145,8 @@ export function AddTeacherForm({
 
   return (
     <form onSubmit={onSubmit} className="form card card-body">
-      <CampusPicker campuses={campuses} />
+      {/* Staff may work at every campus: the owner can choose "All campuses". */}
+      <CampusChoice kind="shared" />
       <label>
         Full name
         <input name="name" autoComplete="off" minLength={2} maxLength={100} required />
@@ -127,6 +179,61 @@ export function AddTeacherForm({
         <span className="hint">
           They sign in with this email. We create a temporary password for you to hand over.
         </span>
+      </label>
+      <p className="hint">
+        Employee ID: given automatically from your organization's name (like DEM-0001) when you add
+        them.
+      </p>
+      <label>
+        Designation <span className="hint">(optional)</span>
+        <input name="designation" maxLength={100} placeholder="e.g. Senior Teacher" />
+      </label>
+      <label>
+        Department <span className="hint">(optional)</span>
+        <input name="department" maxLength={100} placeholder="e.g. Science" />
+      </label>
+      <label>
+        Specialization <span className="hint">(optional)</span>
+        <input
+          name="specialization"
+          maxLength={200}
+          placeholder="e.g. Physics, O-level Mathematics"
+        />
+      </label>
+      {subjects.length > 0 && (
+        <fieldset className="choice">
+          <legend>
+            Subjects they will teach <span className="hint">(optional)</span>
+          </legend>
+          {subjects.map((j) => (
+            <label key={j.id} className="check">
+              <input type="checkbox" name="subjectIds" value={j.id} />
+              <span>{j.code ? `${j.name} (${j.code})` : j.name}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label>
+        Phone <span className="hint">(optional)</span>
+        <input name="phone" type="tel" placeholder="0300 1234567" />
+      </label>
+      <label>
+        Qualifications <span className="hint">(optional)</span>
+        <textarea
+          name="qualifications"
+          rows={2}
+          maxLength={300}
+          placeholder="e.g. M.Sc Physics, B.Ed"
+        />
+      </label>
+      <label>
+        Joining date <span className="hint">(optional)</span>
+        <DateInput name="joinedOn" />
+      </label>
+      <label>
+        Monthly salary (PKR)
+        <input name="salary" type="number" min={0} step="0.01" placeholder="e.g. 45000" required />
+        <span className="hint">Only people who manage staff can see it.</span>
       </label>
       {error && (
         <p role="alert" className="alert">

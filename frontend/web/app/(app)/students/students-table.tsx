@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { phoneKeys, search } from '../../../lib/search';
 import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
 
@@ -10,22 +11,42 @@ export interface StudentRow {
   userId: string;
   className?: string | null;
   rollNo?: string | null;
+  admissionNo?: string | null;
+  campusId?: string | null;
+  phone?: string | null;
   name: string;
   username: string | null;
   status: string;
   guardians: { name: string; email: string | null; phone: string }[];
 }
 
-export function StudentsTable({ rows, canManage }: { rows: StudentRow[]; canManage: boolean }) {
+export function StudentsTable({
+  rows,
+  canManage,
+  campuses = [],
+}: {
+  rows: StudentRow[];
+  canManage: boolean;
+  /** Shown as a label when the viewer works across 2+ campuses. */
+  campuses?: { id: string; name: string }[];
+}) {
+  const campusOf = (id?: string | null) =>
+    campuses.length > 1 ? (campuses.find((c) => c.id === id)?.name ?? null) : null;
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
-  const needle = q.trim().toLowerCase();
-  const shown = rows.filter(
-    (r) =>
-      (status === 'all' || r.status === status) &&
-      `${r.name} ${r.username ?? ''} ${r.guardians.map((g) => `${g.name} ${g.phone}`).join(' ')}`
-        .toLowerCase()
-        .includes(needle),
+  const shown = search(
+    q,
+    rows.filter((r) => status === 'all' || r.status === status),
+    (r) => [
+      r.name,
+      r.username,
+      r.className,
+      r.rollNo,
+      r.admissionNo,
+      campusOf(r.campusId),
+      ...phoneKeys(r.phone),
+      ...r.guardians.flatMap((g) => [g.name, g.email, ...phoneKeys(g.phone)]),
+    ],
   );
   return (
     <section className="card">
@@ -34,7 +55,7 @@ export function StudentsTable({ rows, canManage }: { rows: StudentRow[]; canMana
           <Icon name="search" size={18} />
           <input
             type="search"
-            placeholder="Search by name, username or guardian"
+            placeholder="Name, roll no., admission no., class, username, phone or guardian"
             aria-label="Search students"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -84,6 +105,8 @@ export function StudentsTable({ rows, canManage }: { rows: StudentRow[]; canMana
                           r.className
                             ? `${r.className}${r.rollNo ? ` · roll ${r.rollNo}` : ''}`
                             : null,
+                          r.admissionNo ? `adm. ${r.admissionNo}` : null,
+                          campusOf(r.campusId),
                         ]
                           .filter(Boolean)
                           .join(' · ') || null

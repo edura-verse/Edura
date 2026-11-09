@@ -104,6 +104,7 @@ export default async function Requisitions() {
       <h2>New requisition</h2>
       <DataForm
         endpoint="/requisitions"
+        campus="one"
         submit="Save request"
         fields={[
           { name: 'title', label: 'What do you need?', required: true, maxLength: 100 },

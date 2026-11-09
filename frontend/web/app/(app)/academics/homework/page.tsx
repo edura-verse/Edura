@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { fmtDate, todayPk } from '../../../../lib/format';
-import { apiGet, can, requireSession } from '../../../../lib/session';
+import { apiClasses, apiGet, can, requireSession } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { opts, PageHead, Pill, Table } from '../../ui';
 import { SubmitForm } from './submit-form';
@@ -88,7 +88,7 @@ export default async function HomeworkPage() {
   const admin = can(s, 'academics:manage');
   const [list, classes, subjects] = await Promise.all([
     apiGet<Hw[]>('/homework'),
-    apiGet<{ id: string; name: string; classTeacherUserId: string | null }[]>('/academics/classes'),
+    apiClasses(),
     apiGet<{ id: string; name: string }[]>('/academics/subjects'),
   ]);
   return (
@@ -118,6 +118,7 @@ export default async function HomeworkPage() {
       <h2>Assign homework</h2>
       <DataForm
         endpoint="/homework"
+        campus="one"
         submit="Assign"
         goto="/academics/homework/{id}"
         fields={[

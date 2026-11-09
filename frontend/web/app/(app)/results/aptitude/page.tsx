@@ -1,4 +1,4 @@
-import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { apiClasses, apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { Card, opts, PageHead, Table } from '../../ui';
 
@@ -13,7 +13,7 @@ export default async function Aptitude({
   const sp = await searchParams;
   const [skills, classes, sessions] = await Promise.all([
     apiGet<{ id: string; name: string; maxRating: number }[]>('/results/skills'),
-    apiGet<{ id: string; name: string }[]>('/academics/classes'),
+    apiClasses(),
     apiGet<
       {
         id: string;
@@ -60,6 +60,7 @@ export default async function Aptitude({
           <DataForm
             inline
             endpoint="/results/skills"
+            campus="shared"
             submit="Add"
             fields={[
               { name: 'name', label: 'Skill', required: true },

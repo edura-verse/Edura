@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { Icon } from '../../../icons';
+import { DataForm } from '../../kit';
 import { Person } from '../../people-ui';
+import { opts } from '../../ui';
 import { AddStudents } from './add-students';
 
 export const metadata = { title: 'Course' };
@@ -12,6 +14,8 @@ interface Detail {
   name: string;
   code: string | null;
   teacherName: string | null;
+  classId: string | null;
+  className: string | null;
   students: { userId: string; name: string; username: string | null }[];
 }
 interface Candidate {
@@ -26,9 +30,12 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const course = await apiGet<Detail>(`/courses/${id}`);
   if (!course) notFound();
   const canManage = can(session, 'courses:manage');
-  const available = canManage
-    ? ((await apiGet<Candidate[]>(`/courses/${id}/available-students`)) ?? [])
-    : [];
+  const [available, classes] = canManage
+    ? await Promise.all([
+        apiGet<Candidate[]>(`/courses/${id}/available-students`).then((r) => r ?? []),
+        apiGet<{ id: string; name: string; sectionName: string }[]>('/academics/classes'),
+      ])
+    : [[], null];
   return (
     <div className="stack">
       <div className="page-head-row">
@@ -39,6 +46,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           <h1>{course.name}</h1>
           <p>
             {course.code ? `${course.code} · ` : ''}
+            {course.className ? `${course.className} · ` : 'No class · '}
             {course.teacherName ? `Taught by ${course.teacherName}` : 'No teacher assigned'}
           </p>
         </div>
@@ -57,6 +65,37 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           )}
         </div>
       </div>
+
+      {canManage && (
+        <section className="card">
+          <header>
+            <h2>{course.classId ? 'Class' : 'Which class is this course for?'}</h2>
+          </header>
+          <div className="card-body">
+            <DataForm
+              inline
+              method="PATCH"
+              endpoint={`/courses/${id}`}
+              submit={course.classId ? 'Move' : 'Save'}
+              reset={false}
+              fields={[
+                {
+                  name: 'classId',
+                  label: 'Class',
+                  type: 'select',
+                  required: true,
+                  defaultValue: course.classId ?? '',
+                  options: opts(
+                    classes ?? [],
+                    (c) => c.id,
+                    (c) => `${c.name} · ${c.sectionName}`,
+                  ),
+                },
+              ]}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="card">
         <header>

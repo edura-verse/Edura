@@ -6,6 +6,7 @@ import { Icon } from '../icons';
 import { LogoutButton } from '../logout-button';
 import { useView } from '../url-mask';
 import { CampusSwitch } from './campus-switch';
+import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';
 import { roleLabel } from './role-label';
 
@@ -119,6 +120,12 @@ export function Topbar({
           )}
         </nav>
         <div className="topbar-user">
+          <GlobalSearch
+            permissions={permissions}
+            roles={roles}
+            campusId={campus?.id ?? null}
+            campuses={campuses}
+          />
           <div className="who">
             <strong>{name}</strong>
             <small title={institution}>{institution}</small>

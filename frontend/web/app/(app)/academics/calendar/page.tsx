@@ -115,6 +115,7 @@ export default async function CalendarPage({
           <h2>New event</h2>
           <DataForm
             endpoint="/calendar"
+            campus="shared"
             submit="Save event"
             fields={[
               { name: 'title', label: 'Title', required: true, maxLength: 100 },

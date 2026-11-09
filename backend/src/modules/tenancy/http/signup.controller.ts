@@ -13,6 +13,8 @@ import { TenancyService } from '../application/tenancy.service.js';
 // Codes that would look official or collide with routes/subdomains. The web app shows a signed-in
 // organization at /<code>, so every top-level page segment of the web app is reserved too.
 const RESERVED = new Set([
+  'store',
+  'quotes',
   'academics',
   'account',
   'admin',

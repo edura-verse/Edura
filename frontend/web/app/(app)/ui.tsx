@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../icons';
+import { TableSearch } from './table-search';
 
 /** Server-safe building blocks shared by every module page. */
 export function PageHead({
@@ -63,41 +64,80 @@ export function Table<T>({
   id: (row: T) => string;
 }) {
   if (!rows.length) return <p className="empty-state card">{empty}</p>;
-  return (
-    <section className="card">
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
+  const table = (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            {cols.map((c) => (
+              <th key={c.h} className={c.right ? 'actions' : undefined}>
+                {c.h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={id(row)}>
               {cols.map((c) => (
-                <th key={c.h} className={c.right ? 'actions' : undefined}>
-                  {c.h}
-                </th>
+                <td key={c.h} className={c.right ? 'actions' : undefined}>
+                  {c.r(row)}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={id(row)}>
-                {cols.map((c) => (
-                  <td key={c.h} className={c.right ? 'actions' : undefined}>
-                    {c.r(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  // A handful of rows is easy to scan; past that, add a search box.
+  return (
+    <section className="card">
+      {rows.length > 5 ? <TableSearch total={rows.length}>{table}</TableSearch> : table}
     </section>
   );
 }
 
-export const Card = ({ title, children }: { title?: string; children: ReactNode }) => (
+type Campuses = { id: string; name: string }[];
+
+/** The campus a record belongs to, or "All campuses" for one shared by every campus. */
+export const campusLabel = (campusId: string | null | undefined, campuses: Campuses) =>
+  campusId ? (campuses.find((c) => c.id === campusId)?.name ?? 'Other campus') : 'All campuses';
+
+/** A Campus column, shown only to people who work across 2+ campuses. */
+export const campusCol = <T extends { campusId?: string | null }>(campuses: Campuses): Col<T>[] =>
+  campuses.length > 1
+    ? [
+        {
+          h: 'Campus',
+          r: (row) => (
+            <Pill tone={row.campusId ? undefined : 'ok'}>
+              {campusLabel(row.campusId, campuses)}
+            </Pill>
+          ),
+        },
+      ]
+    : [];
+
+export const Card = ({
+  title,
+  more,
+  children,
+}: {
+  title?: string;
+  /** A "View details" link to the full page this card summarises. */
+  more?: string;
+  children: ReactNode;
+}) => (
   <section className="card">
     {title && (
-      <header>
+      <header className="card-head">
         <h2>{title}</h2>
+        {more && (
+          <Link className="card-more" href={more}>
+            View details →
+          </Link>
+        )}
       </header>
     )}
     <div className="card-body">{children}</div>

@@ -93,6 +93,10 @@ Every error is `application/problem+json` (RFC 9457):
 | `CAMPUS_CODE_TAKEN` | 409 | Another campus already uses this code |
 | `CAMPUS_LAST_ACTIVE` | 409 | An organization must keep at least one active campus |
 | `CAMPUS_ARCHIVED` | 409 | The campus is archived |
+| `QUOTE_LOCKED` | 409 | This quote is approved and can no longer be changed |
+| `QUOTE_EMPTY` | 409 | A quote needs at least one student |
+| `CAMPUS_SHARED_OWNER_ONLY` | 403 | Only the owner can add a record shared by all campuses |
+| `CAMPUS_KEY_CLASH` | 409 | That name or code is already used in this campus or by a record shared by all campuses |
 
 ## Authorization
 
@@ -109,6 +113,8 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------- |
 | `ACADEMICS_NO_CURRENT_SESSION` | 409 | Set a current academic session before doing this |
 | `ACADEMICS_CLASS_FULL` | 409 | The class has reached its capacity |
+| `ACADEMICS_CLASS_HAS_STUDENTS` | 409 | The class has (or had) students |
+| `ACADEMICS_CLASS_IN_USE` | 409 | Records already use this class |
 | `ACADEMICS_ROLL_NO_TAKEN` | 409 | That roll no. is already used in this class |
 | `HOMEWORK_ALREADY_GRADED` | 409 | This homework has already been marked, so it can no longer be changed |
 | `ACADEMICS_ALREADY_ENROLLED` | 409 | The student already has a class in that academic year |

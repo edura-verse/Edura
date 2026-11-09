@@ -1,4 +1,4 @@
-import { apiGet, requirePermission } from '../../../../lib/session';
+import { apiClasses, apiGet, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { Card, PageHead, Pill, Table } from '../../ui';
 
@@ -22,7 +22,7 @@ export default async function Remarks({
   await requirePermission('results:read');
   const sp = await searchParams;
   const [classes, sessions, comments] = await Promise.all([
-    apiGet<{ id: string; name: string }[]>('/academics/classes'),
+    apiClasses(),
     apiGet<
       {
         id: string;

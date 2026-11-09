@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
@@ -116,6 +116,46 @@ export class MembersService extends TenantService {
         .onConflictDoNothing();
       await this.audit(tx, a, 'member.role_assigned', 'user', userId, { role: role.key });
     });
+    this.accessCache.forgetInstitution(a.institutionId);
+  }
+
+  /**
+   * Moves a staff member: their staff roles (never Owner) now apply in exactly these campuses.
+   * Organization level only, so every campus is visible; the caller checks the campuses are theirs.
+   */
+  async setStaffCampuses(a: Actor, userId: string, campusIds: string[]) {
+    if ('campusId' in a.campus) throw new AppError('CAMPUS_NOT_ALLOWED');
+    await this.tenant(a, async (tx) => {
+      const g = await this.guard(tx, userId);
+      if (g.isOwner) throw new AppError('AUTHZ_PERMISSION_DENIED');
+      const held = (
+        await tx.execute<{ role_id: string }>(sql`
+          select distinct mr.role_id from membership_roles mr
+          join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+          where mr.membership_id = ${g.membershipId} and r.key not in ('student', 'guardian')`)
+      ).rows.map((r) => r.role_id);
+      if (!held.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await tx
+        .delete(membershipRoles)
+        .where(
+          and(
+            eq(membershipRoles.membershipId, g.membershipId),
+            inArray(membershipRoles.roleId, held),
+          ),
+        );
+      await tx.insert(membershipRoles).values(
+        held.flatMap((roleId) =>
+          campusIds.map((campusId) => ({
+            institutionId: a.institutionId,
+            membershipId: g.membershipId,
+            roleId,
+            campusId,
+          })),
+        ),
+      );
+      await this.audit(tx, a, 'member.campuses_set', 'user', userId, { campusIds });
+    });
+    // Their open sessions re-check access on the next request (and leave a campus they lost).
     this.accessCache.forgetInstitution(a.institutionId);
   }
 

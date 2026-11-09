@@ -1,12 +1,13 @@
 import { pkr, todayPk } from '../../../../lib/format';
-import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { apiClasses, apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, opts, PageHead, Pill, Table } from '../../ui';
+import { Card, campusCol, opts, PageHead, Pill, Table } from '../../ui';
 
 export const metadata = { title: 'Fee Structures' };
 
 interface St {
   id: string;
+  campusId?: string | null;
   name: string;
   kind: string;
   amountMinor: number;
@@ -20,7 +21,7 @@ export default async function Structures() {
   const manage = can(s, 'finance:manage');
   const [rows, classes, students] = await Promise.all([
     apiGet<St[]>('/finance/structures'),
-    apiGet<{ id: string; name: string }[]>('/academics/classes'),
+    apiClasses(),
     manage ? apiGet<{ userId: string; name: string }[]>('/people/students') : Promise.resolve(null),
   ]);
   const month = todayPk().slice(0, 7);
@@ -35,6 +36,7 @@ export default async function Structures() {
         id={(r) => r.id}
         empty="No fee structures yet."
         cols={[
+          ...campusCol<St>(s.campuses),
           { h: 'Charge', r: (r) => r.name },
           { h: 'Type', r: (r) => r.kind },
           { h: 'Amount', r: (r) => pkr(r.amountMinor) },
@@ -66,6 +68,7 @@ export default async function Structures() {
           <Card title="New fee structure">
             <DataForm
               endpoint="/finance/structures"
+              campus="shared"
               submit="Create"
               fields={[
                 { name: 'name', label: 'Name', required: true, placeholder: 'e.g. Tuition fee' },

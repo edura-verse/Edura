@@ -1,4 +1,4 @@
-import { apiGet, requireSession } from '../../../../lib/session';
+import { apiClasses, apiGet, requireSession } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { opts, PageHead } from '../../ui';
 import { type Entry, Grid, type Period } from './grid';
@@ -49,7 +49,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const manage = s.permissions.includes('academics:manage');
   const [classes, rooms, subjects, staff] = await Promise.all([
-    apiGet<{ id: string; name: string }[]>('/academics/classes'),
+    apiClasses(),
     apiGet<{ id: string; name: string }[]>('/academics/rooms'),
     apiGet<{ id: string; name: string }[]>('/academics/subjects'),
     manage
@@ -137,6 +137,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
             <h2>Add a period or break</h2>
             <DataForm
               endpoint="/timetable/periods"
+              campus="shared"
               submit="Add period"
               fields={[
                 {
@@ -164,6 +165,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
             <h2>Add a room</h2>
             <DataForm
               endpoint="/academics/rooms"
+              campus="one"
               submit="Add room"
               fields={[
                 {

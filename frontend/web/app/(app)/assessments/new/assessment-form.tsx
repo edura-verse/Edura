@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { DateInput } from '../../../date-input';
 
 export function AssessmentForm({
   courses,
@@ -81,7 +82,7 @@ export function AssessmentForm({
       </label>
       <label>
         Due or held on <span className="hint">(optional)</span>
-        <input name="due" type="date" />
+        <DateInput name="due" />
       </label>
       {error && (
         <p role="alert" className="alert">

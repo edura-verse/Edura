@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { groupBy } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
+import { campusLabel } from '../ui';
 
 export const metadata = { title: 'Courses' };
 
@@ -10,7 +11,9 @@ interface Course {
   name: string;
   code: string | null;
   teacherName: string | null;
+  className: string | null;
   students: number;
+  campusId?: string | null;
 }
 interface MyCourse {
   studentUserId: string;
@@ -92,8 +95,11 @@ export default async function CoursesPage() {
                 <div>
                   <h3>{c.name}</h3>
                   <p>
-                    {c.teacherName ?? 'No teacher yet'} · {c.students} student
+                    {c.className ?? 'No class'} · {c.teacherName ?? 'No teacher yet'} · {c.students}{' '}
+                    student
                     {c.students === 1 ? '' : 's'}
+                    {session.campuses.length > 1 &&
+                      ` · ${campusLabel(c.campusId, session.campuses)}`}
                   </p>
                 </div>
                 {c.code && <span className="badge">{c.code}</span>}
