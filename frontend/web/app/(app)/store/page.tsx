@@ -1,4 +1,4 @@
-import { perStudentToday } from '../../../lib/pricing';
+import { priceToday } from '../../../lib/pricing';
 import { apiGet, requirePermission } from '../../../lib/session';
 import { StoreForm } from './store-form';
 
@@ -16,30 +16,56 @@ export default async function StorePage({
   const session = await requirePermission('people:manage');
   const { quote } = await searchParams;
   const existing = quote
-    ? await apiGet<{ id: string; label: string; campus: string; status: string }>(
+    ? await apiGet<{ id: string; label: string; campusId: string; status: string }>(
         `/quotes/${encodeURIComponent(quote)}`,
       )
     : null;
-  // The class field: the current year's classes (the student is placed there once paid for).
-  const classes =
-    (await apiGet<{ id: string; name: string; sectionName: string }[]>('/academics/classes')) ?? [];
+  const [classes, students] = await Promise.all([
+    // The class field: the current year's classes (the student is placed there once paid for).
+    apiGet<{ id: string; name: string; sectionName: string }[]>('/academics/classes'),
+    apiGet<
+      {
+        userId: string;
+        name: string;
+        username: string | null;
+        status: string;
+        className: string | null;
+        campusId: string;
+        quote: unknown;
+      }[]
+    >('/people/students'),
+  ]);
+  // Added before the Student Store and on no quote yet: they can join a quote as they are.
+  const waiting = (students ?? []).filter(
+    (s) =>
+      s.status === 'pending_payment' && !s.quote && (!existing || s.campusId === existing.campusId),
+  );
+  const campusName = (id: string) =>
+    session.campuses.length > 1 ? session.campuses.find((c) => c.id === id)?.name : undefined;
+  const owner = session.roles.includes('owner');
   return (
     <div className="stack">
       <div className="page-head">
         <h1>{existing ? `Add students to ${existing.label}` : 'Student Store'}</h1>
         <p>
-          Choose how many students you want to enrol, fill in a form for each, and post the quote.
-          {session.roles.includes('owner')
-            ? ' Your quotes go straight to Edura for payment.'
-            : ' Your super admin approves it before it goes to Edura for payment.'}{' '}
+          {existing
+            ? `Tick students who are already added, or fill in new ones. ${existing.label} is re-priced${owner ? ' and stays with Edura' : ' and goes to your super admin again'}.`
+            : `Choose how many students you want to enrol, fill in a form for each, and post the quote.${owner ? ' Your quotes go straight to Edura for payment.' : ' Your super admin approves it before it goes to Edura for payment.'}`}{' '}
           Students can sign in once the payment is approved.
         </p>
       </div>
       <StoreForm
         schoolCode={session.institutionSlug ?? ''}
-        perStudentMinor={perStudentToday()}
-        classes={classes.map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` }))}
+        price={priceToday()}
+        classes={(classes ?? []).map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` }))}
         quote={existing ? { id: existing.id, label: existing.label } : null}
+        waiting={waiting.map((s) => ({
+          userId: s.userId,
+          name: s.name,
+          detail: [s.username && `@${s.username}`, s.className, campusName(s.campusId)]
+            .filter(Boolean)
+            .join(' · '),
+        }))}
       />
     </div>
   );

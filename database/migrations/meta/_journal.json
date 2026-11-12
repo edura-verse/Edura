@@ -176,6 +176,20 @@
       "when": 1794245369873,
       "tag": "0024_m16_quote_global_number",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794250019681,
+      "tag": "0025_m17_portal_email_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794413562189,
+      "tag": "0026_m18_room_name_ci",
+      "breakpoints": true
     }
   ]
 }

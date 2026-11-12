@@ -23,8 +23,9 @@ export async function portalSend(
 }
 
 const MESSAGES: Record<string, string> = {
-  AUTH_INVALID_CREDENTIALS: 'Wrong email, password or authenticator code.',
-  RATE_LIMITED: 'Too many attempts. Wait 15 minutes and try again.',
+  AUTH_INVALID_CREDENTIALS:
+    'That did not match (email, password or code), or the code has expired. Check it or start again.',
+  RATE_LIMITED: 'Too many attempts or codes. Wait a while (up to an hour) and try again.',
   AUTH_UNAUTHENTICATED: 'Your portal session has ended. Sign in again.',
   QUOTE_LOCKED: 'This quote is already approved, or has changed. Reload the page.',
   RESOURCE_NOT_FOUND:

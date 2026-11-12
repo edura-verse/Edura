@@ -21,12 +21,15 @@ export function Sheet({
   today,
   students,
   canMark,
+  datePicker = true,
 }: {
   courseId: string;
   date: string;
   today: string;
   students: { studentUserId: string; name: string; status: string | null }[];
   canMark: boolean;
+  /** Off when the page around it has its own date field (the daily attendance page). */
+  datePicker?: boolean;
 }) {
   const router = useRouter();
   // Unmarked students start as present, the usual case; the teacher changes the exceptions.
@@ -63,10 +66,12 @@ export function Sheet({
   return (
     <section className="card">
       <div className="toolbar">
-        <label className="inline">
-          Date
-          <DateInput value={date} max={today} onChange={(d) => d && router.push(`?date=${d}`)} />
-        </label>
+        {datePicker && (
+          <label className="inline">
+            Date
+            <DateInput value={date} max={today} onChange={(d) => d && router.push(`?date=${d}`)} />
+          </label>
+        )}
         <span className="muted">
           {fmtDate(date)} · {count('present')} present · {count('late')} late · {count('absent')}{' '}
           absent · {count('leave')} leave

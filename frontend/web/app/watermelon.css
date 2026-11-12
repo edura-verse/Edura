@@ -1,0 +1,43 @@
+/*
+ * Watermelon UI (shadcn-style, Tailwind v4) next to Edura's own globals.css.
+ * - No Tailwind preflight: Edura's pages keep their look.
+ * - Classes are generated ONLY from components/watermelon, so Tailwind never restyles Edura's own
+ *   class names (container, table, block...).
+ * - Utilities are unlayered, so they beat globals.css element rules by specificity like any class.
+ * - shadcn colour names map to Edura's tokens, so components match the green theme.
+ */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' source(none);
+@source '../components/watermelon';
+
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-foreground: #fff;
+  --color-secondary: var(--primary-soft);
+  --color-secondary-foreground: var(--primary-ink);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--primary-soft);
+  --color-accent-foreground: var(--primary-ink);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+/* Browsers style bare buttons (grey, bordered); the components expect a blank slate. */
+:where(.theme-injected) :where(button) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

@@ -16,8 +16,8 @@ interface Subject {
 }
 
 export default async function SubjectsPage() {
-  const s = await requirePermission('academics:read');
-  const manage = s.permissions.includes('academics:manage');
+  // Managers only (hidden from teachers' menu and search; typed directly, it shows the 403 page).
+  const s = await requirePermission('academics:manage');
   const subjects = (await apiGet<Subject[]>('/academics/subjects')) ?? [];
   return (
     <div className="stack">
@@ -49,42 +49,36 @@ export default async function SubjectsPage() {
               <Pill tone={x.active ? 'ok' : undefined}>{x.active ? 'Active' : 'Inactive'}</Pill>
             ),
           },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (x: Subject) => (
-                    <ActionButton
-                      label={x.active ? 'Deactivate' : 'Activate'}
-                      method="PATCH"
-                      endpoint={`/academics/subjects/${x.id}`}
-                      body={{ active: !x.active }}
-                    />
-                  ),
-                },
-              ]
-            : []),
+          {
+            h: '',
+            right: true,
+            r: (x: Subject) => (
+              <ActionButton
+                label={x.active ? 'Deactivate' : 'Activate'}
+                method="PATCH"
+                endpoint={`/academics/subjects/${x.id}`}
+                body={{ active: !x.active }}
+              />
+            ),
+          },
         ]}
       />
-      {manage && (
-        <DataForm
-          endpoint="/academics/subjects"
-          campus="shared"
-          submit="Add subject"
-          fields={[
-            { name: 'name', label: 'Subject name', required: true, maxLength: 100 },
-            { name: 'code', label: 'Code', maxLength: 20, placeholder: 'e.g. MATH' },
-            {
-              name: 'category',
-              label: 'Category',
-              maxLength: 50,
-              placeholder: 'e.g. Science, Languages',
-            },
-            { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 },
-          ]}
-        />
-      )}
+      <DataForm
+        endpoint="/academics/subjects"
+        campus="shared"
+        submit="Add subject"
+        fields={[
+          { name: 'name', label: 'Subject name', required: true, maxLength: 100 },
+          { name: 'code', label: 'Code', maxLength: 20, placeholder: 'e.g. MATH' },
+          {
+            name: 'category',
+            label: 'Category',
+            maxLength: 50,
+            placeholder: 'e.g. Science, Languages',
+          },
+          { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 },
+        ]}
+      />
     </div>
   );
 }

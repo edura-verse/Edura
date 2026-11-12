@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { signOut } from '../../../lib/client';
 
 /** Ends every session of this account, on every device, then returns to the sign-in page. */
 export function SignOutAll() {
@@ -12,8 +13,7 @@ export function SignOutAll() {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        await fetch('/api/auth/logout-all', { method: 'POST', credentials: 'same-origin' });
-        window.location.assign('/login');
+        if (!(await signOut(true))) setBusy(false);
       }}
     >
       {busy ? 'Signing out…' : 'Sign out of all devices'}

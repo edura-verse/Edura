@@ -10,6 +10,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
 import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
+import { deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
 import {
@@ -83,6 +84,7 @@ export class PeopleService {
         specialization: string | null;
         subjects: { id: string; name: string }[];
         campus_ids: (string | null)[];
+        is_teacher: boolean;
       }>(sql`
         select * from (
           -- One row per person (their most senior role here), even when they hold roles in
@@ -96,7 +98,11 @@ export class PeopleService {
             -- Where their staff roles apply; NULL = every campus (an org-wide role).
             (select array_agg(distinct mr2.campus_id) from membership_roles mr2
                join roles r2 on r2.id = mr2.role_id and r2.institution_id = mr2.institution_id
-               where mr2.membership_id = m.id and r2.key not in ('student', 'guardian')) as campus_ids
+               where mr2.membership_id = m.id and r2.key not in ('student', 'guardian')) as campus_ids,
+            -- Holds the teacher role, even when a more senior role is the one shown (campus admin + teacher).
+            exists (select 1 from membership_roles mr3
+               join roles r3 on r3.id = mr3.role_id and r3.institution_id = mr3.institution_id
+               where mr3.membership_id = m.id and r3.key = 'teacher' and ${roleApplies('mr3')}) as is_teacher
           from memberships m
           join users u on u.id = m.user_id
           join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
@@ -125,6 +131,7 @@ export class PeopleService {
         specialization: x.specialization,
         subjects: x.subjects,
         campusIds: x.campus_ids,
+        isTeacher: x.is_teacher,
       }));
     });
   }
@@ -272,12 +279,14 @@ export class PeopleService {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`employee-id:${institutionId}`}))`,
     );
+    // The number pattern uses [0-9], not a backslash-d: inside a JS template string a lone
+    // backslash-d becomes a plain "d", so the old pattern never matched and every ID came out 0001.
     const [r] = (
       await tx.execute<{ prefix: string; n: number }>(sql`
         with p as (
           select coalesce(nullif(upper(left(regexp_replace(legal_name, '[^A-Za-z0-9]', '', 'g'), 3)), ''), 'EMP') as prefix
           from institutions where id = ${institutionId})
-        select p.prefix, coalesce(max(substring(sp.employee_id from '^' || p.prefix || '-(\d+)$')::int), 0) + 1 as n
+        select p.prefix, coalesce(max(substring(sp.employee_id from '^' || p.prefix || '-([0-9]+)$')::int), 0) + 1 as n
         from p left join staff_profiles sp on sp.institution_id = ${institutionId}
         group by p.prefix`)
     ).rows;
@@ -357,9 +366,13 @@ export class PeopleService {
         class_name: string | null;
         roll_no: string | null;
         campus_id: string;
+        quote: { id: string; number: number } | null;
         guardians: { userId: string; name: string; email: string | null; phone: string }[];
       }>(sql`
         select m.id as membership_id, s.user_id, s.campus_id, u.display_name as name, li.username, m.status,
+          (select json_build_object('id', q.id, 'number', q.number) from quote_lines ql
+             join quotes q on q.id = ql.quote_id
+             where ql.institution_id = s.institution_id and ql.student_user_id = s.user_id) as quote,
           s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text,
           coalesce(
             (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
@@ -398,6 +411,7 @@ export class PeopleService {
         className: x.class_name,
         rollNo: x.roll_no,
         campusId: x.campus_id,
+        quote: x.quote ? { id: x.quote.id, label: `Q-${x.quote.number}` } : null,
         guardians: x.guardians.map(({ userId, ...g }) => ({
           ...g,
           phone: this.box.openPii(g.phone, a.institutionId, userId),
@@ -563,13 +577,37 @@ export class PeopleService {
     }
   }
 
-  /** Administrators can reset teachers, students and guardians, never owners. */
+  /**
+   * Deletes a student who was never paid for and is on no quote (added before the Student Store).
+   * One on a quote is removed from the quote instead, so the quote is re-priced.
+   */
+  deletePending(a: Actor, userId: string) {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
+      const [onQuote] = (
+        await tx.execute(sql`select 1 from quote_lines where student_user_id = ${userId}`)
+      ).rows;
+      if (onQuote) throw new AppError('RESOURCE_CONFLICT');
+      await deletePendingStudent(tx, a.institutionId, userId);
+      await recordAudit(tx, {
+        institutionId: a.institutionId,
+        actorUserId: a.userId,
+        action: 'people.pending_student_deleted',
+        entityType: 'user',
+        entityId: userId,
+      });
+    });
+  }
+
+  /**
+   * Administrators can reset teachers, students and guardians, never owners, and never an account
+   * still pending payment (it cannot sign in, so nothing about it is usable until approval).
+   */
   async resetPassword(a: Actor, membershipId: string) {
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
     const userId = await this.db.withTenant(tenantCtx(a), async (tx) => {
       const [m] = await tx
-        .select({ userId: memberships.userId, role: roles.key })
+        .select({ userId: memberships.userId, role: roles.key, status: memberships.status })
         .from(memberships)
         .innerJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
         .innerJoin(
@@ -582,6 +620,7 @@ export class PeopleService {
         .where(and(eq(memberships.id, membershipId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
       if (m.role === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED');
+      if (m.status === 'pending_payment') throw new AppError('STUDENT_NOT_ACTIVE');
       return m.userId;
     });
     // The account must belong to this institution only: a reset must never lock someone out of,

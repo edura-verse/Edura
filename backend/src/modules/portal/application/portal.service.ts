@@ -1,10 +1,18 @@
-import { createHash, randomBytes } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import type { Db, Tx } from '../../../platform/db/db.js';
+import type { EmailPort } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { dummyHash, verifyPassword } from '../../identity/application/password.js';
-import { verifyTotp } from '../../identity/application/totp.js';
+import { base32, newSecret, otpauthUri, verifyTotp } from '../../identity/application/totp.js';
 import { activateQuote, deletePendingStudent } from '../../quotes/application/accounts.js';
 import { quoteLinesOf, shapeQuote } from '../../quotes/application/quotes.service.js';
 
@@ -17,6 +25,14 @@ export interface Staff {
 const SESSION_HOURS = 8;
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
+const CODE_MINUTES = 10;
+const CODES_PER_HOUR = 5;
+/** h•••6@gmail.com: enough to recognise, not enough to harvest. */
+const maskEmail = (e: string) =>
+  e.replace(
+    /^(.)(.*)(.@)/,
+    (_m, a: string, mid: string, b: string) => `${a}${'•'.repeat(Math.min(mid.length, 6))}${b}`,
+  );
 export const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
 
 // Quotes that have reached Edura: sent on by the super admin, approved, or returned by Edura.
@@ -49,10 +65,15 @@ const shape = (x: PortalRow) => ({
  * platform database role; every call goes through Db.withPlatform, which writes platform_audit_log.
  */
 export class PortalService {
+  private readonly otpKey: Buffer;
+
   constructor(
     private readonly db: Db,
     private readonly box: SecretBox,
-  ) {}
+    private readonly email: EmailPort,
+  ) {
+    this.otpKey = box.derive('portal-otp:v1');
+  }
 
   private as<T>(
     staff: Staff | string,
@@ -67,8 +88,12 @@ export class PortalService {
     );
   }
 
-  /** Password + authenticator code. Five failures lock the account for 15 minutes. */
-  async login(email: string, password: string, code: string, meta: { ip: string; ua?: string }) {
+  /**
+   * Step 1 of 3: the password. If it is right, a 6-digit code is emailed and a challenge started.
+   * Every failure (password, email code, authenticator code) counts; five lock the account for
+   * 15 minutes.
+   */
+  async login(email: string, password: string) {
     const e = email.trim().toLowerCase();
     const [s] = await this.as(
       e,
@@ -78,13 +103,15 @@ export class PortalService {
           await tx.execute<{
             id: string;
             password_hash: string;
-            totp_secret_enc: string;
-            last_used_step: number;
+            enrolled: boolean;
             locked: boolean;
             status: string;
+            recent: number;
           }>(sql`
-          select id, password_hash, totp_secret_enc, last_used_step, status,
-            coalesce(locked_until > now(), false) as locked
+          select id, password_hash, status, totp_secret_enc is not null as enrolled,
+            coalesce(locked_until > now(), false) as locked,
+            (select count(*)::int from platform_login_challenges c
+               where c.staff_id = platform_staff.id and c.created_at > now() - interval '1 hour') as recent
           from platform_staff where email = ${e}`)
         ).rows,
     );
@@ -93,30 +120,176 @@ export class PortalService {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
     if (s.locked) throw new AppError('RATE_LIMITED', undefined, LOCK_MINUTES * 60);
-    const passwordOk = await verifyPassword(s.password_hash, password);
-    const step = passwordOk
-      ? verifyTotp(this.box.decrypt(s.totp_secret_enc, s.id), code, Date.now(), s.last_used_step)
-      : null;
-    if (!passwordOk || step === null || s.status !== 'active') {
-      // Counted in its own transaction, so the failure is kept although the request fails.
-      await this.as(e, 'portal.login_failed', (tx) =>
-        tx.execute(sql`
-          update platform_staff set
-            failed_attempts = case when failed_attempts + 1 >= ${MAX_FAILURES} then 0 else failed_attempts + 1 end,
-            locked_until = case when failed_attempts + 1 >= ${MAX_FAILURES}
-              then now() + make_interval(mins => ${LOCK_MINUTES}) else locked_until end
-          where id = ${s.id}`),
-      );
+    if (!(await verifyPassword(s.password_hash, password)) || s.status !== 'active') {
+      await this.fail(s.id);
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
+    if (s.recent >= CODES_PER_HOUR) throw new AppError('RATE_LIMITED', undefined, 3600);
+    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const challengeId = randomUUID();
+    await this.as(e, 'portal.code_sent', (tx) =>
+      tx.execute(sql`
+        insert into platform_login_challenges (id, staff_id, code_hash, expires_at)
+        values (${challengeId}, ${s.id}, ${this.codeHash(challengeId, code)},
+          now() + make_interval(mins => ${CODE_MINUTES}))`),
+    );
+    await this.email.send({
+      to: e,
+      subject: `Your Edura internal sign-in code: ${code}`,
+      text: `Your Edura internal portal sign-in code is ${code}.\n\nIt works once, for ${CODE_MINUTES} minutes. If you did not just try to sign in, change your portal password: someone knows it.`,
+    });
+    return { challengeId, authenticator: s.enrolled, sentTo: maskEmail(e) };
+  }
+
+  /**
+   * Step 2: the emailed code, plus the authenticator code once one is set up. Without an
+   * authenticator yet (first sign-in), a new secret is returned for step 3 instead of a session.
+   */
+  async verify(
+    challengeId: string,
+    emailCode: string,
+    totpCode: string | undefined,
+    meta: { ip: string; ua?: string },
+  ) {
+    const c = await this.challenge(challengeId);
+    if (!c.email_verified) {
+      if (!this.codeOk(challengeId, emailCode, c.code_hash)) {
+        await this.failChallenge(challengeId, c.staff_id);
+        throw new AppError('AUTH_INVALID_CREDENTIALS');
+      }
+    }
+    if (c.totp_secret_enc) {
+      const step = totpCode
+        ? verifyTotp(
+            this.box.decrypt(c.totp_secret_enc, c.staff_id),
+            totpCode,
+            Date.now(),
+            c.last_used_step,
+          )
+        : null;
+      if (step === null) {
+        await this.failChallenge(challengeId, c.staff_id);
+        throw new AppError('AUTH_INVALID_CREDENTIALS');
+      }
+      return { session: await this.startSession(c.staff_id, c.email, step, null, meta) };
+    }
+    // First sign-in: the email code was right; now set up the authenticator.
+    const secret = newSecret();
+    await this.as(c.email, 'portal.authenticator_offered', (tx) =>
+      tx.execute(sql`
+        update platform_login_challenges set email_verified_at = coalesce(email_verified_at, now()),
+          pending_totp_enc = ${this.box.encrypt(secret, `challenge:${challengeId}`)}
+        where id = ${challengeId}`),
+    );
+    return {
+      setup: {
+        secret: base32(secret),
+        otpauthUri: otpauthUri(secret, `Edura internal (${c.email})`),
+      },
+    };
+  }
+
+  /** Step 3 (first sign-in only): a code from the newly added authenticator confirms it. */
+  async confirmAuthenticator(
+    challengeId: string,
+    totpCode: string,
+    meta: { ip: string; ua?: string },
+  ) {
+    const c = await this.challenge(challengeId);
+    if (!c.email_verified || !c.pending_totp_enc || c.totp_secret_enc)
+      throw new AppError('AUTH_INVALID_CREDENTIALS');
+    const secret = this.box.decrypt(c.pending_totp_enc, `challenge:${challengeId}`);
+    const step = verifyTotp(secret, totpCode, Date.now(), -1);
+    if (step === null) {
+      await this.failChallenge(challengeId, c.staff_id);
+      throw new AppError('AUTH_INVALID_CREDENTIALS');
+    }
+    return {
+      session: await this.startSession(
+        c.staff_id,
+        c.email,
+        step,
+        this.box.encrypt(secret, c.staff_id),
+        meta,
+      ),
+    };
+  }
+
+  private codeHash(challengeId: string, code: string) {
+    return createHmac('sha256', this.otpKey).update(`${challengeId}:${code}`).digest('hex');
+  }
+
+  private codeOk(challengeId: string, code: string, hash: string) {
+    const a = Buffer.from(this.codeHash(challengeId, code));
+    const b = Buffer.from(hash);
+    return /^\d{6}$/.test(code) && a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  /** A live challenge (not expired, under five tries, account active and not locked). */
+  private async challenge(challengeId: string) {
+    const [c] = await this.as(
+      'challenge',
+      'portal.challenge_read',
+      async (tx) =>
+        (
+          await tx.execute<{
+            staff_id: string;
+            email: string;
+            code_hash: string;
+            email_verified: boolean;
+            pending_totp_enc: string | null;
+            totp_secret_enc: string | null;
+            last_used_step: number;
+          }>(sql`
+          select c.staff_id, s.email, c.code_hash, c.email_verified_at is not null as email_verified,
+            c.pending_totp_enc, s.totp_secret_enc, s.last_used_step
+          from platform_login_challenges c join platform_staff s on s.id = c.staff_id
+          where c.id = ${challengeId} and c.expires_at > now() and c.attempts < ${MAX_FAILURES}
+            and s.status = 'active' and coalesce(s.locked_until <= now(), true)`)
+        ).rows,
+    );
+    if (!c) throw new AppError('AUTH_INVALID_CREDENTIALS');
+    return c;
+  }
+
+  /** Counted in its own transaction, so a failure is kept although the request fails. */
+  private fail(staffId: string) {
+    return this.as('login', 'portal.login_failed', (tx) =>
+      tx.execute(sql`
+        update platform_staff set
+          failed_attempts = case when failed_attempts + 1 >= ${MAX_FAILURES} then 0 else failed_attempts + 1 end,
+          locked_until = case when failed_attempts + 1 >= ${MAX_FAILURES}
+            then now() + make_interval(mins => ${LOCK_MINUTES}) else locked_until end
+        where id = ${staffId}`),
+    );
+  }
+
+  private async failChallenge(challengeId: string, staffId: string) {
+    await this.as('login', 'portal.code_failed', (tx) =>
+      tx.execute(
+        sql`update platform_login_challenges set attempts = attempts + 1 where id = ${challengeId}`,
+      ),
+    );
+    await this.fail(staffId);
+  }
+
+  private async startSession(
+    staffId: string,
+    email: string,
+    step: number,
+    newSecretEnc: string | null,
+    meta: { ip: string; ua?: string },
+  ) {
     const token = randomBytes(32).toString('base64url');
-    await this.as(e, 'portal.login', async (tx) => {
+    await this.as(email, 'portal.login', async (tx) => {
       await tx.execute(sql`
         update platform_staff set failed_attempts = 0, locked_until = null, last_used_step = ${step}
-        where id = ${s.id}`);
+          ${newSecretEnc ? sql`, totp_secret_enc = ${newSecretEnc}` : sql``}
+        where id = ${staffId}`);
+      await tx.execute(sql`delete from platform_login_challenges where staff_id = ${staffId}`);
       await tx.execute(sql`
         insert into platform_sessions (staff_id, token_hash, expires_at, ip, user_agent)
-        values (${s.id}, ${sha256(token)}, now() + make_interval(hours => ${SESSION_HOURS}), ${meta.ip}, ${meta.ua ?? null})`);
+        values (${staffId}, ${sha256(token)}, now() + make_interval(hours => ${SESSION_HOURS}), ${meta.ip}, ${meta.ua ?? null})`);
     });
     return { token, maxAgeS: SESSION_HOURS * 3600 };
   }

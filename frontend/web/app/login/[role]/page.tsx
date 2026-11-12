@@ -14,7 +14,10 @@ const FEATURES: { icon: IconName; text: string }[] = [
 
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }) {
   const role = findRole((await params).role);
-  return { title: role ? `${role.label} sign in` : 'Sign in' };
+  return {
+    title: role ? `${role.label} sign in` : 'Sign in',
+    description: role ? `${role.label}: ${role.blurb}. ${role.hint}` : undefined,
+  };
 }
 
 export default async function RoleLogin({ params }: { params: Promise<{ role: string }> }) {
@@ -29,9 +32,10 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
         </Link>
         <div className="auth-pitch">
           <p className="eyebrow">For students, teachers and schools</p>
-          <h2>
+          {/* A tagline, not a heading: the page's h1 is the sign-in form's title. */}
+          <p className="auth-title">
             Everything for your <mark>learning</mark>, in one place.
-          </h2>
+          </p>
           <ul>
             {FEATURES.map((f) => (
               <li key={f.text}>

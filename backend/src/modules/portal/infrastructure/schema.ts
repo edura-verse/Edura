@@ -10,12 +10,33 @@ export const platformStaff = pgTable('platform_staff', {
   email: text('email').notNull().unique(),
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash').notNull(),
-  /** Authenticator secret, encrypted (SecretBox, bound to the staff id). Always required. */
-  totpSecretEnc: text('totp_secret_enc').notNull(),
+  /**
+   * Authenticator secret, encrypted (SecretBox, bound to the staff id). Null until the first
+   * sign-in, which sets it up; from then on every sign-in needs it (plus the emailed code).
+   */
+  totpSecretEnc: text('totp_secret_enc'),
   lastUsedStep: integer('last_used_step').notNull().default(-1),
   failedAttempts: integer('failed_attempts').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   status: text('status').notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One sign-in in progress: the password was right, a code was emailed. Only an HMAC of the code is
+ * kept. Ten minutes, five tries. On a first sign-in it also holds the new authenticator secret
+ * until the person confirms it with a code from their app.
+ */
+export const platformLoginChallenges = pgTable('platform_login_challenges', {
+  id: uuid('id').primaryKey().default(sql`uuidv7()`),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => platformStaff.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  pendingTotpEnc: text('pending_totp_enc'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

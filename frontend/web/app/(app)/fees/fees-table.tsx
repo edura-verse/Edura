@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { ContinuousTabs } from '@/components/watermelon/continuous-tabs';
 import { fmtDate, pkr } from '../../../lib/format';
 import { Icon } from '../../icons';
 import { Person } from '../people-ui';
@@ -39,25 +40,18 @@ export function FeesTable({ rows }: { rows: Row[] }) {
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <fieldset className="seg">
-          <legend className="sr-only">Filter by status</legend>
-          {[
-            ['all', 'All'],
-            ['unpaid', 'Unpaid'],
-            ['partial', 'Part paid'],
-            ['overdue', 'Overdue'],
-            ['paid', 'Paid'],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => setStatus(value as string)}
-            >
-              {label}
-            </button>
-          ))}
-        </fieldset>
+        <ContinuousTabs
+          ariaLabel="Filter by status"
+          tabs={[
+            { id: 'all', label: 'All' },
+            { id: 'unpaid', label: 'Unpaid' },
+            { id: 'partial', label: 'Part paid' },
+            { id: 'overdue', label: 'Overdue' },
+            { id: 'paid', label: 'Paid' },
+          ]}
+          defaultActiveId={status}
+          onChange={setStatus}
+        />
       </div>
       <div className="table-wrap">
         <table className="table">

@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
-import { Db } from '../../../platform/db/db.js';
+import { Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { timetableEntries, timetablePeriods } from '../infrastructure/schema.js';
+import { subjects, timetableEntries, timetablePeriods } from '../infrastructure/schema.js';
 
 const hm = (t: string) => t.slice(0, 5);
 const CONFLICTS = {
@@ -23,6 +23,7 @@ export class TimetableService extends TenantService {
     return this.tenant(a, async (tx) =>
       (await tx.select().from(timetablePeriods).orderBy(timetablePeriods.periodNo)).map((p) => ({
         id: p.id,
+        campusId: p.campusId,
         periodNo: p.periodNo,
         name: p.name,
         startsAt: hm(p.startsAt),
@@ -41,8 +42,12 @@ export class TimetableService extends TenantService {
     input: { periodNo: number; name: string; startsAt: string; endsAt: string; isBreak?: boolean },
   ) {
     return this.tenant(a, async (tx) => {
+      // Overlaps count within one day plan only: a campus's own periods and the shared ones (no
+      // campus). Two campuses may run Period 1 at the same time.
+      const campus = 'campusId' in a.campus ? a.campus.campusId : null;
       const clash = await tx.execute(
-        sql`select 1 from timetable_periods where starts_at < ${input.endsAt}::time and ends_at > ${input.startsAt}::time`,
+        sql`select 1 from timetable_periods where starts_at < ${input.endsAt}::time and ends_at > ${input.startsAt}::time
+            and (${campus}::uuid is null or campus_id is null or campus_id = ${campus}::uuid)`,
       );
       if (clash.rows.length) throw new AppError('ACADEMICS_PERIOD_OVERLAP');
       const [row] = await tx
@@ -64,23 +69,31 @@ export class TimetableService extends TenantService {
   /** Place (or replace) the lesson of one class in one slot. The database enforces the conflict rules. */
   async setEntry(
     a: Actor,
-    input: {
-      classId: string;
+    raw: {
+      /** A course gives the class, the subject (by the course's name) and the default teacher. */
+      courseId?: string;
+      classId?: string;
+      subjectId?: string;
       day: number;
       periodId: string;
-      subjectId: string;
       teacherUserId?: string | null;
       roomId?: string | null;
     },
   ) {
     try {
       return await this.tenant(a, async (tx) => {
+        const input = await this.resolveLesson(tx, a.institutionId, raw);
         const [p] = await tx
-          .select({ isBreak: timetablePeriods.isBreak })
+          .select({ isBreak: timetablePeriods.isBreak, campusId: timetablePeriods.campusId })
           .from(timetablePeriods)
           .where(eq(timetablePeriods.id, input.periodId));
         if (!p) throw new AppError('RESOURCE_NOT_FOUND');
         if (p.isBreak) throw new AppError('TIMETABLE_BREAK_PERIOD');
+        // A period shared by every campus fits any class; a campus's own period only its classes.
+        if (p.campusId && p.campusId !== input.campusId)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'periodId', message: 'this period belongs to another campus than the class' },
+          ]);
         await tx
           .delete(timetableEntries)
           .where(
@@ -90,11 +103,23 @@ export class TimetableService extends TenantService {
           .insert(timetableEntries)
           .values({
             institutionId: a.institutionId,
-            ...input,
+            campusId: input.campusId,
+            classId: input.classId,
+            day: input.day,
+            periodId: input.periodId,
+            subjectId: input.subjectId,
             teacherUserId: input.teacherUserId ?? null,
             roomId: input.roomId ?? null,
           })
           .returning({ id: timetableEntries.id });
+        // Teachers are assigned to courses here, in the timetable: the course records who teaches
+        // it, which is what gives that teacher the course and shows "Taught by" to students.
+        // ponytail: one teacher per course (the latest lesson's); a per-lesson list if courses
+        // are ever split between teachers.
+        if (raw.courseId && input.teacherUserId)
+          await tx.execute(
+            sql`update courses set teacher_user_id = ${input.teacherUserId} where id = ${raw.courseId}`,
+          );
         await this.audit(tx, a, 'timetable.entry_set', 'class', input.classId, {
           day: input.day,
           periodId: input.periodId,
@@ -106,6 +131,75 @@ export class TimetableService extends TenantService {
       if (code) throw new AppError(code);
       throw e;
     }
+  }
+
+  /**
+   * Works out the lesson's class, subject, teacher and campus. With a course: its class, a subject
+   * of the same name (made in the course's campus if the school has none yet) and its teacher
+   * unless another is chosen. The campus always comes from the class, so a lesson saved at
+   * organization level still lands in the right campus.
+   */
+  private async resolveLesson(
+    tx: Tx,
+    institutionId: string,
+    input: {
+      courseId?: string;
+      classId?: string;
+      subjectId?: string;
+      day: number;
+      periodId: string;
+      teacherUserId?: string | null;
+      roomId?: string | null;
+    },
+  ) {
+    let { classId, subjectId, teacherUserId } = input;
+    if (input.courseId) {
+      const [c] = (
+        await tx.execute<{
+          name: string;
+          code: string | null;
+          class_id: string | null;
+          campus_id: string;
+          teacher_user_id: string | null;
+        }>(
+          sql`select name, code, class_id, campus_id, teacher_user_id from courses where id = ${input.courseId}`,
+        )
+      ).rows;
+      if (!c) throw new AppError('RESOURCE_NOT_FOUND');
+      if (!c.class_id)
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'courseId', message: 'give this course a class first' },
+        ]);
+      classId = c.class_id;
+      if (teacherUserId === undefined) teacherUserId = c.teacher_user_id;
+      const [found] = (
+        await tx.execute<{ id: string }>(sql`
+          select id from subjects where lower(name) = lower(${c.name})
+            and (campus_id = ${c.campus_id} or campus_id is null)
+          order by campus_id nulls last limit 1`)
+      ).rows;
+      subjectId =
+        found?.id ??
+        (
+          await tx
+            .insert(subjects)
+            .values({
+              institutionId,
+              campusId: c.campus_id,
+              name: c.name,
+              code: c.code,
+            })
+            .returning({ id: subjects.id })
+        )[0]?.id;
+    }
+    if (!classId || !subjectId) throw new AppError('VALIDATION_FAILED');
+    const [cls] = (
+      await tx.execute<{ campus_id: string }>(
+        sql`select campus_id from classes where id = ${classId}`,
+      )
+    ).rows;
+    if (!cls) throw new AppError('RESOURCE_NOT_FOUND');
+    return { ...input, classId, subjectId, teacherUserId, campusId: cls.campus_id };
   }
 
   clearEntry(a: Actor, classId: string, day: number, periodId: string) {

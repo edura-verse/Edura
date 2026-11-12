@@ -297,11 +297,12 @@ select:focus-visible {
 .auth-side .eyebrow {
   color: var(--primary-ink);
 }
-.auth-side h2 {
+.auth-side .auth-title {
   max-width: 15ch;
   font-size: clamp(1.5rem, 2.6vw, 2rem);
   font-weight: 600;
   line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 .auth-side mark {
   color: var(--navy);
@@ -530,7 +531,7 @@ select:focus-visible {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 16px;
   margin: 0;
 }
@@ -560,7 +561,7 @@ select:focus-visible {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -677,7 +678,7 @@ select:focus-visible {
 }
 .codes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 8px;
   margin: 0;
   padding: 14px;
@@ -826,6 +827,59 @@ select:focus-visible {
 .site-nav .btn {
   height: 40px;
 }
+/* Small-screen menu (site-menu.tsx): hidden until the 820px breakpoint below. */
+.site-menu {
+  display: none;
+}
+.site-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  list-style: none;
+}
+.site-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.site-menu .when-open,
+.site-menu[open] .when-closed {
+  display: none;
+}
+.site-menu[open] .when-open {
+  display: contents;
+}
+.site-menu > nav {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 8px 16px rgb(16 24 40 / 0.08);
+}
+.site-menu > nav > a:not(.btn) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+.site-menu > nav > a:not(.btn):hover {
+  background: var(--surface-2);
+}
+.site-menu > nav > .btn {
+  height: 44px;
+  margin-top: 4px;
+}
 .site-footer {
   margin-top: 64px;
   padding: 24px 0;
@@ -909,7 +963,7 @@ select:focus-visible {
   list-style: none;
 }
 .doors.four {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
 }
 .door {
   display: flex;
@@ -943,7 +997,7 @@ select:focus-visible {
 }
 .how {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -1409,8 +1463,19 @@ select:focus-visible {
   .content {
     padding: 20px 16px 48px;
   }
-  .site-nav > a:not(.btn) {
+  /* Keep the main button in the bar; everything else moves into the menu. */
+  .site-nav > a:not(.btn),
+  .site-nav > .btn.secondary {
     display: none;
+  }
+  .site-menu {
+    display: block;
+  }
+  .site-bar {
+    gap: 8px;
+  }
+  .site-bar > a {
+    margin-right: auto;
   }
   .container {
     padding-inline: 16px;
@@ -1623,7 +1688,7 @@ select:focus-visible {
 }
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -1929,10 +1994,14 @@ select:focus-visible {
 .steps-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.steps-grid > li {
+  display: grid;
 }
 .step {
   display: flex;
@@ -2472,6 +2541,13 @@ select:focus-visible {
 .site-footer.compact .footer-bottom {
   padding-top: 0;
 }
+.footer-bottom nav {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.footer-bottom nav a {
+  white-space: nowrap;
+}
 @media (max-width: 860px) {
   .footer-grid {
     grid-template-columns: 1fr 1fr;
@@ -2621,7 +2697,7 @@ select:focus-visible {
 }
 .pillars {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -2651,7 +2727,7 @@ select:focus-visible {
 }
 .feature-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px;
 }
 .feature-group {
@@ -2827,7 +2903,7 @@ select:focus-visible {
 }
 .guide-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 24px;
   align-items: start;
 }
@@ -2868,6 +2944,15 @@ select:focus-visible {
   color: #fff;
   background: var(--primary);
   border-radius: 50%;
+}
+.count-badge {
+  margin-left: auto;
+  padding: 0 7px;
+  font-size: 0.75rem;
+  line-height: 18px;
+  color: #fff;
+  background: var(--danger);
+  border-radius: 99px;
 }
 .dd.account-dd > .avatar-btn:hover,
 .dd.account-dd > .avatar-btn[aria-expanded="true"] {
@@ -3018,7 +3103,7 @@ select:focus-visible {
 }
 .perm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: 10px;
   margin: 10px 0 0;
   padding: 0;
@@ -3222,4 +3307,1009 @@ select:focus-visible {
   width: 220px;
   max-width: 100%;
   border-radius: 12px;
+}
+.pay-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.setup-key {
+  display: inline-block;
+  padding: 8px 12px;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  user-select: all;
+}
+/* Dashboard setup progress (Watermelon labeled progress indicator). */
+.setup-progress {
+  width: min(100%, 320px);
+}
+
+/* Second header row: search centred, campus picker on the right. */
+.topbar-sub {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 560px) 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 24px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}
+.topbar-sub-campus {
+  grid-row: 1;
+  grid-column: 3;
+  justify-self: end;
+}
+.topbar-sub .search-trigger {
+  grid-row: 1;
+  grid-column: 2;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--surface);
+}
+.topbar-sub .search-trigger span,
+.topbar-sub .search-trigger kbd {
+  display: inline;
+}
+.topbar-sub .search-trigger kbd {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .topbar-sub {
+    grid-template-columns: 1fr;
+    padding: 8px 16px;
+  }
+  .topbar-sub-campus,
+  .topbar-sub .search-trigger {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .topbar-sub .search-trigger kbd {
+    display: none;
+  }
+}
+
+/* Notification bell (topbar) */
+.dd.bell-dd > .bell-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dd.bell-dd > .bell-btn:hover,
+.dd.bell-dd > .bell-btn[aria-expanded="true"] {
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+}
+.dd.bell-dd > .bell-btn svg {
+  opacity: 1;
+}
+.bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
+  background: var(--danger);
+  border: 2px solid var(--surface);
+  border-radius: 99px;
+}
+.bell-menu {
+  right: 0;
+  left: auto;
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+.bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.bell-head button {
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--primary-ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.bell-menu ul {
+  max-height: 380px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.bell-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 16px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.bell-item:hover {
+  background: var(--surface-2);
+}
+.bell-item.unread {
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.bell-item strong {
+  font-size: 0.875rem;
+}
+.bell-item span {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bell-item small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.bell-empty {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+.bell-all {
+  display: block;
+  padding: 10px 16px;
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--primary-ink);
+}
+/* On small screens the nav menus fold inline, but the bell and account menus still float. */
+@media (max-width: 960px) {
+  .topbar-user .dd-menu {
+    position: absolute;
+    margin: 0;
+  }
+}
+.trial-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.trial-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--primary-ink);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.trial-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.back-link {
+  justify-self: start;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--primary-ink);
+  text-decoration: none;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
+
+/* Custom scrollbars: slim, rounded, brand green on hover. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Firefox (Chrome ignores the ::-webkit rules above when these are set, so keep them apart). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+/*
+ * Edura dropdowns: every single-choice <select> gets a designed popup via the browser's
+ * customizable select. Browsers without it keep their native control.
+ */
+@supports (appearance: base-select) {
+  select:not([multiple]),
+  select:not([multiple])::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple]) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    cursor: pointer;
+  }
+  select:not([multiple])::picker-icon {
+    content: "";
+    width: 14px;
+    height: 14px;
+    margin-left: auto;
+    color: var(--muted);
+    background: currentColor;
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 0.15s ease;
+  }
+  select:not([multiple]):open::picker-icon {
+    rotate: 180deg;
+    color: var(--primary);
+  }
+  select:not([multiple]):open {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  select:not([multiple])::picker(select) {
+    max-height: 320px;
+    margin-top: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    padding: 6px;
+    overflow-y: auto;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(16, 40, 28, 0.14);
+    transition:
+      opacity 0.15s ease,
+      translate 0.15s ease,
+      display 0.15s allow-discrete,
+      overlay 0.15s allow-discrete;
+  }
+  select:not([multiple]):open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @starting-style {
+    select:not([multiple]):open::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  select:not([multiple]) option {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    font-size: 0.875rem;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  select:not([multiple]) option:hover,
+  select:not([multiple]) option:focus-visible {
+    outline: 0;
+    background: var(--surface-2);
+  }
+  select:not([multiple]) option:checked {
+    font-weight: 600;
+    color: var(--primary-ink);
+    background: var(--primary-soft);
+  }
+  /* A disabled empty option is only a placeholder ("Hour", "Choose a class"): keep it out of the list. */
+  select:not([multiple]) option[value=""]:disabled {
+    display: none;
+  }
+  select:not([multiple]) option:disabled {
+    color: var(--muted);
+    cursor: default;
+  }
+  select:not([multiple]) option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--primary);
+  }
+  /* The native arrow used to need this room; the picker icon now sits inline. */
+  .campus-switch select {
+    padding-right: 12px;
+  }
+}
+
+/* ---------- pop-up with a title bar (ModalButton) ---------- */
+.modal.wide-modal {
+  width: min(94vw, 620px);
+  padding: 0;
+  gap: 0;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.wide-modal .form.card {
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* ---------- month calendar ---------- */
+.cal {
+  padding: 0;
+  overflow: hidden;
+}
+.cal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.cal-nav {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.cal-nav h2 {
+  margin: 0 10px 0 8px;
+  font-size: 1.25rem;
+}
+.cal-nav .icon-btn {
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.cal-nav .flip {
+  display: inline-grid;
+  transform: scaleX(-1);
+}
+.cal-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cal-cats .pill-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  text-transform: capitalize;
+}
+.cal-cats i {
+  width: 8px;
+  height: 8px;
+  background: var(--cat);
+  border-radius: 50%;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.cal-wd {
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 76px;
+  padding: 5px 6px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.cal-day:nth-child(7n) {
+  border-right: 0;
+}
+.cal-day.out {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.cal-day.out .cal-num {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.cal-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 50%;
+}
+.cal-day.today .cal-num {
+  color: #fff;
+  background: var(--primary);
+}
+.cal-day.today {
+  background: color-mix(in srgb, var(--primary-soft) 60%, transparent);
+}
+.cal-chip {
+  overflow: hidden;
+  padding: 2px 6px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--cat) 14%, var(--surface));
+  border-left: 3px solid var(--cat);
+  border-radius: 6px;
+  cursor: default;
+}
+.cal-chip.draft {
+  background: var(--surface);
+  border: 1px dashed var(--cat);
+  border-left-width: 3px;
+  border-left-style: solid;
+}
+.cal-more {
+  padding: 0 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.cat-event {
+  --cat: #2f6fd6;
+}
+.cat-holiday {
+  --cat: #d64545;
+}
+.cat-exam {
+  --cat: #c98a12;
+}
+.cat-meeting {
+  --cat: #7a4fd0;
+}
+.cat-deadline {
+  --cat: #e0662a;
+}
+.cat-other {
+  --cat: #6b7a72;
+}
+@media (max-width: 760px) {
+  .cal-day {
+    min-height: 52px;
+    padding: 3px;
+  }
+  .cal-wd {
+    padding: 8px 4px;
+    text-align: center;
+  }
+  .cal-num {
+    width: 22px;
+    height: 22px;
+  }
+  /* Too narrow for titles: each event becomes a coloured bar. */
+  .cal-chip {
+    height: 6px;
+    padding: 0;
+    font-size: 0;
+    border: 0;
+    background: var(--cat);
+  }
+  .cal-more {
+    padding: 0;
+    font-size: 0.6875rem;
+  }
+}
+.cal-pick {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 8px;
+}
+.cal-pick select {
+  width: auto;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* ---------- new-notification pop-ups ---------- */
+.toasts {
+  position: fixed;
+  top: 76px;
+  right: 20px;
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 10px 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(16, 40, 28, 0.16);
+  pointer-events: auto;
+  animation: toast-in 0.25s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 16px 0;
+  }
+}
+.toast-ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--primary-ink);
+  background: var(--primary-soft);
+  border-radius: 50%;
+}
+.toast-body {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.toast-body strong {
+  font-size: 0.875rem;
+}
+.toast-body span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.toast-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.toast-x:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
+/* Time picker made of Edura dropdowns (hour : minute AM/PM). */
+.time-input {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.time-input select {
+  flex: 1;
+  min-width: 0;
+}
+.time-input select:last-of-type {
+  flex: 0 0 84px;
+}
+
+/* A dropdown that edits a table row in place (e.g. a course's class or teacher). */
+.cell-select {
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+}
+.cell-select select {
+  height: 34px;
+  font-size: 0.8125rem;
+}
+.cell-select small[role="alert"] {
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
+/* When the browser scrolls to a field (a "please fill this in" message, a #link), stop below the
+   sticky two-row header instead of hiding the field under it. */
+input,
+select,
+textarea {
+  scroll-margin-top: 140px;
+}
+
+/* Picking many classes (new course, "Add classes"): a scrollable grid of checkboxes. */
+.class-grid,
+.wide-modal .choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.wide-modal .choice legend {
+  grid-column: 1 / -1;
+}
+.class-picks > .row {
+  margin-bottom: 6px;
+}
+.row-actions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* Courses grouped by name: click a course to see a row per class. */
+.course-groups {
+  display: grid;
+  gap: 10px;
+}
+.course-group {
+  padding: 0;
+  overflow: hidden;
+}
+.course-group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 14px 18px;
+  list-style: none;
+  cursor: pointer;
+}
+.course-group > summary::-webkit-details-marker {
+  display: none;
+}
+.course-group > summary:hover {
+  background: var(--surface-2);
+}
+.course-group > summary > :last-child:not(.muted) {
+  margin-left: auto;
+}
+.cg-name {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 180px;
+}
+.cg-name svg {
+  color: var(--muted);
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+.course-group[open] .cg-name svg {
+  transform: none;
+  color: var(--primary);
+}
+.course-group[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+/* The class table sits flush inside the group instead of as a second card. */
+.course-group > section.card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Filters dropdown (courses/[id]/add-students.tsx): a <details>, closed by useDismiss. */
+.filter-menu {
+  position: relative;
+}
+.filter-menu > summary {
+  gap: 6px;
+  list-style: none;
+}
+.filter-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.filter-count {
+  min-width: 20px;
+  padding: 0 6px;
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+  color: #fff;
+  background: var(--primary);
+  border-radius: 999px;
+}
+.filter-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 14px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(70vh, 520px);
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 24px rgb(16 24 40 / 0.12);
+}
+.filter-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter-panel legend {
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.filter-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 2px;
+}
+.filter-options .check {
+  padding: 6px 8px;
+}
+.filter-panel > .row {
+  justify-content: flex-end;
+}
+.check:has(input:disabled) {
+  cursor: default;
+}
+.check small.in-course {
+  font-weight: 600;
+  color: var(--primary);
+}
+/* Students: ticking pending students to put them on a quote (students-table.tsx). */
+.table .pick {
+  width: 44px;
+  padding-right: 0;
+}
+.table .pick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.selection-bar {
+  background: var(--surface-2);
+}
+.selection-bar > .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* Pending-payment reminder after sign-in (pending-payment-reminder.tsx). */
+.reminder-quotes {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.reminder-quotes li {
+  padding: 4px 0;
+}
+.reminder-pay {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 16px;
+  text-align: center;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+.reminder-pay figure {
+  margin: 0;
+}
+.reminder-pay img {
+  display: block;
+  width: 200px;
+  height: 200px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: var(--radius);
+}
+.reminder-pay figcaption {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.reminder-pay p {
+  margin: 0;
+}
+.reminder-how {
+  font-size: 0.875rem;
+  white-space: pre-line;
+}
+.btn.whatsapp {
+  color: #fff;
+  background: #0f7a3d; /* WhatsApp-like green, dark enough for white text (5.4:1) */
+  border-color: #0f7a3d;
+}
+.btn.whatsapp:hover {
+  background: #0b5e2f;
+}
+
+/* ---------- error pages (error-screen.tsx: 404, 403, 401, 500, 429 in proxy.ts) ---------- */
+.error-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+}
+.error-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 520px);
+  padding: 36px 28px 28px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 2);
+  box-shadow: 0 16px 40px rgb(16 24 40 / 0.08);
+}
+.error-logo {
+  margin-bottom: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.error-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  color: var(--primary);
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+.error-code {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.error-card h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 1.875rem);
+  letter-spacing: -0.02em;
+}
+.error-text p {
+  margin: 0;
+  color: var(--muted);
+}
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.error-ref {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+/* Whose timetable is on screen: the timetable card's title bar (academics/timetable/grid.tsx). */
+.card > header.tt-head {
+  display: block;
+}
+.tt-head .eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.tt-head h2 {
+  margin: 2px 0 0;
+  font-size: 1.375rem;
+}
+/* Calendar ?event=<id> (from a notification): the event's details and its outlined chip. */
+.cal-focus {
+  border-left: 4px solid var(--primary);
+}
+.cal-focus .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cal-focus h2 {
+  margin: 2px 0 0;
+  font-size: 1.375rem;
+}
+.cal-dot {
+  width: 10px;
+  height: 10px;
+  background: var(--cat);
+  border-radius: 999px;
+}
+.cal-focus-when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+.cal-focus-about {
+  margin: 0;
+  white-space: pre-line;
+}
+.cal-chip.focus {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--cat) 30%, var(--surface));
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--cat);
+}
+.cal-day:has(.cal-chip.focus) {
+  background: color-mix(in srgb, var(--primary-soft) 70%, transparent);
 }

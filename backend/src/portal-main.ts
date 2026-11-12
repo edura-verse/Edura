@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { PortalService, type Staff } from './modules/portal/application/portal.service.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb } from './platform/db/db.js';
+import { createEmail } from './platform/email/email.js';
 import { AppError, problem } from './platform/errors/app-error.js';
 import { ProblemFilter } from './platform/http/problem.js';
 import { RateLimiter } from './platform/http/rate-limit.js';
@@ -44,6 +45,9 @@ const env = z
     PLATFORM_DATABASE_URL: z.string().min(1),
     DATABASE_SSL: z.enum(['disable', 'require']).default('disable'),
     APP_ENCRYPTION_KEY: z.string().min(1),
+    // Sign-in codes are emailed through Resend (no key: printed here in development only).
+    RESEND_API_KEY: z.string().optional(),
+    MAIL_FROM: z.string().optional(),
     WEB_ORIGINS: z
       .string()
       .default('http://localhost:3000')
@@ -53,7 +57,7 @@ const env = z
 
 const COOKIE = 'edura_portal';
 const SERVICE = Symbol('PortalService');
-const loginLimit = new RateLimiter(10, 15 * 60_000); // sign-in attempts per IP
+const loginLimit = new RateLimiter(20, 15 * 60_000); // sign-in steps per IP
 const ipLimit = new RateLimiter(300, 60_000); // every request per IP
 
 const StaffParam = createParamDecorator(
@@ -74,6 +78,21 @@ class StaffGuard implements CanActivate {
 }
 
 const uid = z.string().uuid();
+const sixDigits = z.string().regex(/^\d{6}$/);
+const meta = (req: FastifyRequest) => ({ ip: req.ip, ua: req.headers['user-agent'] });
+function limitLogin(ip: string) {
+  const limit = loginLimit.check(ip);
+  if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+}
+function setSession(reply: FastifyReply, s: { token: string; maxAgeS: number }) {
+  void reply.setCookie(COOKIE, s.token, {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge: s.maxAgeS,
+  });
+}
 const qr = z
   .string()
   .max(700_000)
@@ -83,33 +102,49 @@ const qr = z
 class PortalController {
   constructor(@Inject(SERVICE) private readonly svc: PortalService) {}
 
+  /** Step 1: email + password. A code is emailed; the reply says whether an authenticator is set up. */
   @Post('auth/login')
   @HttpCode(200)
-  async login(
+  login(@Body() raw: unknown, @Req() req: FastifyRequest) {
+    limitLogin(req.ip);
+    const b = z
+      .object({ email: z.string().email().max(254), password: z.string().min(1).max(256) })
+      .parse(raw);
+    return this.svc.login(b.email, b.password);
+  }
+
+  /** Step 2: the emailed code (+ the authenticator code once set up). First sign-in: setup details. */
+  @Post('auth/verify')
+  @HttpCode(200)
+  async verify(
     @Body() raw: unknown,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const limit = loginLimit.check(req.ip);
-    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    limitLogin(req.ip);
     const b = z
-      .object({
-        email: z.string().email().max(254),
-        password: z.string().min(1).max(256),
-        code: z.string().regex(/^\d{6}$/),
-      })
+      .object({ challengeId: uid, emailCode: sixDigits, totpCode: sixDigits.optional() })
       .parse(raw);
-    const s = await this.svc.login(b.email, b.password, b.code, {
-      ip: req.ip,
-      ua: req.headers['user-agent'],
-    });
-    void reply.setCookie(COOKIE, s.token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: '/',
-      maxAge: s.maxAgeS,
-    });
+    const r = await this.svc.verify(b.challengeId, b.emailCode, b.totpCode, meta(req));
+    if ('setup' in r) return { setup: r.setup };
+    setSession(reply, r.session);
+    return { ok: true };
+  }
+
+  /** Step 3, first sign-in only: a code from the authenticator just added confirms it. */
+  @Post('auth/setup')
+  @HttpCode(200)
+  async setup(
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    limitLogin(req.ip);
+    const b = z.object({ challengeId: uid, totpCode: sixDigits }).parse(raw);
+    setSession(
+      reply,
+      (await this.svc.confirmAuthenticator(b.challengeId, b.totpCode, meta(req))).session,
+    );
     return { ok: true };
   }
 
@@ -203,6 +238,7 @@ class PortalController {
         new PortalService(
           createDb(env.DATABASE_URL, env.PLATFORM_DATABASE_URL, env.DATABASE_SSL),
           new SecretBox(env.APP_ENCRYPTION_KEY),
+          createEmail(env),
         ),
     },
     StaffGuard,

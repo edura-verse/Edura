@@ -110,8 +110,9 @@ export class DashboardService extends TenantService {
              where m.status = 'pending_payment') as pending,
           (select legal_name from institutions where id = ${a.institutionId}) as legal,
           (select display_name from institution_settings) as display,
-          (select name from academic_sessions where is_current) as session_name,
-          (select name from terms where is_current) as term_name`);
+          -- At organization level each campus may have its own current year: list them once each.
+          (select string_agg(distinct name, ', ') from academic_sessions where is_current) as session_name,
+          (select string_agg(distinct name, ', ') from terms where is_current) as term_name`);
       const done: Record<string, boolean> = {
         profile: counts.profile,
         sections: counts.sections > 0,
@@ -133,12 +134,14 @@ export class DashboardService extends TenantService {
           coalesce((select sum(balance_minor) from fee_voucher_balances), 0)::int as outstanding`);
       // Class names repeat across sections (Grade 1 in A and in B), so label with the section.
       const byClass = await tx.execute<{ id: string; name: string; n: number }>(sql`
-        select c.id, c.name || ' · ' || sec.name as name, count(e.id)::int as n from classes c
+        select c.id, c.name || ' · ' || sec.name ${'campusId' in a.campus ? sql`` : sql`|| ' (' || cp.name || ')'`} as name,
+          count(e.id)::int as n from classes c
         join sections sec on sec.id = c.section_id
+        join campuses cp on cp.institution_id = c.institution_id and cp.id = c.campus_id
         left join class_enrolments e on e.class_id = c.id and e.status = 'enrolled' and e.session_id = c.session_id
           and not exists (select 1 from students st where st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is not null)
         where ${inCurrent('c.session_id')}
-        group by c.id, c.name, sec.name, c.created_at order by c.name, sec.name`);
+        group by c.id, c.name, sec.name, cp.name, c.created_at order by c.name, sec.name, cp.name`);
       const gender = await tx.execute<{ g: string; n: number }>(sql`
         select coalesce(s.gender, 'unspecified') as g, count(*)::int as n from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id and m.status = 'active' group by 1 order by 1`);

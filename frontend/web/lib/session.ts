@@ -1,5 +1,5 @@
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import { API_ORIGIN } from './api-origin';
 
@@ -62,7 +62,7 @@ export async function requireSession(
   opts: { allowPasswordChange?: boolean; allowWithoutMfa?: boolean } = {},
 ): Promise<Session> {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) unauthorized(); // 401 page (proxy.ts normally sends signed-out visitors to sign in)
   if (session.mustChangePassword && !opts.allowPasswordChange) redirect('/change-password');
   if (session.mfaRequired && !session.mfaVerified && !opts.allowWithoutMfa) {
     redirect('/dashboard?verify=1');
@@ -70,10 +70,10 @@ export async function requireSession(
   return session;
 }
 
-/** A page that needs a permission: unmet MFA goes to setup, a missing permission goes home. */
+/** A page that needs a permission: unmet MFA goes to setup, a missing permission shows the 403 page. */
 export async function requirePermission(permission: string): Promise<Session> {
   const session = await requireSession();
-  if (!session.permissions.includes(permission)) redirect('/dashboard');
+  if (!session.permissions.includes(permission)) forbidden();
   return session;
 }
 

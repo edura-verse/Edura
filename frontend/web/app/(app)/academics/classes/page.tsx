@@ -21,6 +21,7 @@ interface Staff {
   userId: string;
   name: string;
   role: string;
+  isTeacher: boolean;
 }
 
 export default async function ClassesPage({
@@ -40,7 +41,7 @@ export default async function ClassesPage({
     manage ? apiGet<Staff[]>('/people/staff') : Promise.resolve(null),
   ]);
   const others = years.filter((y) => y.id !== year?.id);
-  const teachers = (staff ?? []).filter((x) => x.role === 'teacher' || x.role === 'owner');
+  const teachers = (staff ?? []).filter((x) => x.isTeacher || x.role === 'owner');
   return (
     <div className="stack">
       <PageHead

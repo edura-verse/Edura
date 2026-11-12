@@ -10,6 +10,8 @@ export interface Payload {
   announcementId?: string;
   /** In-app is always delivered. Others are recorded honestly: until a provider is configured they are `not_configured`. */
   channels?: Channel[];
+  /** The campus the notifications belong to; default the session's (required at organization level). */
+  campusId?: string;
 }
 
 const inList = (ids: string[]) =>
@@ -36,16 +38,30 @@ export async function notifyUsers(
 ): Promise<number> {
   const ids = [...new Set(recipients)];
   if (!ids.length) return 0;
-  const rows = await tx.execute<{ id: string }>(sql`
+  const rows = await tx.execute<{ id: string }>(
+    p.campusId
+      ? sql`
+    insert into notifications (institution_id, campus_id, recipient_user_id, announcement_id, kind, title, body, link)
+    select ${institutionId}, ${p.campusId}::uuid, u, ${p.announcementId ?? null}, ${p.kind}, ${p.title}, ${p.body}, ${p.link ?? null}
+    from unnest(array[${inList(ids)}]::uuid[]) as u returning id`
+      : sql`
     insert into notifications (institution_id, recipient_user_id, announcement_id, kind, title, body, link)
     select ${institutionId}, u, ${p.announcementId ?? null}, ${p.kind}, ${p.title}, ${p.body}, ${p.link ?? null}
-    from unnest(array[${inList(ids)}]::uuid[]) as u returning id`);
+    from unnest(array[${inList(ids)}]::uuid[]) as u returning id`,
+  );
   const channels = [...new Set<Channel>(['in_app', ...(p.channels ?? [])])];
   for (const ch of channels) {
     const status = ch === 'in_app' ? 'delivered' : ADAPTERS[ch] ? 'queued' : 'not_configured';
-    await tx.execute(sql`
+    const ns = inList(rows.rows.map((r) => r.id));
+    await tx.execute(
+      p.campusId
+        ? sql`
+      insert into notification_deliveries (institution_id, campus_id, notification_id, channel, status)
+      select ${institutionId}, ${p.campusId}::uuid, n, ${ch}, ${status} from unnest(array[${ns}]::uuid[]) as n`
+        : sql`
       insert into notification_deliveries (institution_id, notification_id, channel, status)
-      select ${institutionId}, n, ${ch}, ${status} from unnest(array[${inList(rows.rows.map((r) => r.id))}]::uuid[]) as n`);
+      select ${institutionId}, n, ${ch}, ${status} from unnest(array[${ns}]::uuid[]) as n`,
+    );
   }
   return rows.rows.length;
 }

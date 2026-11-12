@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
+import { Stepper } from '@/components/watermelon/stepper';
 import { pkr } from '../../../lib/format';
 import { CampusChoice } from '../kit';
 import { CredentialsCard, PrintButton } from '../people-ui';
@@ -40,20 +41,37 @@ interface Created {
 
 export function StoreForm({
   schoolCode,
-  perStudentMinor,
+  price,
   classes,
   quote,
+  waiting,
 }: {
   schoolCode: string;
-  perStudentMinor: number;
+  price: {
+    perStudentMinor: number;
+    enrollmentMinor: number;
+    monthShareMinor: number;
+    daysLeft: number;
+    month: string;
+  };
   classes: { id: string; name: string }[];
   /** Adding to an existing quote instead of posting a new one. */
   quote: { id: string; label: string } | null;
+  /** Students added before the Student Store, on no quote: tick to add them as they are. */
+  waiting: { userId: string; name: string; detail: string }[];
 }) {
+  const { perStudentMinor } = price;
+  const breakdown = `${pkr(price.enrollmentMinor)} enrolment + ${pkr(price.monthShareMinor)} for the ${price.daysLeft} day${price.daysLeft === 1 ? '' : 's'} left in ${price.month}`;
   const next = useRef(0);
   const [keys, setKeys] = useState<number[]>([]);
+  // Adding to a quote needs no "how many" step: tick existing students or add forms one by one.
+  const [started, setStarted] = useState(Boolean(quote));
+  const [picked, setPicked] = useState<string[]>([]);
+  const total = keys.length + picked.length;
   const [count, setCount] = useState(quote ? 1 : 10);
-  const [error, setError] = useState<{ row?: number; text: string } | null>(null);
+  const [error, setError] = useState<{ row?: number; existing?: number; text: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
 
@@ -80,7 +98,7 @@ export function StoreForm({
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ students, campusId }),
+        body: JSON.stringify({ students, existing: picked, campusId }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
@@ -101,7 +119,16 @@ export function StoreForm({
       // "students.6" or "students.6.guardian.phone": point at that form.
       const path = body.detail?.[0]?.path ?? '';
       const m = /^students\.(\d+)(?:\.(.+))?$/.exec(path);
-      if (m) {
+      const ex = /^existing\.(\d+)$/.exec(path);
+      if (ex) {
+        // The server de-duplicates in order, so the index matches the ticked list.
+        const i = Number(ex[1]);
+        const id = [...new Set(picked)][i];
+        setError({
+          existing: waiting.findIndex((w) => w.userId === id),
+          text: 'already on another quote or no longer pending. Untick and reload.',
+        });
+      } else if (m) {
         const row = Number(m[1]);
         const field = m[2]?.split('.').pop() ?? '';
         const why =
@@ -135,8 +162,10 @@ export function StoreForm({
           </p>
           <p>
             These students can sign in once Edura approves the payment for{' '}
-            <strong>{created.label}</strong>. Print or save their sign-in details now: the passwords
-            are shown only once.
+            <strong>{created.label}</strong>.
+            {created.students.length > 0
+              ? ' Print or save the new students’ sign-in details now: the passwords are shown only once.'
+              : ' Students who were already added keep the sign-in details you were given then.'}
           </p>
           <div className="row no-print">
             <PrintButton />
@@ -167,35 +196,51 @@ export function StoreForm({
     );
   }
 
-  if (!keys.length) {
+  if (!started) {
     return (
       <form
         className="form card card-body narrow-page"
         onSubmit={(e) => {
           e.preventDefault();
           add(count);
+          setStarted(true);
         }}
       >
         <label>
           How many students do you want to enrol?
+          <div className="row">
+            <Stepper value={count} min={waiting.length ? 0 : 1} max={MAX} onChange={setCount} />
+            <span className="hint">or type a number:</span>
+          </div>
           <input
             type="number"
-            min={1}
+            min={waiting.length ? 0 : 1}
             max={MAX}
             value={count}
-            onChange={(e) => setCount(Math.max(1, Math.min(MAX, Number(e.target.value) || 1)))}
+            onChange={(e) =>
+              setCount(Math.max(waiting.length ? 0 : 1, Math.min(MAX, Number(e.target.value) || 0)))
+            }
             required
           />
           <span className="hint">
-            {pkr(perStudentMinor)} per student today (PKR 20 enrolment + this month's share of PKR
-            30). You can add or remove students before posting.
+            {pkr(perStudentMinor)} per student today: {breakdown} (PKR 30 a month, charged by the
+            day). You can add or remove students before posting.
           </span>
         </label>
         <p>
           Estimated total: <strong>{pkr(count * perStudentMinor)}</strong>
         </p>
+        {waiting.length > 0 && (
+          <p className="hint">
+            {waiting.length} student{waiting.length === 1 ? ' was' : 's were'} added before and{' '}
+            {waiting.length === 1 ? 'is' : 'are'} on no quote yet: you can tick{' '}
+            {waiting.length === 1 ? 'them' : 'them'} on the next step without filling anything in.
+          </p>
+        )}
         <button type="submit" className="btn">
-          Fill in {count} enrolment form{count === 1 ? '' : 's'}
+          {count
+            ? `Fill in ${count} enrolment form${count === 1 ? '' : 's'}`
+            : 'Continue with students already added'}
         </button>
       </form>
     );
@@ -208,6 +253,35 @@ export function StoreForm({
           <CampusChoice kind="one" />
         </div>
       )}
+      {waiting.length > 0 && (
+        <fieldset className="card card-body choice">
+          <legend className="store-legend">
+            Students already added (no need to fill in again)
+          </legend>
+          {waiting.map((w, i) => (
+            <label key={w.userId} className="check">
+              <input
+                type="checkbox"
+                checked={picked.includes(w.userId)}
+                onChange={(e) =>
+                  setPicked((p) =>
+                    e.target.checked ? [...p, w.userId] : p.filter((x) => x !== w.userId),
+                  )
+                }
+              />
+              <span>
+                {w.name}
+                {w.detail && <small className="muted"> · {w.detail}</small>}
+              </span>
+              {error?.existing === i && (
+                <span role="alert" className="alert">
+                  {error.text}
+                </span>
+              )}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {keys.map((k, i) => (
         <fieldset
           key={k}
@@ -216,7 +290,7 @@ export function StoreForm({
         >
           <legend className="store-legend">
             Student {i + 1}
-            {keys.length > 1 && (
+            {total > 1 && (
               <button
                 type="button"
                 className="btn small secondary"
@@ -293,24 +367,27 @@ export function StoreForm({
           onClick={() => add()}
           disabled={keys.length >= MAX}
         >
-          + Add another student
+          + Add a new student
         </button>
         <p>
-          {keys.length} student{keys.length === 1 ? '' : 's'} × {pkr(perStudentMinor)} ={' '}
-          <strong>{pkr(keys.length * perStudentMinor)}</strong>
-          <span className="hint"> (final price is worked out when you post)</span>
+          {total} student{total === 1 ? '' : 's'} × {pkr(perStudentMinor)} ={' '}
+          <strong>{pkr(total * perStudentMinor)}</strong>
+          <span className="hint" title={breakdown}>
+            {' '}
+            ({breakdown}; final price is worked out when you post)
+          </span>
         </p>
         {error && error.row === undefined && (
           <p role="alert" className="alert">
             {error.text}
           </p>
         )}
-        <button type="submit" className="btn" disabled={busy}>
+        <button type="submit" className="btn" disabled={busy || total === 0}>
           {busy
             ? 'Posting…'
             : quote
-              ? `Add ${keys.length} to ${quote.label}`
-              : `Post quote for ${keys.length} student${keys.length === 1 ? '' : 's'}`}
+              ? `Add ${total} to ${quote.label}`
+              : `Post quote for ${total} student${total === 1 ? '' : 's'}`}
         </button>
       </div>
     </form>

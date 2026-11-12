@@ -25,14 +25,19 @@ export class DailyAttendanceService extends TenantService {
     super(db);
   }
 
-  /** A teacher may take attendance only for the class they are class teacher of. */
+  /**
+   * A teacher may take attendance for a class they are class teacher of, or teach a course in
+   * (the class's courses list them as its teacher). Administrators may use any class.
+   */
   private async assertClass(tx: Tx, s: DailyScope, classId: string) {
     const [c] = (
-      await tx.execute<{ teacher: string | null }>(
-        sql`select class_teacher_user_id as teacher from classes where id = ${classId}`,
-      )
+      await tx.execute<{ teaches: boolean }>(sql`
+        select class_teacher_user_id = ${s.userId}
+          or exists (select 1 from courses co where co.class_id = c.id and co.teacher_user_id = ${s.userId})
+          as teaches
+        from classes c where c.id = ${classId}`)
     ).rows;
-    if (!c || (!s.admin && c.teacher !== s.userId)) throw new AppError('RESOURCE_NOT_FOUND');
+    if (!c || (!s.admin && !c.teaches)) throw new AppError('RESOURCE_NOT_FOUND');
   }
 
   sheet(s: DailyScope, classId: string, date: string) {

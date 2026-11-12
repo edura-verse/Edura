@@ -9,7 +9,7 @@ export default async function StaffPage() {
   const session = await requirePermission('people:read');
   const rows = (await apiGet<StaffRow[]>('/people/staff')) ?? [];
   const canManage = session.permissions.includes('people:manage');
-  const teachers = rows.filter((r) => r.role === 'teacher').length;
+  const teachers = rows.filter((r) => r.isTeacher).length;
   return (
     <div className="stack">
       <div className="page-head-row">

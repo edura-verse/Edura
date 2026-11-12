@@ -87,6 +87,52 @@ export class QuotesService extends TenantService {
   }
 
   /**
+   * The sign-in reminder (super admin and vice administrators): students still pending payment on a
+   * quote posted more than 24 hours ago, per quote, with how to pay or reach Edura. Scoped by the
+   * actor (the super admin passes organization level, a vice administrator their campus).
+   */
+  reminder(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const overdue = (
+        await tx.execute<{ id: string; number: number; campus: string; students: number }>(sql`
+          select q.id, q.number, c.name as campus, count(*)::int as students
+          from quote_lines l
+          join quotes q on q.id = l.quote_id
+          join campuses c on c.institution_id = q.institution_id and c.id = q.campus_id
+          join memberships m on m.institution_id = l.institution_id and m.user_id = l.student_user_id
+            and m.status = 'pending_payment'
+          where q.created_at < now() - interval '24 hours'
+          group by q.id, q.number, c.name, q.created_at
+          order by q.created_at`)
+      ).rows;
+      if (!overdue.length) return { students: 0, quotes: [], payment: null };
+      const [pay] = (
+        await tx.execute<{
+          payment_contact: string | null;
+          payment_instructions: string | null;
+          payment_qr: string | null;
+        }>(
+          sql`select payment_contact, payment_instructions, payment_qr from platform_settings where id = 1`,
+        )
+      ).rows;
+      return {
+        students: overdue.reduce((n, q) => n + q.students, 0),
+        quotes: overdue.map((q) => ({
+          id: q.id,
+          label: quoteLabel(q.number),
+          campus: q.campus,
+          students: q.students,
+        })),
+        payment: {
+          contact: pay?.payment_contact ?? null,
+          instructions: pay?.payment_instructions ?? null,
+          qr: pay?.payment_qr ?? null,
+        },
+      };
+    });
+  }
+
+  /**
    * How to pay (QR, number, instructions) is shown to the super admin only, once the quote is with
    * Edura: they created it or forwarded it. Campus administrators wait for the super admin.
    */
@@ -118,8 +164,11 @@ export class QuotesService extends TenantService {
     });
   }
 
-  /** Posts a new quote with one pending student per filled form. */
-  async create(a: Actor, isOwner: boolean, forms: NewStudent[]) {
+  /**
+   * Posts a new quote: one new pending student per filled form, plus pending students already in
+   * the system that are on no quote yet (`existing`, nothing to fill in again).
+   */
+  async create(a: Actor, isOwner: boolean, forms: NewStudent[], existing: string[] = []) {
     if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
     const secrets = await Promise.all(forms.map(() => this.people.studentSecrets()));
     return this.tenant(a, async (tx) => {
@@ -137,20 +186,30 @@ export class QuotesService extends TenantService {
         .returning({ id: quotes.id, number: quotes.number });
       if (!q) throw new Error('quote insert failed');
       const added = await this.addLines(tx, a, q.id, forms, secrets);
-      await this.audit(tx, a, 'quote.posted', 'quote', q.id, { students: forms.length });
+      await this.attachExisting(tx, a, q.id, existing);
+      await this.audit(tx, a, 'quote.posted', 'quote', q.id, {
+        students: forms.length + existing.length,
+      });
       return { id: q.id, label: quoteLabel(q.number), students: added };
     });
   }
 
   /** More students on a quote that is not yet approved; it is re-priced and goes for approval again. */
-  async addStudents(a: Actor, isOwner: boolean, id: string, forms: NewStudent[]) {
+  async addStudents(
+    a: Actor,
+    isOwner: boolean,
+    id: string,
+    forms: NewStudent[],
+    existing: string[] = [],
+  ) {
     const campusActor = await this.inQuoteCampus(a, id);
     const secrets = await Promise.all(forms.map(() => this.people.studentSecrets()));
     return this.tenant(campusActor, async (tx) => {
       await this.editable(tx, id);
       const added = await this.addLines(tx, campusActor, id, forms, secrets);
+      await this.attachExisting(tx, campusActor, id, existing);
       await this.repost(tx, campusActor, id, isOwner, 'quote.students_added', {
-        added: forms.length,
+        added: forms.length + existing.length,
       });
       return { students: added };
     });
@@ -247,6 +306,31 @@ export class QuotesService extends TenantService {
         returned_reason = null, returned_by = null
       where id = ${id}`);
     await this.audit(tx, a, action, 'quote', id, meta);
+  }
+
+  /**
+   * Students added before the Student Store (pending payment, on no quote) join this quote as they
+   * are. Row-level security keeps them to the quote's campus.
+   */
+  private async attachExisting(tx: Tx, a: Actor, quoteId: string, ids: string[]) {
+    for (const [i, id] of [...new Set(ids)].entries()) {
+      const [s] = (
+        await tx.execute<{ status: string; on_quote: boolean }>(sql`
+          select m.status, exists (select 1 from quote_lines l where l.student_user_id = st.user_id) as on_quote
+          from students st
+          join memberships m on m.institution_id = st.institution_id and m.user_id = st.user_id
+          where st.user_id = ${id} and st.archived_at is null`)
+      ).rows;
+      const bad = !s
+        ? 'RESOURCE_NOT_FOUND'
+        : s.status !== 'pending_payment' || s.on_quote
+          ? 'RESOURCE_CONFLICT'
+          : null;
+      if (bad) throw new AppError(bad, [{ path: `existing.${i}`, message: bad }]);
+      await tx
+        .insert(quoteLines)
+        .values({ institutionId: a.institutionId, quoteId, studentUserId: id });
+    }
   }
 
   private async addLines(

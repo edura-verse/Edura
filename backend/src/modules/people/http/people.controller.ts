@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
@@ -141,6 +152,14 @@ export class PeopleController {
     const { campusId: c, ...body } = staffBody.parse(raw);
     allCampusesOwnerOnly(a);
     return this.people.addStaff(actorIn(a, c), body, a.permissions);
+  }
+
+  /** Never-paid students only (pending payment, on no quote). */
+  @RequirePermission('people:manage')
+  @Delete('students/:userId')
+  @HttpCode(204)
+  async deletePending(@Auth() a: AuthContext, @Param('userId') id: string) {
+    await this.people.deletePending(this.actor(a), uid.parse(id));
   }
 
   @RequirePermission('people:manage')

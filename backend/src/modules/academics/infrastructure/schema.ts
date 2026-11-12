@@ -272,7 +272,8 @@ export const rooms = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('rooms_tenant_id_key').on(t.institutionId, t.id),
-    unique('rooms_tenant_name_key').on(t.institutionId, t.campusId, t.name),
+    // One name per campus, ignoring case: "Lab 1" and "lab 1" are the same room.
+    uniqueIndex('rooms_tenant_name_key').on(t.institutionId, t.campusId, sql`lower(${t.name})`),
   ],
 );
 
