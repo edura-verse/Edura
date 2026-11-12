@@ -21,7 +21,6 @@ interface Note {
   at: string;
 }
 
-
 export function Topbar({
   permissions,
   roles,

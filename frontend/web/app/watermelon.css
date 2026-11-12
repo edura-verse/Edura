@@ -6,9 +6,9 @@
  * - Utilities are unlayered, so they beat globals.css element rules by specificity like any class.
  * - shadcn colour names map to Edura's tokens, so components match the green theme.
  */
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' source(none);
-@source '../components/watermelon';
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+@source "../components/watermelon";
 
 @theme inline {
   --color-background: var(--surface);
