@@ -22,6 +22,11 @@ interface Candidate {
   userId: string;
   name: string;
   username: string | null;
+  classId: string | null;
+  className: string | null;
+  sectionName: string | null;
+  gender: string | null;
+  inCourse: boolean;
 }
 
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {

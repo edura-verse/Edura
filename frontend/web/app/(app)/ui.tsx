@@ -155,6 +155,12 @@ export const Pill = ({
 export const opts = <T,>(rows: T[], value: (r: T) => string, label: (r: T) => string) =>
   rows.map((r) => ({ value: value(r), label: label(r) }));
 
+/** A phone number that dials when tapped (spaces and dashes are dropped from the link only). */
+export const Tel = ({ n }: { n: string }) => <a href={`tel:${n.replace(/[^\d+]/g, '')}`}>{n}</a>;
+
+/** An email address that opens the mail app. */
+export const Mail = ({ to }: { to: string }) => <a href={`mailto:${to}`}>{to}</a>;
+
 export const ActionLink = ({ href, children }: { href: string; children: ReactNode }) => (
   <Link className="btn small secondary" href={href}>
     {children}

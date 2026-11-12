@@ -1,13 +1,18 @@
 import { sql } from 'drizzle-orm';
-import { generateTempPassword, hashPassword } from './modules/identity/application/password.js';
-import { base32, newSecret, otpauthUri } from './modules/identity/application/totp.js';
-import { SecretBox } from './platform/crypto/secretbox.js';
+import {
+  assertPasswordPolicy,
+  generateTempPassword,
+  hashPassword,
+} from './modules/identity/application/password.js';
 import { createDb } from './platform/db/db.js';
 
 /**
  * The only way to create an internal-portal account (spec 2026-11-09 Q6). Run on the server:
- *   corepack pnpm portal:add-staff you@example.com "Your Name"
- * Prints a password and an authenticator secret ONCE. Run again for the same email to reset both.
+ *   PORTAL_STAFF_PASSWORD='…' corepack pnpm portal:add-staff you@example.com "Your Name"
+ * Without PORTAL_STAFF_PASSWORD a strong password is generated and printed once.
+ * The authenticator is set up on the first sign-in (password → emailed code → authenticator).
+ * Running it again for the same email resets the password and the authenticator, and signs out
+ * every session.
  */
 const [email, ...nameParts] = process.argv.slice(2);
 const name = nameParts.join(' ').trim();
@@ -19,36 +24,33 @@ const need = (k: string) => {
   return v;
 };
 
-const db = createDb(need('DATABASE_URL'), need('PLATFORM_DATABASE_URL'));
-const box = new SecretBox(need('APP_ENCRYPTION_KEY'));
-const password = `${generateTempPassword()}-${generateTempPassword()}`;
-const secret = newSecret();
-const hash = await hashPassword(password);
 const e = email.trim().toLowerCase();
+const given = process.env.PORTAL_STAFF_PASSWORD;
+const password = given ?? `${generateTempPassword()}-${generateTempPassword()}`;
+assertPasswordPolicy(password, e);
+const hash = await hashPassword(password);
+const db = createDb(need('DATABASE_URL'), need('PLATFORM_DATABASE_URL'));
 await db.withPlatform(
   { actor: 'portal-add-staff', action: 'portal.staff_set', reason: `create or reset ${e}` },
   async (tx) => {
-    // The secret is bound to the staff id, so the row is created first and then sealed.
     const [row] = (
       await tx.execute<{ id: string }>(sql`
-        insert into platform_staff (email, display_name, password_hash, totp_secret_enc)
-        values (${e}, ${name}, ${hash}, 'pending')
+        insert into platform_staff (email, display_name, password_hash)
+        values (${e}, ${name}, ${hash})
         on conflict (email) do update set display_name = excluded.display_name,
-          password_hash = excluded.password_hash, failed_attempts = 0, locked_until = null,
-          last_used_step = -1, status = 'active'
+          password_hash = excluded.password_hash, totp_secret_enc = null, failed_attempts = 0,
+          locked_until = null, last_used_step = -1, status = 'active'
         returning id`)
     ).rows;
     if (!row) throw new Error('insert failed');
     await tx.execute(sql`
-      update platform_staff set totp_secret_enc = ${box.encrypt(secret, row.id)} where id = ${row.id}`);
-    await tx.execute(sql`
       update platform_sessions set revoked_at = now() where staff_id = ${row.id} and revoked_at is null`);
+    await tx.execute(sql`delete from platform_login_challenges where staff_id = ${row.id}`);
   },
 );
 console.log(`
-Internal portal account for ${e}
-  Password:             ${password}
-  Authenticator secret: ${base32(secret)}
-  Or scan this in your authenticator app: ${otpauthUri(secret, `Edura portal (${e})`)}
-Shown once. Store the password in a password manager.`);
+Internal portal account ready for ${e}.
+${given ? '  Password: the one you set.' : `  Password (shown once, save it): ${password}`}
+  First sign-in: password, then the code emailed to ${e}, then set up your authenticator app.
+  After that every sign-in asks for the password, the emailed code and the authenticator code.`);
 process.exit(0);

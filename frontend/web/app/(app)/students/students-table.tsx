@@ -1,10 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ContinuousTabs } from '@/components/watermelon/continuous-tabs';
+import { messageFor, send } from '../../../lib/client';
 import { phoneKeys, search } from '../../../lib/search';
 import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
+import { Mail, Tel } from '../ui';
+import { PendingStudent } from './pending-actions';
 
 export interface StudentRow {
   membershipId: string;
@@ -13,12 +18,18 @@ export interface StudentRow {
   rollNo?: string | null;
   admissionNo?: string | null;
   campusId?: string | null;
+  quote?: { id: string; label: string } | null;
   phone?: string | null;
   name: string;
   username: string | null;
   status: string;
   guardians: { name: string; email: string | null; phone: string }[];
 }
+
+/** The most students one quote can hold (the quote API's limit). */
+const QUOTE_MAX = 200;
+/** Pending payment and on no quote yet: can be put on a new quote from here. */
+const waiting = (r: StudentRow) => r.status === 'pending_payment' && !r.quote;
 
 export function StudentsTable({
   rows,
@@ -32,8 +43,12 @@ export function StudentsTable({
 }) {
   const campusOf = (id?: string | null) =>
     campuses.length > 1 ? (campuses.find((c) => c.id === id)?.name ?? null) : null;
+  const router = useRouter();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const shown = search(
     q,
     rows.filter((r) => status === 'all' || r.status === status),
@@ -48,6 +63,37 @@ export function StudentsTable({
       ...r.guardians.flatMap((g) => [g.name, g.email, ...phoneKeys(g.phone)]),
     ],
   );
+  const pending = rows.filter((r) => r.status === 'pending_payment').length;
+  const selectable = canManage ? shown.filter(waiting) : [];
+  const allPicked = selectable.length > 0 && selectable.every((r) => picked.has(r.userId));
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+
+  /** One quote per campus: the ticked students must all be in the same one. */
+  async function createQuote() {
+    const chosen = rows.filter((r) => picked.has(r.userId) && waiting(r));
+    const campusIds = [...new Set(chosen.map((r) => r.campusId))];
+    if (campusIds.length > 1)
+      return setErr('A quote is for one campus: tick students from one campus at a time.');
+    if (chosen.length > QUOTE_MAX)
+      return setErr(
+        `A quote holds up to ${QUOTE_MAX} students: untick ${chosen.length - QUOTE_MAX}.`,
+      );
+    setBusy(true);
+    setErr(null);
+    const { ok, data } = await send('POST', '/quotes', {
+      existing: chosen.map((r) => r.userId),
+      campusId: campusIds[0] ?? undefined,
+    });
+    setBusy(false);
+    if (!ok) return setErr(messageFor(data.code));
+    router.push(`/quotes/${String(data.id)}`);
+  }
+
   return (
     <section className="card">
       <div className="toolbar">
@@ -61,28 +107,66 @@ export function StudentsTable({
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <fieldset className="seg">
-          <legend className="sr-only">Filter by status</legend>
-          {[
-            ['all', 'All'],
-            ['active', 'Active'],
-            ['pending_payment', 'Pending payment'],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => setStatus(value as string)}
-            >
-              {label}
-            </button>
-          ))}
-        </fieldset>
+        <ContinuousTabs
+          ariaLabel="Filter by status"
+          tabs={[
+            { id: 'all', label: 'All' },
+            { id: 'active', label: 'Active' },
+            { id: 'pending_payment', label: `Pending payment (${pending})` },
+          ]}
+          defaultActiveId={status}
+          onChange={setStatus}
+        />
       </div>
+      {picked.size > 0 && (
+        <div className="toolbar selection-bar">
+          <span>
+            <b>{picked.size}</b> pending student{picked.size === 1 ? '' : 's'} selected
+          </span>
+          <div className="row">
+            <button
+              type="button"
+              className="btn secondary small"
+              disabled={busy}
+              onClick={() => {
+                setPicked(new Set());
+                setErr(null);
+              }}
+            >
+              Clear
+            </button>
+            <button type="button" className="btn small" disabled={busy} onClick={createQuote}>
+              {busy ? 'Creating…' : 'Create quote'}
+            </button>
+          </div>
+          {err && (
+            <p role="alert" className="alert">
+              {err}
+            </p>
+          )}
+        </div>
+      )}
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
+              {selectable.length > 0 && (
+                <th className="pick">
+                  <input
+                    type="checkbox"
+                    aria-label="Select every pending student shown that is on no quote"
+                    checked={allPicked}
+                    onChange={() =>
+                      setPicked((p) => {
+                        const n = new Set(p);
+                        for (const r of selectable)
+                          allPicked ? n.delete(r.userId) : n.add(r.userId);
+                        return n;
+                      })
+                    }
+                  />
+                </th>
+              )}
               <th>Student</th>
               <th>Guardian</th>
               <th>Status</th>
@@ -92,6 +176,18 @@ export function StudentsTable({
           <tbody>
             {shown.map((r) => (
               <tr key={r.membershipId}>
+                {selectable.length > 0 && (
+                  <td className="pick">
+                    {waiting(r) && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${r.name}`}
+                        checked={picked.has(r.userId)}
+                        onChange={() => togglePick(r.userId)}
+                      />
+                    )}
+                  </td>
+                )}
                 <td>
                   <Link
                     href={`/students/${r.userId}`}
@@ -119,8 +215,13 @@ export function StudentsTable({
                     <div key={`${g.email}${g.phone}`} className="cell-stack">
                       <span>{g.name}</span>
                       <small>
-                        {g.phone}
-                        {g.email ? ` · ${g.email}` : ''}
+                        <Tel n={g.phone} />
+                        {g.email && (
+                          <>
+                            {' · '}
+                            <Mail to={g.email} />
+                          </>
+                        )}
                       </small>
                     </div>
                   ))}
@@ -130,7 +231,17 @@ export function StudentsTable({
                 </td>
                 {canManage && (
                   <td className="actions">
-                    <ResetPasswordButton membershipId={r.membershipId} name={r.name} />
+                    {r.status !== 'pending_payment' && (
+                      <ResetPasswordButton membershipId={r.membershipId} name={r.name} />
+                    )}
+                    {r.status === 'pending_payment' && (
+                      <PendingStudent
+                        userId={r.userId}
+                        name={r.name}
+                        quote={r.quote ?? null}
+                        compact
+                      />
+                    )}
                   </td>
                 )}
               </tr>

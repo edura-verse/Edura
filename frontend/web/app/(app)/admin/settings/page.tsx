@@ -1,6 +1,6 @@
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
-import { PageHead } from '../../ui';
+import { PageHead, Tel } from '../../ui';
 
 export const metadata = { title: 'Settings' };
 
@@ -127,7 +127,7 @@ export default async function SettingsPage() {
           </div>
           <div>
             <dt>Phone</dt>
-            <dd>{x.phone ?? '—'}</dd>
+            <dd>{x.phone ? <Tel n={x.phone} /> : '—'}</dd>
           </div>
           <div>
             <dt>Time zone</dt>

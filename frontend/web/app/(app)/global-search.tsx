@@ -117,7 +117,7 @@ const SOURCES = [
     code: string | null;
     category: string | null;
     campusId: string | null;
-  }>('academics:read', '/academics/subjects', (s, campus) => ({
+  }>('academics:manage', '/academics/subjects', (s, campus) => ({
     group: 'Subjects',
     label: s.name,
     sub: join(s.code, s.category, campus(s.campusId)),

@@ -21,6 +21,9 @@ export default async function Inbox() {
     >('/communications/notifications')) ?? [];
   return (
     <div className="stack">
+      <Link className="back-link" href="/dashboard">
+        ← Back to home
+      </Link>
       <PageHead
         title="Notifications"
         sub="Messages and alerts for you."

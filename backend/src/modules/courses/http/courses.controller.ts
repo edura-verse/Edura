@@ -2,15 +2,24 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@ne
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { CoursesService, type Scope } from '../application/courses.service.js';
 
 const id = z.string().uuid();
-const createBody = z.object({
-  name: z.string().trim().min(2).max(100),
-  code: z.string().trim().max(20).optional(),
-  classId: id,
-  teacherUserId: id.optional(),
-});
+/** One class (`classId`) or several (`classIds`): the course is created for each. */
+const createBody = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    code: z.string().trim().max(20).optional(),
+    classId: id.optional(),
+    classIds: z.array(id).min(1).max(200).optional(),
+    teacherUserId: id.optional(),
+  })
+  .refine((b) => b.classId || b.classIds?.length, {
+    message: 'choose at least one class',
+    path: ['classIds'],
+  });
+const classesBody = z.object({ classIds: z.array(id).min(1).max(200) });
 const updateBody = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   code: z.string().trim().max(20).nullable().optional(),
@@ -38,7 +47,27 @@ export class CoursesController {
   @Post()
   @HttpCode(201)
   create(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.courses.create(scopeOf(a), createBody.parse(raw));
+    const { classId, classIds, ...b } = createBody.parse(raw);
+    return this.courses.create(scopeOf(a), {
+      ...b,
+      classIds: classIds ?? (classId ? [classId] : []),
+    });
+  }
+
+  /** "Use these courses in other campuses" (organization level). Declared before :id routes. */
+  @RequirePermission('courses:manage')
+  @Post('copy-to-campuses')
+  @HttpCode(200)
+  copy(@Auth() a: AuthContext, @Body() raw: unknown) {
+    const body = z.object({ fromCampusId: id, toCampusIds: z.array(id).min(1).max(50) }).parse(raw);
+    if (!a.orgLevel) throw new AppError('CAMPUS_NOT_ALLOWED');
+    const mine = (c: string) => a.campuses.some((x) => x.id === c);
+    if (!mine(body.fromCampusId) || !body.toCampusIds.every(mine))
+      throw new AppError('CAMPUS_NOT_ALLOWED');
+    return this.courses.copyToCampuses(actorOf(a), {
+      fromCampusId: body.fromCampusId,
+      toCampusIds: [...new Set(body.toCampusIds)],
+    });
   }
 
   @RequirePermission('courses:read')
@@ -52,6 +81,13 @@ export class CoursesController {
   @HttpCode(204)
   async update(@Auth() a: AuthContext, @Param('id') cid: string, @Body() raw: unknown) {
     await this.courses.update(scopeOf(a), id.parse(cid), updateBody.parse(raw));
+  }
+
+  @RequirePermission('courses:manage')
+  @Post(':id/classes')
+  @HttpCode(200)
+  addClasses(@Auth() a: AuthContext, @Param('id') cid: string, @Body() raw: unknown) {
+    return this.courses.addClasses(scopeOf(a), id.parse(cid), classesBody.parse(raw).classIds);
   }
 
   @RequirePermission('courses:manage')

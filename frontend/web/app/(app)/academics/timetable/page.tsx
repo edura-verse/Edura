@@ -1,7 +1,8 @@
 import { apiClasses, apiGet, requireSession } from '../../../../lib/session';
 import { DataForm } from '../../kit';
-import { opts, PageHead } from '../../ui';
+import { PageHead } from '../../ui';
 import { type Entry, Grid, type Period } from './grid';
+import { PeriodForm } from './period-form';
 
 export const metadata = { title: 'Timetables' };
 
@@ -29,36 +30,102 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           <p className="empty-state card">No timetable has been published for your class yet.</p>
         )}
         {mine.map((m) => (
-          <div key={m.studentUserId} className="stack-sm">
-            <h2>{m.studentName}</h2>
-            <Grid
-              days={days}
-              periods={periods}
-              entries={m.entries}
-              subjects={[]}
-              teachers={[]}
-              rooms={[]}
-              canEdit={false}
-            />
-          </div>
+          <Grid
+            key={m.studentUserId}
+            heading={{
+              kind: m.entries[0] ? `Timetable · ${m.entries[0].className}` : 'Timetable',
+              name: m.studentName,
+            }}
+            days={days}
+            periods={periods}
+            entries={m.entries}
+            courses={[]}
+            teachers={[]}
+            rooms={[]}
+            canEdit={false}
+          />
         ))}
       </div>
     );
   }
 
-  const sp = await searchParams;
+  // "Show" with a picker left on "—" sends it as an empty string: that means not chosen.
+  const raw = await searchParams;
+  const sp: Sp = {
+    classId: raw.classId || undefined,
+    teacherId: raw.teacherId || undefined,
+    roomId: raw.roomId || undefined,
+  };
   const manage = s.permissions.includes('academics:manage');
-  const [classes, rooms, subjects, staff] = await Promise.all([
+  const [classes, rooms, courseRows, staff] = await Promise.all([
     apiClasses(),
-    apiGet<{ id: string; name: string }[]>('/academics/rooms'),
-    apiGet<{ id: string; name: string }[]>('/academics/subjects'),
+    apiGet<{ id: string; name: string; campusName: string }[]>('/academics/rooms'),
     manage
-      ? apiGet<{ userId: string; name: string; role: string }[]>('/people/staff')
+      ? apiGet<
+          {
+            id: string;
+            name: string;
+            classId: string | null;
+            className: string | null;
+            teacherUserId: string | null;
+            campusId: string;
+          }[]
+        >('/courses')
+      : Promise.resolve(null),
+    manage
+      ? apiGet<{ userId: string; name: string; role: string; isTeacher: boolean }[]>(
+          '/people/staff',
+        )
       : Promise.resolve(null),
   ]);
-  const teachers = (staff ?? [])
-    .filter((x) => x.role === 'teacher' || x.role === 'owner')
-    .map((x) => ({ id: x.userId, name: x.name }));
+  // Lessons are courses: each brings its class, its subject and its usual teacher.
+  const courses = (courseRows ?? [])
+    .filter((c) => c.classId)
+    .map((c) => ({
+      id: c.id,
+      classId: c.classId as string,
+      teacherUserId: c.teacherUserId,
+      campusId: c.campusId,
+      name: [
+        c.name,
+        c.className,
+        s.orgLevel && s.campuses.length > 1
+          ? s.campuses.find((x) => x.id === c.campusId)?.name
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      courseName: c.name,
+    }));
+  // At organization level rooms from every campus are listed, so say which campus each is in.
+  const roomOpts = (rooms ?? []).map((r) => ({
+    id: r.id,
+    name: s.orgLevel && r.campusName ? `${r.name} (${r.campusName})` : r.name,
+  }));
+  // Without the staff list (no academics:manage), a teacher can still pick themself.
+  const teachers = staff
+    ? staff
+        .filter((x) => x.isTeacher || x.role === 'owner')
+        .map((x) => ({ id: x.userId, name: x.name }))
+    : s.roles.includes('teacher')
+      ? [{ id: s.userId, name: s.displayName }]
+      : [];
+  // A teacher with nothing chosen sees their own week.
+  const teacherId =
+    sp.teacherId ??
+    (!sp.classId && !sp.roomId && s.roles.includes('teacher') ? s.userId : undefined);
+  const subject = sp.classId
+    ? { kind: 'Class timetable', name: (classes ?? []).find((c) => c.id === sp.classId)?.name }
+    : teacherId
+      ? {
+          kind: 'Teacher timetable',
+          name:
+            teachers.find((t) => t.id === teacherId)?.name ??
+            (teacherId === s.userId ? s.displayName : undefined),
+        }
+      : sp.roomId
+        ? { kind: 'Room timetable', name: roomOpts.find((r) => r.id === sp.roomId)?.name }
+        : null;
   const q = sp.classId
     ? `classId=${sp.classId}`
     : sp.teacherId
@@ -89,7 +156,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         </label>
         <label>
           Teacher
-          <select name="teacherId" defaultValue={sp.teacherId ?? ''}>
+          <select name="teacherId" defaultValue={teacherId ?? ''}>
             <option value="">—</option>
             {teachers.map((c) => (
               <option key={c.id} value={c.id}>
@@ -102,7 +169,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           Room
           <select name="roomId" defaultValue={sp.roomId ?? ''}>
             <option value="">—</option>
-            {(rooms ?? []).map((c) => (
+            {roomOpts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -119,13 +186,14 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         </p>
       ) : q ? (
         <Grid
+          heading={subject?.name ? { kind: subject.kind, name: subject.name } : undefined}
           classId={sp.classId}
           days={days}
           periods={periods}
           entries={entries}
-          subjects={subjects ?? []}
+          courses={courses}
           teachers={teachers}
-          rooms={rooms ?? []}
+          rooms={roomOpts}
           canEdit={manage && Boolean(sp.classId)}
         />
       ) : (
@@ -134,31 +202,13 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
       {manage && (
         <div className="grid-2">
           <div className="stack-sm">
-            <h2>Add a period or break</h2>
-            <DataForm
-              endpoint="/timetable/periods"
-              campus="shared"
-              submit="Add period"
-              fields={[
-                {
-                  name: 'periodNo',
-                  label: 'Number (order in the day)',
-                  type: 'number',
-                  required: true,
-                  min: 1,
-                  max: 30,
-                  defaultValue: periods.length + 1,
-                },
-                {
-                  name: 'name',
-                  label: 'Name',
-                  required: true,
-                  placeholder: 'e.g. Period 1, Recess',
-                },
-                { name: 'startsAt', label: 'Starts', type: 'time', required: true },
-                { name: 'endsAt', label: 'Ends', type: 'time', required: true },
-                { name: 'isBreak', label: 'This is a break (no lessons)', type: 'checkbox' },
-              ]}
+            <h2>Add a period</h2>
+            <PeriodForm
+              picker={s.orgLevel && s.campuses.length > 1}
+              periods={periods}
+              courses={courses}
+              teachers={teachers}
+              rooms={roomOpts}
             />
           </div>
           <div className="stack-sm">
@@ -177,15 +227,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                 { name: 'capacity', label: 'Capacity', type: 'number', min: 1 },
               ]}
             />
-            <p className="muted">
-              {opts(
-                rooms ?? [],
-                (r) => r.id,
-                (r) => r.name,
-              )
-                .map((r) => r.label)
-                .join(', ') || 'No rooms yet.'}
-            </p>
+            <p className="muted">{roomOpts.map((r) => r.name).join(', ') || 'No rooms yet.'}</p>
           </div>
         </div>
       )}

@@ -26,14 +26,21 @@ const period = z
   })
   .refine((p) => p.endsAt > p.startsAt, { message: 'must end after it starts', path: ['endsAt'] });
 const day = z.number().int().min(1).max(7);
-const entry = z.object({
-  classId: uuid,
-  day,
-  periodId: uuid,
-  subjectId: uuid,
-  teacherUserId: uuid.nullable().optional(),
-  roomId: uuid.nullable().optional(),
-});
+/** A lesson is either a course, or a class and a subject. */
+const entry = z
+  .object({
+    courseId: uuid.optional(),
+    classId: uuid.optional(),
+    subjectId: uuid.optional(),
+    day,
+    periodId: uuid,
+    teacherUserId: uuid.nullable().optional(),
+    roomId: uuid.nullable().optional(),
+  })
+  .refine((e) => e.courseId || (e.classId && e.subjectId), {
+    message: 'choose a course, or a class and a subject',
+    path: ['courseId'],
+  });
 const slot = z.object({
   classId: uuid,
   day: z.coerce.number().int().min(1).max(7),

@@ -102,3 +102,15 @@ export function fieldProblems(
 /** Clients branch on the stable error `code`, never on message text (docs/api-errors.md). */
 export const messageFor = (code: string | undefined, own: Record<string, string> = {}): string =>
   own[code ?? ''] ?? COMMON[code ?? ''] ?? 'Something went wrong. Please try again.';
+
+/**
+ * Ends this session (or, with `all`, every session of the account) and goes to the sign-in page.
+ * A 401 means the session had already ended, which is just as good. On any other failure it stays
+ * put and says so, rather than leaving the person signed in while looking signed out.
+ */
+export async function signOut(all = false) {
+  const res = await send('POST', all ? '/auth/logout-all' : '/auth/logout');
+  if (res.ok || res.data.code === 'AUTH_UNAUTHENTICATED') window.location.assign('/login');
+  else window.alert('Could not sign out. Check your connection and try again.');
+  return res.ok;
+}

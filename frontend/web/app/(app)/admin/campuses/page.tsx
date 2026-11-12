@@ -1,6 +1,6 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, PageHead, Pill } from '../../ui';
+import { Card, Mail, PageHead, Pill } from '../../ui';
 import { AppointForm } from './appoint-form';
 
 export const metadata = { title: 'Campuses' };
@@ -52,7 +52,12 @@ export default async function CampusesPage() {
                 <li key={a.userId}>
                   <span>
                     <strong>{a.name}</strong>
-                    {a.email ? ` · ${a.email}` : ''}
+                    {a.email && (
+                      <>
+                        {' · '}
+                        <Mail to={a.email} />
+                      </>
+                    )}
                   </span>
                   <ActionButton
                     label="Remove"

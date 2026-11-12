@@ -6,6 +6,7 @@ import { messageFor, send } from '../../../../lib/client';
 
 export interface Period {
   id: string;
+  campusId?: string | null;
   periodNo: number;
   name: string;
   startsAt: string;
@@ -24,6 +25,7 @@ export interface Entry {
   className?: string;
 }
 type Opt = { id: string; name: string };
+type CourseOpt = Opt & { classId: string; teacherUserId: string | null; courseName: string };
 const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** The weekly grid. Click a slot to put a lesson in it; the server refuses double-bookings. */
@@ -32,16 +34,19 @@ export function Grid({
   days,
   periods,
   entries,
-  subjects,
+  courses,
   teachers,
   rooms,
   canEdit,
+  heading,
 }: {
   classId?: string;
+  /** Whose timetable this is, shown as the card's title bar (e.g. "Teacher timetable", "Adeel Akhtar"). */
+  heading?: { kind: string; name: string };
   days: number[];
   periods: Period[];
   entries: Entry[];
-  subjects: Opt[];
+  courses: CourseOpt[];
   teachers: Opt[];
   rooms: Opt[];
   canEdit: boolean;
@@ -52,17 +57,22 @@ export function Grid({
   const [busy, setBusy] = useState(false);
   const at = (d: number, p: string) => entries.find((e) => e.day === d && e.periodId === p);
   const cur = sel ? at(sel.day, sel.periodId) : undefined;
+  // This class's courses; a lesson already placed shows as the course of the same name.
+  const mine = courses.filter((c) => c.classId === classId);
+  const curCourse = cur
+    ? mine.find((c) => c.courseName.toLowerCase() === cur.subject.toLowerCase())
+    : undefined;
+  const [teacher, setTeacher] = useState('');
 
   async function save(f: FormData) {
     if (!sel || !classId) return;
     setBusy(true);
     setErr(null);
     const r = await send('PUT', '/timetable/entries', {
-      classId,
+      courseId: String(f.get('courseId')),
       day: sel.day,
       periodId: sel.periodId,
-      subjectId: String(f.get('subjectId')),
-      teacherUserId: String(f.get('teacherUserId') || '') || null,
+      teacherUserId: teacher || null,
       roomId: String(f.get('roomId') || '') || null,
     });
     setBusy(false);
@@ -88,6 +98,12 @@ export function Grid({
   return (
     <div className="stack-sm">
       <section className="card">
+        {heading && (
+          <header className="tt-head">
+            <p className="eyebrow">{heading.kind}</p>
+            <h2>{heading.name}</h2>
+          </header>
+        )}
         <div className="table-wrap">
           <table className="table tt">
             <thead>
@@ -108,8 +124,9 @@ export function Grid({
                     </small>
                   </td>
                   {p.isBreak ? (
+                    // A slot without lessons: break, assembly, dispersal. Its own name says which.
                     <td className="break" colSpan={days.length}>
-                      Break
+                      {p.name}
                     </td>
                   ) : (
                     days.map((d) => {
@@ -132,6 +149,7 @@ export function Grid({
                               className={e ? 'slot filled' : 'slot'}
                               onClick={() => {
                                 setSel({ day: d, periodId: p.id });
+                                setTeacher(e?.teacherUserId ?? '');
                                 setErr(null);
                               }}
                               aria-label={`${DAYS[d]} ${p.name}`}
@@ -169,19 +187,32 @@ export function Grid({
             {DAYS[sel.day]}, {periods.find((p) => p.id === sel.periodId)?.name}
           </h3>
           <label>
-            Subject
-            <select name="subjectId" required defaultValue={cur?.subjectId ?? ''}>
-              <option value="">Choose…</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
+            Course
+            <select
+              name="courseId"
+              required
+              defaultValue={curCourse?.id ?? ''}
+              onChange={(e) =>
+                setTeacher(mine.find((c) => c.id === e.target.value)?.teacherUserId ?? '')
+              }
+            >
+              <option value="" disabled>
+                {mine.length ? 'Choose a course' : 'No courses for this class yet'}
+              </option>
+              {mine.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.courseName}
                 </option>
               ))}
             </select>
           </label>
           <label>
             Teacher <span className="hint">(optional)</span>
-            <select name="teacherUserId" defaultValue={cur?.teacherUserId ?? ''}>
+            <select
+              name="teacherUserId"
+              value={teacher}
+              onChange={(e) => setTeacher(e.target.value)}
+            >
               <option value="">— none —</option>
               {teachers.map((s) => (
                 <option key={s.id} value={s.id}>

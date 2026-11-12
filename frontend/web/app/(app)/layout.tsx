@@ -1,13 +1,19 @@
-import Link from 'next/link';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { todayPk } from '../../lib/format';
 import { apiGet, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
-import { Icon } from '../icons';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
+import { AttendancePrompt } from './attendance-prompt';
 import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
+import { PendingPaymentReminder } from './pending-payment-reminder';
 import { Topbar } from './topbar';
+import { TrialBand } from './trial-band';
+
+// Signed-in screens are private to each school: never index them.
+export const metadata = { robots: { index: false, follow: false } };
 
 interface Plan {
   status: string;
@@ -20,8 +26,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const plan = session.permissions.includes('settings:read')
     ? await apiGet<Plan>('/billing')
     : null;
+  const hiddenToday = (await cookies()).get('edura_trial_hidden')?.value === todayPk();
   const days =
-    plan?.status === 'trial' && plan.trialEndsOn
+    !hiddenToday && plan?.status === 'trial' && plan.trialEndsOn
       ? Math.max(
           0,
           Math.ceil((Date.parse(`${plan.trialEndsOn}T00:00:00Z`) - Date.now()) / 86_400_000),
@@ -39,18 +46,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         campuses={session.campuses}
         canOrgLevel={session.canOrgLevel}
       />
-      {days !== null && (
-        <div className="trial-band">
-          <span>
-            <Icon name="cap" size={20} />
-            <strong>Free trial:</strong> {days} day{days === 1 ? '' : 's'} remaining on your Edura
-            trial.
-          </span>
-          <Link className="btn" href="/admin/subscription">
-            Choose a plan
-          </Link>
-        </div>
-      )}
+      {days !== null && <TrialBand days={days} />}
       <main className="content">
         <CampusProvider
           campuses={session.orgLevel ? session.campuses : []}
@@ -62,7 +58,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </main>
       <SiteFooter compact />
       <Assistant />
-      {session.mfaRequired && !session.mfaVerified && <MfaPrompt />}
+      {session.mfaRequired && !session.mfaVerified ? (
+        <MfaPrompt />
+      ) : (
+        <>
+          {session.roles.some((r) => r !== 'student' && r !== 'guardian') && <AttendancePrompt />}
+          {session.roles.some((r) => r === 'owner' || r === 'campus_admin') && (
+            <PendingPaymentReminder school={session.institutionName} />
+          )}
+        </>
+      )}
     </div>
   );
 }

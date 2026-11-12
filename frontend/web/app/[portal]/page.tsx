@@ -10,7 +10,7 @@ export default async function PortalHome() {
     <div className="stack narrow-page">
       <div className="page-head">
         <h1>Edura internal</h1>
-        <p>Staff sign-in. Accounts are created only on the server.</p>
+        <p>Staff sign-in: password, a code emailed to you, and your authenticator app.</p>
       </div>
       <LoginForm slug={PORTAL_PATH} />
     </div>

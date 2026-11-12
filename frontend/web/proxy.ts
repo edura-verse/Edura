@@ -73,6 +73,23 @@ function pageLimited(ip: string, now = Date.now()): number | null {
   return ++e.n > PAGE_LIMIT ? Math.ceil((e.resetAt - now) / 1000) : null;
 }
 
+/** 429 as a small Edura page (styles inline: the app's stylesheet is not part of this reply). */
+function tooMany(wait: number) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="${wait}"><title>Too many requests · Edura</title><style>
+:root{color-scheme:light dark;--bg:#f6f8f5;--card:#fff;--text:#1d2939;--muted:#5d6b7a;--brand:#298559;--line:#e4e7ec}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1512;--card:#17201b;--text:#e7ece9;--muted:#9aa8a0;--brand:#5cc28f;--line:#2a352f}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,480px);padding:32px 28px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.logo{font-weight:700;font-size:1.25rem;color:var(--text)}.logo b{color:var(--brand)}
+.code{margin:20px 0 4px;font-size:.8125rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+h1{margin:0 0 8px;font-size:1.6rem}p{margin:0;color:var(--muted)}
+</style></head><body><main><div class="logo">Edura<b>.</b></div><p class="code">Error 429</p><h1>Slow down a little</h1><p>Too many requests came from your network in the last minute. This page reloads by itself in about ${wait} seconds.</p></main></body></html>`;
+  return new NextResponse(html, {
+    status: 429,
+    headers: { 'retry-after': String(wait), 'content-type': 'text/html; charset=utf-8' },
+  });
+}
+
 interface Me {
   institutionSlug: string | null;
   mustChangePassword: boolean;
@@ -106,7 +123,7 @@ export async function proxy(req: NextRequest) {
   // after the page rate limit, marked so the mask stays off on its pages.
   if (isPortalPath(req.nextUrl.pathname)) {
     const wait = pageLimited(ip);
-    if (wait !== null) return new NextResponse('Too many requests.', { status: 429 });
+    if (wait !== null) return tooMany(wait);
     const headers = new Headers(req.headers);
     headers.set('x-forwarded-for', ip);
     headers.set('x-edura-view', 'portal');
@@ -116,12 +133,7 @@ export async function proxy(req: NextRequest) {
   // Next runs the proxy again for the request a rewrite produces; that run carries our marker.
   const rewritten = req.headers.get('x-edura-pass') === PASS;
   const wait = rewritten ? null : pageLimited(ip);
-  if (wait !== null) {
-    return new NextResponse('Too many requests. Please wait a moment and try again.', {
-      status: 429,
-      headers: { 'retry-after': String(wait), 'content-type': 'text/plain; charset=utf-8' },
-    });
-  }
+  if (wait !== null) return tooMany(wait);
 
   // The second run needs no session lookup, and must not set cookies: its Set-Cookie would
   // replace the first run's. The request already carries our headers.

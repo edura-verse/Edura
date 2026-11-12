@@ -1,18 +1,24 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { send, signOut } from '../../lib/client';
 import { Icon } from '../icons';
-import { LogoutButton } from '../logout-button';
 import { useView } from '../url-mask';
 import { CampusSwitch } from './campus-switch';
 import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';
+import { NotificationToasts } from './notification-toasts';
 import { roleLabel } from './role-label';
 
-async function signOutEverywhere() {
-  await fetch('/api/auth/logout-all', { method: 'POST', credentials: 'same-origin' });
-  window.location.assign('/login');
+interface Note {
+  id: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  at: string;
 }
 
 export function Topbar({
@@ -38,6 +44,9 @@ export function Topbar({
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
+  const [unread, setUnread] = useState(0);
+  const [items, setItems] = useState<Note[] | null>(null);
+  const router = useRouter();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: close menus on navigation
   useEffect(() => {
@@ -57,6 +66,31 @@ export function Topbar({
     };
   }, []);
 
+  const openBell = () => {
+    setOpen('bell');
+    setItems(null);
+    fetch('/api/communications/notifications', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: Note[]) => {
+        setItems(rows);
+        setUnread(rows.filter((n) => !n.read).length);
+      })
+      .catch(() => setItems([]));
+  };
+  const readAll = async () => {
+    await send('POST', '/communications/notifications/read');
+    setItems((xs) => xs?.map((n) => ({ ...n, read: true })) ?? null);
+    setUnread(0);
+  };
+  const openItem = async (n: Note) => {
+    if (!n.read) {
+      await send('POST', `/communications/notifications/${n.id}/read`);
+      setUnread((u) => Math.max(0, u - 1));
+    }
+    setOpen(null);
+    router.push(n.link ?? '/communications/inbox');
+  };
+
   const groups = NAV.map((g) => ({ ...g, items: visible(g.items, permissions, roles) })).filter(
     (g) => g.href || g.items.length,
   );
@@ -64,6 +98,7 @@ export function Topbar({
 
   return (
     <header className="topbar" ref={bar}>
+      <NotificationToasts onUnread={setUnread} />
       <div className="topbar-inner">
         <Link href="/dashboard" className="topbar-logo" aria-label="Edura home">
           <span className="brand">
@@ -120,17 +155,68 @@ export function Topbar({
           )}
         </nav>
         <div className="topbar-user">
-          <GlobalSearch
-            permissions={permissions}
-            roles={roles}
-            campusId={campus?.id ?? null}
-            campuses={campuses}
-          />
           <div className="who">
             <strong>{name}</strong>
             <small title={institution}>{institution}</small>
           </div>
-          <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
+          <div className="dd bell-dd">
+            <button
+              type="button"
+              className="bell-btn"
+              aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+              aria-expanded={open === 'bell'}
+              aria-haspopup="true"
+              title="Notifications"
+              onClick={() => (open === 'bell' ? setOpen(null) : openBell())}
+            >
+              <Icon name="bell" size={20} />
+              {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
+            </button>
+            {open === 'bell' && (
+              <div className="dd-menu bell-menu">
+                <div className="bell-head">
+                  <strong>Notifications</strong>
+                  {unread > 0 && (
+                    <button type="button" onClick={readAll}>
+                      Mark all as read
+                    </button>
+                  )}
+                </div>
+                {items === null ? (
+                  <p className="bell-empty">Loading…</p>
+                ) : items.length === 0 ? (
+                  <p className="bell-empty">You have no notifications.</p>
+                ) : (
+                  <ul>
+                    {items.slice(0, 8).map((n) => (
+                      <li key={n.id}>
+                        <button
+                          type="button"
+                          className={n.read ? 'bell-item' : 'bell-item unread'}
+                          onClick={() => openItem(n)}
+                        >
+                          <strong>{n.title}</strong>
+                          <span>{n.body}</span>
+                          <small>
+                            {new Date(n.at).toLocaleString('en-GB', {
+                              timeZone: 'Asia/Karachi',
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link className="bell-all" href="/communications/inbox">
+                  See all notifications
+                </Link>
+              </div>
+            )}
+          </div>
           <div className="dd account-dd">
             <button
               type="button"
@@ -162,6 +248,14 @@ export function Topbar({
                 </ul>
                 <ul>
                   <li>
+                    <Link href="/communications/inbox">
+                      <Icon name="bell" size={16} /> Notifications
+                      {unread > 0 && (
+                        <span className="count-badge">{unread > 99 ? '99+' : unread}</span>
+                      )}
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/account">
                       <Icon name="user" size={16} /> My account
                     </Link>
@@ -184,21 +278,31 @@ export function Topbar({
                     </li>
                   )}
                   <li>
-                    <button type="button" onClick={signOutEverywhere}>
+                    <button type="button" onClick={() => signOut(true)}>
                       <Icon name="logout" size={16} /> Sign out of all devices
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" onClick={() => signOut()}>
+                      <Icon name="logout" size={16} /> Sign out
                     </button>
                   </li>
                 </ul>
               </div>
             )}
           </div>
-          {staff && (
-            <Link className="outline-btn" href="/people/staff-attendance">
-              My Attendance
-            </Link>
-          )}
-          <LogoutButton />
         </div>
+      </div>
+      <div className="topbar-sub">
+        <div className="topbar-sub-campus">
+          <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
+        </div>
+        <GlobalSearch
+          permissions={permissions}
+          roles={roles}
+          campusId={campus?.id ?? null}
+          campuses={campuses}
+        />
       </div>
     </header>
   );

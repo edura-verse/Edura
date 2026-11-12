@@ -1,13 +1,26 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { PORTAL_ON, PORTAL_PATH } from '../lib/portal-path';
 import { getSession } from '../lib/session';
 import { EduBackdrop } from './edu-backdrop';
 import { Icon, Logo } from './icons';
 import { ROLES } from './login/roles';
+import { type SiteLink, SiteMenu } from './site-menu';
 
 /** Header + footer for the public pages. Shows "Dashboard" instead of Sign in/up when signed in. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const signedIn = (await getSession()) !== null;
+  const links: SiteLink[] = [
+    { label: 'Home', href: '/home' },
+    { label: 'Features', href: '/home#features' },
+    { label: 'How it works', href: '/how-it-works' },
+    ...(signedIn
+      ? [{ label: 'Dashboard', href: '/dashboard', className: 'btn' }]
+      : [
+          { label: 'Sign in', href: '/login', className: 'btn secondary' },
+          { label: 'Sign up', href: '/signup', className: 'btn' },
+        ]),
+  ];
   return (
     <div className="site">
       <EduBackdrop />
@@ -17,24 +30,13 @@ export async function SiteShell({ children }: { children: ReactNode }) {
             <Logo />
           </Link>
           <nav className="site-nav" aria-label="Site">
-            <Link href="/home">Home</Link>
-            <Link href="/home#features">Features</Link>
-            <Link href="/how-it-works">How it works</Link>
-            {signedIn ? (
-              <Link className="btn" href="/dashboard">
-                Dashboard
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className={l.className}>
+                {l.label}
               </Link>
-            ) : (
-              <>
-                <Link className="btn secondary" href="/login">
-                  Sign in
-                </Link>
-                <Link className="btn" href="/signup">
-                  Sign up
-                </Link>
-              </>
-            )}
+            ))}
           </nav>
+          <SiteMenu links={links} />
         </div>
       </header>
       <main>{children}</main>
@@ -99,6 +101,8 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
             <Link href="/how-it-works">How it works</Link>
             <Link href="/how-it-works#guide">Guide</Link>
             <Link href="/home#faq">Questions</Link>
+            {/* Edura staff sign-in (spec 2026-11-09). A full page load, so the URL mask stays off. */}
+            {!compact && PORTAL_ON && <a href={`/${PORTAL_PATH}`}>Edura internal</a>}
           </nav>
         </div>
       </div>

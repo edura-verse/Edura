@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { fmtDate, pkr } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton } from '../../kit';
-import { Card, PageHead } from '../../ui';
+import { Card, PageHead, Tel } from '../../ui';
 import { QUOTE_STATUS, type Quote } from '../quote-types';
 import { DeleteQuote, OwnerDecision } from './quote-controls';
 
@@ -50,6 +50,13 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
             (add or remove students) to post it again.
           </span>
         )}
+        {q.status === 'submitted' && (
+          <span className="muted">
+            {' '}
+            Edura approves it once your payment arrives; the students then become active and join
+            their classes automatically. Nothing needs to be filled in again.
+          </span>
+        )}
       </p>
 
       {q.payment && (
@@ -65,17 +72,26 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
               <p>
                 Amount: <strong>{pkr(q.totalMinor)}</strong>
               </p>
-              {q.payment.instructions && <p>{q.payment.instructions}</p>}
-              <p>
-                Send a screenshot of the payment with your quote number <strong>{q.label}</strong>
-                {q.payment.contact ? (
-                  <>
-                    {' '}
-                    to <strong>{q.payment.contact}</strong>
-                  </>
-                ) : null}
-                . Your students can sign in as soon as Edura confirms it.
-              </p>
+              <ol className="pay-steps">
+                <li>Scan the QR code and pay {pkr(q.totalMinor)}.</li>
+                <li>
+                  Send a screenshot of the payment with your quote number <strong>{q.label}</strong>
+                  {q.payment.contact ? (
+                    <>
+                      {' '}
+                      to{' '}
+                      <strong>
+                        <Tel n={q.payment.contact} />
+                      </strong>{' '}
+                      (WhatsApp or SMS)
+                    </>
+                  ) : null}
+                  .
+                </li>
+                <li>Edura confirms it and your students can sign in.</li>
+              </ol>
+              {/* Anything extra Edura adds in the portal's payment settings. */}
+              {q.payment.instructions && <p className="muted">{q.payment.instructions}</p>}
             </div>
           </div>
         </Card>

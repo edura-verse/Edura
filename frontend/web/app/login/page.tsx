@@ -5,7 +5,11 @@ import { Icon } from '../icons';
 import { SiteShell } from '../site-shell';
 import { ROLES } from './roles';
 
-export const metadata = { title: 'Sign in' };
+export const metadata = {
+  title: 'Sign in',
+  description:
+    'Sign in to Edura as a teacher, student, guardian, administrator or organization owner.',
+};
 
 export default async function LoginChooser() {
   if (await getSession()) redirect('/dashboard');

@@ -17,12 +17,16 @@
       }
     ],
     "allowJs": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
   "include": [
     "next-env.d.ts",
     "app/**/*",
     "lib/**/*",
+    "components/**/*",
     ".next/types/**/*.ts",
     "next.config.ts",
     ".next/dev/types/**/*.ts"

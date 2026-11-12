@@ -6,37 +6,58 @@ import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { CampusChoice } from '../../kit';
 
-export function CourseForm({
-  teachers,
-  classes,
-}: {
-  teachers: { userId: string; name: string }[];
-  classes: { id: string; name: string; sectionName: string }[];
-}) {
+type ClassOpt = { id: string; name: string; sectionName: string; campusId: string };
+
+export function CourseForm({ classes }: { classes: ClassOpt[] }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The campus picked at the top (organization level): only its classes are offered.
+  const [campus, setCampus] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const shown = classes.filter((c) => !campus || c.campusId === campus);
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const classIds = shown.filter((c) => picked.has(c.id)).map((c) => c.id);
+    if (!classIds.length) return setError('Tick at least one class.');
     setBusy(true);
     setError(null);
     const f = new FormData(e.currentTarget);
-    const teacher = String(f.get('teacher') ?? '');
     const { ok, data } = await send('POST', '/courses', {
       name: String(f.get('name') ?? ''),
-      classId: String(f.get('classId') ?? ''),
+      classIds,
       ...(String(f.get('code') ?? '').trim() ? { code: String(f.get('code')) } : {}),
-      ...(teacher ? { teacherUserId: teacher } : {}),
       ...(f.get('campusId') ? { campusId: String(f.get('campusId')) } : {}),
     });
     setBusy(false);
-    if (ok) router.replace(`/courses/${data.id}`);
-    else setError(messageFor(data.code));
+    if (!ok) return setError(messageFor(data.code));
+    const made = (data.ids as string[] | undefined) ?? [];
+    if (!made.length)
+      return setError('Every class you ticked already has a course with this name.');
+    // One class: straight to the course (to add students). Several: the list shows them all.
+    router.replace(made.length === 1 ? `/courses/${made[0]}` : '/courses');
   }
 
   return (
-    <form onSubmit={onSubmit} className="form card card-body">
+    <form
+      onSubmit={onSubmit}
+      className="form card card-body"
+      onChange={(e) => {
+        const t = e.target as unknown as HTMLSelectElement;
+        if (t.name === 'campusId') {
+          setCampus(t.value);
+          setPicked(new Set());
+        }
+      }}
+    >
       <CampusChoice kind="one" />
       <label>
         Course name
@@ -48,40 +69,52 @@ export function CourseForm({
           required
         />
       </label>
-      <label>
-        Class
-        <select name="classId" defaultValue="" required>
-          <option value="" disabled>
-            {classes.length ? 'Choose the class this course belongs to…' : 'No classes yet'}
-          </option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} · {c.sectionName}
-            </option>
+      <fieldset className="choice class-picks">
+        <legend>
+          Classes <span className="hint">(the course is made for each one you tick)</span>
+        </legend>
+        {shown.length > 0 && (
+          <div className="row">
+            <button
+              type="button"
+              className="btn secondary small"
+              onClick={() => setPicked(new Set(shown.map((c) => c.id)))}
+            >
+              Select all
+            </button>
+            <button
+              type="button"
+              className="btn secondary small"
+              onClick={() => setPicked(new Set())}
+            >
+              Clear
+            </button>
+            <span className="hint">{picked.size} selected</span>
+          </div>
+        )}
+        <div className="class-grid">
+          {shown.map((c) => (
+            <label key={c.id} className="check">
+              <input type="checkbox" checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
+              <span>
+                {c.name} · {c.sectionName}
+              </span>
+            </label>
           ))}
-        </select>
-        {classes.length === 0 && (
+        </div>
+        {shown.length === 0 && (
           <span className="hint">
+            {classes.length ? 'This campus has no classes yet. ' : 'No classes yet. '}
             Create classes first on the <Link href="/academics/classes">Classes</Link> page.
           </span>
         )}
-      </label>
+      </fieldset>
       <label>
         Code <span className="hint">(optional)</span>
-        <input name="code" placeholder="e.g. MATH-8" maxLength={20} />
+        <input name="code" placeholder="e.g. ENG" maxLength={20} />
+        <span className="hint">With several classes each gets its own code: ENG-G1, ENG-G2…</span>
       </label>
-      <label>
-        Teacher
-        <select name="teacher" defaultValue="">
-          <option value="">Assign later</option>
-          {teachers.map((t) => (
-            <option key={t.userId} value={t.userId}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-        <span className="hint">Add teachers first on the Staff page.</span>
-      </label>
+      <p className="hint">The teacher is set when the course is placed in the timetable.</p>
       {error && (
         <p role="alert" className="alert">
           {error}
@@ -89,7 +122,11 @@ export function CourseForm({
       )}
       <div className="row">
         <button type="submit" className="btn" disabled={busy || classes.length === 0}>
-          {busy ? 'Creating…' : 'Create course'}
+          {busy
+            ? 'Creating…'
+            : picked.size > 1
+              ? `Create for ${picked.size} classes`
+              : 'Create course'}
         </button>
         <Link className="btn secondary" href="/courses">
           Cancel

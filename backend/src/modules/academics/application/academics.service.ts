@@ -562,12 +562,22 @@ export class AcademicsService extends TenantService {
     });
   }
 
+  /** Each room carries its campus name, so same-named rooms in different campuses can be told apart. */
   listRooms(a: Actor) {
-    return this.tenant(a, (tx) =>
-      tx
-        .select({ id: rooms.id, name: rooms.name, capacity: rooms.capacity })
-        .from(rooms)
-        .orderBy(rooms.name),
+    return this.tenant(
+      a,
+      async (tx) =>
+        (
+          await tx.execute<{
+            id: string;
+            name: string;
+            capacity: number | null;
+            campusName: string;
+          }>(
+            sql`select r.id, r.name, r.capacity, c.name as "campusName"
+              from rooms r join campuses c on c.id = r.campus_id order by r.name, c.name`,
+          )
+        ).rows,
     );
   }
 

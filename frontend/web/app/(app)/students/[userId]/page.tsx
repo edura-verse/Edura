@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, PageHead, Pill, Table } from '../../ui';
+import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
+import { PendingStudent } from '../pending-actions';
 
 export const metadata = { title: 'Student' };
 
@@ -20,6 +21,7 @@ interface S {
   emergencyPhone: string | null;
   className: string | null;
   rollNo: string | null;
+  quote: { id: string; label: string } | null;
   guardians: { name: string; email: string | null; phone: string }[];
 }
 
@@ -74,14 +76,29 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           </Link>
         }
       />
+      {manage && x.status === 'pending_payment' && (
+        <Card title="Pending payment">
+          <p className="muted">
+            {x.quote
+              ? `${x.name} is on quote ${x.quote.label}. Edit or delete the quote to change this student.`
+              : `${x.name} was added before the Student Store and is on no quote, so they can never be paid for. Delete them, then enrol them again from the Student Store.`}
+          </p>
+          <PendingStudent userId={x.userId} name={x.name} quote={x.quote} after="/students" />
+        </Card>
+      )}
       <div className="grid-2">
         <Card title="Guardians and emergency contact">
           <ul className="todo">
             {x.guardians.map((g) => (
               <li key={`${g.name}-${g.phone}`}>
                 <span>
-                  {g.name} · {g.phone}
-                  {g.email ? ` · ${g.email}` : ''}
+                  {g.name} · <Tel n={g.phone} />
+                  {g.email && (
+                    <>
+                      {' · '}
+                      <Mail to={g.email} />
+                    </>
+                  )}
                 </span>
               </li>
             ))}

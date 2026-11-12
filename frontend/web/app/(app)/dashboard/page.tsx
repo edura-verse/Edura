@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LabeledProgressIndicator } from '@/components/watermelon/labeled-progress-indicator';
 import { fmtDate, pkr } from '../../../lib/format';
 import { apiGet, requireSession } from '../../../lib/session';
 import { Icon, type IconName } from '../../icons';
@@ -178,17 +179,24 @@ export default async function Dashboard() {
                 {d.onboarding.total} done.
               </p>
             </div>
-            <div className="pct">
-              <div
-                className="progress"
-                role="progressbar"
-                aria-valuenow={d.onboarding.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <span style={{ width: `${d.onboarding.percent}%` }} />
-              </div>
-              {d.onboarding.percent}%
+            <div
+              className="setup-progress"
+              role="progressbar"
+              aria-valuenow={d.onboarding.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="School setup"
+            >
+              <LabeledProgressIndicator
+                progress={`${d.onboarding.percent}%`}
+                labels={[
+                  `${d.onboarding.percent}% done`,
+                  ...d.onboarding.steps
+                    .filter((st) => !st.done)
+                    .slice(0, 1)
+                    .map((st) => `Next: ${st.label}`),
+                ]}
+              />
             </div>
           </div>
           <ul className="steps-grid">
@@ -234,6 +242,9 @@ export default async function Dashboard() {
             {s.pendingStudents} student{s.pendingStudents === 1 ? '' : 's'} waiting for payment
             approval.
           </span>
+          {session.permissions.includes('people:manage') && (
+            <Link href="/quotes">See the quotes →</Link>
+          )}
         </p>
       )}
 

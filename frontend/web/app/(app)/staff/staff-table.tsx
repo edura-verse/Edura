@@ -7,6 +7,7 @@ import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
 
 export interface StaffRow {
+  isTeacher: boolean;
   membershipId: string;
   userId: string;
   designation?: string | null;

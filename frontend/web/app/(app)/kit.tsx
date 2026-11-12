@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, type FormEvent, type ReactNode, useContext, useRef, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../lib/client';
 import { DateInput } from '../date-input';
+import { TimeInput } from '../time-input';
 
 export interface Field {
   name: string;
@@ -157,6 +158,8 @@ export function DataForm({
     if (res.ok) {
       setMsg({ ok: true, text: done });
       if (reset && method === 'POST') form.current?.reset();
+      // Lets a surrounding pop-up (ModalButton) close itself.
+      form.current?.dispatchEvent(new Event('saved', { bubbles: true }));
       if (goto) router.push(goto.replace('{id}', String(res.data.id ?? '')));
       else router.refresh();
     } else {
@@ -240,6 +243,12 @@ function FieldInput({ fd }: { fd: Field }) {
           name={fd.name}
           required={fd.required}
           placeholder={fd.placeholder}
+          defaultValue={fd.defaultValue as string | undefined}
+        />
+      ) : t === 'time' ? (
+        <TimeInput
+          name={fd.name}
+          required={fd.required}
           defaultValue={fd.defaultValue as string | undefined}
         />
       ) : t === 'select' ? (

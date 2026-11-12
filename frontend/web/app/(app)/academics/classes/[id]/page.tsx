@@ -45,13 +45,15 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const [subjects, staff, free] = manage
     ? await Promise.all([
         apiGet<{ id: string; name: string }[]>('/academics/subjects'),
-        apiGet<{ userId: string; name: string; role: string }[]>('/people/staff'),
+        apiGet<{ userId: string; name: string; role: string; isTeacher: boolean }[]>(
+          '/people/staff',
+        ),
         apiGet<{ userId: string; name: string }[]>(
           `/academics/unassigned-students${c.sessionId ? `?sessionId=${c.sessionId}` : ''}`,
         ),
       ])
     : [null, null, null];
-  const teachers = (staff ?? []).filter((x) => x.role === 'teacher' || x.role === 'owner');
+  const teachers = (staff ?? []).filter((x) => x.isTeacher || x.role === 'owner');
   // Archived students stay listed (a class keeps its history) but do not count as being in it.
   const inClass = c.students.filter((x) => x.status === 'enrolled' && !x.archived).length;
   const pct = (n: number | null) => (n === null ? '—' : `${n}%`);
