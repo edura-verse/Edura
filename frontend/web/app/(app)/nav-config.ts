@@ -8,6 +8,10 @@ export interface NavItem {
   family?: boolean;
   /** Shown to every signed-in person. */
   everyone?: boolean;
+  /** Students only (not guardians): things a student does for themselves, like taking a quiz. */
+  student?: boolean;
+  /** Guardians only: their children's progress. */
+  guardian?: boolean;
 }
 export interface NavGroup {
   label: string;
@@ -31,6 +35,9 @@ export const NAV: NavGroup[] = [
       { label: 'Homework', href: '/academics/homework', perm: 'homework:manage', family: true },
       { label: 'Library', href: '/academics/library', perm: 'library:read' },
       { label: 'Courses', href: '/courses', perm: 'courses:read', family: true },
+      { label: 'Pathways', href: '/pathways', perm: 'assessments:read' },
+      { label: 'Early Literacy', href: '/literacy', perm: 'assessments:read', student: true },
+      { label: 'Discussions', href: '/discussions', perm: 'assessments:read', student: true },
     ],
   },
   {
@@ -38,6 +45,13 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
+      { label: 'My Learning', href: '/learn', student: true },
+      { label: 'My Quizzes', href: '/quizzes', student: true },
+      { label: 'Revision', href: '/learn/revise', student: true },
+      { label: 'My Pathways', href: '/learn/pathways', student: true },
+      { label: 'Leaderboard', href: '/learn/leaderboard', student: true },
+      { label: 'Learning Analytics', href: '/learning', perm: 'assessments:read' },
+      { label: 'Child Progress', href: '/family', guardian: true },
       { label: 'Gradebook', href: '/results/gradebook', perm: 'results:read' },
       { label: 'Teacher Remarks', href: '/results/remarks', perm: 'results:read' },
       { label: 'Aptitude Ratings', href: '/results/aptitude', perm: 'results:read' },
@@ -55,6 +69,7 @@ export const NAV: NavGroup[] = [
     label: 'People',
     items: [
       { label: 'Students', href: '/students', perm: 'people:read' },
+      { label: 'Messages', href: '/messages', everyone: true },
       { label: 'Student Store', href: '/store', perm: 'people:manage' },
       { label: 'Quotes', href: '/quotes', perm: 'people:manage' },
       { label: 'Staff', href: '/staff', perm: 'people:read' },
@@ -89,7 +104,14 @@ export const NAV: NavGroup[] = [
 
 export function visible(items: NavItem[], permissions: string[], roles: string[]): NavItem[] {
   const family = roles.some((r) => r === 'student' || r === 'guardian');
+  const student = roles.includes('student');
+  const guardian = roles.includes('guardian');
   return items.filter(
-    (i) => i.everyone || (i.perm && permissions.includes(i.perm)) || (i.family && family),
+    (i) =>
+      i.everyone ||
+      (i.perm && permissions.includes(i.perm)) ||
+      (i.family && family) ||
+      (i.student && student) ||
+      (i.guardian && guardian),
   );
 }
