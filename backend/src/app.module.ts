@@ -20,12 +20,18 @@ import { BillingService } from './modules/billing/application/billing.service.js
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
 import { CommunicationsController } from './modules/communications/http/communications.controller.js';
+import { ContentService } from './modules/content/application/content.service.js';
+import { ContentController } from './modules/content/http/content.controller.js';
 import { CoursesService } from './modules/courses/application/courses.service.js';
 import { CoursesController } from './modules/courses/http/courses.controller.js';
 import { DashboardService } from './modules/dashboard/application/dashboard.service.js';
 import { DashboardController } from './modules/dashboard/http/dashboard.controller.js';
+import { DiscussionsService } from './modules/discussions/application/discussions.service.js';
+import { DiscussionsController } from './modules/discussions/http/discussions.controller.js';
 import { FeesService } from './modules/fees/application/fees.service.js';
 import { FeesController } from './modules/fees/http/fees.controller.js';
+import { FilesService } from './modules/files/application/files.service.js';
+import { FilesController } from './modules/files/http/files.controller.js';
 import { FinanceService } from './modules/finance/application/finance.service.js';
 import { FinanceController } from './modules/finance/http/finance.controller.js';
 import { HomeworkService } from './modules/homework/application/homework.service.js';
@@ -37,13 +43,27 @@ import { AccessCache, SessionService } from './modules/identity/application/sess
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { IncidentsService } from './modules/incidents/application/incidents.service.js';
 import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
+import { AnalyticsService } from './modules/learning/application/analytics.service.js';
+import { LearningService } from './modules/learning/application/learning.service.js';
+import { LearningController } from './modules/learning/http/learning.controller.js';
 import { LibraryService } from './modules/library/application/library.service.js';
 import { LibraryController } from './modules/library/http/library.controller.js';
+import { LiteracyService } from './modules/literacy/application/literacy.service.js';
+import { LiteracyController } from './modules/literacy/http/literacy.controller.js';
 import { MeController } from './modules/me/http/me.controller.js';
+import { MessagesService } from './modules/messages/application/messages.service.js';
+import { MessagesController } from './modules/messages/http/messages.controller.js';
+import { PathwaysService } from './modules/pathways/application/pathways.service.js';
+import { PathwaysController } from './modules/pathways/http/pathways.controller.js';
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
+import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
+import { PeopleToolsController } from './modules/people/http/people-tools.controller.js';
+import { QuizTakingService } from './modules/quizzes/application/quiz-taking.service.js';
+import { QuizzesService } from './modules/quizzes/application/quizzes.service.js';
+import { QuizzesController } from './modules/quizzes/http/quizzes.controller.js';
 import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
@@ -65,6 +85,7 @@ import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
+import { createStore, FILE_STORE } from './platform/storage/storage.js';
 
 @Module({})
 // biome-ignore lint/complexity/noStaticOnlyClass: NestJS dynamic modules are classes with a static forRoot
@@ -103,6 +124,15 @@ export class AppModule {
         AssistantController,
         CampusesController,
         QuotesController,
+        QuizzesController,
+        FilesController,
+        ContentController,
+        PathwaysController,
+        LearningController,
+        PeopleToolsController,
+        DiscussionsController,
+        MessagesController,
+        LiteracyController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -118,6 +148,18 @@ export class AppModule {
         CoursesService,
         AttendanceService,
         AssessmentsService,
+        QuizzesService,
+        QuizTakingService,
+        FilesService,
+        ContentService,
+        PathwaysService,
+        LearningService,
+        AnalyticsService,
+        PeopleToolsService,
+        DiscussionsService,
+        MessagesService,
+        LiteracyService,
+        { provide: FILE_STORE, useFactory: () => createStore(env) },
         FeesService,
         AcademicsService,
         TimetableService,

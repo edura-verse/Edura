@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   foreignKey,
   pgTable,
   primaryKey,
@@ -27,6 +28,8 @@ export const courses = pgTable(
     teacherUserId: uuid('teacher_user_id'),
     // The class the course is taught to. Required for new courses (API); older ones may have none.
     classId: uuid('class_id'),
+    // Other teachers in the campus may browse this course's lessons and copy them (course library).
+    libraryShared: boolean('library_shared').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -5,6 +5,7 @@ import { tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertCourse, type Scope } from '../../courses/application/courses.service.js';
+import { prepareQuizPublish } from '../../quizzes/application/quiz-results.js';
 import { assessments, results } from '../infrastructure/schema.js';
 
 export type Kind = 'assignment' | 'quiz' | 'test' | 'exam';
@@ -176,6 +177,8 @@ export class AssessmentsService {
     return this.tenant(s, async (tx) => {
       const a = await this.load(tx, s, id);
       if (!a.published) {
+        // A quiz first turns its graded attempts into results (refused while any need marking).
+        await prepareQuizPublish(tx, id);
         await tx.update(assessments).set({ published: true }).where(eq(assessments.id, id));
         await recordAudit(tx, {
           institutionId: s.institutionId,

@@ -27,3 +27,7 @@ export function problem(code: ErrorCode, detail?: unknown, requestId?: string): 
   const { status, title } = ERROR_CATALOG[code];
   return { type: `urn:edura:error:${code}`, title, status, code, detail, requestId };
 }
+
+/** A 400 that names the one field at fault. */
+export const invalid = (path: string, message: string) =>
+  new AppError('VALIDATION_FAILED', [{ path, message }]);
