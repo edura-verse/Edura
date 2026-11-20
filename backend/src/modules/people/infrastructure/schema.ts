@@ -11,7 +11,15 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { campusCol, campusFk, tenantFk } from '../../../platform/db/columns.js';
+import {
+  campusCol,
+  campusFk,
+  createdAt,
+  idCol,
+  memberFk,
+  tenantCol,
+  tenantFk,
+} from '../../../platform/db/columns.js';
 import { academicSessions, classes, subjects } from '../../academics/infrastructure/schema.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
@@ -158,5 +166,30 @@ export const guardianLinks = pgTable(
       columns: [t.institutionId, t.studentUserId],
       foreignColumns: [students.institutionId, students.userId],
     }),
+  ],
+);
+
+/** What staff write down about a student. Visible only to people who manage people (and via RLS, in this campus). */
+export const studentNotes = pgTable(
+  'student_notes',
+  {
+    institutionId: tenantCol(),
+    campusId: campusCol(),
+    id: idCol(),
+    studentUserId: uuid('student_user_id').notNull(),
+    authorUserId: uuid('author_user_id').notNull(),
+    category: text('category').notNull().default('general'),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    campusFk(t),
+    primaryKey({ columns: [t.id] }),
+    memberFk(t, t.studentUserId),
+    memberFk(t, t.authorUserId),
+    check(
+      'student_notes_category',
+      sql`${t.category} in ('general', 'behaviour', 'health', 'achievement')`,
+    ),
   ],
 );

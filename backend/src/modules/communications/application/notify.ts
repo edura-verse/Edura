@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../platform/db/db.js';
+import { inList } from '../../../platform/db/in-list.js';
 
 export type Channel = 'in_app' | 'email' | 'sms' | 'whatsapp';
 export interface Payload {
@@ -13,12 +14,6 @@ export interface Payload {
   /** The campus the notifications belong to; default the session's (required at organization level). */
   campusId?: string;
 }
-
-const inList = (ids: string[]) =>
-  sql.join(
-    ids.map((i) => sql`${i}`),
-    sql`, `,
-  );
 
 /**
  * External delivery adapters (email, SMS, WhatsApp) plug in here. None is configured because no

@@ -77,6 +77,38 @@ export const ERROR_CATALOG = {
   RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
   FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
 
+  STORAGE_NOT_CONFIGURED: { status: 503, title: 'File storage is not set up yet' },
+  FILE_QUOTA_EXCEEDED: { status: 409, title: 'The organization has used all of its file storage' },
+
+  CONTENT_HAS_PROGRESS: {
+    status: 409,
+    title: 'Students have already worked on this, so it cannot be deleted',
+  },
+  PATHWAY_NOT_ELIGIBLE: { status: 409, title: 'The pathway is not finished yet' },
+
+  // ── Online quizzes ───────────────────────────────────────────────────────
+  QUIZ_NOT_A_QUIZ: {
+    status: 400,
+    title: 'Only an assessment of kind quiz or test can have a quiz',
+  },
+  QUIZ_INVALID: { status: 400, title: 'The quiz is not ready to open to students' },
+  QUIZ_NOT_LIVE: { status: 409, title: 'The quiz is not open to students' },
+  QUIZ_NOT_OPEN: { status: 409, title: 'The quiz is outside its opening and closing times' },
+  QUIZ_NO_ATTEMPTS_LEFT: { status: 409, title: 'No attempts are left on this quiz' },
+  QUIZ_HAS_ATTEMPTS: {
+    status: 409,
+    title: 'Questions cannot change once students have attempted the quiz',
+  },
+  QUIZ_ATTEMPT_CLOSED: {
+    status: 409,
+    title: 'This attempt has ended and no longer accepts answers',
+  },
+  QUIZ_ATTEMPTS_OPEN: { status: 409, title: 'Some attempts are still in progress' },
+  QUIZ_PENDING_REVIEW: {
+    status: 409,
+    title: 'Some answers still need to be marked before results can be published',
+  },
+
   // ── Academics ────────────────────────────────────────────────────────────
   ACADEMICS_NO_CURRENT_SESSION: {
     status: 409,

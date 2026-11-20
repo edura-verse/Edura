@@ -73,6 +73,19 @@ Every error is `application/problem+json` (RFC 9457):
 | `ASSESSMENT_PUBLISHED` | 409 | Published results can no longer be changed |
 | `RESULT_MARKS_EXCEED_TOTAL` | 400 | Marks cannot be more than the total marks |
 | `FEE_OVERPAYMENT` | 409 | The payment is more than the amount still owed |
+| `STORAGE_NOT_CONFIGURED` | 503 | File storage is not set up yet |
+| `FILE_QUOTA_EXCEEDED` | 409 | The organization has used all of its file storage |
+| `CONTENT_HAS_PROGRESS` | 409 | Students have already worked on this, so it cannot be deleted |
+| `PATHWAY_NOT_ELIGIBLE` | 409 | The pathway is not finished yet |
+| `QUIZ_NOT_A_QUIZ` | 400 | Only an assessment of kind quiz or test can have a quiz |
+| `QUIZ_INVALID` | 400 | The quiz is not ready to open to students |
+| `QUIZ_NOT_LIVE` | 409 | The quiz is not open to students |
+| `QUIZ_NOT_OPEN` | 409 | The quiz is outside its opening and closing times |
+| `QUIZ_NO_ATTEMPTS_LEFT` | 409 | No attempts are left on this quiz |
+| `QUIZ_HAS_ATTEMPTS` | 409 | Questions cannot change once students have attempted the quiz |
+| `QUIZ_ATTEMPT_CLOSED` | 409 | This attempt has ended and no longer accepts answers |
+| `QUIZ_ATTEMPTS_OPEN` | 409 | Some attempts are still in progress |
+| `QUIZ_PENDING_REVIEW` | 409 | Some answers still need to be marked before results can be published |
 
 ## Sign-up
 

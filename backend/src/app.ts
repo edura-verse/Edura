@@ -28,6 +28,12 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   app.useGlobalFilters(new ProblemFilter());
 
   const fastify = app.getHttpAdapter().getInstance();
+  // File uploads send raw bytes; this is the only parser allowed past the 256 KiB JSON limit.
+  fastify.addContentTypeParser(
+    'application/octet-stream',
+    { parseAs: 'buffer', bodyLimit: 8 * 1024 * 1024 },
+    (_req, body, done) => done(null, body),
+  );
   const limits = app.get(RateLimits);
   // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
   // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
