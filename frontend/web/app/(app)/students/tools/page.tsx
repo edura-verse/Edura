@@ -1,0 +1,59 @@
+import Link from 'next/link';
+import { apiGet, requirePermission } from '../../../../lib/session';
+import { PageHead } from '../../ui';
+import { BulkArchive, type Person } from './bulk-archive';
+
+export const metadata = { title: 'Import, export and bulk actions' };
+
+export default async function ToolsPage() {
+  await requirePermission('people:manage');
+  const [active, archived] = await Promise.all([
+    apiGet<Person[]>('/people/students').then((r) => r ?? []),
+    apiGet<Person[]>('/people/students?archived=true').then((r) => r ?? []),
+  ]);
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <p>
+          <Link href="/students">← Students</Link>
+        </p>
+      </div>
+      <PageHead title="Import, export and bulk actions" />
+      <div className="grid-2">
+        <section className="card">
+          <header className="card-head">
+            <h2>Export to Excel</h2>
+          </header>
+          <div className="card-body stack-sm">
+            <p className="muted">Download a spreadsheet (.xlsx) of your students or staff.</p>
+            <div className="row">
+              <a className="btn secondary" href="/api/student-tools/export/students.xlsx" download>
+                Students
+              </a>
+              <a className="btn secondary" href="/api/student-tools/export/staff.xlsx" download>
+                Staff
+              </a>
+            </div>
+          </div>
+        </section>
+        <section className="card">
+          <header className="card-head">
+            <h2>Import students</h2>
+          </header>
+          <div className="card-body stack-sm">
+            <p className="muted">
+              Add many students from a CSV file. Every row is checked first and you see exactly what
+              is wrong before anything is added.
+            </p>
+            <div className="row">
+              <Link className="btn" href="/students/import">
+                Import from CSV
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+      <BulkArchive active={active} archived={archived} />
+    </div>
+  );
+}

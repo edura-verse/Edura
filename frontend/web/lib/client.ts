@@ -54,6 +54,27 @@ const COMMON: Record<string, string> = {
     'Only the super admin can add something for all campuses. Choose one campus instead.',
   CAMPUS_KEY_CLASH:
     'That name or code is already used, either in this campus or by something shared by all campuses. Use a different one.',
+  QUIZ_NOT_LIVE: 'This quiz is not open to students.',
+  QUIZ_NOT_OPEN: 'This quiz is not open right now. Check its opening and closing times.',
+  QUIZ_NO_ATTEMPTS_LEFT: 'You have used all your attempts on this quiz.',
+  QUIZ_HAS_ATTEMPTS:
+    'Students have already attempted this quiz, so its questions can no longer change.',
+  QUIZ_ATTEMPT_CLOSED:
+    'Time is up or the quiz has closed, so your last answers could not be saved. Your earlier answers were kept.',
+  QUIZ_ATTEMPTS_OPEN:
+    'Some students are still taking the quiz. Close the quiz first, or wait until they finish.',
+  QUIZ_PENDING_REVIEW:
+    'Some answers still need your marks. Mark them from Attempts and marking, then publish.',
+  QUIZ_INVALID: 'The quiz is not ready to open yet. Add at least one question and check its times.',
+  ASSESSMENT_PUBLISHED: 'These results are published and can no longer be changed.',
+  CONTENT_HAS_PROGRESS:
+    'Students have already worked on this, so it cannot be deleted. Set it back to draft to hide it instead.',
+  PATHWAY_NOT_ELIGIBLE:
+    'The pathway is not finished yet: complete every lesson and reach the pass mark first.',
+  STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this school yet.',
+  FILE_QUOTA_EXCEEDED: 'Your school has used all of its file storage.',
+  UNSUPPORTED_MEDIA_TYPE: 'That file type is not allowed.',
+  PAYLOAD_TOO_LARGE: 'That is too large.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

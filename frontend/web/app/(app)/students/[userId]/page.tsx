@@ -2,8 +2,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { AwardForm } from '../../learning/award-form';
 import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
 import { PendingStudent } from '../pending-actions';
+import { type Family, FamilyPanel } from './family-panel';
+import { type Note, NotesPanel } from './notes-panel';
 
 export const metadata = { title: 'Student' };
 
@@ -64,6 +67,10 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
   const history = can(s, 'academics:read')
     ? ((await apiGet<Enrolment[]>(`/academics/students/${userId}/classes`)) ?? [])
     : [];
+  const family = await apiGet<Family>(`/student-tools/students/${userId}/family`);
+  const notes = manage
+    ? ((await apiGet<Note[]>(`/student-tools/students/${userId}/notes`)) ?? [])
+    : null;
   const [accountLabel, accountTone] = ACCOUNT[x.status] ?? [x.status, 'warn' as const];
   return (
     <div className="stack">
@@ -71,9 +78,16 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
         title={x.name}
         sub={`${x.username ? `@${x.username} · ` : ''}${x.className ? `${x.className}${x.rollNo ? `, roll ${x.rollNo}` : ''}` : 'No class yet'}`}
         actions={
-          <Link className="btn secondary" href="/students">
-            Back
-          </Link>
+          <>
+            {x.status === 'active' && (
+              <Link className="btn secondary" href={`/students/${userId}/preview`}>
+                View as student
+              </Link>
+            )}
+            <Link className="btn secondary" href="/students">
+              Back
+            </Link>
+          </>
         }
       />
       {manage && x.status === 'pending_payment' && (
@@ -175,6 +189,19 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           </Card>
         )}
       </div>
+      <div className="grid-2">
+        {family && (
+          <Card title="Family">
+            <FamilyPanel studentId={userId} family={family} canManage={manage} />
+          </Card>
+        )}
+        {notes && (
+          <Card title="Notes (private to staff)">
+            <NotesPanel studentId={userId} notes={notes} />
+          </Card>
+        )}
+      </div>
+      {x.status === 'active' && can(s, 'assessments:manage') && <AwardForm studentId={userId} />}
       {can(s, 'academics:read') && (
         <section className="stack-sm">
           <h2>Class history</h2>

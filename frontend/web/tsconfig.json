@@ -26,6 +26,8 @@
     "next-env.d.ts",
     "app/**/*",
     "lib/**/*",
+    "test/**/*",
+    "vitest.config.mts",
     "components/**/*",
     ".next/types/**/*.ts",
     "next.config.ts",
