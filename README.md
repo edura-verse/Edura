@@ -2,11 +2,11 @@
 
 Multi-tenant Education Management SaaS for schools, colleges and academies, launching in Pakistan. Private repository (`education-platform`), proprietary.
 
-**Status: M0 foundation and M1 (identity, tenancy, RLS, MFA) built on the backend; the web app is a placeholder.**
+**Status: the MVP modules and the learning platform (online quizzes, course content and pathways, points, badges and revision, discussions and messages, early literacy) are built; see [docs/superpowers/specs/2026-11-18-learning-engine-design.md](docs/superpowers/specs/2026-11-18-learning-engine-design.md) for what is and is not done.**
 
 ```bash
 corepack enable && pnpm install
-pnpm test                 # real PostgreSQL 18 (embedded locally, service container in CI)
+pnpm test                 # backend: real PostgreSQL 18 (embedded locally, service container in CI); web: components in jsdom
 docker compose up --build # api on :4000 (Docker path not yet verified on this machine)
 ```
 

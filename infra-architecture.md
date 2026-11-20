@@ -178,7 +178,9 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | AWS account verification still pending (CloudShell blocked) | If Terraform is refused, wait for AWS's verification email and re-run |
 | Free plan ends 2027-05-08 | Decision by ~2027-04-01 |
 
-Open owner decisions: domain and registrar; email provider (for `OtpService`); R2 backup key; when to widen the power schedule.
+Open owner decisions: domain and registrar; email provider (for `OtpService`); R2 backup key; **R2 key for file uploads**; when to widen the power schedule.
+
+**File uploads (quiz images and audio, lesson media, pathway resources).** The API stores files in the R2 bucket `edura-files` through R2's S3 API. It reads `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (optionally `R2_BUCKET`, default `edura-files`) from its environment. The owner creates a key scoped to Object Read & Write on that one bucket (Cloudflare dashboard → R2 → Manage API tokens) and adds the three values to the host's secrets; this is not wired into `infra/aws/host` yet. Until it is, the production API answers uploads with `STORAGE_NOT_CONFIGURED` and every other feature keeps working. Development and tests use a local folder (`.data/files`), never R2. Each organization may store `STORAGE_QUOTA_MB` (default 500).
 
 ## 14. References
 
