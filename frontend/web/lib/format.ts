@@ -23,3 +23,11 @@ export function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
   for (const r of rows) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
   return [...m.entries()];
 }
+
+/** An ISO timestamp as the "YYYY-MM-DDTHH:mm" text a datetime-local box needs, in the browser's own time zone. */
+export const toLocalInput = (iso: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};

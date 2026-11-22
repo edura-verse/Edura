@@ -6,6 +6,7 @@ import { DataForm } from '../../kit';
 import { Person } from '../../people-ui';
 import { opts } from '../../ui';
 import { AddStudents } from './add-students';
+import { RosterTools } from './roster-tools';
 
 export const metadata = { title: 'Course' };
 
@@ -62,6 +63,10 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
               Attendance
             </Link>
           )}
+          <Link className="btn secondary" href={`/courses/${id}/content`}>
+            <Icon name="book" size={18} />
+            Course content
+          </Link>
           {can(session, 'assessments:manage') && (
             <Link className="btn secondary" href={`/assessments/new?course=${id}`}>
               <Icon name="assessments" size={18} />
@@ -126,6 +131,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
       </section>
 
       {canManage && <AddStudents courseId={id} candidates={available} />}
+      {can(session, 'assessments:read') && <RosterTools students={course.students} />}
     </div>
   );
 }

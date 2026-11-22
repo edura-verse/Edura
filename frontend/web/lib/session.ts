@@ -102,6 +102,18 @@ export async function apiClasses() {
   return r?.map((c) => ({ ...c, name: `${c.name} · ${c.sectionName}` })) ?? null;
 }
 
+/** Shows the 403 page unless the condition holds (the API still checks every request). */
+export function forbiddenUnless(ok: boolean): void {
+  if (!ok) forbidden();
+}
+
+/** A page for students themselves: anyone else sees the 403 page. */
+export async function requireStudent(): Promise<Session> {
+  const session = await requireSession();
+  if (!session.roles.includes('student')) forbidden();
+  return session;
+}
+
 /** Students and guardians see their own data in each module instead of the staff screens. */
 export const isFamily = (s: Session): boolean =>
   s.roles.some((r) => r === 'student' || r === 'guardian');

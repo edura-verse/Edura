@@ -205,3 +205,14 @@ export const YearPicker = ({ years, value }: { years: Year[]; value?: string }) 
 /** The year to work on: the one asked for, else the current one, else the first. */
 export const pickYear = (years: Year[], asked?: string) =>
   years.find((y) => y.id === asked) ?? years.find((y) => y.isCurrent) ?? years[0];
+
+/** A thin progress bar: green from 70%, amber from 40%, red below. `null` draws it empty. */
+export function Bar({ percent }: { percent: number | null }) {
+  const p = percent ?? 0;
+  const tone = percent === null ? '' : p >= 70 ? 'good' : p >= 40 ? 'mid' : 'low';
+  return (
+    <span className="bar" role="img" aria-label={percent === null ? 'no result yet' : `${p}%`}>
+      <span className={`bar-fill ${tone}`} style={{ width: `${Math.min(100, p)}%` }} />
+    </span>
+  );
+}

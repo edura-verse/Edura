@@ -43,6 +43,17 @@ const schema = z.object({
   // 32 random bytes, base64. Encrypts MFA secrets (and later provider credentials) at rest.
   APP_ENCRYPTION_KEY: z.string().min(1),
   SESSION_COOKIE_NAME: z.string().min(1).default('edura_session'),
+  // Uploaded files (quiz images and audio, lesson media). With the R2 keys set, files go to
+  // Cloudflare R2; without them, development uses a local folder and production refuses uploads.
+  R2_ACCOUNT_ID: z.string().min(1).optional(),
+  R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  R2_BUCKET: z.string().min(1).default('edura-files'),
+  /** Overrides https://<account>.r2.cloudflarestorage.com (tests point it at a local server). */
+  R2_ENDPOINT: z.string().url().optional(),
+  STORAGE_LOCAL_DIR: z.string().default('.data/files'),
+  /** Per organization. */
+  STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
   WEB_ORIGINS: z
     .string()
     .default('http://localhost:3000')

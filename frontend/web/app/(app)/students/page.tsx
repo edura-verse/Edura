@@ -17,12 +17,19 @@ export default async function StudentsPage() {
           <h1>Students</h1>
           <p>Every student and the guardian linked to them.</p>
         </div>
-        {canManage && (
-          <Link className="btn" href="/store">
-            <Icon name="plus" size={18} />
-            Enrol students
-          </Link>
-        )}
+        <div className="row">
+          {canManage && (
+            <Link className="btn secondary" href="/students/tools">
+              Import, export, bulk
+            </Link>
+          )}
+          {canManage && (
+            <Link className="btn" href="/store">
+              <Icon name="plus" size={18} />
+              Enrol students
+            </Link>
+          )}
+        </div>
       </div>
       <dl className="stats">
         <div className="stat">
