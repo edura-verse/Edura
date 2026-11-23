@@ -25,23 +25,28 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
       TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACC_ID }}
+      # Domain day (infra/cloudflare/edge.tf): all empty = nothing public is created.
+      #   repository variables DOMAIN ("example.com") and OWNER_EMAILS (JSON list: ["a@b.com"]),
+      #   repository secret PORTAL_PATH (the server's hidden owner-portal path).
+      TF_VAR_domain: ${{ vars.DOMAIN }}
+      TF_VAR_owner_emails: ${{ vars.OWNER_EMAILS || '[]' }}
+      TF_VAR_portal_path: ${{ secrets.PORTAL_PATH }}
       TF_IN_AUTOMATION: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # R2 accepts a Cloudflare API token as S3 credentials: key ID = token ID, secret = SHA-256
-      # of the token value. Creates the state bucket on the first run.
+      # State credentials are an R2 token scoped to the edura-tfstate bucket (R2_STATE_* secrets).
+      # The Cloudflare account token above is only for the Terraform provider and this bucket check.
       - name: Terraform state bucket on R2
+        env:
+          R2_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+          R2_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
+          [ -n "$R2_ID" ] && [ -n "$R2_KEY" ] || { echo "::error::R2_STATE_ACCESS_KEY_ID / R2_STATE_SECRET_ACCESS_KEY are not set (infra-architecture.md, One-time setup)"; exit 1; }
+          { echo "AWS_ACCESS_KEY_ID=$R2_ID"; echo "AWS_SECRET_ACCESS_KEY=$R2_KEY"; } >> "$GITHUB_ENV"
           api=https://api.cloudflare.com/client/v4
           auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
-          id=$(curl -sf "${auth[@]}" "$api/user/tokens/verify" | jq -r '.result.id // empty' || true)
-          [ -n "$id" ] || id=$(curl -sf "${auth[@]}" "$api/accounts/$CF_ACCOUNT/tokens/verify" | jq -r '.result.id // empty' || true)
-          [ -n "$id" ] || { echo "Cloudflare token could not be verified"; exit 1; }
-          key=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
-          echo "::add-mask::$id"; echo "::add-mask::$key"
-          { echo "AWS_ACCESS_KEY_ID=$id"; echo "AWS_SECRET_ACCESS_KEY=$key"; } >> "$GITHUB_ENV"
           code=$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "$api/accounts/$CF_ACCOUNT/r2/buckets/edura-tfstate")
           if [ "$code" = 404 ]; then
             curl -sf "${auth[@]}" -H 'Content-Type: application/json' -d '{"name":"edura-tfstate"}' \
@@ -52,7 +57,7 @@ jobs:
           fi
           printf 'endpoints = { s3 = "https://%s.r2.cloudflarestorage.com" }\n' "$CF_ACCOUNT" > infra/cloudflare/backend.hcl
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: 1.16.1
 
