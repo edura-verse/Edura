@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AuthContext, SessionResolver } from '../../../platform/authz/access.js';
 import { TtlCache } from '../../../platform/cache/ttl-cache.js';
 import { Db } from '../../../platform/db/db.js';
@@ -130,7 +130,7 @@ export class SessionService implements SessionResolver {
       // Re-verify on every request (never cached): membership and institution still active.
       const live = await this.db.withUser(session.userId, async (tx) => {
         const [m] = await tx
-          .select({ slug: institutions.slug })
+          .select({ slug: institutions.slug, status: memberships.status })
           .from(memberships)
           .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
           .where(
@@ -138,7 +138,7 @@ export class SessionService implements SessionResolver {
               eq(memberships.id, membershipId),
               eq(memberships.userId, session.userId),
               eq(memberships.institutionId, institutionId),
-              eq(memberships.status, 'active'),
+              inArray(memberships.status, ['active', 'alumni']),
               eq(institutions.status, 'active'),
             ),
           );
@@ -151,6 +151,7 @@ export class SessionService implements SessionResolver {
           this.tenantAccess(session.userId, institutionId, membershipId, session.activeCampusId),
       );
       ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };
+      if (live.status === 'alumni') ctx.readOnly = true;
     }
 
     if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_AFTER_MS) {

@@ -42,14 +42,23 @@ const copyStructure = z.object({
 });
 /** `?sessionId=` picks the academic year; absent means the current one. */
 const yearQuery = (q: unknown) => z.object({ sessionId: uuid.optional() }).parse(q ?? {}).sessionId;
-const klass = z.object({
-  sectionId: uuid,
-  name,
-  capacity: z.number().int().min(1).max(500).optional(),
-  classTeacherUserId: uuid.optional(),
-});
+const klass = z
+  .object({
+    sectionId: uuid,
+    // Left out: the level's own name ("Grade 5").
+    name: name.optional(),
+    /** Place on the PG..Grade 12 ladder (CLASS_LEVELS index); left out for a custom class. */
+    level: z.number().int().min(0).max(14).optional(),
+    capacity: z.number().int().min(1).max(500).optional(),
+    classTeacherUserId: uuid.optional(),
+  })
+  .refine((k) => k.name !== undefined || k.level !== undefined, {
+    path: ['name'],
+    message: 'a class needs a name or a level',
+  });
 const klassPatch = z.object({
   name: name.optional(),
+  level: z.number().int().min(0).max(14).nullable().optional(),
   capacity: z.number().int().min(1).max(500).nullable().optional(),
   classTeacherUserId: uuid.nullable().optional(),
 });

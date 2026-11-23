@@ -68,7 +68,7 @@ export const memberships = pgTable(
     unique('memberships_tenant_user_key').on(t.institutionId, t.userId),
     check(
       'memberships_status_valid',
-      sql`${t.status} in ('invited', 'active', 'suspended', 'removed', 'pending_payment')`,
+      sql`${t.status} in ('invited', 'active', 'suspended', 'removed', 'pending_payment', 'alumni')`,
     ),
   ],
 );

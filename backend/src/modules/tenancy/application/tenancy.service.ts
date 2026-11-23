@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import {
   MEMBER_ROLES,
@@ -230,7 +230,8 @@ export class TenancyService {
         .where(
           and(
             eq(memberships.userId, userId),
-            eq(memberships.status, 'active'),
+            // Alumni still sign in, read-only (AuthContext.readOnly).
+            inArray(memberships.status, ['active', 'alumni']),
             eq(institutions.status, 'active'),
           ),
         ),

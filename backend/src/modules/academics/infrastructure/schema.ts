@@ -129,6 +129,14 @@ export const sections = pgTable(
   ],
 );
 
+/** The class ladder a promotion climbs: index = classes.level. */
+export const CLASS_LEVELS = [
+  'PG',
+  'Nursery',
+  'KG',
+  ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`),
+] as const;
+
 export const classes = pgTable(
   'classes',
   {
@@ -139,6 +147,8 @@ export const classes = pgTable(
     sessionId: uuid('session_id'),
     sectionId: uuid('section_id').notNull(),
     name: text('name').notNull(),
+    // Place on the PG..Grade 12 ladder (see CLASS_LEVELS); NULL for a custom class. Promotion is level + 1.
+    level: smallint('level'),
     capacity: integer('capacity'),
     classTeacherUserId: uuid('class_teacher_user_id'),
     createdAt: createdAt(),
@@ -155,6 +165,7 @@ export const classes = pgTable(
     tenantFk(t, t.sectionId, sections),
     memberFk(t, t.classTeacherUserId),
     check('classes_capacity_positive', sql`${t.capacity} is null or ${t.capacity} > 0`),
+    check('classes_level_range', sql`${t.level} is null or ${t.level} between 0 and 14`),
   ],
 );
 
@@ -210,6 +221,9 @@ export const classEnrolments = pgTable(
     studentUserId: uuid('student_user_id').notNull(),
     rollNo: text('roll_no'),
     status: text('status').notNull().default('enrolled'),
+    // Set by an administrator before year end: the student repeats this class's level next year.
+    holdBack: boolean('hold_back').notNull().default(false),
+    holdNote: text('hold_note'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -254,7 +268,10 @@ export const promotions = pgTable(
     memberFk(t, t.studentUserId),
     tenantFk(t, t.fromSessionId, academicSessions),
     tenantFk(t, t.fromClassId, classes),
-    check('promotions_action', sql`${t.action} in ('promoted', 'repeated', 'transferred', 'left')`),
+    check(
+      'promotions_action',
+      sql`${t.action} in ('promoted', 'repeated', 'transferred', 'left', 'graduated')`,
+    ),
   ],
 );
 

@@ -36,7 +36,12 @@ export interface AuthContext {
   canOrgLevel: boolean;
   /** Campuses this member may switch into. */
   campuses: { id: string; name: string }[];
+  /** A graduated student (membership `alumni`): may look at their records, change nothing. */
+  readOnly?: boolean;
 }
+
+/** Writes an alumni session may still make: its own account, the assistant, notifications read. */
+const READ_ONLY_WRITES = /^\/v1\/(auth\/|assistant\/ask$|communications\/notifications\/)/;
 
 export type Access =
   | { kind: 'public' }
@@ -105,6 +110,8 @@ export class AuthGuard implements CanActivate {
 
     // Per-user, per-tenant and per-user-writes ceilings (the per-IP one runs before authentication).
     const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if (auth.readOnly && write && !READ_ONLY_WRITES.test(req.url.split('?')[0] ?? ''))
+      throw new AppError('AUTHZ_PERMISSION_DENIED');
     for (const [limiter, key] of [
       [this.limits.user, auth.userId],
       [this.limits.tenant, auth.institutionId],
