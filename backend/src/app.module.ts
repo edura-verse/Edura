@@ -1,5 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core';
 import { AcademicsService } from './modules/academics/application/academics.service.js';
 import { CalendarService } from './modules/academics/application/calendar.service.js';
 import { PromotionsService } from './modules/academics/application/promotions.service.js';
@@ -7,6 +7,7 @@ import { TimetableService } from './modules/academics/application/timetable.serv
 import { AcademicsController } from './modules/academics/http/academics.controller.js';
 import { CalendarController } from './modules/academics/http/calendar.controller.js';
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
+import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
 import { TimetableController } from './modules/academics/http/timetable.controller.js';
 import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
 import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
@@ -186,6 +187,7 @@ export class AppModule {
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
         AccessCheck,
       ],
       exports: [Db, TenancyService, SessionService],

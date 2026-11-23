@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { levelOptions } from '../../../../../lib/class-levels';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
 import { Card, opts, PageHead, Pill, Table } from '../../../ui';
@@ -11,6 +12,7 @@ interface Detail {
   id: string;
   name: string;
   sectionName: string;
+  level: number | null;
   capacity: number | null;
   classTeacherUserId: string | null;
   classTeacherName: string | null;
@@ -205,6 +207,14 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
               endpoint={`/academics/classes/${c.id}`}
               submit="Save"
               fields={[
+                {
+                  name: 'level',
+                  label: 'Level',
+                  type: 'select',
+                  numeric: true,
+                  options: levelOptions,
+                  defaultValue: c.level === null ? '' : String(c.level),
+                },
                 {
                   name: 'capacity',
                   label: 'Capacity',

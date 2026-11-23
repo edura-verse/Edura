@@ -2,6 +2,7 @@ import { Controller, Get, Inject } from '@nestjs/common';
 import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
 import { ALL_CAMPUSES } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { PromotionsService } from '../../academics/application/promotions.service.js';
 import { TimetableService } from '../../academics/application/timetable.service.js';
 import { AssessmentsService } from '../../assessments/application/assessments.service.js';
 import { AttendanceService } from '../../attendance/application/attendance.service.js';
@@ -26,6 +27,7 @@ export class MeController {
     @Inject(TimetableService) private readonly timetable: TimetableService,
     @Inject(ResultsService) private readonly exams: ResultsService,
     @Inject(DailyAttendanceService) private readonly daily: DailyAttendanceService,
+    @Inject(PromotionsService) private readonly promotions: PromotionsService,
   ) {}
 
   private async scope(a: AuthContext) {
@@ -33,7 +35,11 @@ export class MeController {
     // Family reads: services filter to the caller's own/linked students; children may be in
     // different campuses.
     const actor = { institutionId: a.institutionId, userId: a.userId, campus: ALL_CAMPUSES };
-    const students = await this.people.ownedStudents(actor);
+    // Graduated students (and their guardians) keep read-only access to their records.
+    const students = [
+      ...(await this.people.ownedStudents(actor)),
+      ...(await this.promotions.ownedAlumni(actor)),
+    ];
     return { actor, students, ids: students.map((s) => s.userId) };
   }
 

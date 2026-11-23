@@ -7,6 +7,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { assertTeacher } from '../../courses/application/courses.service.js';
 import {
   academicSessions,
+  CLASS_LEVELS,
   classEnrolments,
   classes,
   classSubjects,
@@ -303,6 +304,7 @@ export class AcademicsService extends TenantService {
       const r = await tx.execute<{
         id: string;
         name: string;
+        level: number | null;
         section_id: string;
         section_name: string;
         capacity: number | null;
@@ -312,7 +314,7 @@ export class AcademicsService extends TenantService {
         subjects: number;
         campus_id: string;
       }>(sql`
-        select c.id, c.campus_id, c.name, c.section_id, s.name as section_name, c.capacity,
+        select c.id, c.campus_id, c.name, c.level, c.section_id, s.name as section_name, c.capacity,
                c.class_teacher_user_id as teacher_id, u.display_name as teacher_name,
                (select count(*)::int from class_enrolments e
                   join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
@@ -325,6 +327,7 @@ export class AcademicsService extends TenantService {
       return r.rows.map((x) => ({
         id: x.id,
         name: x.name,
+        level: x.level,
         sectionId: x.section_id,
         sectionName: x.section_name,
         capacity: x.capacity,
@@ -339,7 +342,13 @@ export class AcademicsService extends TenantService {
 
   createClass(
     a: Actor,
-    input: { sectionId: string; name: string; capacity?: number; classTeacherUserId?: string },
+    input: {
+      sectionId: string;
+      name?: string;
+      level?: number;
+      capacity?: number;
+      classTeacherUserId?: string;
+    },
   ) {
     return this.tenant(a, async (tx) => {
       if (input.classTeacherUserId) await assertTeacher(tx, input.classTeacherUserId);
@@ -351,7 +360,12 @@ export class AcademicsService extends TenantService {
       if (!sec) throw new AppError('RESOURCE_NOT_FOUND');
       const [row] = await tx
         .insert(classes)
-        .values({ institutionId: a.institutionId, ...input, sessionId: sec.sessionId })
+        .values({
+          institutionId: a.institutionId,
+          ...input,
+          name: input.name ?? CLASS_LEVELS[input.level ?? -1] ?? '',
+          sessionId: sec.sessionId,
+        })
         .returning({ id: classes.id });
       await this.audit(tx, a, 'class.created', 'class', row?.id);
       return { id: row?.id as string };
@@ -361,7 +375,12 @@ export class AcademicsService extends TenantService {
   updateClass(
     a: Actor,
     id: string,
-    input: { name?: string; capacity?: number | null; classTeacherUserId?: string | null },
+    input: {
+      name?: string;
+      level?: number | null;
+      capacity?: number | null;
+      classTeacherUserId?: string | null;
+    },
   ) {
     return this.tenant(a, async (tx) => {
       if (input.classTeacherUserId) await assertTeacher(tx, input.classTeacherUserId);
@@ -444,6 +463,7 @@ export class AcademicsService extends TenantService {
     const r = await tx.execute<{
       id: string;
       name: string;
+      level: number | null;
       section_name: string;
       capacity: number | null;
       teacher_id: string | null;
@@ -452,13 +472,14 @@ export class AcademicsService extends TenantService {
       session_name: string | null;
       is_current: boolean | null;
     }>(sql`
-      select c.id, c.name, s.name as section_name, c.capacity, c.class_teacher_user_id as teacher_id, u.display_name as teacher_name,
+      select c.id, c.name, c.level, s.name as section_name, c.capacity, c.class_teacher_user_id as teacher_id, u.display_name as teacher_name,
              c.session_id, y.name as session_name, y.is_current
       from classes c join sections s on s.id = c.section_id left join users u on u.id = c.class_teacher_user_id
       left join academic_sessions y on y.id = c.session_id where c.id = ${id}`);
     return r.rows.map((x) => ({
       id: x.id,
       name: x.name,
+      level: x.level,
       sessionId: x.session_id,
       sessionName: x.session_name,
       isCurrentYear: x.is_current ?? true,
@@ -655,7 +676,8 @@ export class AcademicsService extends TenantService {
     });
   }
 
-  private async copyInto(
+  /** Also used by the year-end rollover (PromotionsService) inside its own transaction. */
+  async copyInto(
     tx: Tx,
     a: Actor,
     toSessionId: string,
@@ -762,6 +784,7 @@ export class AcademicsService extends TenantService {
             sessionId: to,
             sectionId,
             name: c.name,
+            level: c.level,
             capacity: c.capacity,
             classTeacherUserId: teacher(c.classTeacherUserId),
           })
@@ -943,8 +966,8 @@ export async function enrolInTx(
   opts: { strict?: boolean } = {},
 ) {
   const [cls] = (
-    await tx.execute<{ capacity: number | null; session_id: string | null }>(
-      sql`select capacity, session_id from classes where id = ${classId} for update`,
+    await tx.execute<{ capacity: number | null; session_id: string | null; campus_id: string }>(
+      sql`select capacity, session_id, campus_id from classes where id = ${classId} for update`,
     )
   ).rows;
   if (!cls) throw new AppError('RESOURCE_NOT_FOUND');
@@ -986,6 +1009,8 @@ export async function enrolInTx(
     await tx.insert(classEnrolments).values(
       fresh.map((studentUserId, i) => ({
         institutionId: a.institutionId,
+        // The class's campus: at organization level there is no session campus to stamp.
+        campusId: cls.campus_id,
         sessionId,
         classId,
         studentUserId,

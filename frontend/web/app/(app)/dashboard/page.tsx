@@ -71,6 +71,12 @@ export default async function Dashboard() {
   const d = session.permissions.includes('people:read')
     ? await apiGet<Summary>('/dashboard')
     : null;
+  // A year whose last day has passed: its students move up once the next year exists.
+  const ended = session.permissions.includes('academics:manage')
+    ? ((await apiGet<{ id: string; name: string; nextYear: string | null }[]>(
+        '/promotions/ended-years',
+      )) ?? [])
+    : [];
   const today = new Date().toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -236,6 +242,19 @@ export default async function Dashboard() {
         />
         <Stat label="Outstanding fees" value={pkr(s.outstandingMinor)} icon="fees" hue="orange" />
       </dl>
+      {ended.map((y) => (
+        <p key={y.id} className="notice">
+          <span>
+            {y.name} has ended.{' '}
+            {y.nextYear
+              ? `Its students are being promoted into ${y.nextYear}.`
+              : 'Create the next academic year so its students can be promoted.'}
+          </span>
+          <Link href={y.nextYear ? '/academics/promotions' : '/academics/periods'}>
+            {y.nextYear ? 'See promotions →' : 'Academic Periods →'}
+          </Link>
+        </p>
+      ))}
       {s.pendingStudents > 0 && (
         <p className="notice">
           <span>

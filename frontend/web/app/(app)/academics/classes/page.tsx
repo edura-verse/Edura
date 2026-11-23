@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CLASS_LEVELS, levelOptions } from '../../../../lib/class-levels';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
 import { campusCol, opts, PageHead, Pill, Table, type Year, yearLabel } from '../../ui';
@@ -11,6 +12,7 @@ interface Cls {
   campusId?: string | null;
   name: string;
   sectionName: string;
+  level: number | null;
   capacity: number | null;
   classTeacherUserId: string | null;
   classTeacherName: string | null;
@@ -89,6 +91,15 @@ export default async function ClassesPage({
           ...campusCol<Cls>(s.campuses),
           { h: 'Class', r: (c) => <Link href={`/academics/classes/${c.id}`}>{c.name}</Link> },
           { h: 'Section', r: (c) => c.sectionName },
+          {
+            h: 'Level',
+            r: (c) =>
+              c.level === null ? (
+                <Pill tone="warn">Not set</Pill>
+              ) : (
+                (CLASS_LEVELS[c.level] ?? c.level)
+              ),
+          },
           {
             h: 'Class teacher',
             r: (c) =>
@@ -249,10 +260,17 @@ export default async function ClassesPage({
                   ),
                 },
                 {
+                  name: 'level',
+                  label: 'Level',
+                  type: 'select',
+                  numeric: true,
+                  options: levelOptions,
+                  hint: 'Promotion moves students up one level each year. Leave empty for a class outside the PG to Grade 12 ladder.',
+                },
+                {
                   name: 'name',
                   label: 'Class name',
-                  required: true,
-                  placeholder: 'e.g. Class 5-A',
+                  placeholder: 'Blank = the level, or e.g. Grade 5 A',
                   maxLength: 100,
                 },
                 { name: 'capacity', label: 'Capacity', type: 'number', min: 1, max: 500 },
