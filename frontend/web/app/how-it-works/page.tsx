@@ -87,11 +87,11 @@ const EXTRAS: { name: string; icon: IconName; hue: string; blurb: string }[] = [
       'Two-step verification, rate limits on every request, an audit trail, and each school’s data walled off inside the database.',
   },
   {
-    name: 'Ask Edura',
+    name: 'Rahbar',
     icon: 'search',
     hue: 'orange',
     blurb:
-      'An in-app helper that answers in English, Roman Urdu or Urdu, without sending your school’s data to any outside service.',
+      'Rahbar (“guide”) is an in-app helper that answers in English, Roman Urdu or Urdu, without sending your school’s data to any outside service.',
   },
 ];
 
@@ -218,7 +218,7 @@ const GUIDES: {
       {
         task: 'Get help',
         steps: [
-          'Press Ask Edura in the bottom-right corner and type your question in English, Roman Urdu or Urdu.',
+          'Press Ask Rahbar in the bottom-right corner and type your question in English, Roman Urdu or Urdu.',
         ],
       },
     ],

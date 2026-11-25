@@ -163,7 +163,7 @@ export const FEATURE_GROUPS: {
       { name: 'Campuses', text: 'Branches with their own administrators' },
       { name: 'Audit log', text: 'Read-only record of every change' },
       { name: 'Incidents', text: 'Report and follow up incidents' },
-      { name: 'Ask Edura', text: 'Help in English, Roman Urdu and Urdu' },
+      { name: 'Rahbar', text: 'Your guide in English, Roman Urdu and Urdu' },
     ],
   },
 ];

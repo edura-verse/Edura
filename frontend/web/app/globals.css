@@ -2159,7 +2159,7 @@ select:focus-visible {
   }
 }
 
-/* Ask Edura assistant: floating button + panel (bottom right; full width on phones). */
+/* Rahbar assistant: floating button + panel (bottom right; full width on phones). */
 .assistant-fab {
   position: fixed;
   right: 16px;
