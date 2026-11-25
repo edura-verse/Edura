@@ -3374,7 +3374,8 @@ select:focus-visible {
 }
 
 /* Notification bell (topbar) */
-.dd.bell-dd > .bell-btn {
+.dd.bell-dd > .bell-btn,
+.inbox-btn {
   position: relative;
   display: grid;
   place-items: center;
@@ -3388,7 +3389,9 @@ select:focus-visible {
   cursor: pointer;
 }
 .dd.bell-dd > .bell-btn:hover,
-.dd.bell-dd > .bell-btn[aria-expanded="true"] {
+.dd.bell-dd > .bell-btn[aria-expanded="true"],
+.inbox-btn:hover,
+.inbox-btn[aria-current="page"] {
   color: var(--primary-ink);
   background: var(--primary-soft);
 }

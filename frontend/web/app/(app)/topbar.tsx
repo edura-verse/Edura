@@ -46,12 +46,20 @@ export function Topbar({
   const bar = useRef<HTMLElement>(null);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Note[] | null>(null);
+  const [inbox, setInbox] = useState(0);
   const router = useRouter();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: close menus on navigation
   useEffect(() => {
     setOpen(null);
     setMenu(false);
+  }, [view]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recount unread messages on navigation
+  useEffect(() => {
+    fetch('/api/messages/unread', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { count: 0 }))
+      .then((r: { count: number }) => setInbox(r.count))
+      .catch(() => undefined);
   }, [view]);
   useEffect(() => {
     const away = (e: MouseEvent) => {
@@ -217,6 +225,16 @@ export function Topbar({
               </div>
             )}
           </div>
+          <Link
+            href="/messages"
+            className="inbox-btn"
+            aria-label={inbox ? `Messages, ${inbox} unread` : 'Messages'}
+            aria-current={active('/messages') ? 'page' : undefined}
+            title="Messages"
+          >
+            <Icon name="chat" size={20} />
+            {inbox > 0 && <span className="bell-count">{inbox > 99 ? '99+' : inbox}</span>}
+          </Link>
           <div className="dd account-dd">
             <button
               type="button"

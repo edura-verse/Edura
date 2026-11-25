@@ -71,6 +71,7 @@ export const NAV: NavGroup[] = [
       { label: 'Students', href: '/students', perm: 'people:read' },
       { label: 'Alumni', href: '/people/alumni', perm: 'people:read' },
       { label: 'Messages', href: '/messages', everyone: true },
+      { label: 'Review Chats', href: '/messages/review', perm: 'settings:manage' },
       { label: 'Student Store', href: '/store', perm: 'people:manage' },
       { label: 'Quotes', href: '/quotes', perm: 'people:manage' },
       { label: 'Staff', href: '/staff', perm: 'people:read' },
