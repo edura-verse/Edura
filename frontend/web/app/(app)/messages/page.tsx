@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { apiGet, requireSession } from '../../../lib/session';
 import { AutoRefresh } from '../auto-refresh';
 import { PageHead } from '../ui';
-import { NewMessage } from './new-message';
+import { KeptNotice, NewMessage } from './new-message';
 
 export const metadata = { title: 'Messages' };
 
@@ -24,6 +24,7 @@ export default async function MessagesPage() {
         title="Messages"
         sub="Private messages between you and the teachers, parents and staff you work with."
       />
+      <KeptNotice />
       <NewMessage />
       {threads.length === 0 ? (
         <p className="empty-state card">No messages yet.</p>
