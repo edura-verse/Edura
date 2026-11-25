@@ -4,9 +4,9 @@ import type { Lang } from './text.js';
 // Names, course titles and numbers come from the database and are never translated.
 const T = {
   hello: {
-    en: 'Hello! I am the Edura assistant. You can ask me things like:',
-    ru: 'Salam! Main Edura assistant hun. Aap mujh se is tarah ke sawal pooch sakte hain:',
-    ur: 'سلام! میں Edura اسسٹنٹ ہوں۔ آپ مجھ سے اس طرح کے سوال پوچھ سکتے ہیں:',
+    en: 'Hello! I am Rahbar, your Edura guide. You can ask me things like:',
+    ru: 'Salam! Main Rahbar hun, aap ka Edura guide. Aap mujh se is tarah ke sawal pooch sakte hain:',
+    ur: 'سلام! میں رہبر ہوں، آپ کا Edura رہنما۔ آپ مجھ سے اس طرح کے سوال پوچھ سکتے ہیں:',
   },
   capsTitle: {
     en: 'What I can help with',
