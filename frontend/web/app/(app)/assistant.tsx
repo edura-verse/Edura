@@ -160,7 +160,7 @@ export function Assistant() {
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name={open ? 'close' : 'search'} size={18} />
-        Ask Rahbar
+        Rahbar
       </button>
     </>
   );

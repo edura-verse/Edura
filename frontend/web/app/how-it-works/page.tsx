@@ -218,7 +218,7 @@ const GUIDES: {
       {
         task: 'Get help',
         steps: [
-          'Press Ask Rahbar in the bottom-right corner and type your question in English, Roman Urdu or Urdu.',
+          'Press Rahbar in the bottom-right corner and type your question in English, Roman Urdu or Urdu.',
         ],
       },
     ],
