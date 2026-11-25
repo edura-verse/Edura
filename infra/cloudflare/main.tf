@@ -50,18 +50,30 @@ resource "cloudflare_r2_bucket" "b" {
 }
 
 # Interrupted multipart uploads otherwise keep their parts, and their storage bill, forever.
+# Database backups (written nightly by .github/workflows/backup.yml under db/) are deleted after
+# 30 days, so the bucket stays inside R2's free 10 GB.
 resource "cloudflare_r2_bucket_lifecycle" "b" {
   for_each    = cloudflare_r2_bucket.b
   account_id  = var.account_id
   bucket_name = each.value.name
-  rules = [{
-    id         = "abort-incomplete-uploads"
-    enabled    = true
-    conditions = { prefix = "" }
-    abort_multipart_uploads_transition = {
-      condition = { type = "Age", max_age = 86400 }
-    }
-  }]
+  rules = concat(
+    [{
+      id         = "abort-incomplete-uploads"
+      enabled    = true
+      conditions = { prefix = "" }
+      abort_multipart_uploads_transition = {
+        condition = { type = "Age", max_age = 86400 }
+      }
+    }],
+    each.key != "edura-backups" ? [] : [{
+      id         = "expire-backups-after-30-days"
+      enabled    = true
+      conditions = { prefix = "db/" }
+      delete_objects_transition = {
+        condition = { type = "Age", max_age = 2592000 }
+      }
+    }],
+  )
 }
 
 output "buckets" { value = keys(cloudflare_r2_bucket.b) }

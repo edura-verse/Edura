@@ -1,0 +1,75 @@
+name: Database backup
+
+# Nightly encrypted copy of the Supabase database in Cloudflare R2 (bucket edura-backups, objects
+# under db/, deleted after 30 days by a lifecycle rule in infra/cloudflare). Supabase's own backups
+# are not relied on: this copy is yours, and restore-test.yml proves it restores.
+# Encrypted with `age` to the keys in BACKUP_AGE_RECIPIENTS: yours (kept offline, the only one that
+# matters in a disaster) and the CI test key. Setup: infra-architecture.md, One-time setup.
+# Scheduled runs start only from the default branch; a failed run emails the person who last
+# edited the schedule below.
+on:
+  schedule:
+    - cron: "30 21 * * *" # 02:30 Pakistan time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  PG_IMAGE: postgres:17-alpine # Supabase runs PostgreSQL 17: the dump client must not be older
+  AWS_DEFAULT_REGION: auto # R2
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required # R2 rejects the CLI's newer default checksums
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: infra/aws/host/supabase-ca.crt
+
+      - name: Dump, encrypt, upload
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_URL }}
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+        run: |
+          set -euo pipefail
+          for v in DATABASE_URL AGE_RECIPIENTS AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY CF_ACCOUNT; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set (infra-architecture.md, One-time setup)"; exit 1; }
+          done
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age >/dev/null
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          name=db/edura-$(date -u +%Y%m%dT%H%M%SZ).dump.age
+          pg() { docker run --rm --user "$(id -u):$(id -g)" -e DATABASE_URL -e PGSSLMODE=verify-full \
+            -e PGSSLROOTCERT=/ca.crt -v "$PWD/infra/aws/host/supabase-ca.crt:/ca.crt:ro" \
+            -v "$work:/out" "$PG_IMAGE" "$@"; }
+
+          # Our two schemas only: the app's tables and Drizzle's migration history. Supabase's own
+          # schemas are theirs to back up and restoring them elsewhere would not work anyway.
+          pg sh -c 'pg_dump "$DATABASE_URL" --format=custom --schema=public --schema=drizzle --file=/out/db.dump' \
+            || { echo "::error::pg_dump failed. If it says 'permission denied for table', run once in the Supabase SQL editor: GRANT app_migrator TO postgres WITH INHERIT TRUE, SET TRUE;"; exit 1; }
+          pg pg_restore --list /out/db.dump >/dev/null # the archive must be readable
+          [ "$(stat -c%s "$work/db.dump")" -gt 10000 ] || { echo "::error::the dump is suspiciously small"; exit 1; }
+
+          printf '%s\n' "$AGE_RECIPIENTS" > "$work/recipients.txt"
+          age -R "$work/recipients.txt" -o "$work/db.dump.age" "$work/db.dump"
+          rm -f "$work/db.dump"
+
+          endpoint=https://$CF_ACCOUNT.r2.cloudflarestorage.com
+          aws s3 cp --quiet --endpoint-url "$endpoint" "$work/db.dump.age" "s3://edura-backups/$name"
+          local_size=$(stat -c%s "$work/db.dump.age")
+          remote_size=$(aws s3api head-object --endpoint-url "$endpoint" --bucket edura-backups --key "$name" \
+            --query ContentLength --output text)
+          [ "$local_size" = "$remote_size" ] || { echo "::error::upload size mismatch ($local_size vs $remote_size)"; exit 1; }
+          echo "### Backup stored: $name ($local_size bytes, encrypted)" >> "$GITHUB_STEP_SUMMARY"
