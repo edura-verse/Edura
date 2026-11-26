@@ -57,9 +57,27 @@ done
 
 # One transaction: either everything arrives or nothing does. Rows load before constraints,
 # triggers and row-level security are switched on (pg_dump puts those after the data).
-pg_restore --dbname="$TO_MIGRATOR_URL" --use-list="$WORK/keep.list" --no-owner \
-  --single-transaction --exit-on-error "$WORK/db.dump"
+# Newer Supabase projects switch row-level security on for every table as it is created (event
+# trigger ensure_rls); with FORCE that would refuse the table owner's own data load. So after the
+# tables exist it is switched off again, and the post-data section then switches it on exactly
+# where the old database had it (checked below as rls-enabled).
+part() { pg_restore --use-list="$WORK/keep.list" --no-owner --section="$1" --file=- "$WORK/db.dump"; }
+{
+  part pre-data
+  cat <<'SQL'
+DO $$ DECLARE t record; BEGIN
+  FOR t IN SELECT c.oid::regclass AS rel FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity LOOP
+    EXECUTE format('ALTER TABLE %s DISABLE ROW LEVEL SECURITY', t.rel);
+  END LOOP;
+END $$;
+SQL
+  part data
+  part post-data
+} >"$WORK/restore.sql"
 rm -f "$WORK/db.dump"
+psql "$TO_MIGRATOR_URL" -v ON_ERROR_STOP=1 -q --single-transaction -f "$WORK/restore.sql" >/dev/null
+rm -f "$WORK/restore.sql"
 
 # ---- 4. Prove it: the same rows in every table, and the same security around them.
 counts() {
@@ -69,6 +87,8 @@ select table_schema || '.' || table_name || ' ' ||
 from information_schema.tables
 where table_schema in ('public', 'drizzle') and table_type = 'BASE TABLE'
 union all select 'policies ' || count(*) from pg_policies where schemaname = 'public'
+union all select 'rls-enabled ' || string_agg(c.relname, ',' order by c.relname) from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relrowsecurity
 union all select 'forced-rls ' || count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relforcerowsecurity
 union all select 'grants ' || count(*) from information_schema.role_table_grants
