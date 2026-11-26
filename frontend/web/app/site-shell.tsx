@@ -14,6 +14,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     { label: 'Home', href: '/home' },
     { label: 'Features', href: '/home#features' },
     { label: 'How it works', href: '/how-it-works' },
+    { label: 'Pricing', href: '/pricing' },
     ...(signedIn
       ? [{ label: 'Dashboard', href: '/dashboard', className: 'btn' }]
       : [
@@ -52,6 +53,7 @@ const PRODUCT = [
   { label: 'Multi-campus', href: '/how-it-works#campuses' },
   { label: 'Roles and permissions', href: '/how-it-works#roles' },
   { label: 'Finance', href: '/how-it-works#finance' },
+  { label: 'Pricing', href: '/pricing' },
 ];
 const START = [
   { label: 'Register your school', href: '/signup' },

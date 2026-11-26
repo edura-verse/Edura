@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../../platform/authz/access.js';
 import { type Actor, actorOf } from '../../platform/authz/actor.js';
+import { PERMISSIONS } from '../../platform/authz/permissions.js';
 import { Db } from '../../platform/db/db.js';
 import { TenantService } from '../../platform/db/tenant-service.js';
 import { TimetableService } from '../academics/application/timetable.service.js';
@@ -13,6 +14,7 @@ import { PeopleService } from '../people/application/people.service.js';
 import { DAYS, pkr, statusWord, translator } from './answers.js';
 import { GUIDES } from './content/guides.js';
 import { INTENTS } from './content/intents.js';
+import { MANUAL } from './content/manual.js';
 import { type Ctx, suggest, understand } from './engine.js';
 import { type Lang, normalize } from './text.js';
 
@@ -85,6 +87,9 @@ export class AssistantService extends TenantService {
     const ctx: Ctx = {
       family: auth.roles.some((r) => r === 'student' || r === 'guardian'),
       perms: auth.permissions,
+      admin: PERMISSIONS.every((p) => auth.permissions.has(p)),
+      student: auth.roles.includes('student'),
+      guardian: auth.roles.includes('guardian'),
     };
     const u = understand(text, ctx);
     const t = translator(u.lang);
@@ -99,6 +104,10 @@ export class AssistantService extends TenantService {
         lines: g.steps[u.lang].map((s, i) => `${i + 1}. ${s}`),
         link: { href: g.href, label: t('open') },
       };
+    } else if (u.kind === 'manual') {
+      const m = MANUAL.find((x) => x.id === u.manualId);
+      if (!m) throw new Error('manual entry missing');
+      reply = { kind: 'guide', lang: u.lang, title: m.title, lines: m.lines };
     } else if (u.kind === 'denied') {
       reply = {
         kind: 'denied',

@@ -1,5 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core';
 import { AcademicsService } from './modules/academics/application/academics.service.js';
 import { CalendarService } from './modules/academics/application/calendar.service.js';
 import { PromotionsService } from './modules/academics/application/promotions.service.js';
@@ -7,6 +7,7 @@ import { TimetableService } from './modules/academics/application/timetable.serv
 import { AcademicsController } from './modules/academics/http/academics.controller.js';
 import { CalendarController } from './modules/academics/http/calendar.controller.js';
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
+import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
 import { TimetableController } from './modules/academics/http/timetable.controller.js';
 import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
 import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
@@ -34,6 +35,8 @@ import { FilesService } from './modules/files/application/files.service.js';
 import { FilesController } from './modules/files/http/files.controller.js';
 import { FinanceService } from './modules/finance/application/finance.service.js';
 import { FinanceController } from './modules/finance/http/finance.controller.js';
+import { GamesService } from './modules/games/application/games.service.js';
+import { GamesController } from './modules/games/http/games.controller.js';
 import { HomeworkService } from './modules/homework/application/homework.service.js';
 import { HomeworkController } from './modules/homework/http/homework.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
@@ -71,6 +74,8 @@ import { RequisitionsController } from './modules/requisitions/http/requisitions
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
+import { OrganizationsController } from './modules/organizations/organizations.controller.js';
+import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
 import { CampusesController } from './modules/tenancy/http/campuses.controller.js';
@@ -123,6 +128,7 @@ export class AppModule {
         AuditController,
         AssistantController,
         CampusesController,
+        OrganizationsController,
         QuotesController,
         QuizzesController,
         FilesController,
@@ -133,6 +139,7 @@ export class AppModule {
         DiscussionsController,
         MessagesController,
         LiteracyController,
+        GamesController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -143,6 +150,7 @@ export class AppModule {
         RateLimits,
         TenancyService,
         CampusesService,
+        OrganizationsService,
         PeopleService,
         QuotesService,
         CoursesService,
@@ -159,6 +167,7 @@ export class AppModule {
         DiscussionsService,
         MessagesService,
         LiteracyService,
+        GamesService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         FeesService,
         AcademicsService,
@@ -186,6 +195,7 @@ export class AppModule {
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
         AccessCheck,
       ],
       exports: [Db, TenancyService, SessionService],

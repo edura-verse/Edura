@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -22,6 +22,13 @@ const decide = z.object({
     .max(500),
 });
 const cand = z.object({ classId: uuid, sessionId: uuid });
+const hold = z.object({
+  sessionId: uuid,
+  studentUserId: uuid,
+  holdBack: z.boolean(),
+  note: text(300).optional(),
+});
+const year = z.object({ fromSessionId: uuid });
 
 @Controller('promotions')
 export class PromotionsController {
@@ -51,5 +58,39 @@ export class PromotionsController {
   @Get('report')
   report(@Auth() a: AuthContext) {
     return this.svc.report(actorOf(a));
+  }
+
+  /** "Do not promote": the student repeats their level at year end. */
+  @RequirePermission('academics:manage')
+  @Put('hold')
+  @HttpCode(204)
+  async hold(@Auth() a: AuthContext, @Body() raw: unknown) {
+    await this.svc.hold(actorOf(a), hold.parse(raw));
+  }
+
+  @RequirePermission('academics:manage')
+  @Get('rollover/preview')
+  preview(@Auth() a: AuthContext, @Query() q: unknown) {
+    return this.svc.preview(actorOf(a), year.parse(q).fromSessionId);
+  }
+
+  /** "Promote all classes": the same rollover the year end runs by itself. */
+  @RequirePermission('academics:manage')
+  @Post('rollover')
+  @HttpCode(200)
+  rollover(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.svc.rollover(actorOf(a), year.parse(raw).fromSessionId);
+  }
+
+  @RequirePermission('academics:manage')
+  @Get('ended-years')
+  endedYears(@Auth() a: AuthContext) {
+    return this.svc.endedYears(actorOf(a));
+  }
+
+  @RequirePermission('people:read')
+  @Get('alumni')
+  alumni(@Auth() a: AuthContext) {
+    return this.svc.alumni(actorOf(a));
   }
 }

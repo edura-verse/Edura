@@ -45,3 +45,42 @@ export function CampusSwitch({
     </label>
   );
 }
+
+/**
+ * Top-bar institute picker for people in more than one institute (a Super Admin is Owner of every
+ * institute of the organization). POST /auth/switch checks the membership and rotates the session.
+ */
+export function InstituteSwitch({
+  current,
+  institutes,
+}: {
+  current: string | null;
+  institutes: { id: string; name: string }[];
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (institutes.length < 2) return null;
+  const change = async (institutionId: string) => {
+    setBusy(true);
+    setError(null);
+    const r = await send('POST', '/auth/switch', { institutionId });
+    if (r.ok) window.location.assign('/dashboard');
+    else {
+      setBusy(false);
+      setError(messageFor(r.data.code));
+    }
+  };
+  return (
+    <label className="campus-switch">
+      <span className="sr-only">Institute</span>
+      <select value={current ?? ''} disabled={busy} onChange={(e) => change(e.target.value)}>
+        {institutes.map((i) => (
+          <option key={i.id} value={i.id}>
+            {i.name}
+          </option>
+        ))}
+      </select>
+      {error && <small role="alert">{error}</small>}
+    </label>
+  );
+}

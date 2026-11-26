@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -15,6 +16,7 @@ import { LiteracyService } from '../application/literacy.service.js';
 const id = z.string().uuid();
 const level = z.number().int().min(1).max(3);
 
+@RequireFeature('literacy')
 @Controller('literacy')
 export class LiteracyController {
   constructor(@Inject(LiteracyService) private readonly svc: LiteracyService) {}

@@ -10,6 +10,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -64,6 +65,7 @@ const range = z.object({
   kind: z.enum(['income', 'expense']).optional(),
 });
 
+@RequireFeature('finance')
 @Controller('finance')
 export class FinanceController {
   constructor(@Inject(FinanceService) private readonly svc: FinanceService) {}

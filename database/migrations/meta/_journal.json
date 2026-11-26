@@ -239,6 +239,48 @@
       "when": 1795024983338,
       "tag": "0033_m25_literacy",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795337287487,
+      "tag": "0034_m26_games",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795340406914,
+      "tag": "0035_m27_games_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795432213304,
+      "tag": "0036_m28_promotion_alumni",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795451954473,
+      "tag": "0037_m29_pricing_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795665455437,
+      "tag": "0038_m30_plan_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795667096948,
+      "tag": "0039_m31_organizations",
+      "breakpoints": true
     }
   ]
 }

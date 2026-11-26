@@ -4,10 +4,11 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { currentPlan } from '../../billing/application/billing.service.js';
 import { type NewStudent, PeopleService } from '../../people/application/people.service.js';
 import { quoteLines, quotes } from '../infrastructure/schema.js';
 import { deletePendingStudent } from './accounts.js';
-import { ENROLLMENT_MINOR, MONTHLY_MINOR, perStudentMinor, todayPk } from './pricing.js';
+import { perStudentMinor, todayPk } from './pricing.js';
 
 export type QuoteStatus = 'awaiting_owner' | 'submitted' | 'returned' | 'approved';
 
@@ -172,13 +173,14 @@ export class QuotesService extends TenantService {
     if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
     const secrets = await Promise.all(forms.map(() => this.people.studentSecrets()));
     return this.tenant(a, async (tx) => {
+      const plan = await currentPlan(tx, a.institutionId);
       const [q] = await tx
         .insert(quotes)
         .values({
           institutionId: a.institutionId,
           status: isOwner ? 'submitted' : 'awaiting_owner',
-          enrollmentMinor: ENROLLMENT_MINOR,
-          monthlyMinor: MONTHLY_MINOR,
+          enrollmentMinor: plan.enrollmentMinor,
+          monthlyMinor: plan.monthlyMinor,
           pricedOn: todayPk(),
           createdBy: a.userId,
           ...(isOwner ? { forwardedBy: a.userId, forwardedAt: new Date() } : {}),
@@ -290,7 +292,7 @@ export class QuotesService extends TenantService {
     return q.students;
   }
 
-  /** After an edit: priced again today, and back through approval (straight to Edura for the owner). */
+  /** After an edit: priced again today at the current plan's price, and back through approval (straight to Edura for the owner). */
   private async repost(
     tx: Tx,
     a: Actor,
@@ -299,8 +301,10 @@ export class QuotesService extends TenantService {
     action: string,
     meta: Record<string, unknown>,
   ) {
+    const plan = await currentPlan(tx, a.institutionId);
     await tx.execute(sql`
       update quotes set priced_on = ${todayPk()}::date, updated_at = now(),
+        enrollment_minor = ${plan.enrollmentMinor}, monthly_minor = ${plan.monthlyMinor},
         status = ${isOwner ? 'submitted' : 'awaiting_owner'},
         forwarded_by = ${isOwner ? a.userId : null}, forwarded_at = ${isOwner ? sql`now()` : null},
         returned_reason = null, returned_by = null

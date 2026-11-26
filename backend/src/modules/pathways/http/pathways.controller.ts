@@ -10,6 +10,7 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -25,6 +26,7 @@ import { PathwaysService } from '../application/pathways.service.js';
 const id = z.string().uuid();
 const link = z.string().trim().max(500);
 
+@RequireFeature('learning')
 @Controller('pathways')
 export class PathwaysController {
   constructor(@Inject(PathwaysService) private readonly svc: PathwaysService) {}

@@ -6,6 +6,7 @@ import { membershipRoles, rolePermissions, roles } from '../../../platform/authz
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, roleApplies, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
 import { AccessCache } from '../../identity/application/sessions.service.js';
 import { sessions } from '../../identity/infrastructure/schema.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
@@ -105,6 +106,13 @@ export class MembersService extends TenantService {
           .where(eq(rolePermissions.roleId, roleId))
       ).map((p) => p.k);
       if (!perms.every((p) => held.has(p))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
+      // A new teacher counts against the plan's teacher limit.
+      if (role.key === 'teacher') {
+        const has = await tx.execute(
+          sql`select 1 from membership_roles where membership_id = ${g.membershipId} and role_id = ${roleId}`,
+        );
+        if (!has.rows.length) await assertHeadroom(tx, a.institutionId, 'teachers');
+      }
       await tx
         .insert(membershipRoles)
         .values({
@@ -194,6 +202,8 @@ export class MembersService extends TenantService {
         .where(eq(memberships.id, g.membershipId));
       if (cur?.status !== 'active' && cur?.status !== 'suspended')
         throw new AppError('AUTHZ_PERMISSION_DENIED');
+      if (status === 'active' && cur.status === 'suspended')
+        await assertRoomToRestore(tx, a.institutionId, g.membershipId);
       await tx.update(memberships).set({ status }).where(eq(memberships.id, g.membershipId));
       await this.audit(
         tx,

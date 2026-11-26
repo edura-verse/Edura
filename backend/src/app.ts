@@ -29,9 +29,10 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
 
   const fastify = app.getHttpAdapter().getInstance();
   // File uploads send raw bytes; this is the only parser allowed past the 256 KiB JSON limit.
+  // 20 MiB fits a teacher's course file (Play & Learn); the files module keeps its own 8 MiB cap.
   fastify.addContentTypeParser(
     'application/octet-stream',
-    { parseAs: 'buffer', bodyLimit: 8 * 1024 * 1024 },
+    { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 },
     (_req, body, done) => done(null, body),
   );
   const limits = app.get(RateLimits);

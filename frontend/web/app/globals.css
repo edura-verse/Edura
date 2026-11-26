@@ -126,6 +126,15 @@ select {
 select {
   appearance: auto;
 }
+/* iPhone Safari zooms the whole page in (and stays zoomed) when a field under 16px gets focus.
+   Touch screens get 16px fields; !important beats the smaller per-component sizes. */
+@media (hover: none) and (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
 .hint {
   font-size: 0.8125rem;
   font-weight: 400;
@@ -1935,6 +1944,9 @@ select:focus-visible {
   align-items: center;
   gap: 10px;
 }
+.trial-band strong {
+  white-space: nowrap;
+}
 .app .content {
   max-width: 1180px;
   padding-top: 28px;
@@ -2054,6 +2066,15 @@ select:focus-visible {
   color: #1d6f46;
   text-decoration: line-through;
 }
+/* Small phones: the whole card is the link, so drop "Start →" and give the text the width. */
+@media (max-width: 480px) {
+  .step {
+    padding: 12px;
+  }
+  .step .go {
+    display: none;
+  }
+}
 @media (max-width: 960px) {
   .steps-grid {
     grid-template-columns: 1fr;
@@ -2063,8 +2084,12 @@ select:focus-visible {
   .topbar-user .outline-btn {
     display: none;
   }
-  .welcome {
+  .welcome,
+  .setup-head {
     flex-direction: column;
+  }
+  .setup-progress {
+    width: 100%;
   }
   .trial-band {
     flex-direction: column;
@@ -2190,7 +2215,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - 32px));
-  height: min(560px, calc(100vh - 104px));
+  height: min(560px, calc(100dvh - 104px)); /* iOS: the visible height, not behind the toolbar */
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -2339,10 +2364,14 @@ select:focus-visible {
 }
 .mfa-prompt-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
   width: 100%;
   margin-top: 4px;
+}
+.mfa-prompt-actions .btn {
+  white-space: nowrap; /* narrow phones: the buttons wrap to a new row, not their labels */
 }
 
 /* ---------- how it works ---------- */
@@ -2540,6 +2569,12 @@ select:focus-visible {
 }
 .site-footer.compact .footer-bottom {
   padding-top: 0;
+}
+/* Phones: room under the footer links so the floating "Ask Edura" button never covers them. */
+@media (max-width: 640px) {
+  .app .site-footer.compact {
+    padding-bottom: 76px;
+  }
 }
 .footer-bottom nav {
   flex-wrap: wrap;
@@ -3342,6 +3377,10 @@ select:focus-visible {
   grid-row: 1;
   grid-column: 3;
   justify-self: end;
+  /* Institute and campus pickers side by side (each shows only when there is a choice). */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .topbar-sub .search-trigger {
   grid-row: 1;
@@ -4798,4 +4837,277 @@ textarea {
 }
 .literacy-option:focus-within {
   outline: 3px solid var(--primary-soft);
+}
+
+/* ---------- Play & Learn games: big, bright, touch-friendly ---------- */
+.game-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+.game-card {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 18px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+.game-card:hover,
+.game-card:focus-visible {
+  border-color: var(--primary);
+}
+.game-card-emoji {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+.level-path {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.level-step {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+.level-step.locked {
+  opacity: 0.6;
+  background: var(--surface-2);
+}
+.level-step.practice {
+  border-color: #d97706;
+}
+.level-step.quiz:not(.locked) {
+  border-color: var(--primary);
+}
+.stars {
+  color: #d97706;
+  font-size: 1.25rem;
+  letter-spacing: 2px;
+}
+.game-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.game-pick {
+  min-height: 52px;
+  font-size: 1.05rem;
+}
+.game .literacy-option.right,
+.tile.right,
+.order-list li.right {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-color: var(--ok);
+}
+.game .literacy-option.wrong,
+.tile.wrong,
+.order-list li.wrong {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+.game-progress {
+  justify-content: space-between;
+  font-size: 1.1rem;
+}
+.game-sentence {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.status.big {
+  font-size: 1.15rem;
+  padding: 10px 14px;
+}
+.speak {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.25rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.tile {
+  min-height: 52px;
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 1.2rem;
+  color: var(--text);
+  text-align: start;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.tile.small {
+  min-height: 40px;
+  font-size: 1rem;
+}
+.tile.chosen {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.tile.used {
+  opacity: 0.5;
+}
+.tile.letter {
+  min-width: 52px;
+  text-align: center;
+  font-size: 1.6rem;
+  text-transform: lowercase;
+}
+.tile-partner {
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+.match-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.match-board .tile {
+  width: 100%;
+  overflow-wrap: anywhere; /* a long word stays inside its column on a small phone */
+}
+.baskets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.basket {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 140px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+.basket-name {
+  min-height: 48px;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.order-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 28px;
+  font-size: 1.2rem;
+}
+.order-list li {
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+.word-built {
+  margin: 0;
+  min-height: 3rem;
+  font-size: 2.5rem;
+  letter-spacing: 4px;
+  text-align: center;
+}
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.memory-card {
+  min-height: 96px;
+  padding: 8px;
+  font: inherit;
+  font-size: 1.1rem;
+  color: var(--text);
+  background: var(--primary-soft);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.memory-card.up {
+  background: var(--surface);
+}
+.memory-card.found {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+}
+.game-items .small {
+  font-size: 0.85rem;
+}
+.item-form {
+  max-width: 520px;
+  padding: 10px;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+@media (max-width: 520px) {
+  .match-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Pricing plans (public /pricing and /admin/subscription) ─────────────── */
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.plan-card.current {
+  border: 2px solid var(--primary);
+}
+.plan-card h3,
+.plan-card p {
+  margin: 0;
+}
+.plan-price strong {
+  font-size: 1.75rem;
+  color: var(--primary-ink);
+}
+.plan-action {
+  margin: 8px 0;
+}
+.plan-action .btn {
+  width: 100%;
+  justify-content: center;
+}
+.plan-points {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
 }

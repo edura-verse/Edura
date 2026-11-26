@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { pkr } from '../../lib/format';
 import { PasswordInput } from '../password-input';
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
@@ -9,6 +10,8 @@ const MESSAGES: Record<string, string> = {
   SIGNUP_EMAIL_UNAVAILABLE:
     'That email cannot be used to sign up. If you already have an Edura account, sign in instead.',
   SIGNUP_CODE_UNAVAILABLE: 'That school code is already taken. Please choose another.',
+  PLAN_STUDENT_LIMIT: 'That plan has room for fewer students. Choose a bigger plan.',
+  PLAN_TEACHER_LIMIT: 'That plan has room for fewer teachers. Choose a bigger plan.',
   RATE_LIMITED: 'Too many attempts. Please wait a while and try again.',
   ORIGIN_NOT_ALLOWED: 'This page is not allowed to sign up. Reload and try again.',
 };
@@ -21,6 +24,8 @@ const FIELD_MESSAGES: Record<string, string> = {
   adminName: 'Please enter your name.',
   email: 'Please enter a valid email address.',
   password: 'Your password must be at least 10 characters and different from your email.',
+  students: 'Please enter how many students you have (0 or more).',
+  teachers: 'Please enter how many teachers you have (0 or more).',
 };
 
 const TYPES = [
@@ -41,7 +46,19 @@ const suggestCode = (name: string) =>
     .slice(0, 40)
     .replace(/-+$/, '');
 
-export function SignupForm() {
+export function SignupForm({
+  plans,
+  plan,
+}: {
+  plans: {
+    key: string;
+    name: string;
+    monthlyMinor: number;
+    maxStudents: number | null;
+    maxTeachers: number | null;
+  }[];
+  plan: string;
+}) {
   const router = useRouter();
   const [code, setCode] = useState('');
   const [codeEdited, setCodeEdited] = useState(false);
@@ -66,6 +83,9 @@ export function SignupForm() {
           adminName: text('adminName'),
           email: text('email'),
           password: text('password'),
+          planKey: text('planKey') || undefined,
+          students: Number(text('students')),
+          teachers: Number(text('teachers')),
         }),
       });
       if (res.ok) {
@@ -119,6 +139,34 @@ export function SignupForm() {
           ))}
         </select>
       </label>
+      {plans.length > 0 && (
+        <label>
+          Plan
+          <select name="planKey" defaultValue={plans.some((p) => p.key === plan) ? plan : 'basic'}>
+            {plans.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.name}: {pkr(p.monthlyMinor)} per student a month,{' '}
+                {p.maxStudents === null ? 'unlimited' : `up to ${p.maxStudents}`} students
+                {p.maxTeachers !== null && `, ${p.maxTeachers} teachers`}
+              </option>
+            ))}
+          </select>
+          <span className="hint">
+            You start with a 14-day free trial on Basic. If you pick a bigger plan, Edura moves you
+            to it once your payment is confirmed.
+          </span>
+        </label>
+      )}
+      <div className="grid-2">
+        <label>
+          Number of students
+          <input name="students" type="number" min={0} max={100000} required />
+        </label>
+        <label>
+          Number of teachers
+          <input name="teachers" type="number" min={0} max={100000} required />
+        </label>
+      </div>
       <label>
         School code
         <input

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Put, Query } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -60,6 +61,7 @@ export class DailyAttendanceController {
   }
 
   @SessionOnly()
+  @RequireFeature('staff_attendance')
   @Post('staff-attendance/check-in')
   @HttpCode(200)
   checkIn(@Auth() a: AuthContext) {
@@ -68,6 +70,7 @@ export class DailyAttendanceController {
   }
 
   @SessionOnly()
+  @RequireFeature('staff_attendance')
   @Post('staff-attendance/check-out')
   @HttpCode(204)
   async checkOut(@Auth() a: AuthContext) {
@@ -76,6 +79,7 @@ export class DailyAttendanceController {
   }
 
   @SessionOnly()
+  @RequireFeature('staff_attendance')
   @Get('staff-attendance/me')
   mine(@Auth() a: AuthContext) {
     assertStaff(a);
@@ -83,12 +87,14 @@ export class DailyAttendanceController {
   }
 
   @RequirePermission('staffattendance:manage')
+  @RequireFeature('staff_attendance')
   @Get('staff-attendance')
   month(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.svc.staffMonth(actorOf(a), z.object({ month }).parse(q).month);
   }
 
   @RequirePermission('staffattendance:manage')
+  @RequireFeature('staff_attendance')
   @Put('staff-attendance')
   @HttpCode(204)
   async record(@Auth() a: AuthContext, @Body() raw: unknown) {

@@ -33,6 +33,8 @@ export interface Field {
   defaultValue?: string | number | boolean | string[];
   /** Rupees typed by the person, sent as paisa. */
   money?: boolean;
+  /** A select whose value is sent as a number. */
+  numeric?: boolean;
 }
 
 interface CampusOptions {
@@ -144,7 +146,9 @@ export function DataForm({
               ? fd.money
                 ? Math.round(Number(raw) * 100)
                 : Number(raw)
-              : raw;
+              : fd.numeric
+                ? Number(raw)
+                : raw;
       }
     }
     // `{name}` in the endpoint is filled from the form (and kept out of the JSON body).

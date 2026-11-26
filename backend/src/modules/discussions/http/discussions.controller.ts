@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -8,6 +9,7 @@ import { DiscussionsService, type Who } from '../application/discussions.service
 const id = z.string().uuid();
 
 /** Students of a course and its teachers (and administrators) take part; guardians do not. */
+@RequireFeature('learning')
 @Controller('discussions')
 export class DiscussionsController {
   constructor(@Inject(DiscussionsService) private readonly svc: DiscussionsService) {}

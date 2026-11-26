@@ -207,6 +207,40 @@ class PortalController {
   }
 
   @UseGuards(StaffGuard)
+  @Get('plan-requests')
+  planRequests(@StaffParam() s: Staff) {
+    return this.svc.planRequests(s);
+  }
+
+  /** Payment verified: the school moves to the plan it asked for. */
+  @UseGuards(StaffGuard)
+  @Post('plan-requests/:institutionId/approve')
+  @HttpCode(200)
+  approvePlan(@StaffParam() s: Staff, @Param('institutionId') id: string, @Body() raw: unknown) {
+    const b = z
+      .object({
+        // The plan shown on the page: approval fails if the school has changed its request since.
+        planKey: z.string().regex(/^[a-z_]{2,30}$/),
+        paymentReference: z.string().trim().min(2).max(120),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(raw);
+    return this.svc.approvePlan(s, uid.parse(id), b);
+  }
+
+  @UseGuards(StaffGuard)
+  @Post('plan-requests/:institutionId/decline')
+  @HttpCode(204)
+  async declinePlan(
+    @StaffParam() s: Staff,
+    @Param('institutionId') id: string,
+    @Body() raw: unknown,
+  ) {
+    const { reason } = z.object({ reason: z.string().trim().min(2).max(500) }).parse(raw);
+    await this.svc.declinePlan(s, uid.parse(id), reason);
+  }
+
+  @UseGuards(StaffGuard)
   @Get('settings')
   settings(@StaffParam() s: Staff) {
     return this.svc.settings(s);

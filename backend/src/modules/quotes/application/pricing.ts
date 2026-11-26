@@ -1,10 +1,8 @@
 import { strictEqual } from 'node:assert';
 
-// Student pricing (subscription-model.md §1 and §4A): PKR 20 enrolment, plus the monthly PKR 30
-// prorated by day for the rest of the month, counting the day itself.
-// ponytail: fixed constants; move to an effective-dated price table when prices first change.
-export const ENROLLMENT_MINOR = 2000;
-export const MONTHLY_MINOR = 3000;
+// Student pricing (subscription-model.md §1 and §4A): the plan's enrolment fee, plus its monthly
+// fee prorated by day for the rest of the month, counting the day itself. The fees come from the
+// school's plan (pricing_rules, migration 0037).
 
 /** Today in Pakistan, YYYY-MM-DD. */
 export const todayPk = (now = new Date()): string =>

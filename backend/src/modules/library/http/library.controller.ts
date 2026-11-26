@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -19,6 +20,7 @@ const book = z.object({
 });
 const issue = z.object({ bookId: uuid, borrowerUserId: uuid, dueOn: isoDate });
 
+@RequireFeature('library')
 @Controller('library')
 export class LibraryController {
   constructor(@Inject(LibraryService) private readonly svc: LibraryService) {}

@@ -2,6 +2,7 @@
 export function roleLabel(key: string): string {
   const known: Record<string, string> = {
     owner: 'Owner',
+    institute_admin: 'Institute administrator',
     administrator: 'School administrator',
     campus_admin: 'Campus administrator',
     principal: 'Principal',

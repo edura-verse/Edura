@@ -116,7 +116,9 @@ const uid = z.string().uuid();
  * has already narrowed the session to that campus (AuthGuard), so orgLevel means none was picked.
  */
 function allCampusesOwnerOnly(a: AuthContext) {
-  if (a.orgLevel && !a.roles.includes('owner')) throw new AppError('CAMPUS_SHARED_OWNER_ONLY');
+  // An Institute Administrator runs their whole institute, so they may choose it too.
+  if (a.orgLevel && !a.roles.some((r) => r === 'owner' || r === 'institute_admin'))
+    throw new AppError('CAMPUS_SHARED_OWNER_ONLY');
 }
 
 @Controller('people')

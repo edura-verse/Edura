@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -31,6 +32,7 @@ const update = z.object({
   resolution: text(2000).optional(),
 });
 
+@RequireFeature('incidents')
 @Controller('incidents')
 export class IncidentsController {
   constructor(@Inject(IncidentsService) private readonly svc: IncidentsService) {}

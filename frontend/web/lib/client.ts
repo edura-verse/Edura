@@ -1,5 +1,15 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
+  PLAN_CAMPUS_LIMIT:
+    'Your plan allows fewer campuses. Archive a campus, or ask for a bigger plan under Admin, Upgrade Plan.',
+  PLAN_STUDENT_LIMIT:
+    'Your plan allows fewer students. Archive students who have left, or ask for a bigger plan under Admin, Upgrade Plan.',
+  PLAN_TEACHER_LIMIT:
+    'Your plan allows fewer teachers. Archive teachers who have left, or ask for a bigger plan under Admin, Upgrade Plan.',
+  PLAN_INSTITUTE_LIMIT:
+    'Only the Enterprise plan allows more than one institute in an organization.',
+  ORG_SUPER_ADMIN_ONLY: 'Only a Super Admin of the organization can do that.',
+  ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   AUTH_MFA_VERIFICATION_REQUIRED:
     'Your role needs two-step verification. Turn it on from your account (the round button at the top right), then try again.',

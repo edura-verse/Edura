@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -28,6 +29,7 @@ const create = z.object({
   submit: z.boolean().optional(),
 });
 
+@RequireFeature('requisitions')
 @Controller('requisitions')
 export class RequisitionsController {
   constructor(@Inject(RequisitionsService) private readonly svc: RequisitionsService) {}

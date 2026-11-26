@@ -6,13 +6,15 @@ import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { BillingService } from '../../billing/application/billing.service.js';
+import { headcount, planKey } from '../../billing/http/billing.controller.js';
 import { AuthService } from '../../identity/application/auth.service.js';
 import { sessionCookieOptions } from '../../identity/http/auth.controller.js';
 import { TenancyService } from '../application/tenancy.service.js';
 
 // Codes that would look official or collide with routes/subdomains. The web app shows a signed-in
 // organization at /<code>, so every top-level page segment of the web app is reserved too.
-const RESERVED = new Set([
+export const RESERVED = new Set([
   'store',
   'quotes',
   'academics',
@@ -39,6 +41,7 @@ const RESERVED = new Set([
   'mail',
   'people',
   'platform',
+  'pricing',
   'requisitions',
   'results',
   'root',
@@ -66,6 +69,11 @@ const signupBody = z
     adminName: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     password: z.string().min(10).max(256),
+    // The plan picked on the pricing page. The trial always starts on Basic; a bigger plan becomes
+    // an upgrade request Edura approves (owner rule 2026-11-26).
+    planKey: planKey.default('basic'),
+    // How many students and teachers the school has; must fit the plan picked.
+    ...headcount.shape,
   })
   .refine((b) => b.password.toLowerCase() !== b.email.toLowerCase(), {
     path: ['password'],
@@ -79,6 +87,7 @@ export class SignupController {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(ENV) private readonly env: Env,
+    @Inject(BillingService) private readonly billing: BillingService,
   ) {}
 
   /** Registers an organization and its administrator, then signs the administrator in. */
@@ -94,12 +103,16 @@ export class SignupController {
     const limit = this.limits.signupIp.check(req.ip);
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
 
-    await this.tenancy.signUpInstitution({
+    const count = { students: body.students, teachers: body.teachers };
+    await this.billing.assertSignupFits(body.planKey, count);
+
+    const org = await this.tenancy.signUpInstitution({
       slug: body.schoolCode,
       legalName: body.organizationName,
       type: body.type,
       owner: { email: body.email, displayName: body.adminName, password: body.password },
     });
+    await this.billing.signUp(org.institutionId, org.userId, body.planKey, count);
     const r = await this.auth.login(
       { email: body.email, password: body.password, institutionSlug: body.schoolCode },
       { ip: req.ip, userAgent: req.headers['user-agent'] },

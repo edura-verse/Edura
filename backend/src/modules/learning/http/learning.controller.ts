@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -28,6 +29,7 @@ const badgeBody = z.object({
 });
 
 /** Points, badges, streaks, revision, leaderboards and academic analytics. */
+@RequireFeature('learning')
 @Controller('learning')
 export class LearningController {
   constructor(

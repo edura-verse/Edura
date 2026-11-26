@@ -58,10 +58,6 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That email address already belongs to another account',
   },
-  PEOPLE_STAFF_LIMIT_REACHED: {
-    status: 403,
-    title: 'The free staff account limit has been reached for this institution',
-  },
 
   // ── Courses, attendance, assessments, fees ───────────────────────────────
   STUDENT_NOT_ACTIVE: {
@@ -85,6 +81,26 @@ export const ERROR_CATALOG = {
     title: 'Students have already worked on this, so it cannot be deleted',
   },
   PATHWAY_NOT_ELIGIBLE: { status: 409, title: 'The pathway is not finished yet' },
+
+  // ── Play & Learn games ───────────────────────────────────────────────────
+  GAMES_OLD_FILE_FORMAT: {
+    status: 415,
+    title: 'Old .doc and .ppt files cannot be read; save the file as .docx or .pptx',
+  },
+  GAMES_NO_TEXT: {
+    status: 422,
+    title: 'No text could be read from the file (a scanned document has only pictures of pages)',
+  },
+  GAMES_LOCKED: { status: 409, title: 'This level or quiz is not open yet' },
+  GAMES_NOT_PLAYABLE: {
+    status: 409,
+    title: 'This level does not have enough questions for that game',
+  },
+  GAMES_ROUND_ANSWERED: { status: 409, title: 'That round has already been answered' },
+  GAMES_CLASS_NOT_ENABLED: {
+    status: 409,
+    title: 'Play & Learn is not switched on for this course’s class',
+  },
 
   // ── Online quizzes ───────────────────────────────────────────────────────
   QUIZ_NOT_A_QUIZ: {
@@ -172,6 +188,26 @@ export const ERROR_CATALOG = {
     title: 'That change is not allowed from the requisition’s current status',
   },
   PLAN_FEATURE_NOT_INCLUDED: { status: 403, title: 'Your plan does not include this feature' },
+  PLAN_CAMPUS_LIMIT: {
+    status: 409,
+    title: 'Your plan allows fewer campuses; archive a campus or choose a bigger plan',
+  },
+  PLAN_STUDENT_LIMIT: {
+    status: 409,
+    title: 'Your plan allows fewer students; archive students or ask for a bigger plan',
+  },
+  PLAN_TEACHER_LIMIT: {
+    status: 409,
+    title: 'Your plan allows fewer teachers; archive teachers or ask for a bigger plan',
+  },
+  PLAN_INSTITUTE_LIMIT: {
+    status: 409,
+    title: 'Only the Enterprise plan has more than one institute in an organization',
+  },
+
+  // ── Organizations ────────────────────────────────────────────────────────
+  ORG_SUPER_ADMIN_ONLY: { status: 403, title: 'Only a Super Admin of the organization can do this' },
+  ORG_LAST_SUPER_ADMIN: { status: 409, title: 'An organization must keep at least one Super Admin' },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_EMAIL_UNAVAILABLE: { status: 409, title: 'That email address cannot be used to sign up' },

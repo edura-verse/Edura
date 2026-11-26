@@ -9,6 +9,8 @@ interface Cand {
   name: string;
   rollNo: string | null;
   attendancePercent: number | null;
+  /** "Do not promote": at year end the student repeats this level. */
+  holdBack: boolean;
 }
 interface Cls {
   id: string;
@@ -50,6 +52,31 @@ export function PromotionForm({
   const [bulk, setBulk] = useState<Choice>({ action: 'promoted', toClassId: '' });
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState<Set<string>>(
+    new Set(candidates.filter((c) => c.holdBack).map((c) => c.userId)),
+  );
+
+  async function toggleHold(c: Cand) {
+    const holdBack = !held.has(c.userId);
+    const res = await send('PUT', '/promotions/hold', {
+      sessionId: fromSessionId,
+      studentUserId: c.userId,
+      holdBack,
+    });
+    if (!res.ok) return setMsg({ ok: false, t: messageFor(res.data.code) });
+    setHeld((cur) => {
+      const n = new Set(cur);
+      if (holdBack) n.add(c.userId);
+      else n.delete(c.userId);
+      return n;
+    });
+    setMsg({
+      ok: true,
+      t: holdBack
+        ? `${c.name} will repeat this class at year end.`
+        : `${c.name} will be promoted at year end.`,
+    });
+  }
 
   const get = (id: string): Choice => choice[id] ?? { action: '', toClassId: '' };
   const set = (id: string, c: Partial<Choice>) =>
@@ -178,6 +205,9 @@ export function PromotionForm({
               <th>Roll</th>
               <th>Student</th>
               <th>Attendance</th>
+              <th title="At year end the student repeats this class instead of moving up">
+                Hold back
+              </th>
               <th>Decision</th>
               <th>New class</th>
             </tr>
@@ -204,6 +234,14 @@ export function PromotionForm({
                   <td>{c.rollNo ?? '—'}</td>
                   <td>{c.name}</td>
                   <td>{c.attendancePercent === null ? '—' : `${c.attendancePercent}%`}</td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Hold back ${c.name}`}
+                      checked={held.has(c.userId)}
+                      onChange={() => toggleHold(c)}
+                    />
+                  </td>
                   <td>
                     <select
                       aria-label={`Decision for ${c.name}`}

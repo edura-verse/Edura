@@ -56,7 +56,7 @@ export default async function StorePage({
       </div>
       <StoreForm
         schoolCode={session.institutionSlug ?? ''}
-        price={priceToday()}
+        price={priceToday(session.plan ?? { enrollmentMinor: 2000, monthlyMinor: 3000 })}
         classes={(classes ?? []).map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` }))}
         quote={existing ? { id: existing.id, label: existing.label } : null}
         waiting={waiting.map((s) => ({

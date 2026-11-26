@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -42,6 +43,7 @@ export class CommunicationsController {
   }
 
   @RequirePermission('finance:manage')
+  @RequireFeature('finance')
   @Post('fee-reminders')
   @HttpCode(200)
   reminders(@Auth() a: AuthContext, @Body() raw: unknown) {

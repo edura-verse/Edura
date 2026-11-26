@@ -1,6 +1,7 @@
 // Watermelon UI: continuous-tabs (https://registry.watermelon.sh/r/continuous-tabs-base.json), vendored.
 // Edura changes: renders at once (the original showed nothing until mounted, so the toolbar
-// jumped on load), unique pill per bar, type="button" + aria-pressed, Edura green pill, toolbar size.
+// jumped on load), unique pill per bar, type="button" + aria-pressed, Edura green pill, toolbar size,
+// wraps to a second row on narrow phones instead of running off the screen.
 'use client';
 
 import { LayoutGroup, motion } from 'motion/react';
@@ -44,7 +45,7 @@ export const ContinuousTabs: FC<ContinuousTabsProps> = ({
     <LayoutGroup>
       <nav
         aria-label={ariaLabel}
-        className="theme-injected border border-border bg-background shadow-[inset_0_-2px_4px_hsl(var(--foreground)/0.08), inset_0_1px_0_hsl(var(--background)/0.9), 0_4px_12px_hsl(var(--foreground)/0.03)] relative flex items-center gap-0.5 rounded-lg border p-1 transition-all duration-300 sm:gap-1 sm:p-1.5"
+        className="theme-injected border border-border bg-background shadow-[inset_0_-2px_4px_hsl(var(--foreground)/0.08), inset_0_1px_0_hsl(var(--background)/0.9), 0_4px_12px_hsl(var(--foreground)/0.03)] relative flex flex-wrap items-center gap-0.5 rounded-lg border p-1 transition-all duration-300 sm:gap-1 sm:p-1.5"
       >
         {tabs.map((tab) => {
           const isActive = active === tab.id;
@@ -55,7 +56,7 @@ export const ContinuousTabs: FC<ContinuousTabsProps> = ({
               type="button"
               aria-pressed={isActive}
               onClick={() => handleChange(tab.id)}
-              className="relative rounded-lg px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:py-2"
+              className="relative whitespace-nowrap rounded-lg px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:py-2"
             >
               {isActive && (
                 <motion.div

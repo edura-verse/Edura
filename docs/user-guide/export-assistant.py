@@ -1,0 +1,112 @@
+"""Turns the user guide content in build.py into the assistant's knowledge base:
+backend/src/modules/assistant/content/manual.ts. Run: python3 docs/user-guide/export-assistant.py
+build.py is only read. Access per section is set in GATE below; owners hold every permission so they see all of it."""
+import html, json, re, sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+OUT = HERE.parent.parent / "backend/src/modules/assistant/content/manual.ts"
+src = (HERE / "build.py").read_text().split("# ---------------------------------------------------------------- template")[0]
+CAP = []  # every table() call in the guide: (head, rows)
+g2 = {"__name__": "x", "__file__": str(HERE / "build.py"), "CAP": CAP}
+src2 = src.replace("def table(head, rows, cls=\"\"):", "def table(head, rows, cls=\"\"):\n    CAP.append((head, rows))", 1)
+exec(src2, g2)
+
+def clean(s):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", (s or "").replace("&rarr;", "→")))).strip()
+
+# section -> gate. perm = staff permission, role = 'student' | 'guardian', None = anyone.
+P = lambda p: {"perm": p}
+R = lambda r: {"role": r}
+GATE = {
+ "5.2": P("settings:read"), "5.3": P("campuses:manage"), "5.4": P("settings:read"), "5.5": P("people:manage"), "5.6": P("audit:read"), "5.7": P("billing:manage"),
+ "6.1": P("people:manage"), "6.2": P("people:manage"), "6.3": P("people:manage"), "6.4": P("people:manage"), "6.5": P("people:read"),
+ "6.6": P("members:read"), "6.7": P("roles:read"), "6.8": P("people:read"), "6.9": P("people:manage"), "6.10": P("people:read"),
+ "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"),
+ "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("finance:read"), "8.5": P("finance:read"), "8.6": P("comms:send"),
+ "8.7": P("finance:read"), "8.8": P("finance:read"), "8.9": P("finance:read"),
+ "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
+ "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
+ **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
+ **{f"11.{i}": R("student") for i in range(1, 11)},
+ **{f"12.{i}": R("guardian") for i in range(1, 8)},
+ "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
+}
+entries, seen = [], set()
+def add(id_, gate, asks, title, lines):
+    if id_ in seen: raise SystemExit(f"duplicate {id_}")
+    seen.add(id_)
+    entries.append({"id": id_, **gate, "title": title, "asks": [a for a in dict.fromkeys(asks) if a], "lines": [l for l in lines if l]})
+
+for ci, ch in enumerate(g2["CHAPTERS"], 1):
+    n = 0
+    for it in ch["items"]:
+        if it["kind"] == "feature":
+            n += 1; sec = f"{ci}.{n}"
+            title, what = clean(it["title"]), clean(it["what"])
+            sentences = [s for s in re.split(r"(?<=[.!?]) ", what) if s]
+            add(f"m{sec}", GATE.get(sec, {}), [title, clean(it["menu"]), *sentences],
+                title, [f"Where: {clean(it['menu'])}", what, *[f"{i}. {clean(s)}" for i, s in enumerate(it["steps"], 1)],
+                        clean(it["benefit"]), f"Tip: {clean(it['tip'])}" if it.get("tip") else ""])
+        else:
+            for m in re.finditer(r'<div class="qa"><b>(.*?)</b><p>(.*?)</p></div>', it["html"], re.S):
+                q = clean(m.group(1)); add(f"faq{len(entries)}", {}, [q], q, [clean(m.group(2))])
+
+# quick-reference rows the word match gets wrong
+QR_GATE = {"Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
+           "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
+           "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
+           "Hold a student back a year": "academics:manage", "See past students": "people:read"}
+WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
+def best_gate(text):
+    best, gate = 0, {"role": "staff"}
+    for e in entries:
+        if not e["id"].startswith("m") or not ("perm" in e):
+            continue
+        a, b = WORDS(text), WORDS(e["title"] + " " + e["lines"][0])
+        score = len(a & b) / (len(a | b) or 1)
+        if score > best: best, gate = score, {"perm": e["perm"]}
+    return gate if best >= 0.15 else {"role": "staff"}
+
+for head, rows in CAP:
+    if head[0] == "Word":  # glossary
+        for w, d in rows:
+            w, d = clean(w), clean(d)
+            add(f"gl-{re.sub(r'[^a-z]+', '-', w.lower())}", {}, [f"what is {w}", f"{w} meaning", f"explain {w}", w], w, [d])
+    elif head[0] == "I want to...":  # quick reference: (task, path, who)
+        for t, path, who in rows:
+            t, path, who = clean(t), clean(path), clean(who)
+            w = who.lower()  # a family-only task is gated by portal; a staff task inherits the gate of the feature it points at
+            fam = "family" if "student" in w and "guardian" in w else w if w in ("student", "guardian") else None
+            gate = {"role": fam} if fam else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
+            add(f"qr-{len(entries)}", gate, [t, f"how do I {t.lower()}"], t, [f"Go to: {path}", f"Usually done by: {who}"])
+    elif head[0] == "Type":  # quiz question types: (type, student does, marked by)
+        add("gl-question-types", {"perm": "assessments:read"}, ["question types", "what types of questions can a quiz have", "quiz question types", "kinds of quiz questions"],
+            "Quiz question types", [f"{clean(t)}: the student {clean(d)}. Marked by {clean(m)}." for t, d, m in rows])
+    elif head[0] == "Topic":  # good to know
+        for t, d in rows:
+            t, d = clean(t), clean(d); add(f"gk-{len(entries)}", {}, [t], t, [d])
+
+body = "\n".join("  " + json.dumps(e, ensure_ascii=False) + "," for e in entries)
+OUT.write_text(f"""// GENERATED from docs/user-guide/build.py by docs/user-guide/export-assistant.py. Do not edit by hand:
+// change the guide, then run the script. `perm`/`role` decide who may be answered from an entry
+// (owners hold every permission, so they get all of it; no gate = anyone signed in).
+import type {{ Permission }} from '../../../platform/authz/permissions.js';
+
+export interface Manual {{
+  id: string;
+  perm?: Permission;
+  role?: 'student' | 'guardian' | 'family' | 'staff';
+  title: string;
+  /** Sample questions the search matches against (never the long answer text). */
+  asks: string[];
+  lines: string[];
+}}
+
+export const MANUAL: Manual[] = [
+{body}
+];
+""")
+import subprocess
+subprocess.run(["npx", "biome", "format", "--write", str(OUT)], cwd=HERE.parent.parent, capture_output=True)  # repo style
+print(len(entries), "entries ->", OUT)

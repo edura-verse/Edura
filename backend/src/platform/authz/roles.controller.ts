@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { RequireFeature } from '../../modules/billing/http/require-feature.js';
 import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -61,6 +62,7 @@ export class RolesController {
   }
 
   @RequirePermission('roles:manage')
+  @RequireFeature('custom_roles')
   @Post()
   async create(@Auth() auth: AuthContext, @Body() raw: unknown) {
     const body = createRole.parse(raw);

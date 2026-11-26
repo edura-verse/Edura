@@ -10,6 +10,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -95,6 +96,7 @@ const bankBody = z.object({
  * are session-only and require the student role, then act only on the caller's own rows.
  * Static paths come before the `:id` ones so they are not captured by them.
  */
+@RequireFeature('learning')
 @Controller('quizzes')
 export class QuizzesController {
   constructor(

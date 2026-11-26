@@ -61,7 +61,6 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------- |
 | `PEOPLE_USERNAME_TAKEN` | 409 | That username is already used in this institution |
 | `PEOPLE_EMAIL_IN_USE` | 409 | That email address already belongs to another account |
-| `PEOPLE_STAFF_LIMIT_REACHED` | 403 | The free staff account limit has been reached for this institution |
 
 ## Courses, attendance, assessments and fees
 
@@ -77,6 +76,12 @@ Every error is `application/problem+json` (RFC 9457):
 | `FILE_QUOTA_EXCEEDED` | 409 | The organization has used all of its file storage |
 | `CONTENT_HAS_PROGRESS` | 409 | Students have already worked on this, so it cannot be deleted |
 | `PATHWAY_NOT_ELIGIBLE` | 409 | The pathway is not finished yet |
+| `GAMES_OLD_FILE_FORMAT` | 415 | Old .doc and .ppt files cannot be read; save the file as .docx or .pptx |
+| `GAMES_NO_TEXT` | 422 | No text could be read from the file (a scanned document has only pictures of pages) |
+| `GAMES_LOCKED` | 409 | This level or quiz is not open yet |
+| `GAMES_NOT_PLAYABLE` | 409 | This level does not have enough questions for that game |
+| `GAMES_ROUND_ANSWERED` | 409 | That round has already been answered |
+| `GAMES_CLASS_NOT_ENABLED` | 409 | Play & Learn is not switched on for this course’s class |
 | `QUIZ_NOT_A_QUIZ` | 400 | Only an assessment of kind quiz or test can have a quiz |
 | `QUIZ_INVALID` | 400 | The quiz is not ready to open to students |
 | `QUIZ_NOT_LIVE` | 409 | The quiz is not open to students |
@@ -149,3 +154,9 @@ Every error is `application/problem+json` (RFC 9457):
 | `LIBRARY_COPIES_IN_USE` | 409 | More copies are on loan than the new total |
 | `REQUISITION_INVALID_TRANSITION` | 409 | That change is not allowed from the requisition’s current status |
 | `PLAN_FEATURE_NOT_INCLUDED` | 403 | Your plan does not include this feature |
+| `PLAN_CAMPUS_LIMIT` | 409 | Your plan allows fewer campuses; archive a campus or choose a bigger plan |
+| `PLAN_STUDENT_LIMIT` | 409 | Your plan allows fewer students; archive students or ask for a bigger plan |
+| `PLAN_TEACHER_LIMIT` | 409 | Your plan allows fewer teachers; archive teachers or ask for a bigger plan |
+| `PLAN_INSTITUTE_LIMIT` | 409 | Only the Enterprise plan has more than one institute in an organization |
+| `ORG_SUPER_ADMIN_ONLY` | 403 | Only a Super Admin of the organization can do this |
+| `ORG_LAST_SUPER_ADMIN` | 409 | An organization must keep at least one Super Admin |

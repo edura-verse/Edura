@@ -32,7 +32,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   // forbidden() / unauthorized() and their app/forbidden.tsx, app/unauthorized.tsx pages.
-  experimental: { authInterrupts: true },
+  // Course files for Play & Learn are up to 20 MB; the proxy in front of /api buffers 10 MB by default.
+  experimental: { authInterrupts: true, proxyClientMaxBodySize: '20mb' },
   // The browser only ever talks to this origin; /api/* is proxied to the backend, which keeps the
   // API address private and makes session cookies and the backend's Origin check same-origin.
   async rewrites() {

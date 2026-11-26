@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { todayPk } from '../../lib/format';
-import { apiGet, requireSession } from '../../lib/session';
+import { apiGet, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
@@ -40,17 +40,20 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Topbar
         permissions={session.permissions}
         roles={session.roles}
+        features={session.plan?.features ?? []}
         name={session.displayName || 'Account'}
         institution={session.institutionName ?? session.institutionSlug ?? 'No institution'}
         campus={session.campus}
         campuses={session.campuses}
         canOrgLevel={session.canOrgLevel}
+        institutionId={session.institutionId}
+        institutes={session.institutes ?? []}
       />
       {days !== null && <TrialBand days={days} />}
       <main className="content">
         <CampusProvider
           campuses={session.orgLevel ? session.campuses : []}
-          owner={session.roles.includes('owner')}
+          owner={session.roles.some((r) => r === 'owner' || r === 'institute_admin')}
           current={session.campus?.name}
         >
           {children}
@@ -62,10 +65,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <MfaPrompt />
       ) : (
         <>
-          {session.roles.some((r) => r !== 'student' && r !== 'guardian') && <AttendancePrompt />}
-          {session.roles.some((r) => r === 'owner' || r === 'campus_admin') && (
-            <PendingPaymentReminder school={session.institutionName} />
-          )}
+          {session.roles.some((r) => r !== 'student' && r !== 'guardian') &&
+            hasFeature(session, 'staff_attendance') && <AttendancePrompt />}
+          {session.roles.some(
+            (r) => r === 'owner' || r === 'institute_admin' || r === 'campus_admin',
+          ) && <PendingPaymentReminder school={session.institutionName} />}
         </>
       )}
     </div>

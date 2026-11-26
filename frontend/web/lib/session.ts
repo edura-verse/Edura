@@ -19,7 +19,23 @@ export interface Session {
   campuses: { id: string; name: string }[];
   orgLevel: boolean;
   canOrgLevel: boolean;
+  /** The school's plan (null without a school); features gate menus, the API enforces them. */
+  plan: {
+    key: string;
+    name: string;
+    features: string[];
+    enrollmentMinor: number;
+    monthlyMinor: number;
+  } | null;
+  /** The organization above this institute (Organization -> Institutes -> Campuses). */
+  organization: { id: string; name: string; superAdmin: boolean; institutes: number } | null;
+  /** Institutes this person belongs to and can switch between. */
+  institutes: { id: string; slug: string; name: string }[];
 }
+
+/** Whether the school's plan includes a paid feature (plans.features, migration 0037). */
+export const hasFeature = (s: Session, feature: string): boolean =>
+  s.plan?.features.includes(feature) ?? false;
 
 /**
  * What every backend call from this server carries: the visitor's cookies and real IP (proxy.ts
