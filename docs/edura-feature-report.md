@@ -156,7 +156,7 @@ The sign-in door only filters who may enter; access always comes from the accoun
 | Dashboard | Figures from the database inside the caller's tenant and campus (including the count of pending students), plus the setup checklist for new organizations |
 | Global search | One search box across students, staff, classes, subjects, courses, fee vouchers, library books and app pages, built on the existing list endpoints and re-checked by permission |
 | Notifications | Bell with unread count, toasts, inbox page, deep links |
-| Ask Edura | In-app help chat for every role, no LLM and no external AI service. Character n-gram TF-IDF kNN intents plus BM25 guides in English, Roman Urdu and Urdu script; 16 intents (my attendance, results, fees, timetable, fees due, class and organization overviews, greeting, off-topic) and 21 how-to guides; never trained on tenant data; 30 questions per minute per person |
+| Ask Edura | In-app help chat for every role. By default no LLM and no external AI service; with `AI_PROVIDER=bedrock` a small Amazon Bedrock model chooses among the answers the engine shortlists for that role (it sees the question and option titles only, never school records). Character n-gram TF-IDF kNN intents plus BM25 guides in English, Roman Urdu and Urdu script; 16 intents (my attendance, results, fees, timetable, fees due, class and organization overviews, greeting, off-topic) and 21 how-to guides; never trained on tenant data; 30 questions per minute per person |
 | Account | Profile, roles, sign-in and security, sign out everywhere, change password |
 | Student picker | Shared searchable student chooser (in progress, uncommitted) |
 

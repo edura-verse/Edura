@@ -106,6 +106,8 @@ jobs:
           # The database moved to Sydney on 2026-11-26 (database-move.yml); SUPABASE_URL is the old,
           # read-only Seoul project, kept only as that workflow's source.
           TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
+          # "true" makes the Bedrock API key for Rahbar (infra/aws/ai.tf); anything else = no AI.
+          TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
         run: |
@@ -127,6 +129,12 @@ jobs:
             fi
           fi
           terraform apply -input=false -lock-timeout=5m tfplan
+          # Says that the key exists and until when. The key itself is never printed: it goes from
+          # Terraform straight into Parameter Store.
+          expires=$(terraform output -raw bedrock_key_expires 2>/dev/null || true)
+          if [ -n "$expires" ]; then
+            echo "### Bedrock API key for Rahbar: in Parameter Store as /edura/bedrock-api-key, valid until $expires" >>"$GITHUB_STEP_SUMMARY"
+          fi
 
       # Cancelling a run kills Terraform before it can release its state lock, and every later run
       # then fails on "Error acquiring the state lock". This runs only when the run is cancelled and

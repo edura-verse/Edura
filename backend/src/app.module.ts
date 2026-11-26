@@ -81,6 +81,7 @@ import { CampusesService } from './modules/tenancy/application/campuses.service.
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
 import { CampusesController } from './modules/tenancy/http/campuses.controller.js';
 import { SignupController } from './modules/tenancy/http/signup.controller.js';
+import { AiService } from './platform/ai/ai.service.js';
 import { AuditController } from './platform/audit/audit.controller.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
 import { AccessCheck } from './platform/authz/access-check.js';
@@ -190,6 +191,7 @@ export class AppModule {
         BillingService,
         SessionService,
         AccessCache,
+        AiService,
         AssistantService,
         AuthService,
         MfaService,
