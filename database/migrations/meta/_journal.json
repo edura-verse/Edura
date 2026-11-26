@@ -253,6 +253,13 @@
       "when": 1795600000000,
       "tag": "0035_m27_inbox_review",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795700000000,
+      "tag": "0036_m28_search_trgm",
+      "breakpoints": true
     }
   ]
 }
