@@ -33,7 +33,7 @@ export interface Session {
   institutes: { id: string; slug: string; name: string }[];
 }
 
-/** Whether the school's plan includes a paid feature (plans.features, migration 0037). */
+/** Whether the school's plan includes a paid feature (plans.features, migration 0039). */
 export const hasFeature = (s: Session, feature: string): boolean =>
   s.plan?.features.includes(feature) ?? false;
 

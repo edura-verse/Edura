@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { harness } from './harness.js';
+import type { Tx } from '../src/platform/db/db.js';
+import { harness, uniq } from './harness.js';
 import { buildWorld, made, type World } from './quiz-world.js';
 
 type H = Awaited<ReturnType<typeof harness>>;
@@ -16,7 +17,7 @@ const threads = (cookie: string) =>
     h.call('GET', '/messages/threads', cookie),
   );
 const thread = (cookie: string, id: string) =>
-  made<{ with: { id: string }; messages: { mine: boolean; body: string }[] }>(
+  made<{ with: { id: string }; canSend: boolean; messages: { mine: boolean; body: string }[] }>(
     h.call('GET', `/messages/threads/${id}`, cookie),
   );
 const recipients = (cookie: string, q = '') =>
@@ -46,18 +47,32 @@ afterAll(async () => {
 });
 
 describe('who may write to whom', () => {
-  it('allows staff with staff, teachers with their students and their students’ guardians', async () => {
-    expect((await open(W.teacher.cookie, W.otherTeacher.userId)).statusCode).toBe(201);
-    expect((await open(W.otherTeacher.cookie, W.teacher.userId)).statusCode).toBe(201);
+  it('allows teachers with their students, their students’ guardians and their administrators', async () => {
     expect((await open(W.s1.cookie, W.teacher.userId)).statusCode).toBe(201); // a student writes to their teacher
     expect((await open(W.teacher.cookie, W.s2.userId)).statusCode).toBe(201);
     expect((await open(W.teacher.cookie, guardianOfS1)).statusCode).toBe(201);
     expect((await open(W.s1.guardianCookie, W.teacher.userId)).statusCode).toBe(201); // and the guardian writes back
-    expect((await open(h.adminA, W.outsider.userId)).statusCode).toBe(201); // staff who manage people may write to anyone
+    expect((await open(h.adminA, W.outsider.userId)).statusCode).toBe(201); // the super admin may write to anyone
+    expect((await open(h.adminA, W.otherTeacher.userId)).statusCode).toBe(201);
+    // The Owner runs every campus, so a teacher can reach them as their campus administrator.
+    expect((await open(W.teacher.cookie, h.A.ownerUserId)).statusCode).toBe(201);
+  });
+
+  it('lets someone reply to a chat they could not have started', async () => {
+    const owner = h.A.ownerUserId;
+    expect((await open(W.s2.cookie, owner)).statusCode).toBe(403); // a student never starts it
+    const { id } = await made<{ id: string }>(open(h.adminA, W.s2.userId, 'Please see me'));
+    expect(
+      (await h.call('POST', `/messages/threads/${id}/messages`, W.s2.cookie, { body: 'Yes sir' }))
+        .statusCode,
+    ).toBe(204);
+    expect((await open(W.s2.cookie, owner, 'And again')).statusCode).toBe(201); // same chat
+    expect((await thread(W.s2.cookie, id)).canSend).toBe(true);
   });
 
   it('never lets students, or guardians, write to each other, or reach people they have no tie to', async () => {
     const outsiderGuardian = await uidOf(W.outsider.guardianCookie);
+    const ownerA = h.A.ownerUserId;
     for (const [who, cookie, to] of [
       ['a student to a student', W.s1.cookie, W.s2.userId],
       ['a student to a guardian', W.s1.cookie, guardianOfS1],
@@ -66,7 +81,9 @@ describe('who may write to whom', () => {
       ['a student to a teacher who does not teach them', W.outsider.cookie, W.teacher.userId],
       ['a student to another teacher', W.s1.cookie, W.otherTeacher.userId],
       ['a teacher to a student they do not teach', W.teacher.cookie, W.outsider.userId],
+      ['a teacher to another teacher', W.teacher.cookie, W.otherTeacher.userId],
       ['a teacher to someone in another school', W.teacher.cookie, WB.teacher.userId],
+      ['a guardian to the super admin', W.s1.guardianCookie, ownerA],
       ['a student to someone in another school', W.s1.cookie, WB.s1.userId],
       ['someone to themselves', W.s1.cookie, W.s1.userId],
     ] as const) {
@@ -87,7 +104,8 @@ describe('who may write to whom', () => {
     ).toEqual([W.s1.userId, W.s2.userId].sort());
     expect(t.some((r) => r.id === W.outsider.userId)).toBe(false); // does not teach them
     expect(t.some((r) => r.id === WB.teacher.userId)).toBe(false);
-    expect(t.some((r) => r.id === W.otherTeacher.userId && r.kind === 'staff')).toBe(true);
+    expect(t.some((r) => r.id === W.otherTeacher.userId)).toBe(false); // teachers do not chat with teachers
+    expect(t.some((r) => r.id === h.A.ownerUserId)).toBe(true); // their administrator
     expect((await recipients(W.teacher.cookie, 'zzz-no-one')).length).toBe(0);
     const all = await recipients(h.adminA);
     expect(all.some((r) => r.id === W.outsider.userId)).toBe(true);
@@ -266,5 +284,252 @@ describe('privacy', () => {
           ?.n,
     );
     expect(other).toBe(0);
+  });
+});
+
+describe('a chat the rules no longer allow', () => {
+  it('stays readable but nobody can write in it', async () => {
+    // Teacher-to-teacher chats were allowed before the 2026-11-25 rules.
+    const [x, y] = [W.teacher.userId, W.otherTeacher.userId].sort();
+    const id = await asPlatform<string>(async (tx) => {
+      await tx.execute(
+        sql`insert into dm_threads (institution_id, user_a, user_b) values (${h.A.institutionId}, ${x}, ${y}) on conflict do nothing`,
+      );
+      const [t] = (
+        await tx.execute<{ id: string }>(
+          sql`select id from dm_threads where user_a = ${x} and user_b = ${y}`,
+        )
+      ).rows;
+      await tx.execute(
+        sql`insert into dm_messages (institution_id, thread_id, sender_user_id, body) values (${h.A.institutionId}, ${t?.id}, ${W.teacher.userId}, 'From the old days')`,
+      );
+      return t?.id;
+    });
+    const t = await thread(W.otherTeacher.cookie, id);
+    expect(t.canSend).toBe(false);
+    expect(t.messages.map((m) => m.body)).toEqual(['From the old days']);
+    expect(
+      (
+        await h.call('POST', `/messages/threads/${id}/messages`, W.otherTeacher.cookie, {
+          body: 'Hi',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await open(W.teacher.cookie, W.otherTeacher.userId)).statusCode).toBe(403);
+  });
+});
+
+describe('campus administrators, messages to a role, and super admin review', () => {
+  let north: string;
+  let cadmin: { userId: string; cookie: string };
+  let nTeacher: { userId: string; cookie: string };
+  let sid: string;
+  const options = (cookie: string) =>
+    made<{ roles: { id: string; name: string }[]; campuses: { id: string }[] }>(
+      h.call('GET', '/messages/broadcast/options', cookie),
+    );
+  const unread = async (cookie: string) =>
+    (await made<{ count: number }>(h.call('GET', '/messages/unread', cookie))).count;
+  const review = <T = { id: string; snippet: string | null }[]>(qs: string, cookie = h.adminA) =>
+    made<T>(h.call('GET', `/messages/review${qs}`, cookie));
+  const staffId = async (email: string) =>
+    (
+      await made<{ email: string; userId: string }[]>(h.call('GET', '/people/staff', h.adminA))
+    ).find((s) => s.email === email)?.userId as string;
+
+  beforeAll(async () => {
+    north = (
+      await made<{ id: string }>(
+        h.call('POST', '/campuses', h.adminA, { name: 'North campus', code: `north-${uniq()}` }),
+      )
+    ).id;
+    const email = `ca-${uniq()}@example.test`;
+    const a = await made<{ tempPassword: string }>(
+      h.call('POST', `/campuses/${north}/administrators`, h.adminA, { name: 'North Admin', email }),
+    );
+    cadmin = { userId: await staffId(email), cookie: await h.signIn({ email }, a.tempPassword) };
+    const temail = `nt-${uniq()}@example.test`;
+    const t = await made<{ tempPassword: string }>(
+      h.call('POST', '/people/teachers', h.adminA, {
+        name: 'North Teacher',
+        email: temail,
+        campusId: north,
+        details: { salaryMinor: 100000 },
+      }),
+    );
+    nTeacher = {
+      userId: await staffId(temail),
+      cookie: await h.signIn({ email: temail }, t.tempPassword),
+    };
+    sid = (
+      await made<{ id: string }>(
+        open(W.s1.cookie, W.teacher.userId, 'Meet me behind the canteen with the money'),
+      )
+    ).id;
+  }, 120_000);
+
+  it('lets an administrator write to their own campus and the Owner, and nobody else', async () => {
+    expect((await open(cadmin.cookie, nTeacher.userId)).statusCode).toBe(201);
+    expect((await open(nTeacher.cookie, cadmin.userId)).statusCode).toBe(201); // to their own administrator
+    expect((await open(cadmin.cookie, h.A.ownerUserId)).statusCode).toBe(201);
+    for (const [who, cookie, to] of [
+      ['an administrator to another campus’s student', cadmin.cookie, W.s1.userId],
+      ['an administrator to another campus’s teacher', cadmin.cookie, W.teacher.userId],
+      ['a teacher to another campus’s administrator', W.teacher.cookie, cadmin.userId],
+      ['a teacher to a teacher on another campus', nTeacher.cookie, W.teacher.userId],
+    ] as const) {
+      expect((await open(cookie, to)).statusCode, who).toBe(403);
+    }
+    const r = (await recipients(cadmin.cookie)).map((x) => x.id);
+    expect(r).toEqual(expect.arrayContaining([nTeacher.userId, h.A.ownerUserId]));
+    expect(r).not.toContain(W.s1.userId);
+  });
+
+  it('sends one message to everyone with a role, each in their own private chat', async () => {
+    const o = await options(cadmin.cookie);
+    expect(o.campuses.map((c) => c.id)).toEqual([north]);
+    const teacherRole = o.roles.find((x) => x.name === 'Teacher')?.id;
+    const before = await unread(nTeacher.cookie);
+    expect(
+      await made(
+        h.call('POST', '/messages/broadcast', cadmin.cookie, {
+          roleId: teacherRole,
+          body: 'Staff meeting at 2',
+        }),
+      ),
+    ).toEqual({ sent: 1 }); // only the teacher on their campus
+    expect(await unread(nTeacher.cookie)).toBe(before + 1);
+    expect(
+      (
+        await h.call('POST', '/messages/broadcast', cadmin.cookie, {
+          roleId: teacherRole,
+          campusId: h.A.campusId,
+          body: 'Not my campus',
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    const studentRole = (await options(h.adminA)).roles.find((x) => x.name === 'Student')?.id;
+    const s1Before = await unread(W.s1.cookie);
+    const { sent } = await made<{ sent: number }>(
+      h.call('POST', '/messages/broadcast', h.adminA, {
+        roleId: studentRole,
+        body: 'School is closed tomorrow',
+      }),
+    );
+    expect(sent).toBeGreaterThanOrEqual(3);
+    expect(await unread(W.s1.cookie)).toBe(s1Before + 1);
+    expect(
+      (await threads(W.s1.cookie)).some(
+        (t) => t.with.id === h.A.ownerUserId && t.last === 'School is closed tomorrow',
+      ),
+    ).toBe(true);
+    expect(await unread(WB.s1.cookie)).toBe(0); // another school is never reached
+
+    expect(await options(W.teacher.cookie)).toEqual({ roles: [], campuses: [] });
+    expect(
+      (
+        await h.call('POST', '/messages/broadcast', W.teacher.cookie, {
+          roleId: studentRole,
+          body: 'hi',
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
+
+  it('is reviewed by the super admin only', async () => {
+    for (const [who, cookie] of [
+      ['a campus administrator', cadmin.cookie],
+      ['a teacher', W.teacher.cookie],
+      ['a student', W.s1.cookie],
+    ] as const) {
+      expect((await h.call('GET', '/messages/review', cookie)).statusCode, who).toBe(403);
+      expect((await h.call('GET', `/messages/review/${sid}`, cookie)).statusCode, who).toBe(403);
+    }
+  });
+
+  it('finds chats by words, person, role, campus and date', async () => {
+    const hit = await review('?q=CANTEEN');
+    expect(hit.map((x) => x.id)).toEqual([sid]);
+    expect(hit[0]?.snippet).toContain('canteen');
+    const roles = (await options(h.adminA)).roles;
+    const role = (n: string) => roles.find((x) => x.name === n)?.id;
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+    for (const [qs, found] of [
+      ['&person=Kid', true],
+      ['&person=nobody-at-all', false],
+      [`&roleId=${role('Student')}`, true],
+      [`&roleId=${role('Guardian')}`, false],
+      [`&campusId=${h.A.campusId}`, true],
+      [`&campusId=${north}`, false],
+      [`&from=${today}&to=${today}`, true],
+      ['&to=2001-01-01', false],
+      ['&roleId=', true], // an empty filter is ignored
+    ] as const) {
+      expect((await review(`?q=canteen${qs}`)).length, qs).toBe(found ? 1 : 0);
+    }
+    expect((await h.call('GET', '/messages/review?from=yesterday', h.adminA)).statusCode).toBe(400);
+  });
+
+  it('opens a whole chat without marking it read, and records every look in the audit log', async () => {
+    const before = (await threads(W.teacher.cookie)).find((t) => t.id === sid)?.unread;
+    expect(before).toBeGreaterThan(0);
+    const full = await review<{
+      people: { id: string }[];
+      messages: { sender: string; body: string }[];
+    }>(`/${sid}`);
+    expect(full.people.map((p) => p.id).sort()).toEqual([W.s1.userId, W.teacher.userId].sort());
+    expect(full.messages.some((m) => m.sender === W.s1.userId && m.body.includes('canteen'))).toBe(
+      true,
+    );
+    expect((await threads(W.teacher.cookie)).find((t) => t.id === sid)?.unread).toBe(before);
+    expect((await h.call('GET', `/messages/review/${WB.s1.userId}`, h.adminA)).statusCode).toBe(
+      404,
+    );
+    const audit = await asPlatform<{ action: string; entity_id: string | null }[]>(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select action, entity_id from audit_log where institution_id = ${h.A.institutionId} and action like 'messages.review.%'`,
+          )
+        ).rows,
+    );
+    expect(audit.some((x) => x.action === 'messages.review.open' && x.entity_id === sid)).toBe(
+      true,
+    );
+    expect(audit.filter((x) => x.action === 'messages.review.search').length).toBeGreaterThan(5);
+  });
+
+  it('is enforced by the database: review mode reads but never writes, and no message can be changed', async () => {
+    const as = <T>(userId: string, reviewing: boolean, fn: (tx: Tx) => Promise<T>) =>
+      h.db.withTenant(
+        { tenantId: h.A.institutionId, actorUserId: userId, campus: { campusId: h.A.campusId } },
+        async (tx) => {
+          if (reviewing) await tx.execute(sql`select set_config('app.dm_review', 'on', true)`);
+          return fn(tx);
+        },
+      );
+    const count = (tx: Tx) =>
+      tx
+        .execute<{ n: number }>(
+          sql`select count(*)::int as n from dm_messages where thread_id = ${sid}`,
+        )
+        .then((r) => r.rows[0]?.n ?? 0);
+    expect(await as(W.outsider.userId, false, count)).toBe(0);
+    expect(await as(W.outsider.userId, true, count)).toBeGreaterThan(0);
+    await expect(
+      as(W.outsider.userId, true, (tx) =>
+        tx.execute(
+          sql`insert into dm_messages (institution_id, thread_id, sender_user_id, body) values (${h.A.institutionId}, ${sid}, ${W.outsider.userId}, 'forged')`,
+        ),
+      ),
+    ).rejects.toThrow();
+    for (const q of [
+      sql`update dm_messages set body = 'changed' where thread_id = ${sid}`,
+      sql`delete from dm_messages where thread_id = ${sid}`,
+      sql`delete from dm_threads where id = ${sid}`,
+    ]) {
+      await expect(as(W.s1.userId, false, (tx) => tx.execute(q))).rejects.toThrow();
+    }
   });
 });

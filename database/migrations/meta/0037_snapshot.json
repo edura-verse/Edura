@@ -1,6 +1,6 @@
 {
-  "id": "1667d067-c167-4dc0-baf4-8c9826240e9a",
-  "prevId": "dd2d1733-9403-48fb-a932-a18f385cf16c",
+  "id": "ef4e1d2a-51e0-4f9e-a23d-aa8db7b7d42c",
+  "prevId": "3b275bcc-cd6c-4618-9f67-0cf8ed662e8b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2893,13 +2893,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {},
@@ -2928,12 +2921,6 @@
           "primaryKey": true,
           "notNull": true,
           "default": "uuidv7()"
-        },
-        "plan_id": {
-          "name": "plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
         },
         "effective_from": {
           "name": "effective_from",
@@ -2981,21 +2968,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "pricing_rules_plan_id_plans_id_fk": {
-          "name": "pricing_rules_plan_id_plans_id_fk",
-          "tableFrom": "pricing_rules",
-          "tableTo": "plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -5948,80 +5921,6 @@
         "ledger_kind": {
           "name": "ledger_kind",
           "value": "\"ledger_entries\".\"kind\" in ('income', 'expense')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.game_class_names": {
-      "name": "game_class_names",
-      "schema": "",
-      "columns": {
-        "institution_id": {
-          "name": "institution_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "campus_id": {
-          "name": "campus_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.campus_id', true), '')::uuid"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "game_class_names_institution_id_institutions_id_fk": {
-          "name": "game_class_names_institution_id_institutions_id_fk",
-          "tableFrom": "game_class_names",
-          "tableTo": "institutions",
-          "columnsFrom": [
-            "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "game_class_names_institution_id_campus_id_campuses_institution_id_id_fk": {
-          "name": "game_class_names_institution_id_campus_id_campuses_institution_id_id_fk",
-          "tableFrom": "game_class_names",
-          "tableTo": "campuses",
-          "columnsFrom": [
-            "institution_id",
-            "campus_id"
-          ],
-          "columnsTo": [
-            "institution_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "game_class_names_campus_id_name_pk": {
-          "name": "game_class_names_campus_id_name_pk",
-          "columns": [
-            "campus_id",
-            "name"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "game_class_names_name": {
-          "name": "game_class_names_name",
-          "value": "length(\"game_class_names\".\"name\") between 1 and 200"
         }
       },
       "isRLSEnabled": false

@@ -1,0 +1,91 @@
+name: Restore test
+
+# A backup nobody has restored is a hope, not a backup. Monthly: take the newest dump from R2,
+# decrypt it with the CI test key, restore it into a throwaway PostgreSQL 17 and check the tables
+# and the migration history came back. It also fails if the newest backup is more than 36 hours
+# old, so it doubles as the alarm for backup.yml silently not running. Run it by hand after the
+# first backup. Row COUNTS (never contents) are written to the run summary.
+on:
+  schedule:
+    - cron: "0 3 5 * *" # the 5th of each month, 08:00 Pakistan time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-test
+  cancel-in-progress: false
+
+env:
+  PG_IMAGE: postgres:17-alpine
+  AWS_DEFAULT_REGION: auto
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    steps:
+      - name: Fetch and decrypt the newest backup
+        env:
+          AGE_KEY: ${{ secrets.BACKUP_TEST_AGE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
+        run: |
+          set -euo pipefail
+          for v in AGE_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY CF_ACCOUNT; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set (infra-architecture.md, One-time setup)"; exit 1; }
+          done
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age >/dev/null
+          umask 077
+          work="$RUNNER_TEMP/restore"; mkdir -p "$work"
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          endpoint=https://$CF_ACCOUNT.r2.cloudflarestorage.com
+          read -r key modified size < <(aws s3api list-objects-v2 --endpoint-url "$endpoint" \
+            --bucket edura-backups --prefix db/ \
+            --query 'sort_by(Contents, &LastModified)[-1].[Key, LastModified, Size]' --output text)
+          { [ -n "${key:-}" ] && [ "$key" != None ]; } || { echo "::error::no backup exists in edura-backups/db/"; exit 1; }
+          age_h=$(( ($(date +%s) - $(date -d "$modified" +%s)) / 3600 ))
+          echo "newest backup: $key ($size bytes, $age_h h old)"
+          [ "$age_h" -le 36 ] || { echo "::error::the newest backup is $age_h hours old: backup.yml is not running"; exit 1; }
+          aws s3 cp --quiet --endpoint-url "$endpoint" "s3://edura-backups/$key" "$work/db.dump.age"
+          printf '%s\n' "$AGE_KEY" > "$work/key.txt"
+          age -d -i "$work/key.txt" -o "$work/db.dump" "$work/db.dump.age"
+          rm -f "$work/key.txt"
+          echo "### Restoring $key" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore into a throwaway PostgreSQL and check
+        run: |
+          set -euo pipefail
+          # Roles the dump refers to. Passwords and attributes live outside a dump (the app's
+          # bootstrap creates them), so empty stand-ins are enough to prove the data comes back.
+          pg() { docker run --rm --network host --user "$(id -u):$(id -g)" -e PGPASSWORD=postgres \
+            -v "$WORK:/w" "$PG_IMAGE" "$@"; }
+          psql_() { pg psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -At "$@"; }
+          psql_ -c 'CREATE ROLE app_migrator; CREATE ROLE app_runtime; CREATE ROLE app_platform; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
+          # Into an empty database: no --clean (it can try to drop the public schema itself).
+          pg pg_restore -h localhost -U postgres -d postgres --exit-on-error /w/db.dump
+
+          expected=$(pg pg_restore --list /w/db.dump | grep -c ' TABLE public ' || true)
+          restored=$(psql_ -c "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")
+          migrations=$(psql_ -c 'select count(*) from drizzle.__drizzle_migrations')
+          echo "tables in the dump: $expected, restored: $restored, migrations applied: $migrations"
+          [ "$expected" -gt 0 ] && [ "$expected" = "$restored" ] || { echo "::error::tables missing after restore"; exit 1; }
+          [ "$migrations" -gt 0 ] || { echo "::error::no migration history after restore"; exit 1; }
+          {
+            echo "Restored $restored tables, $migrations migrations applied."
+            echo
+            echo '| table | rows |'; echo '| --- | ---: |'
+            psql_ -c "select '| ' || table_name || ' | ' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text || ' |' from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by table_name"
+          } >> "$GITHUB_STEP_SUMMARY"

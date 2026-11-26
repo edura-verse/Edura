@@ -12,7 +12,7 @@ import type { FastifyRequest } from 'fastify';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { BillingService } from '../application/billing.service.js';
 
-/** Feature keys held in plans.features (migration 0037). Basic features carry no key. */
+/** Feature keys held in plans.features (migration 0039). Basic features carry no key. */
 export type Feature =
   | 'finance'
   | 'report_cards'

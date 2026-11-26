@@ -2,7 +2,7 @@ import { strictEqual } from 'node:assert';
 
 // Student pricing (subscription-model.md §1 and §4A): the plan's enrolment fee, plus its monthly
 // fee prorated by day for the rest of the month, counting the day itself. The fees come from the
-// school's plan (pricing_rules, migration 0037).
+// school's plan (pricing_rules, migration 0039).
 
 /** Today in Pakistan, YYYY-MM-DD. */
 export const todayPk = (now = new Date()): string =>

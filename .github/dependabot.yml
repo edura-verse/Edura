@@ -10,3 +10,10 @@ updates:
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
+  # Terraform provider releases (the lock files pin them; a PR shows what a bump changes).
+  - package-ecosystem: terraform
+    directory: /infra/aws
+    schedule: { interval: weekly }
+  - package-ecosystem: terraform
+    directory: /infra/cloudflare
+    schedule: { interval: weekly }

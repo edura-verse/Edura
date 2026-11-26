@@ -1,0 +1,38 @@
+name: Key age
+
+# The CI access keys are long-lived (the AWS Free plan cannot do keyless sign-in), so they are
+# rotated every 90 days. Weekly, this fails (and GitHub emails you) once an active key is older
+# than 75 days, which leaves two weeks to rotate. Steps: infra-architecture.md, Runbook.
+# It cannot see the Cloudflare R2 tokens' age: rotate those on the same day.
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 10:00 Pakistan time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  age:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY }}
+          aws-region: ap-southeast-2
+
+      - name: Check key ages
+        run: |
+          set -euo pipefail
+          now=$(date +%s); stale=0
+          for user in edura-github-deploy edura-github-app; do
+            while read -r id created; do
+              days=$(( (now - $(date -d "$created" +%s)) / 86400 ))
+              echo "$user $id: $days days old"
+              [ "$days" -le 75 ] || { echo "::error::$user key $id is $days days old: rotate it"; stale=1; }
+            done < <(aws iam list-access-keys --user-name "$user" \
+              --query 'AccessKeyMetadata[?Status==`Active`].[AccessKeyId,CreateDate]' --output text)
+          done
+          exit $stale
