@@ -5,6 +5,7 @@ import { getSession } from '../lib/session';
 import { EduBackdrop } from './edu-backdrop';
 import { Icon, Logo } from './icons';
 import { ROLES } from './login/roles';
+import { SiteMotion } from './motion-bits';
 import { type SiteLink, SiteMenu } from './site-menu';
 
 /** Header + footer for the public pages. Shows "Dashboard" instead of Sign in/up when signed in. */
@@ -25,6 +26,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
   return (
     <div className="site">
       <EduBackdrop />
+      <SiteMotion />
       <header className="site-header">
         <div className="container site-bar">
           <Link href="/home" aria-label="Edura home">

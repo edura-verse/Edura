@@ -5111,3 +5111,33 @@ textarea {
   display: grid;
   gap: 6px;
 }
+
+/* ---------- public-site motion (motion-bits.tsx, adapted from React Bits) ---------- */
+/* BlurText: headline words arrive one by one out of a soft blur. */
+.blur-word {
+  display: inline-block;
+  animation: blur-in 0.7s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation-delay: calc(var(--i) * 90ms + 80ms);
+}
+@keyframes blur-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(0.35em);
+  }
+}
+/* SpotlightCard: a soft green light follows the pointer across a card. */
+@media (hover: hover) {
+  :is(.door, .tile, .pillar, .feature-group, .guide-group, .plan-card):hover {
+    background-image: radial-gradient(
+      280px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--primary) 11%, transparent),
+      transparent 70%
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blur-word {
+    animation: none;
+  }
+}
