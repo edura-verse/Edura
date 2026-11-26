@@ -14,6 +14,9 @@ export async function openPdf(bytes: Uint8Array) {
       disableFontFace: true,
       useSystemFonts: false,
       isOffscreenCanvasSupported: false,
+      // pdfjs 6+ only passes a font's real name (e.g. "Arial-Bold") with this on; readers use it
+      // to tell bold from regular. Data only: it does not load fonts or run scripts.
+      fontExtraProperties: true,
       stopAtErrors: false,
       verbosity: 0,
     }).promise;
@@ -21,7 +24,7 @@ export async function openPdf(bytes: Uint8Array) {
     throw new AppError('UNSUPPORTED_MEDIA_TYPE');
   }
   if (doc.numPages > MAX_PAGES) {
-    await doc.destroy();
+    await doc.loadingTask.destroy();
     throw new AppError('PAYLOAD_TOO_LARGE');
   }
   return doc;
