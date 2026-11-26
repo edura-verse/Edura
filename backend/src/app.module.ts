@@ -52,6 +52,7 @@ import { LibraryController } from './modules/library/http/library.controller.js'
 import { LiteracyService } from './modules/literacy/application/literacy.service.js';
 import { LiteracyController } from './modules/literacy/http/literacy.controller.js';
 import { MeController } from './modules/me/http/me.controller.js';
+import { MessageEvents } from './modules/messages/application/live.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
 import { MessagesController } from './modules/messages/http/messages.controller.js';
 import { PathwaysService } from './modules/pathways/application/pathways.service.js';
@@ -159,6 +160,7 @@ export class AppModule {
         PeopleToolsService,
         DiscussionsService,
         MessagesService,
+        MessageEvents,
         LiteracyService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         FeesService,

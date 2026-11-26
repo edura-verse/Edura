@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
   Auth,
@@ -7,8 +8,12 @@ import {
   SessionOnly,
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { MessageEvents } from '../application/live.js';
 import { MessagesService } from '../application/messages.service.js';
 
+const HEARTBEAT_MS = 20_000; // under the API's 30 s socket timeout and Next's proxy timeout
+const STREAM_MS = 5 * 60_000;
 const id = z.string().uuid();
 const body = z.string().trim().min(1).max(4000);
 const blank = (v: unknown) => (v === '' ? undefined : v);
@@ -30,7 +35,10 @@ const reviewFilter = z.object({
 
 @Controller('messages')
 export class MessagesController {
-  constructor(@Inject(MessagesService) private readonly svc: MessagesService) {}
+  constructor(
+    @Inject(MessagesService) private readonly svc: MessagesService,
+    @Inject(MessageEvents) private readonly live: MessageEvents,
+  ) {}
 
   @SessionOnly()
   @Get('recipients')
@@ -42,6 +50,40 @@ export class MessagesController {
   @Get('unread')
   unread(@Auth() a: AuthContext) {
     return this.svc.unread(actorOf(a));
+  }
+
+  /**
+   * Live updates for open chat screens (server-sent events): `{threadId}` whenever one of my
+   * conversations gets a message; the screen then re-reads it through the normal routes. Each
+   * stream ends after STREAM_MS and the browser reconnects, which re-checks the session.
+   */
+  @SessionOnly()
+  @Get('stream')
+  stream(@Auth() a: AuthContext, @Res() reply: FastifyReply) {
+    const raw = reply.raw;
+    const stop = this.live.subscribe(
+      a.userId,
+      (threadId) => raw.write(`data: ${JSON.stringify({ threadId })}\n\n`),
+      () => raw.end(),
+    );
+    if (!stop) throw new AppError('RATE_LIMITED');
+    void reply.hijack();
+    raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      // no-transform: the web server's gzip would otherwise hold events back in its buffer.
+      'cache-control': 'no-store, no-transform',
+      'x-content-type-options': 'nosniff',
+      'x-accel-buffering': 'no',
+    });
+    raw.write('retry: 3000\n\n');
+    // Comment lines keep the connection (and every proxy's idle timer) alive.
+    const beat = setInterval(() => raw.write(': ping\n\n'), HEARTBEAT_MS);
+    const end = setTimeout(() => raw.end(), STREAM_MS);
+    raw.on('close', () => {
+      clearInterval(beat);
+      clearTimeout(end);
+      stop();
+    });
   }
 
   @SessionOnly()
