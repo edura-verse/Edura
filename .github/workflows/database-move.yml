@@ -13,12 +13,14 @@ name: Database move
 #              3. makes Seoul read-only for the app (nothing written there later can be lost),
 #                 copies everything and verifies every table's row count and the security setup
 #              4. points the server at Sydney (Parameter Store /edura/supabase-url)
-#            If any step fails, Seoul is made writable again and the server still points to it.
+#              5. switches the server back on
+#            If any step fails, Seoul is made writable again, the server still points to it and
+#            is switched back on.
 #
 # Before "move": create the Sydney project in Supabase (region Sydney, ap-southeast-2) and save
 # its admin "Session pooler" connection string as the repository secret SUPABASE_URL_SYDNEY.
 # After "move": replace the secret SUPABASE_URL with that same string (otherwise the next AWS deploy
-# would point the server back at Seoul, which is read-only by then), then run Power -> on.
+# would point the server back at Seoul, which is read-only by then).
 on:
   workflow_dispatch:
     inputs:
@@ -172,20 +174,13 @@ jobs:
           aws ssm put-parameter --name /edura/supabase-url --type SecureString --overwrite \
             --value "file://$RUNNER_TEMP/url" >/dev/null
           rm -f "$RUNNER_TEMP/url"
-          state=$(aws ec2 describe-instances --instance-ids "$HOST_ID" \
-            --query 'Reservations[0].Instances[0].State.Name' --output text)
           {
             echo "### Moved to Sydney"
             echo
-            echo "Seoul is read-only for the app now and kept as it was. Still to do, in this order:"
+            echo "Seoul is read-only for the app now and kept as it was. Still to do:"
             echo
             echo "1. Replace the repository secret **SUPABASE_URL** with the Sydney string (the same value as SUPABASE_URL_SYDNEY)."
-            echo "2. Run **Power -> on**. The app starts on the Sydney database."
-            echo "3. After a week of normal use, pause the Seoul project in Supabase."
-            if [ "$state" != stopped ]; then
-              echo
-              echo "**Note:** the server was started during the move (state: $state). Run Power -> off, then on, so it reads the new database address."
-            fi
+            echo "2. After a week of normal use, pause the Seoul project in Supabase."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: "On failure: make Seoul writable again"
@@ -198,4 +193,25 @@ jobs:
           select format('ALTER ROLE %I IN DATABASE %I RESET default_transaction_read_only', r, current_database())
             from unnest(array['app_runtime', 'app_platform']) as r \gexec
           SQL
-          echo "### Move failed; nothing switched. Seoul is writable again and the server still uses it. Run Power -> on to bring the app back." >> "$GITHUB_STEP_SUMMARY"
+          echo "### Move failed; nothing switched. Seoul is writable again and the server still uses it." >> "$GITHUB_STEP_SUMMARY"
+
+      # Whatever happened, the server this run switched off comes back: on Sydney after a move, on
+      # Seoul after a failure. It reads the database address from Parameter Store as it starts.
+      - name: Switch the app server back on
+        if: always() && inputs.mode == 'move' && env.HOST_ID != ''
+        run: |
+          set -euo pipefail
+          before=$(date -u +%s)
+          aws ec2 wait instance-stopped --instance-ids "$HOST_ID"
+          aws ec2 start-instances --instance-ids "$HOST_ID" >/dev/null
+          aws ec2 wait instance-running --instance-ids "$HOST_ID"
+          echo "server is running; waiting for the app to come up (new address on every start)"
+          up=""
+          for _ in $(seq 60); do
+            changed=$(aws ssm get-parameter --name /edura/public-url --query 'Parameter.LastModifiedDate' --output text 2>/dev/null || true)
+            if [ -n "$changed" ] && [ "$(date -d "$changed" +%s)" -ge "$before" ]; then up=yes; break; fi
+            sleep 10
+          done
+          [ -n "$up" ] || { echo "::error::the server is running but the app did not come up within 10 minutes: check the host's start-up log"; exit 1; }
+          url=$(aws ssm get-parameter --name /edura/public-url --query Parameter.Value --output text)
+          echo "### Server is on: $url" >> "$GITHUB_STEP_SUMMARY"
