@@ -1,7 +1,6 @@
 import { AppError } from '../../../platform/errors/app-error.js';
+import { openPdf } from '../../../platform/pdf/open.js';
 import { clean, listsFrom, type Piece, type Run, textOf } from './outline.js';
-
-export const MAX_PAGES = 300;
 
 interface Line {
   page: number;
@@ -27,24 +26,8 @@ const BOLD_FONT = /bold|black|heavy|semibold|demi/i;
 
 /** Text lines with their font size and bold runs, page by page. No font loading, no network. */
 async function readLines(bytes: Uint8Array): Promise<Line[]> {
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  let doc: Awaited<ReturnType<typeof getDocument>['promise']>;
+  const doc = await openPdf(bytes);
   try {
-    doc = await getDocument({
-      data: new Uint8Array(bytes),
-      useWorkerFetch: false,
-      enableXfa: false,
-      disableFontFace: true,
-      useSystemFonts: false,
-      isOffscreenCanvasSupported: false,
-      stopAtErrors: false,
-      verbosity: 0,
-    }).promise;
-  } catch {
-    throw new AppError('UNSUPPORTED_MEDIA_TYPE');
-  }
-  try {
-    if (doc.numPages > MAX_PAGES) throw new AppError('PAYLOAD_TOO_LARGE');
     const lines: Line[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);

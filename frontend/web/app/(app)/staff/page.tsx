@@ -18,10 +18,15 @@ export default async function StaffPage() {
           <p>Teachers and administrators of your institution.</p>
         </div>
         {canManage && (
-          <Link className="btn" href="/staff/new">
-            <Icon name="plus" size={18} />
-            Add teacher
-          </Link>
+          <div className="row">
+            <Link className="btn secondary" href="/staff/import">
+              Import staff
+            </Link>
+            <Link className="btn" href="/staff/new">
+              <Icon name="plus" size={18} />
+              Add teacher
+            </Link>
+          </div>
         )}
       </div>
       <dl className="stats">

@@ -38,16 +38,20 @@ export default async function ToolsPage() {
         </section>
         <section className="card">
           <header className="card-head">
-            <h2>Import students</h2>
+            <h2>Import students or staff</h2>
           </header>
           <div className="card-body stack-sm">
             <p className="muted">
-              Add many students from a CSV file. Every row is checked first and you see exactly what
-              is wrong before anything is added.
+              Add many people from the list you already have, as a PDF or a CSV file, whatever its
+              columns are called. Every row is checked first and you see exactly what is wrong
+              before anything is added.
             </p>
             <div className="row">
               <Link className="btn" href="/students/import">
-                Import from CSV
+                Import students
+              </Link>
+              <Link className="btn secondary" href="/staff/import">
+                Import staff
               </Link>
             </div>
           </div>

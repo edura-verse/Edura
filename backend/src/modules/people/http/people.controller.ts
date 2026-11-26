@@ -85,14 +85,14 @@ const studentBody = z.object({
     .optional(),
 });
 
-const staffBody = z.object({
+export const staffBody = z.object({
   name,
   email,
   roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   campusId,
   details: newStaffDetails,
 });
-const studentProfile = z.object({
+export const studentProfile = z.object({
   admissionNo: optText(30),
   gender: z.enum(['male', 'female', 'other']).nullable().optional(),
   // A student cannot be born in the future (or before 1950).
@@ -115,7 +115,7 @@ const uid = z.string().uuid();
  * createMembership); like every "All campuses" choice, only the owner may make it. A picked campus
  * has already narrowed the session to that campus (AuthGuard), so orgLevel means none was picked.
  */
-function allCampusesOwnerOnly(a: AuthContext) {
+export function allCampusesOwnerOnly(a: AuthContext) {
   // An Institute Administrator runs their whole institute, so they may choose it too.
   if (a.orgLevel && !a.roles.some((r) => r === 'owner' || r === 'institute_admin'))
     throw new AppError('CAMPUS_SHARED_OWNER_ONLY');

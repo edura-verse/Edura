@@ -5,6 +5,27 @@
 export type PdfLine = [text: string, size: number, bold?: boolean];
 
 export function makePdf(pages: PdfLine[][]): Uint8Array {
+  return pdfOf(
+    pages.map((lines) => {
+      let y = 800;
+      return lines.map(([text, size, bold]) => {
+        y -= size * 1.6;
+        return { text, size, bold, x: 50, y };
+      });
+    }),
+  );
+}
+
+/** Text placed anywhere on the page (x from the left, y from the bottom), e.g. the cells of a table. */
+export interface PdfText {
+  text: string;
+  x: number;
+  y: number;
+  size?: number;
+  bold?: boolean;
+}
+
+export function pdfOf(pages: PdfText[][]): Uint8Array {
   const objs: string[] = [];
   const add = (s: string) => objs.push(s) && objs.length;
   const catalog = add('');
@@ -12,13 +33,11 @@ export function makePdf(pages: PdfLine[][]): Uint8Array {
   const regular = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   const bold = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
   const kids: number[] = [];
-  for (const lines of pages) {
-    let y = 800;
-    const ops = lines
-      .map(([text, size, b]) => {
-        y -= size * 1.6;
+  for (const texts of pages) {
+    const ops = texts
+      .map(({ text, size = 10, bold: b, x, y }) => {
         const esc = text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-        return `BT /${b ? 'F2' : 'F1'} ${size} Tf 50 ${y.toFixed(1)} Td (${esc}) Tj ET`;
+        return `BT /${b ? 'F2' : 'F1'} ${size} Tf ${x} ${y.toFixed(1)} Td (${esc}) Tj ET`;
       })
       .join('\n');
     const content = add(`<< /Length ${ops.length} >>\nstream\n${ops}\nendstream`);
