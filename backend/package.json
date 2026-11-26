@@ -19,6 +19,7 @@
     "db:encrypt-pii": "tsx --env-file-if-exists=../.env src/platform/db/encrypt-pii.ts",
     "dev:portal": "tsx watch --env-file-if-exists=../.env src/portal-main.ts",
     "portal:add-staff": "tsx --env-file-if-exists=../.env src/portal-add-staff.ts",
+    "ai:check": "tsx --env-file-if-exists=../.env src/ai-check.ts",
     "test": "vitest run"
   },
   "dependencies": {

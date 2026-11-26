@@ -35,6 +35,7 @@ export default async function PortalLayout({
           <nav className="topnav" aria-label="Portal">
             <Link href={`${base}/quotes`}>Quotes</Link>
             <Link href={`${base}/plans`}>Plan requests</Link>
+            <Link href={`${base}/ai`}>AI usage</Link>
             <Link href={`${base}/settings`}>Payment settings</Link>
           </nav>
           <SignOut slug={PORTAL_PATH} />

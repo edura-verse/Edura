@@ -91,6 +91,61 @@ function fromManual(n: string, c: Ctx, lang: Lang) {
     : undefined;
 }
 
+/** One thing Rahbar can answer with, as shown to the language model that picks between them. */
+export interface Candidate {
+  id: string;
+  kind: 'intent' | 'guide' | 'manual';
+  title: string;
+  score: number;
+}
+
+const SMALL_TALK: Record<string, string> = {
+  greeting: 'A greeting or thanks (hi, salam, shukriya)',
+  capabilities: 'What can this help chat do?',
+};
+
+/**
+ * The answers this caller is allowed, best letter-match first. The language model only ever chooses
+ * from this list, so it can never widen what a role may see.
+ */
+export function candidates(text: string, ctx: Ctx, k: number): Candidate[] {
+  const n = normalize(text);
+  const q = n.replace(HOW_LATIN, ' ').replace(HOW_URDU, ' ').trim() || n;
+  return [
+    ...knn
+      .rank(grams(n))
+      .filter((r) => r.label !== 'offtopic' && allowed(intentById.get(r.label) as Intent, ctx))
+      .map((r) => ({
+        id: r.label,
+        kind: 'intent' as const,
+        title:
+          SMALL_TALK[r.label] ??
+          `Show: ${EXAMPLES[r.label]?.en ?? intentById.get(r.label)?.phrases.en[0]}`,
+        score: r.score,
+      })),
+    ...guideKnn
+      .rank(grams(q))
+      .filter((r) => allowed(guideById.get(r.label) as Guide, ctx))
+      .map((r) => ({
+        id: r.label,
+        kind: 'guide' as const,
+        title: `How to: ${(guideById.get(r.label) as Guide).title.en}`,
+        score: r.score,
+      })),
+    ...manualKnn
+      .rank(grams(q))
+      .filter((r) => manualAllowed(manualById.get(r.label) as Manual, ctx))
+      .map((r) => ({
+        id: r.label,
+        kind: 'manual' as const,
+        title: (manualById.get(r.label) as Manual).title,
+        score: r.score / MANUAL_HANDICAP,
+      })),
+  ]
+    .sort((x, y) => y.score - x.score)
+    .slice(0, k);
+}
+
 // "What is a voucher / what does archive mean / what question types are there": a glossary question, not a data one.
 const DEFINE = /\b(what (is|are|does)|meaning|define|explain|types|kinds|matlab)\b|مطلب/;
 

@@ -491,6 +491,45 @@ export class PortalService {
     );
   }
 
+  /**
+   * What the language model was asked and its estimated cost (platform/ai): the counter rows of
+   * this month and last, newest first. Counters only; no question or answer is ever stored.
+   */
+  aiUsage(staff: Staff) {
+    return this.as(staff, 'portal.ai_usage_viewed', async (tx) => {
+      const { rows } = await tx.execute<{
+        day: string;
+        feature: string;
+        model: string;
+        requests: number;
+        cache_hits: number;
+        errors: number;
+        blocked: number;
+        input_tokens: number;
+        output_tokens: number;
+        cost_usd: number;
+      }>(sql`
+        select day::text, feature, model, requests, cache_hits, errors, blocked,
+          input_tokens::float8 as input_tokens, output_tokens::float8 as output_tokens,
+          cost_micro_usd::float8 / 1e6 as cost_usd
+        from ai_usage
+        where day >= date_trunc('month', (now() at time zone 'utc')::date) - interval '1 month'
+        order by day desc, feature, model`);
+      return rows.map((r) => ({
+        day: r.day,
+        feature: r.feature,
+        model: r.model,
+        requests: r.requests,
+        cacheHits: r.cache_hits,
+        errors: r.errors,
+        blocked: r.blocked,
+        inputTokens: r.input_tokens,
+        outputTokens: r.output_tokens,
+        costUsd: r.cost_usd,
+      }));
+    });
+  }
+
   settings(staff: Staff) {
     return this.as(staff, 'portal.settings_viewed', async (tx) => {
       const [s] = (
