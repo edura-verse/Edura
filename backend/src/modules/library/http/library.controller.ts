@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
-import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { LibraryService } from '../application/library.service.js';
 
 const book = z.object({

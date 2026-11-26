@@ -1,5 +1,4 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -9,6 +8,7 @@ import {
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { CommunicationsService } from '../application/communications.service.js';
 
 const channels = z

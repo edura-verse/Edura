@@ -56,6 +56,8 @@ import { LiteracyController } from './modules/literacy/http/literacy.controller.
 import { MeController } from './modules/me/http/me.controller.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
 import { MessagesController } from './modules/messages/http/messages.controller.js';
+import { OrganizationsController } from './modules/organizations/organizations.controller.js';
+import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import { PathwaysService } from './modules/pathways/application/pathways.service.js';
 import { PathwaysController } from './modules/pathways/http/pathways.controller.js';
 import { MembersService } from './modules/people/application/members.service.js';
@@ -74,8 +76,6 @@ import { RequisitionsController } from './modules/requisitions/http/requisitions
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
-import { OrganizationsController } from './modules/organizations/organizations.controller.js';
-import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
 import { CampusesController } from './modules/tenancy/http/campuses.controller.js';

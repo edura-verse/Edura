@@ -1,5 +1,4 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
-import { RequireFeature } from '../../billing/http/require-feature.js';
 import { z } from 'zod';
 import {
   Auth,
@@ -10,6 +9,7 @@ import {
 import { actorOf } from '../../../platform/authz/actor.js';
 import { ALL_CAMPUSES } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { AnalyticsService } from '../application/analytics.service.js';
 import { LearningService } from '../application/learning.service.js';

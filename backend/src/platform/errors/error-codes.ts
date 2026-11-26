@@ -206,8 +206,14 @@ export const ERROR_CATALOG = {
   },
 
   // ── Organizations ────────────────────────────────────────────────────────
-  ORG_SUPER_ADMIN_ONLY: { status: 403, title: 'Only a Super Admin of the organization can do this' },
-  ORG_LAST_SUPER_ADMIN: { status: 409, title: 'An organization must keep at least one Super Admin' },
+  ORG_SUPER_ADMIN_ONLY: {
+    status: 403,
+    title: 'Only a Super Admin of the organization can do this',
+  },
+  ORG_LAST_SUPER_ADMIN: {
+    status: 409,
+    title: 'An organization must keep at least one Super Admin',
+  },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_EMAIL_UNAVAILABLE: { status: 409, title: 'That email address cannot be used to sign up' },

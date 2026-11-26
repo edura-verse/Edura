@@ -1,10 +1,10 @@
 // Rahbar accuracy on the held-out questions in accuracy.cases.ts.
 // Run alone with the report: pnpm vitest run src/modules/assistant/accuracy.test.ts
 import { describe, expect, it } from 'vitest';
+import { CASES, type Tag } from './accuracy.cases.js';
 import { GUIDES } from './content/guides.js';
 import { INTENTS } from './content/intents.js';
 import { MANUAL } from './content/manual.js';
-import { CASES, type Tag } from './accuracy.cases.js';
 import { type Understood, understand } from './engine.js';
 import { normalize } from './text.js';
 

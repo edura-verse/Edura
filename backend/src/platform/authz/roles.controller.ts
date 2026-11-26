@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { RequireFeature } from '../../modules/billing/http/require-feature.js';
 import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { RequireFeature } from '../../modules/billing/http/require-feature.js';
 import { recordAudit } from '../audit/audit.js';
 import { Db } from '../db/db.js';
 import { AppError } from '../errors/app-error.js';
