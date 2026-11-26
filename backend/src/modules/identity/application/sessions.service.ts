@@ -86,30 +86,70 @@ export class SessionService implements SessionResolver {
     return { token, sessionId: row.id };
   }
 
+  /**
+   * Runs on every request, so it is ONE transaction: session check, membership check and the
+   * idle-timer touch share a BEGIN/COMMIT (the database is a long round trip away). Nothing here
+   * is cached: sign-out, disabling a user and removing a membership still apply at once.
+   */
   async resolve(token: string): Promise<AuthContext | null> {
-    const [s] = await this.db.global((tx) =>
-      tx
+    const now = new Date();
+    const found = await this.db.global(async (tx) => {
+      const [s] = await tx
         .select({
           session: sessions,
           userStatus: users.status,
           mustChange: credentials.mustChangePassword,
+          // Same effect as Db.withUser, without its extra round trip: the user context (which
+          // memberships RLS reads) is set from the session row the token matched.
+          userCtx: sql`set_config('app.user_id', ${sessions.userId}::text, true)`,
         })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .leftJoin(credentials, eq(credentials.userId, sessions.userId))
-        .where(eq(sessions.tokenHash, hashToken(token))),
-    );
-    if (!s) return null;
-    const now = new Date();
-    const { session } = s;
-    if (
-      session.revokedAt ||
-      s.userStatus !== 'active' ||
-      session.idleExpiresAt <= now ||
-      session.absoluteExpiresAt <= now
-    ) {
-      return null;
-    }
+        .where(eq(sessions.tokenHash, hashToken(token)));
+      if (!s) return null;
+      const { session } = s;
+      if (
+        session.revokedAt ||
+        s.userStatus !== 'active' ||
+        session.idleExpiresAt <= now ||
+        session.absoluteExpiresAt <= now
+      ) {
+        return null;
+      }
+      let live: { slug: string; status: string } | undefined;
+      if (session.activeInstitutionId && session.membershipId) {
+        // Re-verify on every request (never cached): membership and institution still active.
+        [live] = await tx
+          .select({ slug: institutions.slug, status: memberships.status })
+          .from(memberships)
+          .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
+          .where(
+            and(
+              eq(memberships.id, session.membershipId),
+              eq(memberships.userId, session.userId),
+              eq(memberships.institutionId, session.activeInstitutionId),
+              inArray(memberships.status, ['active', 'alumni']),
+              eq(institutions.status, 'active'),
+            ),
+          );
+        if (!live) return null;
+      }
+      if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_AFTER_MS) {
+        await tx
+          .update(sessions)
+          .set({
+            lastSeenAt: now,
+            idleExpiresAt: new Date(
+              Math.min(now.getTime() + IDLE_MS, session.absoluteExpiresAt.getTime()),
+            ),
+          })
+          .where(eq(sessions.id, session.id));
+      }
+      return { session, mustChange: s.mustChange, live };
+    });
+    if (!found) return null;
+    const { session, live } = found;
 
     let ctx: AuthContext = {
       sessionId: session.id,
@@ -118,33 +158,15 @@ export class SessionService implements SessionResolver {
       mfaVerified: Boolean(session.mfaVerifiedAt),
       mfaRequired: false,
       roles: [],
-      mustChangePassword: s.mustChange ?? false,
+      mustChangePassword: found.mustChange ?? false,
       campusId: null,
       orgLevel: false,
       canOrgLevel: false,
       campuses: [],
     };
-    if (session.activeInstitutionId && session.membershipId) {
+    if (session.activeInstitutionId && session.membershipId && live) {
       const institutionId = session.activeInstitutionId;
       const membershipId = session.membershipId;
-      // Re-verify on every request (never cached): membership and institution still active.
-      const live = await this.db.withUser(session.userId, async (tx) => {
-        const [m] = await tx
-          .select({ slug: institutions.slug, status: memberships.status })
-          .from(memberships)
-          .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
-          .where(
-            and(
-              eq(memberships.id, membershipId),
-              eq(memberships.userId, session.userId),
-              eq(memberships.institutionId, institutionId),
-              inArray(memberships.status, ['active', 'alumni']),
-              eq(institutions.status, 'active'),
-            ),
-          );
-        return m;
-      });
-      if (!live) return null;
       const access = await this.accessCache.getOrLoad(
         `${institutionId}:${membershipId}:${session.userId}:${session.activeCampusId ?? ''}`,
         () =>
@@ -152,20 +174,6 @@ export class SessionService implements SessionResolver {
       );
       ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };
       if (live.status === 'alumni') ctx.readOnly = true;
-    }
-
-    if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_AFTER_MS) {
-      await this.db.global((tx) =>
-        tx
-          .update(sessions)
-          .set({
-            lastSeenAt: now,
-            idleExpiresAt: new Date(
-              Math.min(now.getTime() + IDLE_MS, session.absoluteExpiresAt.getTime()),
-            ),
-          })
-          .where(eq(sessions.id, session.id)),
-      );
     }
     return ctx;
   }
