@@ -11,7 +11,14 @@ import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertPasswordPolicy, hashPassword } from '../../identity/application/password.js';
 import { credentials, users } from '../../identity/infrastructure/schema.js';
-import { campuses, institutions, memberships, platformAuditLog } from '../infrastructure/schema.js';
+import {
+  campuses,
+  institutions,
+  memberships,
+  organizationAdmins,
+  organizations,
+  platformAuditLog,
+} from '../infrastructure/schema.js';
 
 export interface CreateInstitutionInput {
   slug: string;
@@ -45,7 +52,7 @@ export async function ensureTemplateRole(
   db: Db,
   institutionId: string,
   actorUserId: string,
-  tpl: { key: string; name: string; permissions: readonly string[] },
+  tpl: { key: string; name: string; permissions: readonly string[]; requiresMfa?: boolean },
 ): Promise<string> {
   const ctx = { tenantId: institutionId, actorUserId, campus: ALL_CAMPUSES };
   return db.withTenant(ctx, async (tx) => {
@@ -55,7 +62,14 @@ export async function ensureTemplateRole(
     if (existing) return existing;
     const [role] = await tx
       .insert(roles)
-      .values({ institutionId, campusId: null, key: tpl.key, name: tpl.name, isSystem: true })
+      .values({
+        institutionId,
+        campusId: null,
+        key: tpl.key,
+        name: tpl.name,
+        isSystem: true,
+        requiresMfa: tpl.requiresMfa ?? false,
+      })
       .onConflictDoNothing()
       .returning({ id: roles.id });
     if (!role) {
@@ -85,9 +99,16 @@ export class TenancyService {
     return this.db.withPlatform(
       { actor: platformActor, action: 'institution.create', reason: `create ${input.slug}` },
       async (tx) => {
+        // A new organization of one; the owner becomes its Super Admin (below).
+        const [org] = await tx
+          .insert(organizations)
+          .values({ name: input.legalName })
+          .returning({ id: organizations.id });
+        if (!org) throw new Error('organization insert failed');
         const [inst] = await tx
           .insert(institutions)
           .values({
+            organizationId: org.id,
             slug: input.slug,
             legalName: input.legalName,
             type: input.type ?? 'school',
@@ -153,6 +174,7 @@ export class TenancyService {
         await tx
           .insert(membershipRoles)
           .values({ institutionId: inst.id, membershipId: membership.id, roleId: ownerRole.id });
+        await tx.insert(organizationAdmins).values({ organizationId: org.id, userId: user.id });
 
         await recordAudit(tx, {
           institutionId: inst.id,

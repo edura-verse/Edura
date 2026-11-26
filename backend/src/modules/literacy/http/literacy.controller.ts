@@ -8,6 +8,7 @@ import {
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { ACTIVITIES } from '../application/catalog.js';
 import { LiteracyService } from '../application/literacy.service.js';
@@ -15,6 +16,7 @@ import { LiteracyService } from '../application/literacy.service.js';
 const id = z.string().uuid();
 const level = z.number().int().min(1).max(3);
 
+@RequireFeature('literacy')
 @Controller('literacy')
 export class LiteracyController {
   constructor(@Inject(LiteracyService) private readonly svc: LiteracyService) {}

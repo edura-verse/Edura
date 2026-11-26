@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { FinanceService } from '../application/finance.service.js';
 
 const money = z.number().int().min(1).max(100_000_000_00); // paisa, up to PKR 100 million
@@ -64,6 +65,7 @@ const range = z.object({
   kind: z.enum(['income', 'expense']).optional(),
 });
 
+@RequireFeature('finance')
 @Controller('finance')
 export class FinanceController {
   constructor(@Inject(FinanceService) private readonly svc: FinanceService) {}

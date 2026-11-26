@@ -8,6 +8,7 @@ import {
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { CommunicationsService } from '../application/communications.service.js';
 
 const channels = z
@@ -42,6 +43,7 @@ export class CommunicationsController {
   }
 
   @RequirePermission('finance:manage')
+  @RequireFeature('finance')
   @Post('fee-reminders')
   @HttpCode(200)
   reminders(@Auth() a: AuthContext, @Body() raw: unknown) {

@@ -13,6 +13,8 @@ export const PERMISSIONS = [
   'attendance:mark',
   'assessments:read',
   'assessments:manage',
+  // Play & Learn: read course files into games, fix and publish them (own courses unless courses:manage).
+  'games:manage',
   'fees:read',
   'fees:manage',
   'academics:read',
@@ -37,6 +39,8 @@ export const PERMISSIONS = [
   'staffattendance:manage',
   // Create, rename and archive campuses; appoint vice administrators. Owner only by default.
   'campuses:manage',
+  // Change the organization's plan and see how to pay Edura. Owner (Super Admin) only.
+  'billing:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -58,6 +62,7 @@ export const TEACHER_PERMISSIONS: Permission[] = [
   'attendance:mark',
   'assessments:read',
   'assessments:manage',
+  'games:manage',
   'academics:read',
   'homework:manage',
   'library:read',
@@ -74,7 +79,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'administrator',
     name: 'School Administrator',
     permissions: PERMISSIONS.filter(
-      (p) => !['roles:manage', 'settings:manage', 'campuses:manage'].includes(p),
+      (p) => !['roles:manage', 'settings:manage', 'campuses:manage', 'billing:manage'].includes(p),
     ),
   },
   {
@@ -82,7 +87,9 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     // fees, finance) but not the organization: no campuses, no organization settings or plan.
     key: 'campus_admin',
     name: 'Campus Administrator',
-    permissions: PERMISSIONS.filter((p) => !['campuses:manage', 'settings:manage'].includes(p)),
+    permissions: PERMISSIONS.filter(
+      (p) => !['campuses:manage', 'settings:manage', 'billing:manage'].includes(p),
+    ),
   },
   {
     key: 'principal',
@@ -127,3 +134,15 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     permissions: ['people:read', 'library:read', 'library:manage', 'requisitions:request'],
   },
 ];
+
+/**
+ * Runs one institute of an organization: everything the Owner can, except the organization's plan
+ * and payments (billing:manage stays with the Super Admins). Appointed by a Super Admin; org-wide
+ * inside its institute. Not a one-click template: only Super Admins hand it out.
+ */
+export const INSTITUTE_ADMIN = {
+  key: 'institute_admin',
+  name: 'Institute Administrator',
+  permissions: PERMISSIONS.filter((p) => p !== 'billing:manage'),
+  requiresMfa: true,
+};

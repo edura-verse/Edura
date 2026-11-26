@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { send, signOut } from '../../lib/client';
 import { Icon } from '../icons';
 import { useView } from '../url-mask';
-import { CampusSwitch } from './campus-switch';
+import { CampusSwitch, InstituteSwitch } from './campus-switch';
 import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';
 import { NotificationToasts } from './notification-toasts';
@@ -24,19 +24,25 @@ interface Note {
 export function Topbar({
   permissions,
   roles,
+  features,
   name,
   institution,
   campus,
   campuses,
   canOrgLevel,
+  institutionId,
+  institutes,
 }: {
   permissions: string[];
   roles: string[];
+  features: string[];
   name: string;
   institution: string;
   campus: { id: string; name: string } | null;
   campuses: { id: string; name: string }[];
   canOrgLevel: boolean;
+  institutionId: string | null;
+  institutes: { id: string; name: string }[];
 }) {
   const staff = roles.some((r) => r !== 'student' && r !== 'guardian');
   const view = useView();
@@ -99,9 +105,10 @@ export function Topbar({
     router.push(n.link ?? '/communications/inbox');
   };
 
-  const groups = NAV.map((g) => ({ ...g, items: visible(g.items, permissions, roles) })).filter(
-    (g) => g.href || g.items.length,
-  );
+  const groups = NAV.map((g) => ({
+    ...g,
+    items: visible(g.items, permissions, roles, features),
+  })).filter((g) => g.href || g.items.length);
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
 
   return (
@@ -313,11 +320,13 @@ export function Topbar({
       </div>
       <div className="topbar-sub">
         <div className="topbar-sub-campus">
+          <InstituteSwitch current={institutionId} institutes={institutes} />
           <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
         </div>
         <GlobalSearch
           permissions={permissions}
           roles={roles}
+          features={features}
           campusId={campus?.id ?? null}
           campuses={campuses}
         />

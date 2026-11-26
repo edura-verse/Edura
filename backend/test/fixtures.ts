@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
+import { BillingService } from '../src/modules/billing/application/billing.service.js';
 import { hashPassword } from '../src/modules/identity/application/password.js';
 import { credentials, users } from '../src/modules/identity/infrastructure/schema.js';
 import { TenancyService } from '../src/modules/tenancy/application/tenancy.service.js';
@@ -52,7 +53,7 @@ export interface Tenant {
 export async function seedTenant(
   db: Db,
   label: string,
-  opts: { keepMfa?: boolean } = {},
+  opts: { keepMfa?: boolean; plan?: 'basic' | 'standard' | 'enterprise' } = {},
 ): Promise<Tenant> {
   const slug = `${label}-${rand()}`;
   const ownerEmail = `owner-${slug}@example.test`;
@@ -74,6 +75,8 @@ export async function seedTenant(
           .where(and(eq(roles.institutionId, r.institutionId), eq(roles.key, 'owner'))),
     );
   }
+  // Feature tests exercise everything, so test schools are on Enterprise unless a test says otherwise.
+  await new BillingService(db).start(r.institutionId, r.ownerUserId, opts.plan ?? 'enterprise');
   return {
     institutionId: r.institutionId,
     slug,

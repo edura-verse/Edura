@@ -19,6 +19,7 @@ import {
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { QUESTION_TYPES } from '../application/question-types.js';
 import { QuizTakingService } from '../application/quiz-taking.service.js';
@@ -95,6 +96,7 @@ const bankBody = z.object({
  * are session-only and require the student role, then act only on the caller's own rows.
  * Static paths come before the `:id` ones so they are not captured by them.
  */
+@RequireFeature('learning')
 @Controller('quizzes')
 export class QuizzesController {
   constructor(

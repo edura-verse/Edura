@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { text, uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { IncidentsService } from '../application/incidents.service.js';
 
 const scope = (a: AuthContext) => ({
@@ -31,6 +32,7 @@ const update = z.object({
   resolution: text(2000).optional(),
 });
 
+@RequireFeature('incidents')
 @Controller('incidents')
 export class IncidentsController {
   constructor(@Inject(IncidentsService) private readonly svc: IncidentsService) {}

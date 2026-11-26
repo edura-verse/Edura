@@ -1,11 +1,167 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
-import { Db, type Tx } from '../../../platform/db/db.js';
+import { ALL_CAMPUSES, Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 
-const TRIAL_DAYS = 30;
+const TRIAL_DAYS = 14;
+const DEFAULT_PLAN = 'basic';
+
+/** A plan as everyone sees it: features, campus limit and today's per-student price (paisa). */
+export interface PlanView {
+  key: string;
+  name: string;
+  features: string[];
+  /** null = unlimited. */
+  maxCampuses: number | null;
+  /** Students (active + pending payment); null = unlimited. */
+  maxStudents: number | null;
+  /** Active teachers; null = unlimited. */
+  maxTeachers: number | null;
+  enrollmentMinor: number;
+  monthlyMinor: number;
+  currency: string;
+}
+
+const PLAN_COLUMNS = sql`p.key, p.name, p.features, (p.limits->>'max_campuses')::int as "maxCampuses",
+  (p.limits->>'max_students')::int as "maxStudents", (p.limits->>'max_teachers')::int as "maxTeachers",
+  pr.enrollment_fee_minor as "enrollmentMinor", pr.monthly_fee_minor as "monthlyMinor", pr.currency`;
+const PRICE_JOIN = sql`join lateral (select * from pricing_rules r where r.plan_id = p.id and r.effective_from <= current_date
+  order by r.effective_from desc limit 1) pr on true`;
+
+/**
+ * Every organization has exactly one subscription (organization_id defaults to the tenant's
+ * organization); the first look creates a Basic trial. Every institute of it reads that row.
+ */
+async function ensure(tx: Tx, institutionId: string, planKey = DEFAULT_PLAN) {
+  await tx.execute(sql`
+    insert into subscriptions (institution_id, plan_id, status, trial_ends_on)
+    select ${institutionId}, id, 'trial', current_date + ${TRIAL_DAYS}::int from plans where key = ${planKey} and active
+    on conflict do nothing`);
+}
+
+/** The institution's current plan, inside an existing tenant transaction. */
+export async function currentPlan(tx: Tx, institutionId: string): Promise<PlanView> {
+  await ensure(tx, institutionId);
+  const [p] = (
+    await tx.execute<PlanView & Record<string, unknown>>(
+      sql`select ${PLAN_COLUMNS} from subscriptions s join plans p on p.id = s.plan_id ${PRICE_JOIN}`,
+    )
+  ).rows;
+  if (!p) throw new Error('subscription has no plan or price');
+  return p;
+}
+
+/** Throws unless the plan allows `wanted` active campuses (creating, restoring or downgrading). */
+export function assertCampusRoom(max: number | null, wanted: number) {
+  if (max !== null && wanted > max) throw new AppError('PLAN_CAMPUS_LIMIT', { maxCampuses: max });
+}
+
+/** Serialises campus count changes per organization (create, restore, archive, plan change). */
+export const lockCampuses = (tx: Tx, institutionId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`campuses:${institutionId}`}, 0))`,
+  );
+
+/** How many students and teachers a school has, as the plan limits count them (whole organization). */
+export interface Headcount {
+  students: number;
+  teachers: number;
+}
+
+export interface InstituteCount {
+  institutionId: string;
+  students: number;
+  activeStudents: number;
+  teachers: number;
+}
+
+/** Per-institute counts for the whole organization (database function org_headcount, 0039). */
+export async function instituteCounts(tx: Tx): Promise<InstituteCount[]> {
+  return (
+    await tx.execute<InstituteCount & Record<string, unknown>>(sql`
+      select o_institution_id as "institutionId", o_students as students,
+        o_active_students as "activeStudents", o_teachers as teachers
+      from org_headcount()`)
+  ).rows;
+}
+
+/**
+ * The plan covers the whole organization, so limits count every institute and every campus of it
+ * (a second institute cannot dodge a cap).
+ */
+export async function headcount(tx: Tx): Promise<Headcount> {
+  const rows = await instituteCounts(tx);
+  return {
+    students: rows.reduce((n, r) => n + r.students, 0),
+    teachers: rows.reduce((n, r) => n + r.teachers, 0),
+  };
+}
+
+/** Active institutes in the tenant's organization (institutions has no RLS). */
+export const instituteCount = async (tx: Tx): Promise<number> =>
+  (
+    await tx.execute<{ n: number }>(
+      sql`select count(*)::int as n from institutions where organization_id = current_org_id() and status = 'active'`,
+    )
+  ).rows[0]?.n ?? 0;
+
+const LIMIT_ERROR = { students: 'PLAN_STUDENT_LIMIT', teachers: 'PLAN_TEACHER_LIMIT' } as const;
+const maxOf = (p: Pick<PlanView, 'maxStudents' | 'maxTeachers'>, kind: keyof Headcount) =>
+  kind === 'students' ? p.maxStudents : p.maxTeachers;
+
+/** Throws unless `count` students/teachers fit the plan. */
+export function assertFits(
+  p: Pick<PlanView, 'maxStudents' | 'maxTeachers'>,
+  count: Partial<Headcount>,
+) {
+  for (const kind of ['students', 'teachers'] as const) {
+    const max = maxOf(p, kind);
+    if (max !== null && (count[kind] ?? 0) > max) throw new AppError(LIMIT_ERROR[kind], { max });
+  }
+}
+
+/** Serialises headcount changes per organization, across its institutes (adding people, plan change). */
+const lockHeadcount = (tx: Tx, institutionId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('headcount:' || coalesce(current_org_id()::text, ${institutionId}), 0))`,
+  );
+
+/**
+ * Call before adding (or re-activating) `adding` students or teachers, inside the same transaction.
+ * Every path that creates a student or grants the Teacher role goes through here.
+ */
+export async function assertHeadroom(
+  tx: Tx,
+  institutionId: string,
+  kind: keyof Headcount,
+  adding = 1,
+) {
+  await lockHeadcount(tx, institutionId);
+  const plan = await currentPlan(tx, institutionId);
+  if (maxOf(plan, kind) === null) return;
+  assertFits(plan, { [kind]: (await headcount(tx))[kind] + adding });
+}
+
+/** Before a suspended member becomes active again: they count against the plan once more. */
+export async function assertRoomToRestore(tx: Tx, institutionId: string, membershipId: string) {
+  const keys = (
+    await tx.execute<{ key: string }>(sql`
+      select r.key from membership_roles mr
+      join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+      where mr.membership_id = ${membershipId}`)
+  ).rows.map((r) => r.key);
+  if (keys.includes('student')) await assertHeadroom(tx, institutionId, 'students');
+  if (keys.includes('teacher')) await assertHeadroom(tx, institutionId, 'teachers');
+}
+
+export const activeCampuses = async (tx: Tx): Promise<number> =>
+  (
+    await tx.execute<{ n: number }>(
+      sql`select count(*)::int as n from campuses where status = 'active'`,
+    )
+  ).rows[0]?.n ?? 0;
 
 /** Plans, trial, per-student pricing and feature entitlements. All numbers come from the database. */
 @Injectable()
@@ -14,121 +170,178 @@ export class BillingService extends TenantService {
     super(db);
   }
 
-  /** Every institution has exactly one subscription; the first look creates a Standard trial. */
-  private async ensure(tx: Tx, a: Actor) {
+  /** Public price list for the pricing page (platform data, no tenant). */
+  async plans(): Promise<PlanView[]> {
+    return (
+      await this.db.global((tx) =>
+        tx.execute<PlanView & Record<string, unknown>>(
+          sql`select ${PLAN_COLUMNS} from plans p ${PRICE_JOIN} where p.active order by p.position`,
+        ),
+      )
+    ).rows;
+  }
+
+  /** The plan any signed-in member's school is on (guardians have no campus, so org level). */
+  planOf(institutionId: string, userId: string): Promise<PlanView> {
+    return this.db.withTenant(
+      { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES },
+      (tx) => currentPlan(tx, institutionId),
+    );
+  }
+
+  /** Puts an organization straight on a plan (test fixtures and dev seeds only, never an HTTP route). */
+  async start(institutionId: string, userId: string, planKey: string) {
+    await this.db.withTenant(
+      { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES },
+      (tx) => ensure(tx, institutionId, planKey),
+    );
+  }
+
+  /**
+   * Sign-up (owner rule 2026-11-26): every new organization starts its trial on Basic. A bigger plan
+   * picked at sign-up becomes an upgrade request that Edura approves in the internal portal.
+   */
+  async signUp(institutionId: string, userId: string, planKey: string, count: Headcount) {
+    await this.db.withTenant(
+      { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES },
+      async (tx) => {
+        await ensure(tx, institutionId, DEFAULT_PLAN);
+        await event(tx, institutionId, userId, 'signed_up', { plan: planKey, headcount: count });
+        if (planKey !== DEFAULT_PLAN) await this.request(tx, institutionId, userId, planKey, count);
+      },
+    );
+  }
+
+  /** Sign-up check, before the organization exists: the plan is real and the headcount fits it. */
+  async assertSignupFits(planKey: string, count: Headcount) {
+    const p = (await this.plans()).find((x) => x.key === planKey);
+    if (!p) throw new AppError('VALIDATION_FAILED', [{ path: 'planKey', message: 'unknown plan' }]);
+    assertFits(p, count);
+  }
+
+  private async request(
+    tx: Tx,
+    institutionId: string,
+    userId: string,
+    planKey: string,
+    count: Headcount,
+  ) {
     await tx.execute(sql`
-      insert into subscriptions (institution_id, plan_id, status, trial_ends_on)
-      select ${a.institutionId}, (select id from plans where key = 'standard'), 'trial', current_date + ${TRIAL_DAYS}::int
-      on conflict (institution_id) do nothing`);
+      update subscriptions set requested_plan_id = (select id from plans where key = ${planKey}),
+        requested_headcount = ${JSON.stringify(count)}::jsonb`);
+    await event(tx, institutionId, userId, 'plan_requested', { to: planKey, headcount: count });
   }
 
   async overview(a: Actor) {
     return this.tenant(a, async (tx) => {
-      await this.ensure(tx, a);
+      const plan = await currentPlan(tx, a.institutionId);
       const [s] = (
         await tx.execute<{
-          plan_key: string;
-          plan_name: string;
-          features: string[];
           status: string;
           trial_ends_on: string | null;
           renews_on: string | null;
-          requested: string | null;
-          started_on: string;
-        }>(sql`
-        select p.key as plan_key, p.name as plan_name, p.features, s.status, s.trial_ends_on::text, s.renews_on::text, rp.key as requested, s.started_on::text
-        from subscriptions s join plans p on p.id = s.plan_id left join plans rp on rp.id = s.requested_plan_id`)
-      ).rows;
-      const [price] = (
-        await tx.execute<{
-          enrollment: number;
-          monthly: number;
-          min: number;
-          max: number;
-          currency: string;
-          from: string;
-        }>(sql`
-        select enrollment_fee_minor as enrollment, monthly_fee_minor as monthly, monthly_min_minor as min, monthly_max_minor as max, currency, effective_from::text as from
-        from pricing_rules where effective_from <= current_date order by effective_from desc limit 1`)
+        }>(sql`select status, trial_ends_on::text, renews_on::text from subscriptions`)
       ).rows;
       const [u] = (
         await tx.execute<{ active: number; pending: number }>(sql`
         select count(*) filter (where m.status = 'active')::int as active, count(*) filter (where m.status = 'pending_payment')::int as pending
         from students st join memberships m on m.institution_id = st.institution_id and m.user_id = st.user_id`)
       ).rows;
-      const plans = (
-        await tx.execute<{ key: string; name: string; features: string[] }>(
-          sql`select key, name, features from plans where active order by key`,
-        )
-      ).rows;
+      // One bill for the organization: every institute's active students.
+      const orgActive = (await instituteCounts(tx)).reduce((n, r) => n + r.activeStudents, 0);
       const events = (
-        await tx.execute<{ event: string; actor: string; at: string; detail: unknown }>(
-          sql`select event, actor, at::text, detail from subscription_events order by at desc limit 50`,
+        await tx.execute<{ event: string; at: string; detail: unknown }>(
+          sql`select event, at::text, detail from subscription_events order by at desc limit 50`,
         )
       ).rows;
       const active = u?.active ?? 0;
+      const institutes = await instituteCount(tx);
+      const [req] = (
+        await tx.execute<{ key: string; headcount: Headcount }>(sql`
+          select p.key, s.requested_headcount as headcount from subscriptions s
+          join plans p on p.id = s.requested_plan_id`)
+      ).rows;
       return {
-        plan: { key: s?.plan_key, name: s?.plan_name, features: s?.features ?? [] },
+        plan,
         status: s?.status,
-        trialEndsOn: s?.trial_ends_on,
-        renewsOn: s?.renews_on,
-        requestedPlan: s?.requested,
-        startedOn: s?.started_on,
-        pricing: price
-          ? {
-              currency: price.currency,
-              enrollmentFeeMinor: price.enrollment,
-              monthlyFeeMinor: price.monthly,
-              monthlyMinMinor: price.min,
-              monthlyMaxMinor: price.max,
-              effectiveFrom: price.from,
-              firstMonthPerNewStudentMinor: price.enrollment + price.monthly,
-            }
-          : null,
+        trialEndsOn: s?.trial_ends_on ?? null,
+        renewsOn: s?.renews_on ?? null,
         usage: {
           activeStudents: active,
           pendingStudents: u?.pending ?? 0,
-          estimatedMonthlyMinor: price ? active * price.monthly : null,
+          activeCampuses: await activeCampuses(tx),
+          ...(await headcount(tx)),
+          institutes,
+          estimatedMonthlyMinor: orgActive * plan.monthlyMinor,
         },
-        availablePlans: plans,
+        /** An upgrade waiting for Edura's approval. */
+        request: req ? { plan: req.key, headcount: req.headcount } : null,
+        availablePlans: await this.plans(),
         events,
       };
     });
   }
 
-  /** The institution asks to move to another plan. Nothing changes until the platform owner approves; no payment is taken here. */
-  requestChange(a: Actor, planKey: string) {
+  /**
+   * Owner rule 2026-11-26: nobody moves to a bigger plan without Edura's permission. An upgrade is
+   * only a request (approved in the internal portal once payment is verified); the plan does not
+   * change until then. A move down is immediate (features lock, data is kept) but is refused while
+   * the school has more campuses, students or teachers than the smaller plan allows.
+   * Either way the school says how many students and teachers it has, and that must fit the plan.
+   */
+  changePlan(a: Actor, planKey: string, count: Headcount) {
     return this.tenant(a, async (tx) => {
-      await this.ensure(tx, a);
-      const [p] = (
-        await tx.execute<{ id: string; key: string }>(
-          sql`select id, key from plans where key = ${planKey} and active`,
-        )
-      ).rows;
-      if (!p) throw new AppError('RESOURCE_NOT_FOUND');
-      await tx.execute(sql`update subscriptions set requested_plan_id = ${p.id}`);
+      const from = await currentPlan(tx, a.institutionId);
+      // Cheapest first, so a higher index is a bigger plan.
+      const all = await this.plans();
+      const rank = (key: string) => all.findIndex((p) => p.key === key);
+      const to = all[rank(planKey)];
+      if (!to) throw new AppError('RESOURCE_NOT_FOUND');
+      assertFits(to, count);
+      if (from.key === planKey) {
+        await this.cancel(tx, a);
+        return { plan: planKey, requested: null };
+      }
+      if (rank(planKey) > rank(from.key)) {
+        await this.request(tx, a.institutionId, a.userId, planKey, count);
+        await this.audit(tx, a, 'billing.plan_requested', 'subscription', a.institutionId, {
+          from: from.key,
+          to: planKey,
+          headcount: count,
+        });
+        return { plan: from.key, requested: planKey };
+      }
+      await lockCampuses(tx, a.institutionId);
+      await lockHeadcount(tx, a.institutionId);
+      // Only Enterprise has more than one institute (organizations feature).
+      if (!to.features.includes('organizations') && (await instituteCount(tx)) > 1)
+        throw new AppError('PLAN_INSTITUTE_LIMIT');
+      assertCampusRoom(to.maxCampuses, await activeCampuses(tx));
+      assertFits(to, await headcount(tx));
       await tx.execute(
-        sql`insert into subscription_events (institution_id, event, detail, actor) values (${a.institutionId}, 'plan_change_requested', ${JSON.stringify({ planKey })}::jsonb, ${a.userId})`,
+        sql`update subscriptions set plan_id = (select id from plans where key = ${planKey}), requested_plan_id = null, requested_headcount = null`,
       );
-      await this.audit(tx, a, 'billing.plan_change_requested', 'subscription', a.institutionId, {
-        planKey,
-      });
+      const detail = { from: from.key, to: planKey, headcount: count };
+      await event(tx, a.institutionId, a.userId, 'plan_changed', detail);
+      await this.audit(tx, a, 'billing.plan_changed', 'subscription', a.institutionId, detail);
+      return { plan: planKey, requested: null };
     });
   }
 
-  async features(a: Actor): Promise<string[]> {
-    return this.tenant(a, async (tx) => {
-      await this.ensure(tx, a);
-      const r = await tx.execute<{ features: string[] }>(
-        sql`select p.features from subscriptions s join plans p on p.id = s.plan_id where s.status <> 'cancelled'`,
-      );
-      return r.rows[0]?.features ?? [];
-    });
+  /** Withdraws a waiting upgrade request. */
+  cancelRequest(a: Actor) {
+    return this.tenant(a, (tx) => this.cancel(tx, a));
   }
 
-  /** Call from any feature that belongs to a paid plan (online tests, training...). */
-  async require(a: Actor, feature: string): Promise<void> {
-    if (!(await this.features(a)).includes(feature))
-      throw new AppError('PLAN_FEATURE_NOT_INCLUDED', { feature });
+  private async cancel(tx: Tx, a: Actor) {
+    const r = await tx.execute(sql`
+      update subscriptions set requested_plan_id = null, requested_headcount = null
+      where requested_plan_id is not null returning 1`);
+    if (r.rows.length) await event(tx, a.institutionId, a.userId, 'plan_request_cancelled', {});
   }
 }
+
+const event = (tx: Tx, institutionId: string, actor: string, name: string, detail: unknown) =>
+  tx.execute(
+    sql`insert into subscription_events (institution_id, event, detail, actor) values (${institutionId}, ${name}, ${JSON.stringify(detail)}::jsonb, ${actor})`,
+  );

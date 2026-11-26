@@ -173,11 +173,13 @@ const FRESH_MS = 60_000;
 export function GlobalSearch({
   permissions,
   roles,
+  features,
   campusId,
   campuses,
 }: {
   permissions: string[];
   roles: string[];
+  features: string[];
   campusId: string | null;
   campuses: { id: string; name: string }[];
 }) {
@@ -191,15 +193,16 @@ export function GlobalSearch({
   const [active, setActive] = useState(0);
 
   const pages: Hit[] = NAV.flatMap((g) =>
-    (g.href ? [{ label: g.label, href: g.href }] : visible(g.items, permissions, roles)).map(
-      (i) => ({
-        group: 'Pages',
-        label: i.label,
-        sub: g.href ? undefined : g.label,
-        href: i.href,
-        keys: [i.label, g.label, 'page'],
-      }),
-    ),
+    (g.href
+      ? [{ label: g.label, href: g.href }]
+      : visible(g.items, permissions, roles, features)
+    ).map((i) => ({
+      group: 'Pages',
+      label: i.label,
+      sub: g.href ? undefined : g.label,
+      href: i.href,
+      keys: [i.label, g.label, 'page'],
+    })),
   );
 
   const campus: CampusName = (id) =>

@@ -35,6 +35,8 @@ import { FilesService } from './modules/files/application/files.service.js';
 import { FilesController } from './modules/files/http/files.controller.js';
 import { FinanceService } from './modules/finance/application/finance.service.js';
 import { FinanceController } from './modules/finance/http/finance.controller.js';
+import { GamesService } from './modules/games/application/games.service.js';
+import { GamesController } from './modules/games/http/games.controller.js';
 import { HomeworkService } from './modules/homework/application/homework.service.js';
 import { HomeworkController } from './modules/homework/http/homework.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
@@ -55,6 +57,8 @@ import { MeController } from './modules/me/http/me.controller.js';
 import { MessageEvents } from './modules/messages/application/live.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
 import { MessagesController } from './modules/messages/http/messages.controller.js';
+import { OrganizationsController } from './modules/organizations/organizations.controller.js';
+import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import { PathwaysService } from './modules/pathways/application/pathways.service.js';
 import { PathwaysController } from './modules/pathways/http/pathways.controller.js';
 import { MembersService } from './modules/people/application/members.service.js';
@@ -125,6 +129,7 @@ export class AppModule {
         AuditController,
         AssistantController,
         CampusesController,
+        OrganizationsController,
         QuotesController,
         QuizzesController,
         FilesController,
@@ -135,6 +140,7 @@ export class AppModule {
         DiscussionsController,
         MessagesController,
         LiteracyController,
+        GamesController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -145,6 +151,7 @@ export class AppModule {
         RateLimits,
         TenancyService,
         CampusesService,
+        OrganizationsService,
         PeopleService,
         QuotesService,
         CoursesService,
@@ -162,6 +169,7 @@ export class AppModule {
         MessagesService,
         MessageEvents,
         LiteracyService,
+        GamesService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         FeesService,
         AcademicsService,

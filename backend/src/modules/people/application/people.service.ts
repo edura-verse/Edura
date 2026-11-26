@@ -8,6 +8,7 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
+import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
 import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { deletePendingStudent } from '../../quotes/application/accounts.js';
@@ -21,10 +22,6 @@ import {
   staffSubjects,
   students,
 } from '../infrastructure/schema.js';
-
-// ponytail: fixed cap on free teacher accounts per institution; lift it after the first approved
-// quote and make it a platform setting when the quote flow lands.
-export const FREE_STAFF_CAP = 25;
 
 export type { Actor } from '../../../platform/authz/actor.js';
 
@@ -201,6 +198,7 @@ export class PeopleService {
           if (m.status === 'active')
             await tx.execute(sql`update memberships set status = 'suspended' where id = ${m.id}`);
         } else if (m.status === 'suspended') {
+          await assertRoomToRestore(tx, a.institutionId, m.id);
           await tx.execute(sql`update memberships set status = 'active' where id = ${m.id}`);
         }
         const at = archived ? new Date() : null;
@@ -364,6 +362,7 @@ export class PeopleService {
         emergency_phone: string | null;
         archived_at: string | null;
         class_name: string | null;
+        section_name: string | null;
         roll_no: string | null;
         campus_id: string;
         quote: { id: string; number: number } | null;
@@ -378,6 +377,11 @@ export class PeopleService {
             (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
                where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
             (select c.name from classes c where c.id = s.placement_class_id)) as class_name,
+          coalesce(
+            (select sec.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
+               join classes c on c.id = e.class_id join sections sec on sec.id = c.section_id
+               where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
+            (select sec.name from classes c join sections sec on sec.id = c.section_id where c.id = s.placement_class_id)) as section_name,
           coalesce(
             (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
                where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
@@ -409,6 +413,7 @@ export class PeopleService {
         emergencyPhone: this.box.openPii(x.emergency_phone, a.institutionId, x.user_id),
         archivedAt: x.archived_at,
         className: x.class_name,
+        sectionName: x.section_name,
         rollNo: x.roll_no,
         campusId: x.campus_id,
         quote: x.quote ? { id: x.quote.id, label: `Q-${x.quote.number}` } : null,
@@ -440,13 +445,8 @@ export class PeopleService {
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
     return this.db.withTenant(tenantCtx(a), async (tx) => {
-      const [{ n } = { n: 0 }] = (
-        await tx.execute<{ n: number }>(sql`
-          select count(distinct mr.membership_id)::int as n from membership_roles mr
-          join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-          where r.key = 'teacher'`)
-      ).rows;
-      if (n >= FREE_STAFF_CAP) throw new AppError('PEOPLE_STAFF_LIMIT_REACHED');
+      // The plan caps teachers (plans.limits.max_teachers).
+      await assertHeadroom(tx, a.institutionId, 'teachers');
       await this.assertEmailFree(tx, email);
       const userId = await this.createUser(tx, { name: input.name, email, passwordHash });
       const membershipId = await this.createMembership(tx, a, userId, 'teacher', 'active');
@@ -498,6 +498,8 @@ export class PeopleService {
     const username = input.username.trim().toLowerCase();
     const guardianEmail = input.guardian.email.trim().toLowerCase();
     const { studentPassword, studentHash, guardianPassword, guardianHash } = secrets;
+    // The plan caps students (plans.limits.max_students), pending ones included.
+    await assertHeadroom(tx, a.institutionId, 'students');
     {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })

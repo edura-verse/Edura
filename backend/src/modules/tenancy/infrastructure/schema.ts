@@ -1,11 +1,41 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { users } from '../../identity/infrastructure/schema.js';
+
+/**
+ * A group of institutes (schools, colleges) under one Super Admin and one subscription (migration
+ * 0039). Every institution belongs to one; a single school is a one-institute organization. Each
+ * institution stays its own tenant (RLS boundary); the organization only groups them.
+ */
+export const organizations = pgTable('organizations', {
+  id: uuid('id').primaryKey().default(sql`uuidv7()`),
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The organization's Super Admins. Each also holds the Owner role in every institute of it. */
+export const organizationAdmins = pgTable(
+  'organization_admins',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
+);
 
 export const institutions = pgTable(
   'institutions',
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    // Filled by a trigger when left out (a new organization of one), so every creation path has one.
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
     slug: text('slug').notNull().unique(),
     legalName: text('legal_name').notNull(),
     type: text('type').notNull().default('school'),

@@ -9,6 +9,7 @@ import {
 import { actorOf } from '../../../platform/authz/actor.js';
 import { ALL_CAMPUSES } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { AnalyticsService } from '../application/analytics.service.js';
 import { LearningService } from '../application/learning.service.js';
@@ -28,6 +29,7 @@ const badgeBody = z.object({
 });
 
 /** Points, badges, streaks, revision, leaderboards and academic analytics. */
+@RequireFeature('learning')
 @Controller('learning')
 export class LearningController {
   constructor(

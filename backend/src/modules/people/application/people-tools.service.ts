@@ -2,11 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
+import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { Db } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { buildXlsx } from '../../../platform/export/xlsx.js';
-import { studentForm } from '../http/people.controller.js';
+import { staffBody, studentForm, studentProfile } from '../http/people.controller.js';
+import { type ImportKind, readImportFile } from './import-file.js';
 import { PeopleService } from './people.service.js';
 
 export interface ImportRow {
@@ -124,15 +126,25 @@ export class PeopleToolsService {
    */
   async importStudents(a: Actor, rows: unknown[], dryRun: boolean) {
     const errors: ImportRow[] = [];
-    const valid: { row: number; value: ReturnType<typeof studentForm.parse> }[] = [];
+    const valid: {
+      row: number;
+      value: ReturnType<typeof studentForm.parse>;
+      profile: ReturnType<typeof studentProfile.parse>;
+    }[] = [];
     const seen = new Map<string, number>();
     rows.forEach((raw, i) => {
       const parsed = studentForm.safeParse(raw);
-      if (!parsed.success) {
-        for (const issue of parsed.error.issues)
-          errors.push({ row: i + 1, field: issue.path.join('.'), message: issue.message });
-        return;
-      }
+      // Extra details a file may carry (admission no, gender, date of birth, address).
+      const profile = studentProfile.safeParse(
+        (raw as { profile?: unknown } | null)?.profile ?? {},
+      );
+      for (const [under, r] of [
+        ['', parsed],
+        ['profile.', profile],
+      ] as const)
+        for (const issue of r.error?.issues ?? [])
+          errors.push({ row: i + 1, field: under + issue.path.join('.'), message: issue.message });
+      if (!parsed.success || !profile.success) return;
       const key = parsed.data.username;
       if (seen.has(key)) {
         errors.push({
@@ -143,7 +155,7 @@ export class PeopleToolsService {
         return;
       }
       seen.set(key, i + 1);
-      valid.push({ row: i + 1, value: parsed.data });
+      valid.push({ row: i + 1, value: parsed.data, profile: profile.data });
     });
     const taken = new Set(
       (
@@ -176,21 +188,158 @@ export class PeopleToolsService {
     }[] = [];
     for (const v of ready) {
       try {
-        const r = (await this.people.addStudent(a, v.value)) as {
-          tempPassword: string;
-          guardian?: { tempPassword?: string | null };
-        };
+        const r = await this.people.addStudent(a, v.value);
         created.push({
           row: v.row,
           name: v.value.name,
           username: v.value.username,
           tempPassword: r.tempPassword,
-          guardianTempPassword: r.guardian?.tempPassword ?? null,
+          guardianTempPassword: r.guardian.tempPassword,
         });
+        await this.people
+          .updateStudentProfile(a, r.userId, v.profile)
+          .catch(() =>
+            errors.push({ row: v.row, message: 'added, but the extra details could not be saved' }),
+          );
       } catch (e) {
         errors.push({ row: v.row, message: e instanceof AppError ? e.code : 'could not be added' });
       }
     }
+    return { dryRun, valid: ready.length, errors: errors.sort((x, y) => x.row - y.row), created };
+  }
+
+  /**
+   * A school's own PDF or CSV list as import rows (nothing is saved). A student list rarely has
+   * usernames, so a missing one is made from the name and kept clear of those already in use.
+   */
+  async readImport(a: Actor, kind: ImportKind, bytes: Uint8Array) {
+    if (bytes.length > 5 * 1024 * 1024) throw new AppError('PAYLOAD_TOO_LARGE');
+    const read = await readImportFile(bytes, kind);
+    const blank = read.rows.filter((r) => kind === 'students' && !r.username && r.name);
+    if (blank.length) {
+      // ponytail: loads every username of the school once; look up only the candidates if a
+      // school ever has too many for that.
+      const taken = new Set(
+        (
+          await this.db.withTenant(tenantCtx(a), (tx) =>
+            tx.execute<{ username: string }>(sql`select username from login_identifiers`),
+          )
+        ).rows.map((r) => r.username),
+      );
+      for (const r of read.rows) if (typeof r.username === 'string') taken.add(r.username);
+      for (const r of blank) {
+        const slug = String(r.name)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '.')
+          .replace(/^\.+|\.+$/g, '')
+          .slice(0, 26);
+        const base = slug.length < 3 ? 'student' : slug;
+        let username = base;
+        for (let n = 2; taken.has(username); n++) username = `${base}${n}`;
+        taken.add(username);
+        r.username = username;
+      }
+    }
+    return { ...read, generatedUsernames: blank.length };
+  }
+
+  /**
+   * Checks every staff row, then (with `dryRun` false) adds each through the Add staff rules. The
+   * role is the file's role or designation when it names a role of the school; otherwise the
+   * chosen default. A missing salary takes the default too.
+   */
+  async importStaff(
+    a: Actor,
+    rows: unknown[],
+    dryRun: boolean,
+    defaults: { roleKey?: string | undefined; salaryMinor?: number | undefined },
+    held: ReadonlySet<string>,
+  ) {
+    const flat = (s: unknown) =>
+      String(s ?? '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    const roleOf = new Map<string, string>();
+    const own = await this.db.withTenant(tenantCtx(a), (tx) =>
+      tx.execute<{ key: string; name: string }>(sql`select key, name from roles`),
+    );
+    for (const r of [{ key: 'teacher', name: 'Teacher' }, ...ROLE_TEMPLATES, ...own.rows])
+      if (!['owner', 'student', 'guardian', 'institute_admin'].includes(r.key)) {
+        roleOf.set(flat(r.key), r.key);
+        roleOf.set(flat(r.name), r.key);
+      }
+
+    const errors: ImportRow[] = [];
+    const valid: { row: number; value: ReturnType<typeof staffBody.parse> }[] = [];
+    const seen = new Map<string, number>();
+    rows.forEach((raw, i) => {
+      const r = (raw && typeof raw === 'object' ? raw : {}) as {
+        role?: unknown;
+        details?: Record<string, unknown>;
+      };
+      const said = flat(r.role);
+      const roleKey = said
+        ? roleOf.get(said)
+        : (roleOf.get(flat(r.details?.designation)) ?? defaults.roleKey);
+      if (!roleKey) {
+        errors.push({
+          row: i + 1,
+          field: 'role',
+          message: said ? 'is not a role in this school' : 'no role given',
+        });
+        return;
+      }
+      const parsed = staffBody.safeParse({
+        ...r,
+        roleKey,
+        details: { ...r.details, salaryMinor: r.details?.salaryMinor ?? defaults.salaryMinor },
+      });
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues)
+          errors.push({ row: i + 1, field: issue.path.join('.'), message: issue.message });
+        return;
+      }
+      const key = parsed.data.email.toLowerCase();
+      if (seen.has(key)) {
+        errors.push({ row: i + 1, field: 'email', message: `same email as row ${seen.get(key)}` });
+        return;
+      }
+      seen.set(key, i + 1);
+      valid.push({ row: i + 1, value: parsed.data });
+    });
+    const taken = new Set(
+      (
+        await this.db.withTenant(tenantCtx(a), (tx) =>
+          tx.execute<{ email: string }>(
+            sql`select email from users where email in (${inList(valid.map((v) => v.value.email.toLowerCase()))})`,
+          ),
+        )
+      ).rows.map((r) => r.email),
+    );
+    const ready = valid.filter((v) => {
+      if (!taken.has(v.value.email.toLowerCase())) return true;
+      errors.push({ row: v.row, field: 'email', message: 'already belongs to another account' });
+      return false;
+    });
+    const created: { row: number; name: string; username: string; tempPassword: string }[] = [];
+    if (!dryRun)
+      for (const v of ready) {
+        try {
+          const { campusId: _, ...body } = v.value;
+          const r = await this.people.addStaff(a, body, held);
+          created.push({
+            row: v.row,
+            name: v.value.name,
+            username: r.email,
+            tempPassword: r.tempPassword,
+          });
+        } catch (e) {
+          errors.push({
+            row: v.row,
+            message: e instanceof AppError ? e.code : 'could not be added',
+          });
+        }
+      }
     return { dryRun, valid: ready.length, errors: errors.sort((x, y) => x.row - y.row), created };
   }
 

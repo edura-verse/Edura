@@ -12,6 +12,8 @@ export interface NavItem {
   student?: boolean;
   /** Guardians only: their children's progress. */
   guardian?: boolean;
+  /** Paid plan feature (plans.features); hidden when the school's plan lacks it. */
+  feature?: string;
 }
 export interface NavGroup {
   label: string;
@@ -33,11 +35,30 @@ export const NAV: NavGroup[] = [
       { label: 'Promotions', href: '/academics/promotions', perm: 'academics:manage' },
       { label: 'Attendance', href: '/academics/attendance', perm: 'attendance:read', family: true },
       { label: 'Homework', href: '/academics/homework', perm: 'homework:manage', family: true },
-      { label: 'Library', href: '/academics/library', perm: 'library:read' },
+      { label: 'Library', href: '/academics/library', feature: 'library', perm: 'library:read' },
       { label: 'Courses', href: '/courses', perm: 'courses:read', family: true },
-      { label: 'Pathways', href: '/pathways', perm: 'assessments:read' },
-      { label: 'Early Literacy', href: '/literacy', perm: 'assessments:read', student: true },
-      { label: 'Discussions', href: '/discussions', perm: 'assessments:read', student: true },
+      { label: 'Pathways', href: '/pathways', feature: 'learning', perm: 'assessments:read' },
+      {
+        label: 'Early Literacy',
+        href: '/literacy',
+        feature: 'literacy',
+        perm: 'assessments:read',
+        student: true,
+      },
+      {
+        label: 'Play & Learn',
+        href: '/play',
+        feature: 'games',
+        perm: 'games:manage',
+        student: true,
+      },
+      {
+        label: 'Discussions',
+        href: '/discussions',
+        feature: 'learning',
+        perm: 'assessments:read',
+        student: true,
+      },
     ],
   },
   {
@@ -45,17 +66,42 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
-      { label: 'My Learning', href: '/learn', student: true },
-      { label: 'My Quizzes', href: '/quizzes', student: true },
-      { label: 'Revision', href: '/learn/revise', student: true },
-      { label: 'My Pathways', href: '/learn/pathways', student: true },
-      { label: 'Leaderboard', href: '/learn/leaderboard', student: true },
-      { label: 'Learning Analytics', href: '/learning', perm: 'assessments:read' },
-      { label: 'Child Progress', href: '/family', guardian: true },
-      { label: 'Gradebook', href: '/results/gradebook', perm: 'results:read' },
-      { label: 'Teacher Remarks', href: '/results/remarks', perm: 'results:read' },
-      { label: 'Aptitude Ratings', href: '/results/aptitude', perm: 'results:read' },
-      { label: 'Comment Bank', href: '/results/comments', perm: 'results:read' },
+      { label: 'My Learning', href: '/learn', feature: 'learning', student: true },
+      { label: 'My Quizzes', href: '/quizzes', feature: 'learning', student: true },
+      { label: 'Revision', href: '/learn/revise', feature: 'learning', student: true },
+      { label: 'My Pathways', href: '/learn/pathways', feature: 'learning', student: true },
+      { label: 'Leaderboard', href: '/learn/leaderboard', feature: 'learning', student: true },
+      {
+        label: 'Learning Analytics',
+        href: '/learning',
+        feature: 'learning',
+        perm: 'assessments:read',
+      },
+      { label: 'Child Progress', href: '/family', feature: 'learning', guardian: true },
+      {
+        label: 'Gradebook',
+        href: '/results/gradebook',
+        feature: 'report_cards',
+        perm: 'results:read',
+      },
+      {
+        label: 'Teacher Remarks',
+        href: '/results/remarks',
+        feature: 'report_cards',
+        perm: 'results:read',
+      },
+      {
+        label: 'Aptitude Ratings',
+        href: '/results/aptitude',
+        feature: 'report_cards',
+        perm: 'results:read',
+      },
+      {
+        label: 'Comment Bank',
+        href: '/results/comments',
+        feature: 'report_cards',
+        perm: 'results:read',
+      },
       { label: 'Report Settings', href: '/results/settings', perm: 'results:read' },
       {
         label: 'Assignments & Quizzes',
@@ -75,7 +121,12 @@ export const NAV: NavGroup[] = [
       { label: 'Student Store', href: '/store', perm: 'people:manage' },
       { label: 'Quotes', href: '/quotes', perm: 'people:manage' },
       { label: 'Staff', href: '/staff', perm: 'people:read' },
-      { label: 'Staff Attendance', href: '/people/staff-attendance', perm: 'people:read' },
+      {
+        label: 'Staff Attendance',
+        href: '/people/staff-attendance',
+        feature: 'staff_attendance',
+        perm: 'people:read',
+      },
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
@@ -85,35 +136,72 @@ export const NAV: NavGroup[] = [
     label: 'Finance',
     items: [
       { label: 'Fees', href: '/fees', perm: 'fees:read', family: true },
-      { label: 'Fee Structures', href: '/finance/structures', perm: 'finance:read' },
-      { label: 'Fee Adjustments', href: '/finance/adjustments', perm: 'finance:read' },
-      { label: 'Fee Collectors', href: '/finance/collectors', perm: 'finance:read' },
-      { label: 'Financial Overview', href: '/finance/overview', perm: 'finance:read' },
-      { label: 'Income & Expenses', href: '/finance/ledger', perm: 'finance:read' },
+      {
+        label: 'Fee Structures',
+        href: '/finance/structures',
+        feature: 'finance',
+        perm: 'finance:read',
+      },
+      {
+        label: 'Fee Adjustments',
+        href: '/finance/adjustments',
+        feature: 'finance',
+        perm: 'finance:read',
+      },
+      {
+        label: 'Fee Collectors',
+        href: '/finance/collectors',
+        feature: 'finance',
+        perm: 'finance:read',
+      },
+      {
+        label: 'Financial Overview',
+        href: '/finance/overview',
+        feature: 'finance',
+        perm: 'finance:read',
+      },
+      {
+        label: 'Income & Expenses',
+        href: '/finance/ledger',
+        feature: 'finance',
+        perm: 'finance:read',
+      },
     ],
   },
   {
     label: 'Admin',
     items: [
       { label: 'Settings', href: '/admin/settings', perm: 'settings:read' },
+      { label: 'Organization', href: '/admin/organization', perm: 'billing:manage' },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
-      { label: 'Subscription', href: '/admin/subscription', perm: 'settings:read' },
-      { label: 'Incidents', href: '/admin/incidents', perm: 'incidents:report' },
+      { label: 'Upgrade Plan', href: '/admin/subscription', perm: 'settings:read' },
+      {
+        label: 'Incidents',
+        href: '/admin/incidents',
+        feature: 'incidents',
+        perm: 'incidents:report',
+      },
       { label: 'Audit Log', href: '/admin/audit', perm: 'audit:read' },
     ],
   },
 ];
 
-export function visible(items: NavItem[], permissions: string[], roles: string[]): NavItem[] {
+export function visible(
+  items: NavItem[],
+  permissions: string[],
+  roles: string[],
+  features: string[],
+): NavItem[] {
   const family = roles.some((r) => r === 'student' || r === 'guardian');
   const student = roles.includes('student');
   const guardian = roles.includes('guardian');
   return items.filter(
     (i) =>
-      i.everyone ||
-      (i.perm && permissions.includes(i.perm)) ||
-      (i.family && family) ||
-      (i.student && student) ||
-      (i.guardian && guardian),
+      (!i.feature || features.includes(i.feature)) &&
+      (i.everyone ||
+        (i.perm && permissions.includes(i.perm)) ||
+        (i.family && family) ||
+        (i.student && student) ||
+        (i.guardian && guardian)),
   );
 }

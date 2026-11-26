@@ -7,6 +7,12 @@ import { membershipRoles } from '../../../platform/authz/schema.js';
 import { ALL_CAMPUSES, Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import {
+  activeCampuses,
+  assertCampusRoom,
+  currentPlan,
+  lockCampuses,
+} from '../../billing/application/billing.service.js';
 import { AccessCache } from '../../identity/application/sessions.service.js';
 import { campuses, memberships } from '../infrastructure/schema.js';
 import { ensureTemplateRole } from './tenancy.service.js';
@@ -91,6 +97,9 @@ export class CampusesService {
   async create(a: Actor, input: { name: string; code: string; address?: string | null }) {
     try {
       const row = await this.org(a, async (tx) => {
+        await lockCampuses(tx, a.institutionId);
+        const plan = await currentPlan(tx, a.institutionId);
+        assertCampusRoom(plan.maxCampuses, (await activeCampuses(tx)) + 1);
         const [c] = await tx
           .insert(campuses)
           .values({
@@ -133,11 +142,13 @@ export class CampusesService {
   async setArchived(a: Actor, id: string, archived: boolean) {
     await this.org(a, async (tx) => {
       // Serialise status changes per organization so two archives cannot leave zero campuses.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`campuses:${a.institutionId}`}, 0))`,
-      );
+      await lockCampuses(tx, a.institutionId);
       const [c] = await tx.select().from(campuses).where(eq(campuses.id, id));
       if (!c) throw new AppError('RESOURCE_NOT_FOUND');
+      if (!archived && c.status === 'archived') {
+        const plan = await currentPlan(tx, a.institutionId);
+        assertCampusRoom(plan.maxCampuses, (await activeCampuses(tx)) + 1);
+      }
       if (archived && c.status === 'active') {
         const [{ n } = { n: 0 }] = (
           await tx.execute<{ n: number }>(

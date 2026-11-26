@@ -260,6 +260,41 @@
       "when": 1795700000000,
       "tag": "0036_m28_search_trgm",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795700060000,
+      "tag": "0037_m29_games",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795703179427,
+      "tag": "0038_m30_games_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795814726986,
+      "tag": "0039_m31_pricing_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796028227950,
+      "tag": "0040_m32_plan_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796029869461,
+      "tag": "0041_m33_organizations",
+      "breakpoints": true
     }
   ]
 }

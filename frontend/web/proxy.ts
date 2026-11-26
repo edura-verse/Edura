@@ -20,9 +20,9 @@ import { isPortalPath } from './lib/portal-path';
 const VIEW = 'edura_view';
 const MASK = 'edura_mask';
 /** Pages that exist while signed out. */
-const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works)?$/;
+const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing)?$/;
 /** Public pages that still make sense while signed in. */
-const INFO = new Set(['/', '/home', '/how-it-works']);
+const INFO = new Set(['/', '/home', '/how-it-works', '/pricing']);
 /** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
 const PAGES = new Set([
   'academics',
@@ -40,6 +40,7 @@ const PAGES = new Set([
   'how-it-works',
   'login',
   'people',
+  'pricing',
   'quotes',
   'requisitions',
   'results',
@@ -103,7 +104,12 @@ function allowed(raw: string | undefined, me: Me | null): string | null {
   const isPublic = PUBLIC.test(u.pathname);
   // Public pages take no query string; dropping it means nothing typed into a sign-in form that was
   // submitted before its script loaded can end up remembered in the view cookie.
-  if (!me) return isPublic ? u.pathname : null;
+  // The one exception is the pricing page's plan choice on sign-up: a plan key, never typed input.
+  if (!me) {
+    if (!isPublic) return null;
+    const plan = u.pathname === '/signup' ? u.searchParams.get('plan') : null;
+    return plan && /^[a-z_]{2,30}$/.test(plan) ? `/signup?plan=${plan}` : u.pathname;
+  }
   // sign-in pages make no sense while signed in; the home page does
   if (isPublic && !INFO.has(u.pathname)) return null;
   return u.pathname === '/' || PAGES.has(u.pathname.split('/')[1]) ? u.pathname + u.search : null;

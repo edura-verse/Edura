@@ -19,12 +19,14 @@ import {
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
 import { PathwaysService } from '../application/pathways.service.js';
 
 const id = z.string().uuid();
 const link = z.string().trim().max(500);
 
+@RequireFeature('learning')
 @Controller('pathways')
 export class PathwaysController {
   constructor(@Inject(PathwaysService) private readonly svc: PathwaysService) {}

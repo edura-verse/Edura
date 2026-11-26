@@ -9,6 +9,8 @@ export const POINTS = {
   lessonCompleted: 5,
   quizSubmitted: 10,
   revisionAnswered: 2,
+  /** Passing a Play & Learn topic quiz (75%+), once per topic. */
+  gameTopicMastered: 20,
   /** The most a teacher can give in one award. */
   teacherAwardMax: 50,
 } as const;

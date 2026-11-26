@@ -67,6 +67,12 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
             <Icon name="book" size={18} />
             Course content
           </Link>
+          {can(session, 'games:manage') && (
+            <Link className="btn secondary" href={`/courses/${id}/games`}>
+              <Icon name="book" size={18} />
+              Games
+            </Link>
+          )}
           {can(session, 'assessments:manage') && (
             <Link className="btn secondary" href={`/assessments/new?course=${id}`}>
               <Icon name="assessments" size={18} />

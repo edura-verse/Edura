@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { FEATURE_GROUPS, PILLARS } from './features';
 import { Icon, type IconName } from './icons';
 import { ROLES } from './login/roles';
+import { BlurText } from './motion-bits';
 import { SiteShell } from './site-shell';
 
 const AUDIENCES: { who: string; icon: IconName; hue: string; does: string[] }[] = [
@@ -144,7 +145,18 @@ export default function Home() {
         <div className="hero-copy">
           <p className="eyebrow">Made for schools, colleges and academies in Pakistan</p>
           <h1>
-            Run your <mark>whole school</mark> from one calm place.
+            <BlurText
+              label="Run your whole school from one calm place."
+              words={[
+                'Run',
+                'your',
+                <mark key="m">whole school</mark>,
+                'from',
+                'one',
+                'calm',
+                'place.',
+              ]}
+            />
           </h1>
           <p className="lead">
             Attendance, results, fees and timetables, so teachers teach, parents stay in the loop
@@ -379,7 +391,9 @@ function HeroPreview() {
               <span style={{ width: '93%' }} />
             </span>
           </div>
-          <b>28 / 30</b>
+          <b>
+            <span className="count">28</span> / 30
+          </b>
         </div>
         <div className="preview-row">
           <span className="stat-icon orange">
@@ -401,7 +415,9 @@ function HeroPreview() {
               <span style={{ width: '71%' }} />
             </span>
           </div>
-          <b>71%</b>
+          <b>
+            <span className="count">71%</span>
+          </b>
         </div>
         <div className="preview-row">
           <span className="stat-icon blue">

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { apiGet, can, hasFeature, requirePermission } from '../../../../lib/session';
 import { ActionButton } from '../../kit';
 import { MarksGrid } from './marks-grid';
 
@@ -21,7 +21,8 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
   const a = await apiGet<Detail>(`/assessments/${(await params).id}`);
   if (!a) notFound();
   const canManage = can(session, 'assessments:manage');
-  const quizKind = a.kind === 'quiz' || a.kind === 'test';
+  // Online quizzes belong to the learning platform (Enterprise); on other plans marks are typed in.
+  const quizKind = (a.kind === 'quiz' || a.kind === 'test') && hasFeature(session, 'learning');
   const quiz = quizKind
     ? await apiGet<{ quiz: { status: string; attempts: number } | null }>(
         `/quizzes/by-assessment/${a.id}`,

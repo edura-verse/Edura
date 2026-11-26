@@ -5,6 +5,7 @@ import { getSession } from '../lib/session';
 import { EduBackdrop } from './edu-backdrop';
 import { Icon, Logo } from './icons';
 import { ROLES } from './login/roles';
+import { PageMotion } from './motion-bits';
 import { type SiteLink, SiteMenu } from './site-menu';
 
 /** Header + footer for the public pages. Shows "Dashboard" instead of Sign in/up when signed in. */
@@ -14,6 +15,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     { label: 'Home', href: '/home' },
     { label: 'Features', href: '/home#features' },
     { label: 'How it works', href: '/how-it-works' },
+    { label: 'Pricing', href: '/pricing' },
     ...(signedIn
       ? [{ label: 'Dashboard', href: '/dashboard', className: 'btn' }]
       : [
@@ -24,6 +26,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
   return (
     <div className="site">
       <EduBackdrop />
+      <PageMotion />
       <header className="site-header">
         <div className="container site-bar">
           <Link href="/home" aria-label="Edura home">
@@ -52,6 +55,7 @@ const PRODUCT = [
   { label: 'Multi-campus', href: '/how-it-works#campuses' },
   { label: 'Roles and permissions', href: '/how-it-works#roles' },
   { label: 'Finance', href: '/how-it-works#finance' },
+  { label: 'Pricing', href: '/pricing' },
 ];
 const START = [
   { label: 'Register your school', href: '/signup' },

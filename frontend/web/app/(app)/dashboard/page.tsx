@@ -102,7 +102,9 @@ export default async function Dashboard() {
 
   if (!d) {
     // Teachers, students and guardians: their own shortcuts, from what they are allowed to open.
-    const items = NAV.flatMap((g) => visible(g.items, session.permissions, session.roles));
+    const items = NAV.flatMap((g) =>
+      visible(g.items, session.permissions, session.roles, session.plan?.features ?? []),
+    );
     return (
       <div className="stack">
         <section className="hero">

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { name, text, uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { RequisitionsService } from '../application/requisitions.service.js';
 
 const scope = (a: AuthContext) => ({
@@ -28,6 +29,7 @@ const create = z.object({
   submit: z.boolean().optional(),
 });
 
+@RequireFeature('requisitions')
 @Controller('requisitions')
 export class RequisitionsController {
   constructor(@Inject(RequisitionsService) private readonly svc: RequisitionsService) {}

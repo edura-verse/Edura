@@ -409,6 +409,88 @@ export class PortalService {
     return q;
   }
 
+  /** Schools waiting for a bigger plan (owner rule 2026-11-26: upgrades need Edura's approval). */
+  planRequests(staff: Staff) {
+    return this.as(
+      staff,
+      'portal.plan_requests_listed',
+      async (tx) =>
+        (
+          await tx.execute<{
+            institutionId: string;
+            institution: string;
+            schoolCode: string;
+            from: string;
+            to: string;
+            toKey: string;
+            headcount: { students: number; teachers: number } | null;
+            requestedAt: string | null;
+          }>(sql`
+          select s.institution_id as "institutionId", i.legal_name as institution, i.slug as "schoolCode",
+            f.name as from, t.name as to, t.key as "toKey", s.requested_headcount as headcount,
+            (select max(e.at)::text from subscription_events e
+              where e.institution_id = s.institution_id and e.event = 'plan_requested') as "requestedAt"
+          from subscriptions s
+          join institutions i on i.id = s.institution_id
+          join plans f on f.id = s.plan_id
+          join plans t on t.id = s.requested_plan_id
+          order by "requestedAt"`)
+        ).rows,
+    );
+  }
+
+  /**
+   * Payment for the bigger plan is verified: the school moves to it now. The payment reference is
+   * recorded, as for quotes. `planKey` is the plan the staff member reviewed: if the school has
+   * changed or withdrawn its request since, nothing is approved and the page must be reloaded.
+   */
+  approvePlan(
+    staff: Staff,
+    institutionId: string,
+    input: { planKey: string; paymentReference: string; note?: string },
+  ) {
+    return this.as(
+      staff,
+      'portal.plan_approved',
+      async (tx) => {
+        const [r] = (
+          await tx.execute<{ from: string; to: string }>(sql`
+            with old as (select plan_id from subscriptions where institution_id = ${institutionId} for update)
+            update subscriptions s set plan_id = s.requested_plan_id, requested_plan_id = null, requested_headcount = null
+            from old
+            where s.institution_id = ${institutionId}
+              and s.requested_plan_id = (select id from plans where key = ${input.planKey})
+            returning (select key from plans where id = old.plan_id) as from,
+                      (select key from plans where id = s.plan_id) as to`)
+        ).rows;
+        if (!r) throw new AppError('RESOURCE_NOT_FOUND');
+        await planEvent(tx, institutionId, staff.email, 'plan_changed', { ...r, ...input });
+        return r;
+      },
+      institutionId,
+    );
+  }
+
+  /** Turns a request down with a reason the school sees in its plan history. */
+  declinePlan(staff: Staff, institutionId: string, reason: string) {
+    return this.as(
+      staff,
+      'portal.plan_declined',
+      async (tx) => {
+        const [r] = (
+          await tx.execute<{ to: string }>(sql`
+            update subscriptions s set requested_plan_id = null, requested_headcount = null
+            from plans p
+            where s.institution_id = ${institutionId} and p.id = s.requested_plan_id
+            returning p.key as to`)
+        ).rows;
+        if (!r) throw new AppError('RESOURCE_NOT_FOUND');
+        await planEvent(tx, institutionId, staff.email, 'plan_request_declined', { ...r, reason });
+      },
+      institutionId,
+    );
+  }
+
   settings(staff: Staff) {
     return this.as(staff, 'portal.settings_viewed', async (tx) => {
       const [s] = (
@@ -451,3 +533,8 @@ export class PortalService {
     );
   }
 }
+
+const planEvent = (tx: Tx, institutionId: string, actor: string, event: string, detail: unknown) =>
+  tx.execute(
+    sql`insert into subscription_events (institution_id, event, detail, actor) values (${institutionId}, ${event}, ${JSON.stringify(detail)}::jsonb, ${actor})`,
+  );

@@ -1,5 +1,7 @@
 # Subscription, Pricing and Billing Model
 
+> **2026-11-23: three plans replace the single price.** Basic PKR 30/month + PKR 20 enrolment (main campus only), Standard PKR 40 + PKR 20 (main + 1 sub-campus), Enterprise PKR 50 + PKR 25 (unlimited campuses). 14-day trial on the chosen plan; self-service plan changes take effect at once, and the new price applies from the next 1st. Prices are per plan in `pricing_rules.plan_id`. The rules below (proration, billing on the 1st, immutable snapshots) apply to every plan with that plan's fees. Details: `docs/superpowers/specs/2026-11-23-pricing-plans-design.md`.
+
 Status: **Pricing decided by the owner (2026-11-05). On 2026-11-06 the owner decided daily proration and billing on the 1st in advance (§4A, which overrides the proposals in §4 where they differ). Other §4 rules remain PROPOSED.** This is the single source of truth for pricing and billing rules; other documents link here instead of repeating them.
 
 ## 1. Decided pricing (all amounts in PKR)

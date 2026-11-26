@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { RemarksService } from '../application/remarks.service.js';
 import { ResultsService } from '../application/results.service.js';
 
@@ -178,6 +179,7 @@ export class ResultsController {
   }
 
   @RequirePermission('results:read')
+  @RequireFeature('report_cards')
   @Get('gradebook')
   gradebook(@Auth() a: AuthContext, @Query('classId') classId: string) {
     return this.svc.gradebook(scope(a), uuid.parse(classId));
@@ -197,12 +199,14 @@ export class ResultsController {
   }
 
   @RequirePermission('results:read')
+  @RequireFeature('report_cards')
   @Get('remarks')
   remarkList(@Auth() a: AuthContext, @Query('studentUserId') id: string) {
     return this.remarks.listRemarks(scope(a), uuid.parse(id));
   }
 
   @RequirePermission('results:enter')
+  @RequireFeature('report_cards')
   @Post('remarks')
   @HttpCode(201)
   addRemark(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -210,12 +214,14 @@ export class ResultsController {
   }
 
   @RequirePermission('results:read')
+  @RequireFeature('report_cards')
   @Get('comments')
   comments(@Auth() a: AuthContext) {
     return this.remarks.listComments(actorOf(a));
   }
 
   @RequirePermission('results:enter')
+  @RequireFeature('report_cards')
   @Post('comments')
   @HttpCode(201)
   addComment(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -223,6 +229,7 @@ export class ResultsController {
   }
 
   @RequirePermission('results:enter')
+  @RequireFeature('report_cards')
   @Delete('comments/:id')
   @HttpCode(204)
   async removeComment(@Auth() a: AuthContext, @Param('id') id: string) {
@@ -230,12 +237,14 @@ export class ResultsController {
   }
 
   @RequirePermission('results:read')
+  @RequireFeature('report_cards')
   @Get('skills')
   skills(@Auth() a: AuthContext) {
     return this.remarks.listSkills(actorOf(a));
   }
 
   @RequirePermission('results:manage')
+  @RequireFeature('report_cards')
   @Post('skills')
   @HttpCode(201)
   addSkill(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -243,6 +252,7 @@ export class ResultsController {
   }
 
   @RequirePermission('results:enter')
+  @RequireFeature('report_cards')
   @Put('ratings')
   @HttpCode(204)
   async rate(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -250,6 +260,7 @@ export class ResultsController {
   }
 
   @RequirePermission('results:read')
+  @RequireFeature('report_cards')
   @Get('ratings')
   ratings(
     @Auth() a: AuthContext,

@@ -1,9 +1,22 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { PeopleToolsService } from '../application/people-tools.service.js';
+import { allCampusesOwnerOnly } from './people.controller.js';
 
 const id = z.string().uuid();
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -53,6 +66,53 @@ export class PeopleToolsController {
           body: z.string().trim().min(2).max(4000),
         })
         .parse(raw),
+    );
+  }
+
+  /**
+   * Reads a PDF or CSV list (raw bytes, Content-Type: application/octet-stream) into import rows.
+   * Nothing is saved: the rows come back to be checked and then sent to the import below.
+   */
+  @RequirePermission('people:manage')
+  @Post('import/read')
+  @HttpCode(200)
+  read(@Auth() a: AuthContext, @Body() body: unknown, @Query('kind') kind?: string) {
+    if (!Buffer.isBuffer(body) || body.length === 0) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    return this.tools.readImport(
+      actorOf(a),
+      z.enum(['students', 'staff']).parse(kind),
+      new Uint8Array(body),
+    );
+  }
+
+  /** Staff rows, checked then added like the Add staff form. `defaults` fill what a row leaves out. */
+  @RequirePermission('people:manage')
+  @Post('import/staff')
+  @HttpCode(200)
+  importStaff(@Auth() a: AuthContext, @Body() raw: unknown) {
+    const b = z
+      .object({
+        rows: z.array(z.unknown()).min(1).max(300),
+        dryRun: z.boolean().default(true),
+        campusId: id.optional(),
+        defaults: z
+          .object({
+            roleKey: z
+              .string()
+              .regex(/^[a-z][a-z0-9_]{1,40}$/)
+              .optional(),
+            salaryMinor: z.number().int().min(0).max(1_000_000_000).optional(),
+          })
+          .default({}),
+      })
+      .parse(raw);
+    allCampusesOwnerOnly(a);
+    return this.tools.importStaff(
+      actorIn(a, b.campusId),
+      b.rows,
+      b.dryRun,
+      b.defaults,
+      a.permissions,
     );
   }
 

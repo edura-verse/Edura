@@ -6,12 +6,9 @@ import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { DateInput } from '../../../date-input';
 import { CampusChoice } from '../../kit';
+import { type PickStudent, StudentPicker } from '../../student-picker';
 
-export function VoucherForm({
-  students,
-}: {
-  students: { userId: string; name: string; username: string | null }[];
-}) {
+export function VoucherForm({ students }: { students: PickStudent[] }) {
   const router = useRouter();
   const [all, setAll] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -74,30 +71,7 @@ export function VoucherForm({
           <span>Choose students</span>
         </label>
       </fieldset>
-      {!all && (
-        <ul className="checklist">
-          {students.map((s) => (
-            <li key={s.userId}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={picked.has(s.userId)}
-                  onChange={() =>
-                    setPicked((p) => {
-                      const n = new Set(p);
-                      n.has(s.userId) ? n.delete(s.userId) : n.add(s.userId);
-                      return n;
-                    })
-                  }
-                />
-                <span>
-                  {s.name} {s.username && <small>@{s.username}</small>}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!all && <StudentPicker students={students} picked={picked} onPick={setPicked} />}
       {error && (
         <p role="alert" className="alert">
           {error}

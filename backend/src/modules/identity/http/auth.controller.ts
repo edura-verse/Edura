@@ -15,6 +15,8 @@ import { ENV } from '../../../platform/config/tokens.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { BillingService } from '../../billing/application/billing.service.js';
+import { OrganizationsService } from '../../organizations/organizations.service.js';
 import { AuthService } from '../application/auth.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import { SessionService } from '../application/sessions.service.js';
@@ -66,6 +68,8 @@ export class AuthController {
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(ENV) private readonly env: Env,
     @Inject(Db) private readonly db: Db,
+    @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
   ) {}
 
   @Public()
@@ -250,6 +254,17 @@ export class AuthController {
       campuses: auth.campuses,
       orgLevel: auth.orgLevel,
       canOrgLevel: auth.canOrgLevel,
+      // What the school's plan includes, so screens hide what the API would refuse (PlanGuard).
+      plan: auth.institutionId ? await this.billing.planOf(auth.institutionId, auth.userId) : null,
+      // The organization above this institute, and the institutes this person can switch to.
+      organization: auth.institutionId
+        ? await this.orgs.summary(auth.institutionId, auth.userId)
+        : null,
+      institutes: (await this.orgs.memberships(auth.userId)).map((m) => ({
+        id: m.institutionId,
+        slug: m.slug,
+        name: m.name,
+      })),
     };
   }
 

@@ -6,11 +6,13 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { createdAt, idCol, tenantCol } from '../../../platform/db/columns.js';
+import { organizations } from '../../tenancy/infrastructure/schema.js';
 
 /**
  * Plans and prices are platform data (no institution_id): the app can read them, only the platform
@@ -22,15 +24,21 @@ export const plans = pgTable('plans', {
   name: text('name').notNull(),
   /** Feature keys the plan includes, e.g. online_tests, training. */
   features: text('features').array().notNull().default(sql`'{}'`),
+  /** e.g. {"max_campuses": 2, "max_students": 180, "max_teachers": 15}; a missing limit means unlimited. */
   limits: jsonb('limits').notNull().default(sql`'{}'`),
   active: boolean('active').notNull().default(true),
+  /** Display order, cheapest first. */
+  position: smallint('position').notNull().default(0),
 });
 
-/** Per-student price rules, effective-dated. Old rows are kept; the newest effective row applies. */
+/** Per-student price rules per plan, effective-dated. Old rows are kept; the newest effective row applies. */
 export const pricingRules = pgTable(
   'pricing_rules',
   {
     id: idCol().primaryKey(),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plans.id),
     effectiveFrom: date('effective_from').notNull(),
     currency: text('currency').notNull().default('PKR'),
     enrollmentFeeMinor: integer('enrollment_fee_minor').notNull(),
@@ -51,13 +59,22 @@ export const subscriptions = pgTable(
   'subscriptions',
   {
     institutionId: tenantCol().primaryKey(),
+    /** One subscription per organization (migration 0041): every institute of it reads this row. */
+    organizationId: uuid('organization_id')
+      .notNull()
+      .unique()
+      .default(sql`current_org_id()`)
+      .references(() => organizations.id),
     planId: uuid('plan_id')
       .notNull()
       .references(() => plans.id),
     status: text('status').notNull().default('trial'),
     trialEndsOn: date('trial_ends_on'),
     renewsOn: date('renews_on'),
+    /** An upgrade waiting for Edura's approval (owner rule 2026-11-26: no self-service upgrades). */
     requestedPlanId: uuid('requested_plan_id').references(() => plans.id),
+    /** Headcount the school gave with the request, e.g. {"students": 300, "teachers": 20}. */
+    requestedHeadcount: jsonb('requested_headcount'),
     startedOn: date('started_on').notNull().default(sql`current_date`),
   },
   (t) => [

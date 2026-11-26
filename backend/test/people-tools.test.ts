@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildXlsx } from '../src/platform/export/xlsx.js';
+import { pdfOf } from './games/make-pdf.js';
 import { harness } from './harness.js';
 import { buildWorld, made, type World } from './quiz-world.js';
 
@@ -8,6 +9,7 @@ type H = Awaited<ReturnType<typeof harness>>;
 let h: H;
 let W: World;
 let WB: World;
+const ORIGIN = { origin: 'http://localhost:3000' };
 const uniq = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 const row = (username: string, over: Record<string, unknown> = {}) => ({
   name: `Imported ${username}`,
@@ -185,6 +187,146 @@ describe('importing students', () => {
     await made(imp([row(u)], false));
     const theirs = await made<{ username: string }[]>(h.call('GET', '/people/students', h.adminB));
     expect(theirs.some((s) => s.username === u)).toBe(false);
+  });
+});
+
+describe("importing from a school's own PDF", () => {
+  const read = (kind: string, bytes: Uint8Array, cookie = h.adminA) =>
+    h.app.inject({
+      method: 'POST',
+      url: `/v1/student-tools/import/read?kind=${kind}`,
+      headers: { cookie, ...ORIGIN, 'content-type': 'application/octet-stream' },
+      payload: Buffer.from(bytes),
+    });
+  /** One table line: each [x, text] is a cell. */
+  const line = (y: number, cells: [number, string][]) =>
+    cells.map(([x, text]) => ({ x, y, text, size: 9 }));
+
+  it('reads a student list, makes the missing usernames, and the rows import as they are', async () => {
+    const u = uniq();
+    await made(h.call('POST', '/people/students', h.adminA, row(`zara.${u}`)));
+    const pdf = pdfOf([
+      [
+        ...line(800, [
+          [40, 'Sr#'],
+          [70, 'Name of Student'],
+          [200, "Father's Name"],
+          [330, 'Contact No.'],
+          [420, 'E-mail ID'],
+          [560, 'Gender'],
+        ]),
+        ...[`Zara ${u}`, `Zara ${u}`, 'Omar Sheikh'].flatMap((name, i) =>
+          line(780 - i * 15, [
+            [40, String(i + 1)],
+            [70, name],
+            [200, 'Parent Person'],
+            [330, '3001234567'],
+            [420, `p${i}${u}@example.test`],
+            [560, i ? 'M' : 'F'],
+          ]),
+        ),
+      ],
+    ]);
+    const r = await made<{
+      rows: { name: string; username: string; profile: { gender: string } }[];
+      generatedUsernames: number;
+      missing: string[];
+    }>(read('students', pdf));
+    expect(r.missing).toEqual([]);
+    expect(r.generatedUsernames).toBe(3);
+    // zara.<u> is already a student, so the two new Zaras get the next free usernames.
+    expect(r.rows.map((x) => x.username)).toEqual([`zara.${u}2`, `zara.${u}3`, 'omar.sheikh']);
+
+    const done = await made<{ created: { username: string }[]; errors: unknown[] }>(
+      imp(r.rows.slice(0, 2), false),
+    );
+    expect(done.errors).toEqual([]);
+    expect(done.created.map((c) => c.username)).toEqual([`zara.${u}2`, `zara.${u}3`]);
+    const students = await made<{ username: string; gender: string | null }[]>(
+      h.call('GET', '/people/students', h.adminA),
+    );
+    // The extra details in the file (here the gender) are saved with the student.
+    expect(students.find((s) => s.username === `zara.${u}2`)?.gender).toBe('female');
+  });
+
+  it('reads a staff list and adds the staff with the role the file names, or the chosen one', async () => {
+    const u = uniq();
+    const pdf = pdfOf([
+      [
+        ...line(800, [
+          [40, 'Teacher Name'],
+          [180, 'Designation'],
+          [280, 'Official E-Mail'],
+          [470, 'Basic Pay'],
+        ]),
+        ...line(785, [
+          [40, 'Ayesha Siddiqui'],
+          [180, 'Principal'],
+          [280, `ayesha${u}@example.test`],
+          [470, 'Rs. 85,000/-'],
+        ]),
+        ...line(770, [
+          [40, 'Usman Tariq'],
+          [180, 'Lab Assistant'],
+          [280, `usman${u}@example.test`],
+        ]),
+        ...line(755, [
+          [40, 'Clash Person'],
+          [180, 'Teacher'],
+          [280, `usman${u}@example.test`],
+          [470, '40000'],
+        ]),
+      ],
+    ]);
+    const { rows } = await made<{ rows: unknown[] }>(read('staff', pdf));
+    expect(rows).toHaveLength(3);
+    const staffImp = (dryRun: boolean, defaults: object, cookie = h.adminA) =>
+      h.call('POST', '/student-tools/import/staff', cookie, { rows, dryRun, defaults });
+    type R = {
+      valid: number;
+      created: { username: string; tempPassword: string }[];
+      errors: { row: number; field?: string; message: string }[];
+    };
+    // Without a chosen role or salary, the row that names neither cannot be added.
+    const bare = await made<R>(staffImp(true, {}));
+    expect(bare.created).toEqual([]);
+    expect(bare.errors.find((e) => e.row === 2)).toMatchObject({ field: 'role' });
+    expect(bare.valid).toBe(2);
+
+    const done = await made<R>(staffImp(false, { roleKey: 'teacher', salaryMinor: 3_000_000 }));
+    expect(done.created.map((c) => c.username)).toEqual([
+      `ayesha${u}@example.test`,
+      `usman${u}@example.test`,
+    ]);
+    expect(done.errors).toEqual([{ row: 3, field: 'email', message: 'same email as row 2' }]);
+    const staff = await made<{ email: string; role: string; designation: string | null }[]>(
+      h.call('GET', '/people/staff', h.adminA),
+    );
+    expect(staff.find((s) => s.email === `ayesha${u}@example.test`)).toMatchObject({
+      designation: 'Principal',
+    });
+    expect(staff.find((s) => s.email === `usman${u}@example.test`)).toMatchObject({
+      designation: 'Lab Assistant',
+    });
+    // Importing the same list again adds nobody twice.
+    const again = await made<R>(staffImp(false, { roleKey: 'teacher', salaryMinor: 3_000_000 }));
+    expect(again.created).toEqual([]);
+    expect(again.errors.every((e) => /already belongs|same email/.test(e.message))).toBe(true);
+  });
+
+  it('is for staff who manage people, and refuses what is not a list file', async () => {
+    const pdf = pdfOf([[{ x: 50, y: 800, text: 'Name' }]]);
+    for (const cookie of [W.s1.cookie, W.teacher.cookie]) {
+      expect((await read('students', pdf, cookie)).statusCode).toBe(403);
+      expect(
+        (await h.call('POST', '/student-tools/import/staff', cookie, { rows: [{}] })).statusCode,
+      ).toBe(403);
+    }
+    expect((await read('pupils', pdf)).statusCode).toBe(400);
+    expect((await read('students', new TextEncoder().encode('%PDF-1.4 broken'))).statusCode).toBe(
+      415,
+    );
+    expect((await read('students', new Uint8Array(6 * 1024 * 1024))).statusCode).toBe(413);
   });
 });
 

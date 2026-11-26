@@ -47,9 +47,11 @@ export class QuotesController {
   @Get('reminder')
   async reminder(@Auth() a: AuthContext) {
     const owner = isOwner(a);
-    if (!owner && !a.roles.includes('campus_admin')) return null;
+    // An Institute Administrator sees the whole institute, like the Super Admin.
+    const wholeInstitute = owner || a.roles.includes('institute_admin');
+    if (!wholeInstitute && !a.roles.includes('campus_admin')) return null;
     const actor = actorOf(a);
-    const r = await this.svc.reminder(owner ? { ...actor, campus: ALL_CAMPUSES } : actor);
+    const r = await this.svc.reminder(wholeInstitute ? { ...actor, campus: ALL_CAMPUSES } : actor);
     return {
       ...r,
       seenKey: createHash('sha256').update(`reminder:${a.sessionId}`).digest('hex').slice(0, 16),

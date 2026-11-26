@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
+import { RequireFeature } from '../../billing/http/require-feature.js';
 import { LibraryService } from '../application/library.service.js';
 
 const book = z.object({
@@ -19,6 +20,7 @@ const book = z.object({
 });
 const issue = z.object({ bookId: uuid, borrowerUserId: uuid, dueOn: isoDate });
 
+@RequireFeature('library')
 @Controller('library')
 export class LibraryController {
   constructor(@Inject(LibraryService) private readonly svc: LibraryService) {}
