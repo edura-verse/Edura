@@ -19,8 +19,8 @@ name: Database move
 #
 # Before "move": create the Sydney project in Supabase (region Sydney, ap-southeast-2) and save
 # its admin "Session pooler" connection string as the repository secret SUPABASE_URL_SYDNEY.
-# After "move": replace the secret SUPABASE_URL with that same string (otherwise the next AWS deploy
-# would point the server back at Seoul, which is read-only by then).
+# After "move": nothing to change by hand. Deploys (aws.yml) and backups read SUPABASE_URL_SYDNEY
+# when it exists; SUPABASE_URL stays the Seoul project, which is read-only for the app by then.
 on:
   workflow_dispatch:
     inputs:
@@ -177,10 +177,9 @@ jobs:
           {
             echo "### Moved to Sydney"
             echo
-            echo "Seoul is read-only for the app now and kept as it was. Still to do:"
+            echo "Seoul is read-only for the app now and kept as it was. Deploys and backups use SUPABASE_URL_SYDNEY from now on."
             echo
-            echo "1. Replace the repository secret **SUPABASE_URL** with the Sydney string (the same value as SUPABASE_URL_SYDNEY)."
-            echo "2. After a week of normal use, pause the Seoul project in Supabase."
+            echo "After a week of normal use, pause the Seoul project in Supabase."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: "On failure: make Seoul writable again"

@@ -103,7 +103,9 @@ jobs:
         env:
           TF_IN_AUTOMATION: "1"
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
-          TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL }}
+          # The database moved to Sydney on 2026-11-26 (database-move.yml); SUPABASE_URL is the old,
+          # read-only Seoul project, kept only as that workflow's source.
+          TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
         run: |
