@@ -1,0 +1,42 @@
+name: Bedrock key
+
+# Shows the Bedrock API key in this run's summary (owner request 2026-11-26). The key is made by
+# Terraform (infra/aws/ai.tf) and kept in Parameter Store; this only reads it. Run by hand, never
+# on a schedule or a push.
+#
+# Everyone who can open this repository's Actions tab can read a run summary. So: copy the key,
+# then delete the run (Actions > this run > ... > Delete workflow run), which removes the summary.
+# If someone else may have seen it, replace the key: raise bedrock_key_serial in infra/aws/ai.tf
+# and run the AWS workflow with "allow destroy".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The admin key: the limited app key may not read this parameter.
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-southeast-2
+
+      # Written to the summary only: the command's output is captured, so it is not in the log.
+      - name: Key into the run summary
+        run: |
+          set -euo pipefail
+          key=$(aws ssm get-parameter --name /edura/bedrock-api-key --with-decryption \
+            --query Parameter.Value --output text)
+          {
+            echo "### Bedrock API key for Rahbar"
+            echo "Put it in the backend \`.env\` as \`AWS_BEARER_TOKEN_BEDROCK\` (with \`AI_PROVIDER=bedrock\`):"
+            echo '```'
+            echo "$key"
+            echo '```'
+            echo "**Delete this run after copying the key.**"
+          } >>"$GITHUB_STEP_SUMMARY"
