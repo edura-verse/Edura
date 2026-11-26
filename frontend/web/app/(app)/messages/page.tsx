@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { apiGet, requireSession } from '../../../lib/session';
-import { AutoRefresh } from '../auto-refresh';
+import { LiveRefresh } from '../live-refresh';
 import { PageHead } from '../ui';
 import { KeptNotice, NewMessage } from './new-message';
 
@@ -19,7 +19,7 @@ export default async function MessagesPage() {
   const threads = (await apiGet<T[]>('/messages/threads')) ?? [];
   return (
     <div className="stack narrow-page">
-      <AutoRefresh seconds={15} />
+      <LiveRefresh seconds={15} />
       <PageHead
         title="Messages"
         sub="Private messages between you and the teachers, parents and staff you work with."

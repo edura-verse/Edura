@@ -6,6 +6,7 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { notifyUsers } from '../../communications/application/notify.js';
+import { MessageEvents } from './live.js';
 
 /** Campuses a role applies to: every campus, some, or none. */
 type Scope = 'all' | string[];
@@ -84,7 +85,10 @@ function startable(me: Me, x: SQL): SQL {
  */
 @Injectable()
 export class MessagesService {
-  constructor(@Inject(Db) private readonly db: Db) {}
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(MessageEvents) private readonly live: MessageEvents,
+  ) {}
 
   private tenant<T>(a: Actor, fn: (tx: Tx) => Promise<T>) {
     return this.db.withTenant(tenantCtx(a), fn);
@@ -284,8 +288,8 @@ export class MessagesService {
   }
 
   /** Starts (or continues) the conversation with someone and sends the first message. */
-  open(a: Actor, toUserId: string, body: string) {
-    return this.tenant(a, async (tx) => {
+  async open(a: Actor, toUserId: string, body: string) {
+    const t = await this.tenant(a, async (tx) => {
       const me = await this.profile(tx, a.userId);
       // Starting needs my own right; an existing conversation only needs the reply rule.
       const [existing] = await this.threadsWithIfAny(tx, a, toUserId);
@@ -296,8 +300,10 @@ export class MessagesService {
       const [t] = await this.threadsWith(tx, a, [toUserId]);
       if (!t) throw new AppError('AUTHZ_PERMISSION_DENIED');
       await this.deliver(tx, a, [t], body, (id) => `/messages/${id}`);
-      return { id: t.id };
+      return t;
     });
+    this.live.published(a.userId, [t]);
+    return { id: t.id };
   }
 
   private async threadsWithIfAny(tx: Tx, a: Actor, other: string) {
@@ -336,8 +342,8 @@ export class MessagesService {
     });
   }
 
-  send(a: Actor, id: string, body: string) {
-    return this.tenant(a, async (tx) => {
+  async send(a: Actor, id: string, body: string) {
+    const other = await this.tenant(a, async (tx) => {
       const [t] = (
         await tx.execute<{ other: string }>(
           sql`select case when user_a = ${a.userId} then user_b else user_a end as other from dm_threads where id = ${id} and ${a.userId} in (user_a, user_b)`,
@@ -348,7 +354,9 @@ export class MessagesService {
       if (!(await this.canReply(tx, a.userId, t.other)))
         throw new AppError('AUTHZ_PERMISSION_DENIED');
       await this.deliver(tx, a, [{ id, other: t.other }], body, (x) => `/messages/${x}`);
+      return t.other;
     });
+    this.live.published(a.userId, [{ id, other }]);
   }
 
   /** The roles and campuses I can message as a group. */
@@ -375,8 +383,8 @@ export class MessagesService {
    * Sends one message to everyone holding a role (in one campus or all of mine), each in their own
    * private conversation so replies come back only to me (spec §4).
    */
-  broadcast(a: Actor, roleId: string, campusId: string | undefined, body: string) {
-    return this.tenant(a, async (tx) => {
+  async broadcast(a: Actor, roleId: string, campusId: string | undefined, body: string) {
+    const threads = await this.tenant(a, async (tx) => {
       const me = await this.profile(tx, a.userId);
       const mine: Scope | null = me.superAdmin ? 'all' : me.admin;
       if (!mine) throw new AppError('AUTHZ_PERMISSION_DENIED');
@@ -395,8 +403,10 @@ export class MessagesService {
       // ponytail: one transaction for the whole role; split into batches if a role passes ~5,000 people.
       const threads = await this.threadsWith(tx, a, to);
       if (threads.length) await this.deliver(tx, a, threads, body, () => '/messages');
-      return { sent: threads.length };
+      return threads;
     });
+    this.live.published(a.userId, threads);
+    return { sent: threads.length };
   }
 
   /** Review mode: the database lets this transaction read every conversation in the organization. */
