@@ -182,7 +182,7 @@ Playgroup to Class 4.
 
 ## 8. Data
 
-One migration (`0034_m26_games.sql`). Every table carries `institution_id` and `campus_id` with the same RLS
+One migration (`0037_m29_games.sql`). Every table carries `institution_id` and `campus_id` with the same RLS
 policies and tenant foreign keys as other module tables.
 
 | Table | Purpose / key columns |
@@ -248,7 +248,7 @@ leaderboards; uploaded audio; timers and competitive modes. Any of these can be 
 ## 13. As built (2026-11-22)
 
 All four slices were built in one go (owner: "implement it"). Code: `backend/src/modules/games/`, migration
-`0034_m26_games.sql`, web `app/(app)/play/` (students) and `app/(app)/courses/[id]/games/` (teachers). Tests:
+`0037_m29_games.sql`, web `app/(app)/play/` (students) and `app/(app)/courses/[id]/games/` (teachers). Tests:
 golden set + rule and round unit tests, an end-to-end API test of the whole loop, and web tests of the player.
 
 Where the build differs from the design above, and why:
@@ -291,7 +291,7 @@ Where the build differs from the design above, and why:
 
 - **New permission `games:manage`** (Roles & Permissions) for every teacher-side games screen and action, instead of
   `assessments:manage`. The Teacher role has it by default; Owners, School Administrators and Campus Administrators
-  (vice admins) have it too. Migration `0035_m27_games_access.sql` adds it to those existing roles, per organization
+  (vice admins) have it too. Migration `0038_m30_games_access.sql` adds it to those existing roles, per organization
   with the tenant set. To limit games to chosen teachers, the super admin removes it from the Teacher role and gives
   a custom role (e.g. "Game maker") to those teachers. Teachers still work only on the courses they teach;
   `courses:manage` holders work on every course.

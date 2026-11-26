@@ -1,6 +1,6 @@
 {
-  "id": "21044f61-f2a4-4d7a-a412-967d5e27f235",
-  "prevId": "681171d5-5101-4a12-94ea-7984f48dd8cb",
+  "id": "1667d067-c167-4dc0-baf4-8c9826240e9a",
+  "prevId": "266fd15f-f280-4bdb-888c-37bd49c6aceb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3082,13 +3082,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "current_org_id()"
-        },
         "plan_id": {
           "name": "plan_id",
           "type": "uuid",
@@ -3120,12 +3113,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "requested_headcount": {
-          "name": "requested_headcount",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "started_on": {
           "name": "started_on",
           "type": "date",
@@ -3142,19 +3129,6 @@
           "tableTo": "institutions",
           "columnsFrom": [
             "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "subscriptions_organization_id_organizations_id_fk": {
-          "name": "subscriptions_organization_id_organizations_id_fk",
-          "tableFrom": "subscriptions",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
           ],
           "columnsTo": [
             "id"
@@ -3190,15 +3164,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "subscriptions_organization_id_unique": {
-          "name": "subscriptions_organization_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "organization_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "subscriptions_status": {
@@ -14757,12 +14723,6 @@
           "notNull": true,
           "default": "uuidv7()"
         },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "slug": {
           "name": "slug",
           "type": "text",
@@ -14812,21 +14772,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "institutions_organization_id_organizations_id_fk": {
-          "name": "institutions_organization_id_organizations_id_fk",
-          "tableFrom": "institutions",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "institutions_slug_unique": {
@@ -14947,106 +14893,6 @@
           "value": "\"memberships\".\"status\" in ('invited', 'active', 'suspended', 'removed', 'pending_payment', 'alumni')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.organization_admins": {
-      "name": "organization_admins",
-      "schema": "",
-      "columns": {
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "organization_admins_organization_id_organizations_id_fk": {
-          "name": "organization_admins_organization_id_organizations_id_fk",
-          "tableFrom": "organization_admins",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "organization_admins_user_id_users_id_fk": {
-          "name": "organization_admins_user_id_users_id_fk",
-          "tableFrom": "organization_admins",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "organization_admins_organization_id_user_id_pk": {
-          "name": "organization_admins_organization_id_user_id_pk",
-          "columns": [
-            "organization_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.organizations": {
-      "name": "organizations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.platform_audit_log": {

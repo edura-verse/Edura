@@ -80,8 +80,9 @@ VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), t
 - **Secrets** are generated **on the host** at its first start (the app roles' passwords, `APP_ENCRYPTION_KEY`) and stored in **SSM Parameter Store** as `SecureString` under `/edura/` (standard tier: free). They never pass through GitHub, never appear in logs, and survive replacing the server. The script regenerates only when Parameter Store answers "not found", never on a network error.
 - **Data volume** `edura-data` held the old PostgreSQL container's data. It is kept (`prevent_destroy`) until the owner decides it can go.
 - **Backups:** Supabase's own. The Free plan has no confirmed backups **[U]**; the Pro plan keeps daily backups for 7 days **[U]**. Move to Pro before real school data.
-- **Off-site copy (next step):** nightly `pg_dump` to the Cloudflare R2 bucket `edura-backups` (APAC, created). Needs a scoped R2 key the owner creates (Cloudflare dashboard → R2 → Manage API tokens, Object Read & Write on `edura-backups` only).
-- **Restore drill** (before real data): restore a Supabase backup into a new project, point a test server at it, run the app's read checks; record the time taken.
+- **Own copy, nightly (`backup.yml`):** a GitHub Actions job at 02:30 Pakistan time runs `pg_dump` (schemas `public` and `drizzle`) over the session pooler, encrypts it with `age` to the keys in `BACKUP_AGE_RECIPIENTS` (yours, kept offline, plus the CI test key) and stores it in the R2 bucket `edura-backups` under `db/`. A lifecycle rule in `infra/cloudflare` deletes copies after 30 days (about 30 small files, inside R2's free 10 GB **[U]**). It runs on GitHub, not on the host, because the host is off most of the day. The R2 key it uses is scoped to that one bucket (`BACKUP_R2_*` secrets), separate from the Terraform-state key. The job checks the archive is readable and that the upload size matches.
+- **Restore drill, monthly (`restore-test.yml`):** takes the newest backup, decrypts it with the CI test key, restores it into a throwaway PostgreSQL 17 and checks that every table and the migration history came back; row counts (never contents) go to the run summary. It fails when the newest backup is older than 36 hours, so it also catches `backup.yml` silently not running. Run it by hand after the first backup. It proves the data restores; the full recovery rehearsal (new Supabase project, test server pointed at it, the app's read checks, time taken) is still worth doing once before real school data.
+- **First-run caveat:** whether the Supabase admin login can read tables owned by `app_migrator` was not testable offline. If the first backup fails with "permission denied for table", run once in the Supabase SQL editor `GRANT app_migrator TO postgres WITH INHERIT TRUE, SET TRUE;` and re-run.
 
 ## 7. Power management: "winter soldier" (`infra/aws/power.tf`, `host/up.sh`)
 
@@ -104,23 +105,30 @@ While stopped: no compute, no public IPv4 charge; only the 20 GB of disks (~$1.8
 | Encryption | EBS encryption on by default for the region; both volumes encrypted; S3 server-side encryption; database traffic TLS 1.2+; secrets as `SecureString` |
 | S3 | Host bucket private with its own public access block; new buckets block public access by default (the account-wide block is AWS-managed on the Free plan and not tracked by Terraform) |
 | Containers | Dropped capabilities, no privilege escalation, read-only, memory caps, log rotation |
-| Supply chain | Compose binary checksum-pinned; cloudflared version-pinned; ECR tags immutable; ECR scan on push; Trivy blocks releases with fixable CRITICAL vulnerabilities; Trivy scans the Terraform (report) |
+| Supply chain | Compose binary checksum-pinned; cloudflared version-pinned; ECR tags immutable; ECR scan on push; Trivy blocks releases with fixable CRITICAL vulnerabilities; Trivy scans the Terraform (**report only**: the findings were never triaged, so blocking could stop deploys; read the first run's output, then add `--exit-code 1`); every GitHub Action pinned by commit SHA (Dependabot bumps them); a Trivy secret scan fails CI when a secret is committed to the tree (history is not scanned: see Runbook, One-time setup) |
 | Patching | `dnf upgrade --security` on first boot; images rebuilt on every release from current base images |
-| CI credentials | Access key of `edura-github-deploy` (AdministratorAccess) in repository secrets; **rotate every 90 days**; narrow to the services above once the stack is stable; never pasted into chat or logs |
+| CI credentials | Two IAM users, because the Free plan cannot do keyless sign-in. `edura-github-deploy` (AdministratorAccess, created by hand) is used **only** by the Terraform job. `edura-github-app` (`infra/aws/ci-access.tf`) is used by build, release, power, the morning check and the key-age check: it can push the two images, move `/edura/image-tag`, run the deploy command on this one host, start/stop this one host, and read two parameters, the power schedule and key ages. No IAM, no network, no data. Terraform state uses an R2 token scoped to `edura-tfstate` (`R2_STATE_*`); the Cloudflare account token is used only by the Cloudflare workflow. **Rotate every 90 days**; `keys.yml` fails weekly once an AWS key passes 75 days; never pasted into chat or logs |
+| Detection | `watch.yml` (09:45 Pakistan time, Mon-Sat) fails, and GitHub emails you, if the server did not start or the site does not answer; two CloudWatch alarms (host status check, CPU credits) email through SNS to `ALERT_EMAIL`; `restore-test.yml` fails if backups stop; IAM Access Analyzer reports anything in the account reachable from outside. All free. **Alarms and the budget stay off until the `ALERT_EMAIL` secret is set.** |
 | App | Existing controls unchanged (rate limits, RLS, session hardening; see `docs/security-audit.md`) |
 | Not enabled (cost) | GuardDuty (paid after trial), CloudTrail trail (event history's free 90 days suffices now), VPC flow logs (CloudWatch cost). Revisit at the Paid stage. |
+| Not available (GitHub Free, private repo) **[V]** | Branch protection and rulesets (API: "Upgrade to GitHub Pro"), environments with reviewers, GitHub secret scanning and code scanning. "Nothing reaches `main` without the owner" is therefore a rule of discipline, not an enforced one. GitHub Pro (about $4/month **[U]**) would enforce it and let deploy secrets live in an environment only `main` can read: owner decision. |
 
 ## 9. CI/CD (`.github/workflows/aws.yml`)
 
 ```text
-push (app or infra/aws) ─► infra:   Trivy IaC scan → terraform apply (state: R2 edura-tfstate/aws/)
-                         ─► build:   arm64 runner (native) → docker build api + web → Trivy → push ECR :<commit>
-                         ─► release: /edura/image-tag = <commit>
-                                     server on  → SSM Run Command edura-up → smoke test (home 200, sign-in 4xx)
+push (app or infra/aws) ─► infra:   [admin key] Trivy IaC scan → terraform apply (state: R2 edura-tfstate/aws/)
+                         ─► build:   [app key] arm64 runner (native) → docker build api + web → Trivy → push ECR :<commit>
+                         ─► release: [app key] /edura/image-tag = <commit>
+                                     server on  → SSM Run Command edura-up → .github/scripts/smoke.sh (home 200, sign-in 4xx)
                                      server off → picked up at next power-on
+
+other workflows:  ci.yml (every PR: secret scan, lint, types, drift, tests, build, `pnpm audit`)
+                  backup.yml (nightly) · restore-test.yml (monthly) · watch.yml (09:45 Mon-Sat) · keys.yml (weekly)
+                  power.yml / power-off-now.yml · cloudflare.yml (infra/cloudflare)
 ```
 
-- R2 keys for the state backend are derived from `CLOUDFLARE_API_TOKEN` and passed only in `backend.hcl`, so they never collide with the AWS keys.
+- Only the `infra` job holds the admin AWS key. Terraform state credentials are an R2 token scoped to one bucket (`R2_STATE_*`) and are passed only in `backend.hcl`, so they never collide with the AWS keys.
+- Scheduled workflows (`backup`, `restore-test`, `watch`, `keys`) run **only from the default branch**, so they start once this is merged to `main`. Until then use the manual "Run workflow" button, which also appears only for files on `main`.
 - Rollback: re-run the workflow for an earlier commit (ECR keeps 3 images), or set `/edura/image-tag` to an older commit and run `edura-up`.
 - GitHub Free private repo: environments/required reviewers unavailable **[V]**; `workflow_dispatch` buttons appear only for files on `main`.
 
@@ -135,7 +143,7 @@ Prices **[U]** (Sydney is one of the dearer regions): t4g.small ≈ $0.0212/h, p
 | EBS 20 GB gp3 (always) | $1.90 | $1.90 |
 | Snapshots (7 daily, incremental) | ≤ $0.50 | ≤ $0.50 |
 | ECR (~1 GB) | $0.10 | $0.10 |
-| S3, Parameter Store, Scheduler, DLM, Budgets, Cloudflare Tunnel + R2 | $0 | $0 |
+| S3, Parameter Store, Scheduler, DLM, Budgets, Cloudflare Tunnel + R2 (state, files, 30 days of encrypted backups), SNS email, 2 CloudWatch alarms, IAM Access Analyzer, and the few GitHub Actions minutes backup/restore/watch/keys use (about 10 a day, inside the 2,000 free a month on a private repo **[U]**) | $0 | $0 |
 | **Monthly** | **≈ $5.65** | **≈ $21.65** |
 | **Free plan (6 months)** | **≈ $34 of $100** | ≈ $130: credit runs out in month 5 |
 
@@ -147,8 +155,8 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 
 | Trigger | Change | Effect on this design |
 | --- | --- | --- |
-| Domain bought | Cloudflare zone; named tunnel; DNS, TLS 1.2+, cache rules for static assets, WAF managed rules, one rate-limit rule (`infra/cloudflare`) | Store the tunnel token as `/edura/tunnel-token` and the address as `/edura/site-url`; `up.sh` switches automatically |
-| Real users | Power-on schedule widened or auto-off disabled (`auto_off_minutes = 0`); off-site backups to R2 running; restore drill done | Cost moves toward the "always on" column |
+| Domain bought | Already written, dormant: `infra/cloudflare/edge.tf` (zone, DNSSEC, TLS 1.2 minimum, always-HTTPS, named tunnel and DNS, one rate-limit rule, Turnstile widget, Access on the owner portal). Set the repository variable `DOMAIN` to switch it on: "Domain day" below. Not yet written: cache rules for static assets | Store the tunnel token as `/edura/tunnel-token` and the address as `/edura/site-url`; `up.sh` switches automatically |
+| Real users | Power-on schedule widened or auto-off disabled (`auto_off_minutes = 0`; also change the cron in `watch.yml`); Supabase Pro; full recovery rehearsal done (§6); nightly R2 backups already running | Cost moves toward the "always on" column |
 | Memory pressure | t4g.medium (4 GiB) | One variable |
 | Database needs isolation | PostgreSQL on its own host or RDS in the **data** tier (NACL already in place) | Paid stage |
 | More than one app server | ALB in **public**, app servers in **app** tier, NAT or IPv6 egress | Paid stage |
@@ -163,9 +171,46 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | Shell on the server | EC2 console → `edura-host` → Connect → Session Manager |
 | Logs | Session Manager → `sudo docker compose -f /opt/edura/compose.yml logs -f api web` |
 | Redeploy current release | Session Manager → `sudo /usr/local/bin/edura-up` |
-| Rotate the CI key | IAM → `edura-github-deploy` → create new key → `gh secret set` both secrets → delete old key |
+| Rotate the CI keys (every 90 days; `keys.yml` warns at 75) | For each of `edura-github-deploy` (secrets `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) and `edura-github-app` (`AWS_APP_*`): IAM → user → Security credentials → create new key → `gh secret set` both secrets → run `Key age` → delete the old key. Rotate the R2 tokens (`R2_STATE_*`, `BACKUP_R2_*`) the same day: Cloudflare → R2 → Manage API tokens |
+| Back up now / prove a restore | Actions → `Database backup` → Run workflow; then `Restore test` → Run workflow (summary shows row counts) |
+| Restore the database from a backup | `aws s3 cp` (or the Cloudflare R2 dashboard) the newest `db/…dump.age` from `edura-backups`, `age -d -i owner-key.txt -o db.dump file.age`. Point `SUPABASE_URL` at the new database and run the app's bootstrap first (it creates the three roles the dump's owners and grants refer to), then `pg_restore -d <new database> db.dump` as the admin, then migrate. These exact commands are the part of the recovery rehearsal (§6) that has not been run yet: record what actually worked here |
+| Emergency: stop the whole platform | `Power off now`/`Power` workflow `off`, or EC2 console → stop. A leaked CI key: IAM → user → Make inactive, then rotate |
 | Restore data | Create a volume from a snapshot in ap-southeast-2a → stop server → swap the data volume (Terraform `aws_ebs_volume.data`) → start |
-| Change the schedule | `infra/aws/main.tf` variables `auto_off_minutes`, `power_on_cron`, `power_on_enabled`, `power_off_cron` → push |
+| Change the schedule | `infra/aws/main.tf` variables `auto_off_minutes`, `power_on_cron`, `power_on_enabled`, `power_off_cron` → push. Also change the cron in `watch.yml` (UTC = Pakistan time minus 5 h) |
+
+### One-time setup (security baseline, 2026-11-23)
+
+Everything below needs your hands: it creates accounts, keys or secrets, which are yours to approve. Do them in this order. Never paste a key into chat.
+
+| # | Where | What | Why |
+| --- | --- | --- | --- |
+| 1 | AWS root, IAM user, GitHub, Cloudflare, Supabase | Turn on a passkey or authenticator app (MFA) on each. No access keys on the AWS root user. | A stolen password alone must not be enough. Free. |
+| 2 | GitHub → Settings → Code security | Enable **Dependabot alerts**. (The API said they are off.) | Without alerts, a vulnerable package is silent. Free. |
+| 3 | GitHub → Settings → Secrets | Add **`ALERT_EMAIL`** (an address you read). Delete the three unused `GCP_*` secrets. | `ALERT_EMAIL` is not set today, so the budget alarm and the new CloudWatch alarms are both off. |
+| 4 | Cloudflare → R2 → Manage API tokens | Create a token with **Object Read & Write on bucket `edura-tfstate` only**. Add its Access Key ID and Secret as secrets `R2_STATE_ACCESS_KEY_ID` and `R2_STATE_SECRET_ACCESS_KEY`. | The AWS and Cloudflare workflows stop (with a clear message) until these exist. |
+| 5 | Cloudflare → R2 → Manage API tokens | Create a second token with **Object Read & Write on bucket `edura-backups` only**. Secrets `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY`. | Backups cannot touch Terraform state, and the reverse. |
+| 6 | Your laptop | `age-keygen -o owner-backup-key.txt` and `age-keygen -o ci-test-key.txt` (`sudo apt install age`). Keep `owner-backup-key.txt` **offline** (password manager plus a printed copy); it is the only thing that opens a backup in a disaster. Add secret `BACKUP_AGE_RECIPIENTS` = the two `age1…` public lines (one per line) and secret `BACKUP_TEST_AGE_KEY` = the whole contents of `ci-test-key.txt`. | Backups are unreadable in R2 without a key. Anyone who can run workflows can also open them through the CI test key: the encryption protects the R2 copy, not GitHub. |
+| 7 | Supabase → SQL editor | Run once: `GRANT app_migrator TO postgres WITH INHERIT TRUE, SET TRUE;` | Lets the backup read tables that `app_migrator` owns. Skip it if the first backup succeeds without it. |
+| 8 | GitHub | **You** merge this branch to `main` (nothing is merged for you). Then run `AWS` (Run workflow). Its `infra` job creates the `edura-github-app` user and the alarms; `build` then fails once because that user has no key yet. | The user must exist before it can have a key. |
+| 9 | AWS → IAM → `edura-github-app` → Security credentials | Create an access key; add secrets `AWS_APP_ACCESS_KEY_ID` and `AWS_APP_SECRET_ACCESS_KEY`. Re-run `AWS`. | The build and release jobs now run with the limited key. |
+| 10 | Your inbox | Click the AWS SNS subscription confirmation link. | Until you do, alarm emails are not delivered. |
+| 11 | GitHub → Actions | Run `Database backup`, then `Restore test`. Read the restore summary's row counts. | A backup nobody has restored is a hope, not a backup. |
+| 12 | Supabase → Project settings | Rotate the weak database password (update `SUPABASE_URL`), turn off the Data API. | Both already on your open list. |
+
+After step 11, read the first `Scan infrastructure code` output in the `AWS` run. If it lists nothing you intend to keep, add `--exit-code 1` to that command in `aws.yml` so the scan blocks.
+
+**Secret scanning looks at the current tree only.** If a key was ever committed in the past, it is still in the git history: rotate anything you are unsure about. A one-off history scan is worth running before real data: `trufflehog git file://. --only-verified` (free, run locally; not run for you).
+
+### Domain day
+
+When the domain is bought (registrar is your choice; about $10 a year **[U]**):
+
+1. Widen the Cloudflare API token (`CLOUDFLARE_API_TOKEN`) to include Zone, DNS, Access, Turnstile and Tunnel edit.
+2. Set repository variable `DOMAIN` (e.g. `example.com`), variable `OWNER_EMAILS` (`["you@example.com"]`) and secret `PORTAL_PATH` (the server's hidden owner-portal path).
+3. Run `Cloudflare`. **Read the plan first**: `edge.tf` has been validated and planned offline but never applied to a live account.
+4. At the registrar, set the domain's name servers to the two Cloudflare shows for the new zone.
+5. Copy the tunnel token (Zero Trust → Networks → Tunnels → `edura`) into Parameter Store as `/edura/tunnel-token`, and `https://<domain>` as `/edura/site-url`. The next start of the server uses the named tunnel and the real address.
+6. Confirm in Cloudflare → Security → WAF that the Free Managed Ruleset is on, and wire the Turnstile site key (output `turnstile_site_key`) into the sign-in and sign-up forms: an application change, not done yet.
 
 ## 13. Risks and open decisions
 
@@ -173,12 +218,14 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | --- | --- |
 | Single host = single point of failure | Separate data volume + daily snapshots; rebuild by Terraform in minutes; acceptable for a test system |
 | Quick tunnel address changes and is for testing only | Buy the domain before showing the site to schools |
-| Long-lived CI key with admin rights | 90-day rotation; narrow the policy after the first stable apply; delete immediately if exposed |
+| Long-lived CI keys | Admin key limited to the Terraform job; everything else on `edura-github-app`; 90-day rotation with a weekly age check; delete immediately if exposed |
+| Admin key still lets any change to `aws.yml` on a pushed branch run Terraform as admin | GitHub Free cannot restrict branches or require reviews. GitHub Pro would (`environment` secrets limited to `main`). Until then: review every workflow change as if it were a production change |
+| The Supabase database holds all school data and has no confirmed backups | Own nightly encrypted copy in R2 with a monthly restore test; Supabase Pro before real school data |
 | Sydney is far from Pakistan | Accept for testing; move to Mumbai at the Paid stage (§2) |
 | AWS account verification still pending (CloudShell blocked) | If Terraform is refused, wait for AWS's verification email and re-run |
 | Free plan ends 2027-05-08 | Decision by ~2027-04-01 |
 
-Open owner decisions: domain and registrar; email provider (for `OtpService`); R2 backup key; **R2 key for file uploads**; when to widen the power schedule.
+Open owner decisions: domain and registrar; email provider (for `OtpService`); **R2 key for file uploads**; when to widen the power schedule; GitHub Pro (branch protection and environment secrets); Supabase Pro. Settled by the one-time setup above: the R2 backup key. Deliberately not adopted from the Ilmiya audit (they cost real money or need a team): Kubernetes with Karpenter, NAT gateway, load balancer, multi-account setup, Tailscale, Infisical (Parameter Store does this free), paid log and alert services, a nightly drift plan (add when someone besides the owner has console access).
 
 **File uploads (quiz images and audio, lesson media, pathway resources).** The API stores files in the R2 bucket `edura-files` through R2's S3 API. It reads `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (optionally `R2_BUCKET`, default `edura-files`) from its environment. The owner creates a key scoped to Object Read & Write on that one bucket (Cloudflare dashboard → R2 → Manage API tokens) and adds the three values to the host's secrets; this is not wired into `infra/aws/host` yet. Until it is, the production API answers uploads with `STORAGE_NOT_CONFIGURED` and every other feature keeps working. Development and tests use a local folder (`.data/files`), never R2. Each organization may store `STORAGE_QUOTA_MB` (default 500).
 

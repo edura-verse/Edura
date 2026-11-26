@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
@@ -9,6 +10,7 @@ import { ProblemFilter } from './platform/http/problem.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const SLOW_MS = 1000;
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -71,6 +73,16 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     if (env.NODE_ENV === 'production') {
       reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    }
+  });
+  // Slow-request log: names the routes worth caching or indexing. Route pattern only (never the
+  // real URL, which can carry ids or search text).
+  const http = new Logger('http');
+  fastify.addHook('onResponse', async (req, reply) => {
+    if (reply.elapsedTime >= SLOW_MS) {
+      http.warn(
+        `slow ${req.method} ${req.routeOptions.url ?? '?'} ${reply.statusCode} ${Math.round(reply.elapsedTime)}ms`,
+      );
     }
   });
   app.enableShutdownHooks();

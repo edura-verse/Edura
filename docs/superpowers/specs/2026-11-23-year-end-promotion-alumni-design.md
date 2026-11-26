@@ -69,7 +69,7 @@ unresolved reported, idempotent, lazy trigger, alumni read-only sign-in and not 
 
 ## As built (2026-11-23)
 
-- Migration `0036_m28_promotion_alumni.sql` (columns, checks, per-institution level backfill).
+- Migration `0034_m26_promotion_alumni.sql` (columns, checks, per-institution level backfill).
 - Backend: `PromotionsService` (`hold`, `preview`, `rollover`, `autoRollover`, `endedYears`, `alumni`,
   `ownedAlumni`), `RolloverInterceptor` (APP_INTERCEPTOR), read-only alumni in `AuthGuard`,
   `SessionsService`, `TenancyService.listActiveMemberships`; `enrolInTx` now stamps the class's

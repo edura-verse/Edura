@@ -94,6 +94,20 @@ Residual: `app.campus_id` and `app.org_level`, like `app.tenant_id`, can be set 
 
 Residual: the one-time code service has no delivery channel yet (no email or SMS provider chosen), so nothing sends codes today. Locally `x-forwarded-for` is still the visitor-supplied value when one is sent (development only; production requires `CLIENT_IP_HEADER`). Email addresses and names are still stored in plaintext: email is the sign-in lookup key, so encrypting it needs a keyed-hash lookup column and changes to the sign-up database functions (its own reviewed change).
 
+## Review 2026-11-25: Inbox, chat records and super-admin review
+
+The owner asked that every chat be kept and that the super admin can read anyone's chats. Spec: `docs/superpowers/specs/2026-11-25-inbox-messaging-design.md`.
+
+| Control | How | Permanent test |
+| ------- | --- | -------------- |
+| Chat record cannot be changed | `UPDATE` and `DELETE` on `dm_threads` and `dm_messages` revoked from `app_runtime` (migration 0035) | `messages.test.ts` (update and delete fail even for a participant) |
+| Reading other people's chats needs review mode | `dm_participant_read` allows a non-participant only when the transaction set `app.dm_review = on`; only `GET /messages/review*` sets it, behind `settings:manage`. Writing stays participant-only (`dm_participant_write`) | `messages.test.ts` (no review mode: 0 rows; review mode: reads, cannot insert) |
+| Every look is accountable | Each review search (with its filters) and each chat opened writes `messages.review.search` / `messages.review.open` to the audit log in the same transaction | `messages.test.ts` |
+| People are told | The Messages page and every chat say messages are kept and may be reviewed | manual |
+| Who may message whom is server-side | One SQL predicate (`startable`) drives the send check, the recipient list and messages to a role | `messages.test.ts` (allowed and refused pairs, campus administrators) |
+
+Residual: anyone who can run SQL as `app_runtime` can set `app.dm_review` (as with every other `app.*` setting, the boundary is the application code, not the database role). Review reads are not limited to a campus: the super admin sees the whole organization by design.
+
 ## Secrets rules (enforced by tests where possible)
 
 1. Secrets live only in backend environment variables (`.env`, git-ignored, never pushed). There is no committed env template (owner decision 2026-11-06): `.env` is generated locally with random values (cloud.md, Local setup), `docker-compose.yml` reads every credential from it, and production refuses the formerly published local-dev key and `_dev` database passwords.

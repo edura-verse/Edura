@@ -24,7 +24,7 @@ Status: owner approved the design on 2026-11-23 ("apply") and it is built (uncom
 
 ## As built
 
-- Migration `0037_m29_pricing_plans.sql`: old `standard` row → `basic`, old `pro` row → `enterprise`, new `standard`. Existing subscriptions keep their row, so Standard orgs become Basic and Pro orgs become Enterprise. `plans.position` orders the cards; `limits.max_campuses` (missing = unlimited).
+- Migration `0039_m31_pricing_plans.sql`: old `standard` row → `basic`, old `pro` row → `enterprise`, new `standard`. Existing subscriptions keep their row, so Standard orgs become Basic and Pro orgs become Enterprise. `plans.position` orders the cards; `limits.max_campuses` (missing = unlimited).
 - `BillingService`: `plans()` (public), `planOf()`, `start()` (sign-up), `overview()`, `changePlan()`; helpers `currentPlan`, `assertCampusRoom`, `activeCampuses`, `lockCampuses` (the advisory lock campus archive already used, now shared by create, restore and plan change).
 - `@RequireFeature(key)` (`billing/http/require-feature.ts`): a controller-scoped guard that runs after the global AuthGuard and returns 403 `PLAN_FEATURE_NOT_INCLUDED`. It is on 10 whole controllers and 17 single routes.
 - API: `GET /v1/billing/plans` (public), `GET /v1/billing` (settings:read), `POST /v1/billing/plan` (settings:manage). The old `change-request` route is gone, and `requested_plan_id` is left unused. `/v1/auth/me` returns `plan`. Sign-up accepts `planKey`. `pricing` is a reserved school code.
@@ -49,7 +49,7 @@ plan caps students and teachers.
 | Teachers (active, Teacher role) | 15 | 35 | 150 |
 
 Teacher numbers were Claude's default ("suitable numbers"); they live in `plans.limits` (migration
-`0038_m30_plan_limits.sql`), so they change without a release.
+`0040_m32_plan_limits.sql`), so they change without a release.
 
 - **Upgrades are requests.** `POST /v1/billing/plan` to a bigger plan sets `subscriptions.requested_plan_id`
   + `requested_headcount` and nothing else. Edura approves in the internal portal (`/plans` page,

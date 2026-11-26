@@ -2184,7 +2184,7 @@ select:focus-visible {
   }
 }
 
-/* Ask Edura assistant: floating button + panel (bottom right; full width on phones). */
+/* Rahbar assistant: floating button + panel (bottom right; full width on phones). */
 .assistant-fab {
   position: fixed;
   right: 16px;
@@ -3413,7 +3413,8 @@ select:focus-visible {
 }
 
 /* Notification bell (topbar) */
-.dd.bell-dd > .bell-btn {
+.dd.bell-dd > .bell-btn,
+.inbox-btn {
   position: relative;
   display: grid;
   place-items: center;
@@ -3427,7 +3428,9 @@ select:focus-visible {
   cursor: pointer;
 }
 .dd.bell-dd > .bell-btn:hover,
-.dd.bell-dd > .bell-btn[aria-expanded="true"] {
+.dd.bell-dd > .bell-btn[aria-expanded="true"],
+.inbox-btn:hover,
+.inbox-btn[aria-current="page"] {
   color: var(--primary-ink);
   background: var(--primary-soft);
 }

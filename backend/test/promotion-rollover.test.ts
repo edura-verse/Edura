@@ -283,10 +283,10 @@ describe('year-end promotion', () => {
   });
 });
 
-describe('migration 0036 level backfill', () => {
+describe('migration 0034 level backfill', () => {
   it('reads the level from clear class names only', async () => {
     const file = readFileSync(
-      new URL('../../database/migrations/0036_m28_promotion_alumni.sql', import.meta.url),
+      new URL('../../database/migrations/0034_m26_promotion_alumni.sql', import.meta.url),
       'utf8',
     );
     const expr = /SET level = (CASE[\s\S]*?END)\s*WHERE/.exec(file)?.[1];

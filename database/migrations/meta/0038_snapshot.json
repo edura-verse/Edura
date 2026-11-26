@@ -1,6 +1,6 @@
 {
-  "id": "681171d5-5101-4a12-94ea-7984f48dd8cb",
-  "prevId": "1667d067-c167-4dc0-baf4-8c9826240e9a",
+  "id": "266fd15f-f280-4bdb-888c-37bd49c6aceb",
+  "prevId": "ef4e1d2a-51e0-4f9e-a23d-aa8db7b7d42c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2893,13 +2893,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {},
@@ -2928,12 +2921,6 @@
           "primaryKey": true,
           "notNull": true,
           "default": "uuidv7()"
-        },
-        "plan_id": {
-          "name": "plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
         },
         "effective_from": {
           "name": "effective_from",
@@ -2981,21 +2968,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "pricing_rules_plan_id_plans_id_fk": {
-          "name": "pricing_rules_plan_id_plans_id_fk",
-          "tableFrom": "pricing_rules",
-          "tableTo": "plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -3110,12 +3083,6 @@
         "requested_plan_id": {
           "name": "requested_plan_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_headcount": {
-          "name": "requested_headcount",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

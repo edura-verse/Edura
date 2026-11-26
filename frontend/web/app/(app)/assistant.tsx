@@ -22,12 +22,12 @@ type Msg = { id: number } & (
 const START: Reply = {
   kind: 'unsure',
   lang: 'en',
-  title: 'Hi! Ask me how to do something in Edura, or about your data.',
+  title: 'Hi! I am Rahbar. Ask me how to do something in Edura, or about your data.',
   lines: ['English, Roman Urdu and اردو all work.'],
   suggestions: ['What can you do?', 'How do I change my password?'],
 };
 
-/** "Ask Edura": the in-app assistant. Everything it shows is decided by the backend for this session. */
+/** Rahbar ("guide"): the in-app assistant, named by the owner 2026-11-25. Everything it shows is decided by the backend for this session. */
 export function Assistant() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([{ id: 0, from: 'bot', reply: START }]);
@@ -75,9 +75,9 @@ export function Assistant() {
   return (
     <>
       {open && (
-        <section className="assistant" role="dialog" aria-label="Ask Edura">
+        <section className="assistant" role="dialog" aria-label="Rahbar">
           <header>
-            <strong>Ask Edura</strong>
+            <strong>Rahbar</strong>
             <button
               type="button"
               className="icon-btn"
@@ -160,7 +160,7 @@ export function Assistant() {
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name={open ? 'close' : 'search'} size={18} />
-        Ask Edura
+        Rahbar
       </button>
     </>
   );

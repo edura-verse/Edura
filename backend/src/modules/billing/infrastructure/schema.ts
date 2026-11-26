@@ -59,7 +59,7 @@ export const subscriptions = pgTable(
   'subscriptions',
   {
     institutionId: tenantCol().primaryKey(),
-    /** One subscription per organization (migration 0039): every institute of it reads this row. */
+    /** One subscription per organization (migration 0041): every institute of it reads this row. */
     organizationId: uuid('organization_id')
       .notNull()
       .unique()

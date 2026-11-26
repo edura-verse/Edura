@@ -1,0 +1,45 @@
+name: Morning check
+
+# The test server starts at 09:00 Pakistan time (Monday-Saturday) and runs for 3.5 hours. At 09:45
+# this checks that it did start and that the site answers (home page, and a wrong sign-in reaching
+# the database). A failed run is the alert: GitHub emails the person who last edited the schedule.
+# Skipped while the power-on schedule is switched off. If you change power_on_cron in
+# infra/aws/main.tf, change the cron below to match (UTC = Pakistan time minus 5 hours).
+on:
+  schedule:
+    - cron: "45 4 * * 1-6" # 09:45 Pakistan time, Monday to Saturday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY }}
+          aws-region: ap-southeast-2
+
+      - name: Is the site up?
+        run: |
+          set -euo pipefail
+          schedule=$(aws scheduler get-schedule --name edura-power-on --query State --output text)
+          if [ "$schedule" != ENABLED ]; then
+            echo "### The power-on schedule is $schedule: nothing to check" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          read -r id state < <(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values=edura-host Name=instance-state-name,Values=pending,running,stopping,stopped \
+            --query 'Reservations[0].Instances[0].[InstanceId,State.Name]' --output text)
+          [ "$state" = running ] || { echo "::error::Server $id is $state at 09:45: it did not start"; exit 1; }
+          url=$(aws ssm get-parameter --name /edura/public-url --query Parameter.Value --output text)
+          echo "### Site: $url" >> "$GITHUB_STEP_SUMMARY"
+          bash .github/scripts/smoke.sh "$url"

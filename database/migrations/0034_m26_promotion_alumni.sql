@@ -5,7 +5,8 @@ ALTER TABLE "class_enrolments" ADD COLUMN "hold_note" text;--> statement-breakpo
 ALTER TABLE "classes" ADD COLUMN "level" smallint;--> statement-breakpoint
 ALTER TABLE "classes" ADD CONSTRAINT "classes_level_range" CHECK ("classes"."level" is null or "classes"."level" between 0 and 14);--> statement-breakpoint
 ALTER TABLE "promotions" ADD CONSTRAINT "promotions_action" CHECK ("promotions"."action" in ('promoted', 'repeated', 'transferred', 'left', 'graduated'));--> statement-breakpoint
-ALTER TABLE "memberships" ADD CONSTRAINT "memberships_status_valid" CHECK ("memberships"."status" in ('invited', 'active', 'suspended', 'removed', 'pending_payment', 'alumni'));--> statement-breakpoint
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_status_valid" CHECK ("memberships"."status" in ('invited', 'active', 'suspended', 'removed', 'pending_payment', 'alumni'));
+--> statement-breakpoint
 -- Existing classes get their place on the PG..Grade 12 ladder from their name where it is clear
 -- ("Grade 5", "Class 5-A", "KG", "Nursery", "PG"/"Play Group", "Prep"); the rest stay NULL and the
 -- administrator sets them on the Classes screen. FORCE RLS binds the migrator, so the tenant is set

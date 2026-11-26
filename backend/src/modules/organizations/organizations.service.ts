@@ -23,7 +23,7 @@ const textArray = (xs: readonly string[]) =>
   )}]::text[]`;
 
 /**
- * Organization level (migration 0039): a Super Admin manages the institutes of their organization.
+ * Organization level (migration 0041): a Super Admin manages the institutes of their organization.
  * Everything runs in ONE transaction opened in the caller's own institute; work inside another
  * institute of the same organization switches the transaction's tenant (switchTo), so row-level
  * security still holds per institute and a change across institutes is all or nothing.
