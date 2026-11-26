@@ -54,7 +54,16 @@ resource "aws_cloudwatch_metric_alarm" "host_cpu_credits" {
 }
 
 # Free. Reports anything in this account (a bucket, a role) that outsiders can reach.
+# Off while the account is on the AWS Free plan: its service control policy refuses
+# access-analyzer:TagResource, so creating the analyzer fails and stops the whole deploy
+# (AWS run 45790683881, 2026-11-26). Set access_analyzer = true after moving to a paid plan.
+variable "access_analyzer" {
+  type    = bool
+  default = false
+}
+
 resource "aws_accessanalyzer_analyzer" "account" {
+  count         = var.access_analyzer ? 1 : 0
   analyzer_name = local.name
   type          = "ACCOUNT"
 }
