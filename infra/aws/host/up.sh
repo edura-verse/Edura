@@ -116,8 +116,8 @@ url() { echo "postgres://$1${REF:+.$REF}:$2@$HOSTPORT/$DB?$SSL"; }
   echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
 } >"$R/migrate.env"
 # Optional: the AI provider behind Rahbar (Amazon Bedrock). It is on only while a Bedrock API key
-# sits in /edura/bedrock-api-key (SecureString, put there by hand, never through GitHub); delete the
-# parameter and run this again to switch AI off. /edura/ai-model (String) chooses the model;
+# sits in /edura/bedrock-api-key (SecureString, made by Terraform: infra/aws/ai.tf); without the
+# parameter the API runs with AI off. /edura/ai-model (String) chooses the model;
 # without it the API uses its built-in default. Spending limits keep the API's defaults.
 BEDROCK=$(param bedrock-api-key || true)
 if [ -n "$BEDROCK" ]; then
