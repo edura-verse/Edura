@@ -50,6 +50,14 @@ APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
 SESSION_COOKIE_NAME=edura_session
 WEB_ORIGINS=http://localhost:3000
 API_ORIGIN=http://localhost:4000
+# AI provider behind Rahbar (Amazon Bedrock). Off until AI_PROVIDER=bedrock and a key are set.
+# The key is a secret: backend .env only, never in the web app, a commit or a chat.
+AI_PROVIDER=off
+AWS_BEARER_TOKEN_BEDROCK=
+AWS_BEDROCK_REGION=ap-southeast-2
+AI_MODEL=amazon.nova-lite-v1:0
+AI_DAILY_BUDGET_USD=1
+AI_MONTHLY_BUDGET_USD=10
 # Docker Compose only (Option 2)
 POSTGRES_PASSWORD=$A
 RUNTIME_PASSWORD=$R
@@ -72,7 +80,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 Tests start their own throw-away embedded PostgreSQL 18, so no setup is needed to run `pnpm test`. In CI a `postgres:18` service container is used instead.
 
-Local rules: development data is synthetic only (never real students); `.env` is git-ignored and generated per machine (above); its credentials are random and meaningless outside your machine; nothing in the local setup talks to a paid or external service.
+Local rules: development data is synthetic only (never real students); `.env` is git-ignored and generated per machine (above); its credentials are random and meaningless outside your machine; nothing in the local setup talks to a paid or external service unless you switch the AI provider on (`AI_PROVIDER=bedrock`), which sends Rahbar questions to Amazon Bedrock and is billed to the AWS account that owns the key.
 
 ---
 

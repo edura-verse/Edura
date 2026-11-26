@@ -115,6 +115,19 @@ url() { echo "postgres://$1${REF:+.$REF}:$2@$HOSTPORT/$DB?$SSL"; }
   echo "DATABASE_URL=$(url app_runtime "$RT")"
   echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
 } >"$R/migrate.env"
+# Optional: the AI provider behind Rahbar (Amazon Bedrock). It is on only while a Bedrock API key
+# sits in /edura/bedrock-api-key (SecureString, put there by hand, never through GitHub); delete the
+# parameter and run this again to switch AI off. /edura/ai-model (String) chooses the model;
+# without it the API uses its built-in default. Spending limits keep the API's defaults.
+BEDROCK=$(param bedrock-api-key || true)
+if [ -n "$BEDROCK" ]; then
+  AI_MODEL_ID=$(param ai-model || true)
+  {
+    echo "AI_PROVIDER=bedrock"
+    echo "AWS_BEARER_TOKEN_BEDROCK=$BEDROCK"
+    if [ -n "$AI_MODEL_ID" ]; then echo "AI_MODEL=$AI_MODEL_ID"; fi
+  } >>"$R/api.env"
+fi
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
 # ---- 4. Which release, and which tunnel.

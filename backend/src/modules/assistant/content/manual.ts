@@ -150,7 +150,7 @@ export const MANUAL: Manual[] = [
       '2. Type a question, for example "meri attendance", "how do I add a student" or "fees due".',
       '3. Read the answer or follow the steps it gives.',
       'Quick answers without waiting for the office. Students can ask about their own attendance, results, fees and timetable.',
-      'Tip: Rahbar runs inside Edura and does not send your questions to any outside service.',
+      "Tip: To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Amazon Web Services), which only picks the matching help topic. Your school's records are never sent, and every answer comes from Edura itself.",
     ],
   },
   {

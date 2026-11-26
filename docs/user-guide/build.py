@@ -156,7 +156,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Type a question, for example <i>\"meri attendance\"</i>, <i>\"how do I add a student\"</i> or <i>\"fees due\"</i>.",
        "Read the answer or follow the steps it gives."],
       "Quick answers without waiting for the office. Students can ask about their own attendance, results, fees and timetable.",
-      "Rahbar runs inside Edura and does not send your questions to any outside service."),
+      "To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Amazon Web Services), which only picks the matching help topic. Your school's records are never sent, and every answer comes from Edura itself."),
 ])
 
 chapter("Set up your school in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [

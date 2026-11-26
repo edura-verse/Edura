@@ -1,6 +1,9 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
+/** A line left empty in .env (`KEY=`) means "not set". */
+const blank = (v: unknown) => (v === '' ? undefined : v);
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -54,6 +57,34 @@ const schema = z.object({
   STORAGE_LOCAL_DIR: z.string().default('.data/files'),
   /** Per organization. */
   STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
+  // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
+  // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
+  AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),
+  // Amazon Bedrock API key (AWS's own variable name). Backend only: never in the web app or Git.
+  AWS_BEARER_TOKEN_BEDROCK: z.preprocess(blank, z.string().min(20).optional()),
+  AWS_BEDROCK_REGION: z
+    .string()
+    .regex(/^[a-z]{2}(-[a-z]+)+-\d$/)
+    .default('ap-southeast-2'),
+  // Any Bedrock text model or inference profile id. Changing model is changing this line.
+  AI_MODEL: z.string().min(1).default('amazon.nova-lite-v1:0'),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(6000),
+  /** Ceiling on the answer length of any single call. */
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(300),
+  // Estimated spend (list prices) after which no more calls are made until the next UTC day/month.
+  AI_DAILY_BUDGET_USD: z.coerce.number().nonnegative().default(1),
+  AI_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(10),
+  /** Calls to the provider per minute across all of Edura: stops a runaway loop or a flood. */
+  AI_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // "input,output" in USD per million tokens, for a model whose price the code does not know.
+  AI_PRICE_USD_PER_MTOK: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^\d+(\.\d+)?,\d+(\.\d+)?$/)
+      .transform((v) => v.split(',').map(Number) as [number, number])
+      .optional(),
+  ),
   WEB_ORIGINS: z
     .string()
     .default('http://localhost:3000')
@@ -69,6 +100,8 @@ export type Env = z.infer<typeof schema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   const env = schema.parse(source);
+  if (env.AI_PROVIDER === 'bedrock' && !env.AWS_BEARER_TOKEN_BEDROCK)
+    throw new Error('AI_PROVIDER=bedrock needs AWS_BEARER_TOKEN_BEDROCK (a Bedrock API key)');
   if (env.NODE_ENV === 'production') {
     if (!env.SESSION_COOKIE_NAME.startsWith('__Host-')) {
       throw new Error('SESSION_COOKIE_NAME must start with __Host- in production');

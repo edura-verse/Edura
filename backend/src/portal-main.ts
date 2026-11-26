@@ -240,6 +240,13 @@ class PortalController {
     await this.svc.declinePlan(s, uid.parse(id), reason);
   }
 
+  /** AI usage and estimated cost per day, feature and model. */
+  @UseGuards(StaffGuard)
+  @Get('ai-usage')
+  aiUsage(@StaffParam() s: Staff) {
+    return this.svc.aiUsage(s);
+  }
+
   @UseGuards(StaffGuard)
   @Get('settings')
   settings(@StaffParam() s: Staff) {

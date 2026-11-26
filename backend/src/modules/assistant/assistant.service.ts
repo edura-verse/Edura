@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AiService } from '../../platform/ai/ai.service.js';
 import type { AuthContext } from '../../platform/authz/access.js';
 import { type Actor, actorOf } from '../../platform/authz/actor.js';
 import { PERMISSIONS } from '../../platform/authz/permissions.js';
@@ -16,6 +17,7 @@ import { GUIDES } from './content/guides.js';
 import { INTENTS } from './content/intents.js';
 import { MANUAL } from './content/manual.js';
 import { type Ctx, suggest, understand } from './engine.js';
+import { pick, routing } from './router.js';
 import { type Lang, normalize } from './text.js';
 
 export interface Reply {
@@ -74,6 +76,7 @@ export class AssistantService extends TenantService {
     @Inject(FeesService) private readonly fees: FeesService,
     @Inject(TimetableService) private readonly timetable: TimetableService,
     @Inject(CommunicationsService) private readonly comms: CommunicationsService,
+    @Inject(AiService) private readonly ai: AiService,
   ) {
     super(db);
     // Fail at boot, not with a 500 later, if a trained intent has no answer.
@@ -91,7 +94,14 @@ export class AssistantService extends TenantService {
       student: auth.roles.includes('student'),
       guardian: auth.roles.includes('guardian'),
     };
-    const u = understand(text, ctx);
+    let u = understand(text, ctx);
+    // With AI on, a question the engine is not sure of goes to the model, which only chooses among
+    // the answers this caller is allowed (router.ts). No answer from it = the engine's own answer.
+    const r = this.ai.enabled ? routing(text, ctx, u) : undefined;
+    const chosen = r
+      ? await this.ai.complete({ feature: 'rahbar', system: r.system, user: r.user, maxTokens: 8 })
+      : null;
+    if (r && chosen !== null) u = pick(chosen, r, u);
     const t = translator(u.lang);
     let reply: Reply;
     if (u.kind === 'guide') {
@@ -144,6 +154,7 @@ export class AssistantService extends TenantService {
         kind: reply.kind,
         intent: reply.intent,
         lang: reply.lang,
+        ...(chosen !== null ? { ai: true } : {}),
         ...(reply.kind === 'unsure' ? { text: text.slice(0, 200) } : {}),
       }),
     );
