@@ -1,0 +1,201 @@
+name: Database move
+
+# Moves the database from the Supabase project in Seoul (secret SUPABASE_URL) to a new one in
+# Sydney (secret SUPABASE_URL_SYDNEY), next to the app server: every table, row, policy, grant and
+# the migration history. The copy logic is infra/aws/db-move.sh.
+#
+#  rehearse  Safe, any time, nothing live changes: copies Seoul into a throwaway database on the
+#            runner and checks it. Needs only SUPABASE_URL. Run this first. (Its one lasting effect:
+#            Supabase's admin may read the app's tables, which backup.yml needs anyway.)
+#  move      The real move, about 10 minutes of downtime:
+#              1. switches the app server off (so nothing is written during the copy)
+#              2. prepares the Sydney database with the app's own bootstrap (roles, passwords)
+#              3. makes Seoul read-only for the app (nothing written there later can be lost),
+#                 copies everything and verifies every table's row count and the security setup
+#              4. points the server at Sydney (Parameter Store /edura/supabase-url)
+#            If any step fails, Seoul is made writable again and the server still points to it.
+#
+# Before "move": create the Sydney project in Supabase (region Sydney, ap-southeast-2) and save
+# its admin "Session pooler" connection string as the repository secret SUPABASE_URL_SYDNEY.
+# After "move": replace the secret SUPABASE_URL with that same string (otherwise the next AWS deploy
+# would point the server back at Seoul, which is read-only by then), then run Power -> on.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: rehearse (safe) or move (real, with downtime)
+        type: choice
+        options: [rehearse, move]
+        default: rehearse
+      confirm:
+        description: 'For "move" only: type  move to sydney'
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws # the same group as Power and deploys: nothing starts the server mid-move
+  cancel-in-progress: false
+
+env:
+  PG_IMAGE: postgres:17 # Supabase runs PostgreSQL 17: the dump client must not be older
+  AWS_REGION: ap-southeast-2
+  CA: infra/aws/host/supabase-ca.crt
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      rehearsal: # the throwaway target for "rehearse"; unused by "move"
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    steps:
+      - name: Check the inputs and secrets
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirm }}
+          SEOUL: ${{ secrets.SUPABASE_URL }}
+          SYDNEY: ${{ secrets.SUPABASE_URL_SYDNEY }}
+        run: |
+          set -euo pipefail
+          pooler='^postgres(ql)?://postgres\.[a-z0-9]+:[^@/]+@[a-z0-9.-]+\.pooler\.supabase\.com:5432/[a-z0-9_]+$'
+          [[ "$SEOUL" =~ $pooler ]] || { echo "::error::SUPABASE_URL is not a Supabase session pooler string"; exit 1; }
+          if [ "$MODE" = move ]; then
+            [ "$CONFIRM" = "move to sydney" ] || { echo "::error::type exactly: move to sydney"; exit 1; }
+            [ -n "$SYDNEY" ] || { echo "::error::create the Sydney project and save its Session pooler string as the secret SUPABASE_URL_SYDNEY"; exit 1; }
+            [[ "$SYDNEY" =~ $pooler ]] || { echo "::error::SUPABASE_URL_SYDNEY is not a Supabase session pooler string"; exit 1; }
+            [[ "$SYDNEY" == *ap-southeast-2* ]] || { echo "::error::SUPABASE_URL_SYDNEY is not in the Sydney region (ap-southeast-2)"; exit 1; }
+            [ "$SYDNEY" != "$SEOUL" ] || { echo "::error::SUPABASE_URL already is the Sydney database"; exit 1; }
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @edura/backend
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        if: inputs.mode == 'move'
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Switch the app server off
+        if: inputs.mode == 'move'
+        run: |
+          set -euo pipefail
+          id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=edura-host \
+            Name=instance-state-name,Values=pending,running,stopping,stopped \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          echo "HOST_ID=$id" >> "$GITHUB_ENV"
+          aws ec2 stop-instances --instance-ids "$id" >/dev/null
+          aws ec2 wait instance-stopped --instance-ids "$id"
+          echo "server is off"
+
+      - name: Connection strings
+        env:
+          MODE: ${{ inputs.mode }}
+          SEOUL: ${{ secrets.SUPABASE_URL }}
+          SYDNEY: ${{ secrets.SUPABASE_URL_SYDNEY }}
+        run: |
+          set -euo pipefail
+          ssl() { echo "sslmode=verify-full&sslrootcert=$1"; }
+          # psql runs in a container with the repository at /repo; the bootstrap runs on the runner.
+          echo "FROM_URL=$SEOUL?$(ssl /repo/$CA)" >> "$GITHUB_ENV"
+          if [ "$MODE" = rehearse ]; then
+            # Throwaway target on the runner, no TLS needed; the passwords die with the runner.
+            r="postgres://%s:rehearse@localhost:5432/edura"
+            {
+              echo "MANAGED_DATABASE=false"
+              echo "ADMIN_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres"
+              echo "TO_URL=postgres://postgres:postgres@localhost:5432/edura"
+              printf "MIGRATOR_DATABASE_URL=$r\nDATABASE_URL=$r\nPLATFORM_DATABASE_URL=$r\nTO_MIGRATOR_URL=$r\n" \
+                app_migrator app_runtime app_platform app_migrator
+            } >> "$GITHUB_ENV"
+            exit 0
+          fi
+          param() { aws ssm get-parameter --name "/edura/$1" --with-decryption --query Parameter.Value --output text; }
+          MIG=$(param migrator-password); RT=$(param runtime-password); PLAT=$(param platform-password)
+          for s in "$MIG" "$RT" "$PLAT"; do echo "::add-mask::$s"; done
+          # The same connection strings the server builds (infra/aws/host/up.sh), on the Sydney pooler.
+          read -r NETLOC DB REF < <(python3 - "$SYDNEY" <<'PY'
+          import sys, urllib.parse as u
+          p = u.urlparse(sys.argv[1])
+          print(p.netloc, (p.path or "/postgres")[1:] or "postgres", (p.username or "").partition(".")[2])
+          PY
+          )
+          HOSTPORT=${NETLOC#*@}
+          url() { echo "postgres://$1.$REF:$2@$HOSTPORT/$DB?$(ssl "$3")"; }
+          {
+            echo "MANAGED_DATABASE=true"
+            echo "ADMIN_DATABASE_URL=$SYDNEY?$(ssl "$PWD/$CA")"
+            echo "MIGRATOR_DATABASE_URL=$(url app_migrator "$MIG" "$PWD/$CA")"
+            echo "DATABASE_URL=$(url app_runtime "$RT" "$PWD/$CA")"
+            echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT" "$PWD/$CA")"
+            echo "TO_URL=$SYDNEY?$(ssl /repo/$CA)"
+            echo "TO_MIGRATOR_URL=$(url app_migrator "$MIG" "/repo/$CA")"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare the new database (the app's bootstrap)
+        run: pnpm --filter @edura/backend exec tsx src/platform/db/migrate.ts bootstrap
+
+      - name: Copy and verify
+        id: copy
+        env:
+          FREEZE: ${{ inputs.mode == 'move' && '1' || '' }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d) # holds the dump (personal data) only for the length of this step
+          trap 'rm -rf "$work"' EXIT
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -e FROM_URL -e TO_URL -e TO_MIGRATOR_URL -e FREEZE -e WORK=/work \
+            -v "$PWD:/repo:ro" -v "$work:/work" "$PG_IMAGE" bash /repo/infra/aws/db-move.sh \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Point the server at Sydney
+        if: inputs.mode == 'move'
+        env:
+          SYDNEY: ${{ secrets.SUPABASE_URL_SYDNEY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SYDNEY" > "$RUNNER_TEMP/url"
+          aws ssm put-parameter --name /edura/supabase-url --type SecureString --overwrite \
+            --value "file://$RUNNER_TEMP/url" >/dev/null
+          rm -f "$RUNNER_TEMP/url"
+          state=$(aws ec2 describe-instances --instance-ids "$HOST_ID" \
+            --query 'Reservations[0].Instances[0].State.Name' --output text)
+          {
+            echo "### Moved to Sydney"
+            echo
+            echo "Seoul is read-only for the app now and kept as it was. Still to do, in this order:"
+            echo
+            echo "1. Replace the repository secret **SUPABASE_URL** with the Sydney string (the same value as SUPABASE_URL_SYDNEY)."
+            echo "2. Run **Power -> on**. The app starts on the Sydney database."
+            echo "3. After a week of normal use, pause the Seoul project in Supabase."
+            if [ "$state" != stopped ]; then
+              echo
+              echo "**Note:** the server was started during the move (state: $state). Run Power -> off, then on, so it reads the new database address."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "On failure: make Seoul writable again"
+        if: failure() && inputs.mode == 'move'
+        run: |
+          set -euo pipefail
+          [ -n "${FROM_URL:-}" ] || exit 0 # failed before anything was changed
+          docker run --rm -i --network host -e FROM_URL -v "$PWD:/repo:ro" "$PG_IMAGE" \
+            sh -c 'psql "$FROM_URL" -v ON_ERROR_STOP=1' <<'SQL'
+          select format('ALTER ROLE %I IN DATABASE %I RESET default_transaction_read_only', r, current_database())
+            from unnest(array['app_runtime', 'app_platform']) as r \gexec
+          SQL
+          echo "### Move failed; nothing switched. Seoul is writable again and the server still uses it. Run Power -> on to bring the app back." >> "$GITHUB_STEP_SUMMARY"
