@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { todayPk } from '../../lib/format';
 import { apiGet, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
+import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
 import { AttendancePrompt } from './attendance-prompt';
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <EduBackdrop quiet />
+      <PageMotion />
       <Topbar
         permissions={session.permissions}
         roles={session.roles}

@@ -5128,7 +5128,7 @@ textarea {
 }
 /* SpotlightCard: a soft green light follows the pointer across a card. */
 @media (hover: hover) {
-  :is(.door, .tile, .pillar, .feature-group, .guide-group, .plan-card):hover {
+  :is(.door, .tile, .pillar, .feature-group, .guide-group, .plan-card, .stat, .step):hover {
     background-image: radial-gradient(
       280px circle at var(--mx, 50%) var(--my, 50%),
       color-mix(in srgb, var(--primary) 11%, transparent),

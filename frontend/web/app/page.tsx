@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { FEATURE_GROUPS, PILLARS } from './features';
 import { Icon, type IconName } from './icons';
 import { ROLES } from './login/roles';
-import { BlurText, CountUp } from './motion-bits';
+import { BlurText } from './motion-bits';
 import { SiteShell } from './site-shell';
 
 const AUDIENCES: { who: string; icon: IconName; hue: string; does: string[] }[] = [
@@ -392,7 +392,7 @@ function HeroPreview() {
             </span>
           </div>
           <b>
-            <CountUp to={28} /> / 30
+            <span className="count">28</span> / 30
           </b>
         </div>
         <div className="preview-row">
@@ -416,7 +416,7 @@ function HeroPreview() {
             </span>
           </div>
           <b>
-            <CountUp to={71} suffix="%" />
+            <span className="count">71%</span>
           </b>
         </div>
         <div className="preview-row">

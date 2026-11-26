@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { PORTAL_ON, PORTAL_PATH } from '../../lib/portal';
+import { PageMotion } from '../motion-bits';
 import { SignOut } from './sign-out';
 
 export const metadata = {
@@ -22,6 +23,7 @@ export default async function PortalLayout({
   const base = `/${PORTAL_PATH}`;
   return (
     <div className="app portal">
+      <PageMotion />
       <header className="topbar">
         <div className="topbar-inner">
           <Link href={`${base}/quotes`} className="topbar-logo">
