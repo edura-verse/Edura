@@ -7,10 +7,12 @@ name: AWS
 #   release : record the release; if the server is on, roll it out now and smoke-test it.
 #             If the server is off, it starts on this release at its next power-on.
 # AWS access (Free plan accounts cannot create OIDC providers, so these are access keys):
-#   infra         : IAM user edura-github-deploy (admin), the ONLY job that holds it
+#   infra         : IAM user edura-github-deploy (admin)
 #   build/release : IAM user edura-github-app (ECR push + this host's SSM/EC2 only, infra/aws/ci-access.tf)
-# Terraform state: an R2 token scoped to the edura-tfstate bucket (R2_STATE_* secrets), not the
-# Cloudflare account token.
+#                   once its AWS_APP_* secrets exist; until then the admin key (owner's choice,
+#                   2026-11-26), as before the split.
+# Terraform state: an R2 token scoped to the edura-tfstate bucket (R2_STATE_* secrets); until those
+# exist, the Cloudflare account token, as before the split.
 on:
   workflow_dispatch:
     inputs:
@@ -57,16 +59,27 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       # R2 S3 credentials of a token scoped to the edura-tfstate bucket only (Object Read & Write).
-      # They go into backend.hcl, NOT the AWS_* variables the AWS provider uses. This job never
-      # sees the Cloudflare account token.
+      # They go into backend.hcl, NOT the AWS_* variables the AWS provider uses. With them set,
+      # this job never sees the Cloudflare account token. Until they are set it falls back to that
+      # token, as before the split: R2 takes a Cloudflare API token as S3 credentials (key ID =
+      # token ID, secret = SHA-256 of the token).
       - name: Terraform state backend (R2)
         env:
           R2_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
           R2_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+          CF_TOKEN: ${{ (secrets.R2_STATE_ACCESS_KEY_ID && secrets.R2_STATE_SECRET_ACCESS_KEY) && '' || secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
         run: |
           set -euo pipefail
-          [ -n "$R2_ID" ] && [ -n "$R2_KEY" ] || { echo "::error::R2_STATE_ACCESS_KEY_ID / R2_STATE_SECRET_ACCESS_KEY are not set (infra-architecture.md, One-time setup)"; exit 1; }
+          if [ -z "$R2_ID" ] || [ -z "$R2_KEY" ]; then
+            echo "::warning::R2_STATE_* secrets are not set: using the Cloudflare account token for Terraform state (infra-architecture.md, One-time setup, step 4)"
+            api=https://api.cloudflare.com/client/v4
+            R2_ID=$(curl -sf -H "Authorization: Bearer $CF_TOKEN" "$api/user/tokens/verify" | jq -r '.result.id // empty' || true)
+            [ -n "$R2_ID" ] || R2_ID=$(curl -sf -H "Authorization: Bearer $CF_TOKEN" "$api/accounts/$CF_ACCOUNT/tokens/verify" | jq -r '.result.id // empty' || true)
+            [ -n "$R2_ID" ] || { echo "::error::no R2_STATE_* secrets, and the Cloudflare token could not be verified"; exit 1; }
+            R2_KEY=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
+            echo "::add-mask::$R2_ID"; echo "::add-mask::$R2_KEY"
+          fi
           umask 077
           cat > infra/aws/backend.hcl <<EOF
           endpoints  = { s3 = "https://$CF_ACCOUNT.r2.cloudflarestorage.com" }
@@ -90,7 +103,9 @@ jobs:
         env:
           TF_IN_AUTOMATION: "1"
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
-          TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL }}
+          # The database moved to Sydney on 2026-11-26 (database-move.yml); SUPABASE_URL is the old,
+          # read-only Seoul project, kept only as that workflow's source.
+          TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
         run: |
@@ -151,8 +166,8 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
         with:
-          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID || secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - id: ecr
@@ -183,8 +198,8 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
         with:
-          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID || secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Roll out
