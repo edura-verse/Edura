@@ -36,7 +36,7 @@ jobs:
 
       - name: Dump, encrypt, upload
         env:
-          DATABASE_URL: ${{ secrets.SUPABASE_URL }}
+          DATABASE_URL: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }} # Sydney since 2026-11-26
           AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
           AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}

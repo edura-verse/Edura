@@ -316,7 +316,7 @@ async function pdfLines(bytes: Uint8Array): Promise<Line[]> {
     }
     return lines;
   } finally {
-    await doc.destroy();
+    await doc.loadingTask.destroy();
   }
 }
 
