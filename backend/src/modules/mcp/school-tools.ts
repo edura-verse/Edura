@@ -190,8 +190,13 @@ export class SchoolTools {
         }).map((t) => ({ name: t.name, description: t.description, inputSchema: inputSchema(t) })),
       ],
       call: async (name, args) => {
+        if (
+          args.school !== undefined &&
+          (typeof args.school !== 'string' || !PARAM.test(args.school))
+        )
+          return text('Invalid "school": use a code from list_my_schools.', true);
         const r = await this.dispatch(name, args, token, auth, ip);
-        if (r) await this.audit(auth, name, args, !r.isError);
+        if (r) await this.audit(auth, name, args.school as string | undefined, !r.isError);
         return r;
       },
     };
@@ -335,10 +340,16 @@ export class SchoolTools {
     };
   }
 
-  /** One audit row per tool call: tool, school, outcome. Never the data or the question. */
-  private async audit(a: AuthContext, tool: string, args: Record<string, unknown>, ok: boolean) {
-    if (!a.institutionId) return;
-    const institutionId = a.institutionId;
+  /**
+   * One audit row per tool call (tool, outcome; never the data or the question), in the log of the
+   * institute that was read: with "school" that is the other institute, not the key's default one.
+   */
+  private async audit(a: AuthContext, tool: string, school: string | undefined, ok: boolean) {
+    const institutionId = school
+      ? (await this.tenancy.listActiveMemberships(a.userId)).find((m) => m.slug === school)
+          ?.institutionId
+      : a.institutionId;
+    if (!institutionId) return;
     await this.db
       .withTenant({ tenantId: institutionId, actorUserId: a.userId, campus: ALL_CAMPUSES }, (tx) =>
         recordAudit(tx, {
@@ -347,11 +358,7 @@ export class SchoolTools {
           action: 'mcp.tool_called',
           entityType: 'ai_connection',
           entityId: a.sessionId,
-          meta: {
-            tool,
-            ...(typeof args.school === 'string' ? { school: args.school.slice(0, 64) } : {}),
-            ok,
-          },
+          meta: { tool, ok },
         }),
       )
       .catch(() => undefined); // never fail an answer because the log write failed

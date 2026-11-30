@@ -87,12 +87,7 @@ export const ROUTE_TOOLS: RouteTool[] = [
     screen: '/messages',
     description: 'Your message conversations (Inbox).',
   },
-  {
-    name: 'message_thread',
-    path: '/messages/threads/:threadId',
-    params: { threadId: 'Conversation id from message_threads' },
-    description: 'One conversation with its messages.',
-  },
+  // Not message_thread: opening a conversation marks it read (a write), so it stays out.
   // Staff: what their permissions show on the matching screens.
   {
     name: 'list_students',

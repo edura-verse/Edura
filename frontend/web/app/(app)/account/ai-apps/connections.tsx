@@ -33,10 +33,12 @@ export function Connections({ initial }: { initial: Connection[] }) {
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    const password = String(new FormData(form).get('password') ?? '');
+    const data = new FormData(form);
+    const password = String(data.get('password') ?? '');
+    const code = String(data.get('code') ?? '').trim();
     setBusy(true);
     setError(null);
-    const r = await send('POST', '/ai-connections', { label, password });
+    const r = await send('POST', '/ai-connections', { label, password, ...(code ? { code } : {}) });
     setBusy(false);
     if (!r.ok) return setError(messageFor(r.data.code));
     form.reset();
@@ -84,6 +86,20 @@ export function Connections({ initial }: { initial: Connection[] }) {
           <label>
             Your password
             <PasswordInput name="password" autoComplete="current-password" required />
+          </label>
+          <label>
+            Two-step code
+            <input
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="123456"
+            />
+            <span className="hint">
+              Only if you use two-step verification: the 6-digit code from your app.
+            </span>
           </label>
           {error && (
             <p role="alert" className="alert">

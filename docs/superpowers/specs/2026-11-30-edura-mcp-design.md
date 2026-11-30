@@ -149,12 +149,13 @@ school's plan **is listed**, so the AI can relay the upgrade message.
 
 | Who | Tools -> routes |
 |---|---|
-| Everyone | `my_dashboard` /dashboard, `my_timetable` /me/timetable, `my_attendance` /me/attendance + /me/class-attendance, `my_results` /me/results + /me/exam-results, `my_fees` /me/fees, `my_courses` /me/courses, `my_children` /me/students, `my_homework` /homework/mine, `my_quizzes` /quizzes/mine, `my_learning` /learning/me, `notifications` /communications/notifications, `calendar` /calendar, `message_threads` /messages/threads, `message_thread` /messages/threads/:id |
+| Everyone | `my_dashboard` /dashboard, `my_timetable` /me/timetable, `my_attendance` /me/attendance + /me/class-attendance, `my_results` /me/results + /me/exam-results, `my_fees` /me/fees, `my_courses` /me/courses, `my_children` /me/students, `my_homework` /homework/mine, `my_quizzes` /quizzes/mine, `my_learning` /learning/me, `notifications` /communications/notifications, `calendar` /calendar, `message_threads` /messages/threads |
 | Staff (by permission) | `list_students` /people/students, `list_staff` /people/staff, `class_detail` /academics/classes/:id, `attendance_summary` /attendance/summary, `class_attendance_report` /class-attendance/report, `staff_attendance` /staff-attendance, `exams` /results/exams, `gradebook` /results/gradebook, `broadsheet` /results/exams/:id/broadsheet, `report_card` /results/exams/:id/report-card/:studentUserId, `courses` /courses, `fee_vouchers` /fees/vouchers, `finance_overview` /finance/overview, `finance_ledger` /finance/ledger, `library_loans` /library/loans, `incidents` /incidents, `requisitions` /requisitions, `members` /members, `campuses` /campuses, `organization` /org, `alumni` /promotions/alumni, `learning_analytics` /learning/analytics/overview |
 
 **Never allowlisted:** exports and file downloads (`*export*`, `/files/:id`), the message stream (SSE),
 `/auth/*` except `me`, sign-in history (`/members/:userId/logins`), private student notes and family
-details (`/student-tools/...`), quiz banks and answer keys. Adding a route later is a one-line
+details (`/student-tools/...`), quiz banks and answer keys. Also left out: opening one conversation (`/messages/threads/:id`), because it marks the
+conversation read, which is a write (found in review 2026-11-30). Adding a route later is a one-line
 allowlist entry plus a test.
 
 **Results.** JSON from the route, capped at 50 rows / 30,000 characters with a "showing 50 of N,

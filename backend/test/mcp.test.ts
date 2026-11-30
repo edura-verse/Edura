@@ -138,6 +138,10 @@ describe('Edura MCP', () => {
     );
     expect((await call(t, 'gradebook')).content[0]?.text).toMatch(/Missing "classId"/);
     expect((await mcp(t, 'tools/call', { name: 'no_such_tool' })).body.error.code).toBe(-32602);
+    const nul = await call(t, 'campuses', { school: 'a\u0000b' });
+    expect(nul.content[0]?.text).toMatch(/Invalid "school"/);
+    // Opening a conversation marks it read (a write), so that tool is not offered.
+    expect(await names(t)).not.toContain('message_thread');
   });
 
   it('an organization owner reaches each own institute, never a foreign one', async () => {
@@ -156,6 +160,18 @@ describe('Edura MCP', () => {
     const there = await call(t, 'campuses', { school: 'mcp-second' });
     expect(there.isError, there.content[0]?.text).toBeUndefined();
     expect(json(await call(t, 'whoami', { school: 'mcp-second' })).school.code).toBe('mcp-second');
+    const logged = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx
+        .select()
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.institutionId, add.institutionId),
+            eq(auditLog.action, 'mcp.tool_called'),
+          ),
+        ),
+    );
+    expect(logged.length).toBeGreaterThan(0);
     const foreign = await call(t, 'campuses', { school: h.B.slug });
     expect(foreign.isError).toBe(true);
     expect(foreign.content[0]?.text).toMatch(/not a member of that institute/);

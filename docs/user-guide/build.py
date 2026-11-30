@@ -160,7 +160,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
     F("Connect an AI app to Edura", "Your name (top right) &rarr; Account &rarr; Connected AI apps", "Everyone",
       "Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example <i>\"What is my attendance this month?\"</i> or <i>\"Which fees are still due?\"</i>. The AI app sees only what you can see in Edura and cannot change anything. Staff get what their own screens show; students and guardians get their own records and help using Edura.",
       ["Open <b>Account</b> and choose <b>Manage</b> next to <b>Connected AI apps</b>.",
-       "Read the note, give the connection a name (for example <i>Claude on my laptop</i>), enter your password and choose <b>Connect an AI app</b>.",
+       "Read the note, give the connection a name (for example <i>Claude on my laptop</i>), enter your password (and the 6-digit code from your authenticator app if you use two-step verification), then choose <b>Connect an AI app</b>.",
        "Copy the key now: it is shown only once. Open the setup for your app and paste it where the page says.",
        "Ask your question in the AI app. If a feature is not on your school's plan, the answer says which plan includes it; ask your administrator to upgrade."],
       "Answers in plain words from your own data, in the AI app you already use, without giving it the power to change anything.",
