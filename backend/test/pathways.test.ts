@@ -141,6 +141,40 @@ describe('setting up a pathway', () => {
       (await h.call('POST', `/pathways/${pathwayId}/assign`, W.teacher.cookie, {})).statusCode,
     ).toBe(400);
   });
+
+  // Audit F5: assigning must not let a teacher enrol a student they do not already teach.
+  it('skips students the teacher does not teach; an administrator can still assign anyone', async () => {
+    const rows = async (student: string) =>
+      (
+        await asPlatform<{ rows: { n: number }[] }>((tx) =>
+          tx.execute(
+            sql`select count(*)::int as n from enrollments where student_user_id = ${student}`,
+          ),
+        )
+      ).rows[0]?.n;
+    const r = await made<{ assigned: number; skipped: number }>(
+      h.call('POST', `/pathways/${pathwayId}/assign`, W.teacher.cookie, {
+        studentIds: [W.outsider.userId],
+      }),
+    );
+    expect(r).toEqual({ assigned: 0, skipped: 1 });
+    expect(await rows(W.outsider.userId)).toBe(0);
+    expect(
+      (await h.call('GET', `/learning/students/${W.outsider.userId}`, W.teacher.cookie)).statusCode,
+    ).toBe(404);
+
+    const kid = await h.student(h.adminA);
+    const own = await made<{ id: string }>(
+      h.call('POST', '/pathways', h.adminA, { title: 'Admin pathway' }),
+    );
+    await made(h.call('PUT', `/pathways/${own.id}/courses`, h.adminA, { courseIds: [english] }));
+    expect(
+      await made(
+        h.call('POST', `/pathways/${own.id}/assign`, h.adminA, { studentIds: [kid.userId] }),
+      ),
+    ).toEqual({ assigned: 1, skipped: 0 });
+    expect(await rows(kid.userId)).toBe(1);
+  });
 });
 
 describe('what students see', () => {
