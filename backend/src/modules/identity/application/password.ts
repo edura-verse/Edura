@@ -9,6 +9,24 @@ const OPTIONS = { memoryCost: 47_104, timeCost: 2, parallelism: 1 } as const;
 
 export const hashPassword = (password: string): Promise<string> => hash(password, OPTIONS);
 
+// Adding people (one at a time or by import) hashes through this gate: at most 2 of libuv's 4
+// threads, so sign-ins (verifyPassword) always keep a free lane.
+// ponytail: in-process gate for a single API node; a shared queue if the API ever runs on several.
+const BULK_LANES = 2;
+let bulkBusy = 0;
+const bulkQueue: (() => void)[] = [];
+export async function hashPasswordBulk(password: string): Promise<string> {
+  if (bulkBusy < BULK_LANES) bulkBusy++;
+  else await new Promise<void>((r) => bulkQueue.push(r)); // a finishing hash hands over its lane
+  try {
+    return await hashPassword(password);
+  } finally {
+    const next = bulkQueue.shift();
+    if (next) next();
+    else bulkBusy--;
+  }
+}
+
 export const verifyPassword = (passwordHash: string, password: string): Promise<boolean> =>
   verify(passwordHash, password).catch(() => false);
 

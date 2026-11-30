@@ -184,6 +184,7 @@ export class PeopleController {
   archive(@Auth() a: AuthContext, @Param('kind') kind: string, @Param('userId') id: string) {
     return this.people.setArchived(
       this.actor(a),
+      a.permissions,
       z.enum(['student', 'staff']).parse(kind),
       uid.parse(id),
       true,
@@ -196,6 +197,7 @@ export class PeopleController {
   restore(@Auth() a: AuthContext, @Param('kind') kind: string, @Param('userId') id: string) {
     return this.people.setArchived(
       this.actor(a),
+      a.permissions,
       z.enum(['student', 'staff']).parse(kind),
       uid.parse(id),
       false,
@@ -223,6 +225,6 @@ export class PeopleController {
   @Post(':membershipId/reset-password')
   @HttpCode(200)
   reset(@Auth() a: AuthContext, @Param('membershipId') id: string) {
-    return this.people.resetPassword(this.actor(a), z.string().uuid().parse(id));
+    return this.people.resetPassword(this.actor(a), a.permissions, z.string().uuid().parse(id));
   }
 }
