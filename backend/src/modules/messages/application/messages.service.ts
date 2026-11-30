@@ -409,10 +409,15 @@ export class MessagesService {
     return { sent: threads.length };
   }
 
-  /** Review mode: the database lets this transaction read every conversation in the organization. */
+  /**
+   * Review mode: the database lets this transaction read every conversation in the organization.
+   * A search over all of them stops after 5 s rather than hold a shared connection.
+   */
   private reviewing<T>(a: Actor, fn: (tx: Tx) => Promise<T>) {
     return this.tenant(a, async (tx) => {
-      await tx.execute(sql`select set_config('app.dm_review', 'on', true)`);
+      await tx.execute(
+        sql`select set_config('app.dm_review', 'on', true), set_config('statement_timeout', '5s', true)`,
+      );
       return fn(tx);
     });
   }
@@ -437,7 +442,11 @@ export class MessagesService {
         );
       if (f.from) where.push(has(sql`${day(sql`m.created_at`)} >= ${f.from}::date`));
       if (f.to) where.push(has(sql`${day(sql`m.created_at`)} <= ${f.to}::date`));
-      if (f.q) where.push(has(sql`m.body ilike ${like(f.q)}`));
+      // Messages first, then their chats: lets the trigram index find the words.
+      if (f.q)
+        where.push(
+          sql`t.id in (select m.thread_id from dm_messages m where m.body ilike ${like(f.q)})`,
+        );
       const rows = (
         await tx.execute<{
           id: string;

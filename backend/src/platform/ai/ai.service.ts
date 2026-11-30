@@ -11,6 +11,8 @@ import { AiError, type AiErrorCode, converse, costMicroUsd, priceOf } from './be
 export interface AiAsk {
   /** Which part of Edura is asking (`rahbar`, ...): usage and cost are reported per feature. */
   feature: string;
+  /** Who is asking (the school): each gets only a share of the limits below, see TENANT_SHARE. */
+  tenant: string;
   system?: string;
   user: string;
   /** Never above AI_MAX_OUTPUT_TOKENS. Ask for as little as the answer needs. */
@@ -18,6 +20,8 @@ export interface AiAsk {
 }
 
 const MINUTE = 60_000;
+/** One tenant may use at most 1/TENANT_SHARE of the per-minute calls and of the daily budget. */
+const TENANT_SHARE = 4;
 /** The same question to the same model gets the same answer for this long, at no cost. */
 const CACHE_MS = 6 * 60 * MINUTE;
 /** About 6,000 tokens. A prompt this long is a bug in the caller, not a question. */
@@ -46,6 +50,9 @@ export class AiService {
   private readonly cache = new TtlCache<string>(CACHE_MS, 5_000);
   private readonly inflight = new Map<string, Promise<string | null>>();
   private readonly perMinute: RateLimiter;
+  private readonly tenantMinute: RateLimiter;
+  /** Each tenant's estimated spend today (UTC), in micro-USD. */
+  private tenantSpent = { utcDay: '', byTenant: new Map<string, number>() };
   private readonly price: [number, number];
   private pausedUntil = 0;
   private lastLimitLog = 0;
@@ -56,6 +63,10 @@ export class AiService {
     @Inject(Db) private readonly db: Db,
   ) {
     this.perMinute = new RateLimiter(env.AI_MAX_REQUESTS_PER_MINUTE, MINUTE);
+    this.tenantMinute = new RateLimiter(
+      Math.ceil(env.AI_MAX_REQUESTS_PER_MINUTE / TENANT_SHARE),
+      MINUTE,
+    );
     this.price = priceOf(env.AI_MODEL, env.AI_PRICE_USD_PER_MTOK);
   }
 
@@ -115,6 +126,7 @@ export class AiService {
         this.spent.day += cost;
         this.spent.month += cost;
       }
+      this.tenantSpent.byTenant.set(ask.tenant, this.spentBy(ask.tenant) + cost);
       await this.record(ask.feature, model, 'requests', r.inputTokens, r.outputTokens, cost);
       this.cache.set(key, r.text);
       return r.text;
@@ -134,15 +146,28 @@ export class AiService {
     if (Date.now() < this.pausedUntil) return 'paused after a provider error';
     if ((ask.system?.length ?? 0) + ask.user.length > MAX_PROMPT_CHARS)
       return `prompt longer than ${MAX_PROMPT_CHARS} characters`;
+    if (this.spentBy(ask.tenant) >= (this.env.AI_DAILY_BUDGET_USD * 1e6) / TENANT_SHARE)
+      return `this school's share of the daily budget is used`;
     const s = await this.spentToday();
     if (s.day >= this.env.AI_DAILY_BUDGET_USD * 1e6)
       return `daily budget of $${this.env.AI_DAILY_BUDGET_USD} reached`;
     if (s.month >= this.env.AI_MONTHLY_BUDGET_USD * 1e6)
       return `monthly budget of $${this.env.AI_MONTHLY_BUDGET_USD} reached`;
     // Last, so only calls that would really be made count against the minute.
+    if (!this.tenantMinute.take(ask.tenant)) return `this school's share of the minute is used`;
     if (!this.perMinute.take('all'))
       return `more than ${this.env.AI_MAX_REQUESTS_PER_MINUTE} calls in a minute`;
     return undefined;
+  }
+
+  /**
+   * A tenant's estimated spend today (UTC). ponytail: kept in memory, so a restart forgets it (the
+   * all-tenant budgets above still hold); add a tenant column to ai_usage if that matters.
+   */
+  private spentBy(tenant: string): number {
+    const utcDay = new Date().toISOString().slice(0, 10);
+    if (this.tenantSpent.utcDay !== utcDay) this.tenantSpent = { utcDay, byTenant: new Map() };
+    return this.tenantSpent.byTenant.get(tenant) ?? 0;
   }
 
   /**

@@ -30,7 +30,8 @@ const reviewFilter = z.object({
   campusId: z.preprocess(blank, id.optional()),
   from: isoDate,
   to: isoDate,
-  q: z.preprocess(blank, z.string().trim().max(100).optional()),
+  // 3+ characters: the message search index can only serve words that long.
+  q: z.preprocess(blank, z.string().trim().min(3).max(100).optional()),
 });
 
 @Controller('messages')
