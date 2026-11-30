@@ -161,15 +161,15 @@ describe('central AI service', () => {
   it('switched off: answers null and never calls out', async () => {
     const off = new AiService(testEnv(), h.db);
     expect(off.enabled).toBe(false);
-    expect(await off.complete({ feature: 't-off', user: 'hello' })).toBeNull();
+    expect(await off.complete({ tenant: 'school-a', feature: 't-off', user: 'hello' })).toBeNull();
     expect(calls.length).toBe(0);
   });
 
   it('records requests, tokens and estimated cost per feature and model', async () => {
     const ai = service({ AI_MODEL: 'amazon.nova-micro-v1:0' });
     answer = () => says('fine', 1000, 100);
-    expect(await ai.complete({ feature: 't-count', user: 'one' })).toBe('fine');
-    expect(await ai.complete({ feature: 't-count', user: 'two' })).toBe('fine');
+    expect(await ai.complete({ tenant: 'school-a', feature: 't-count', user: 'one' })).toBe('fine');
+    expect(await ai.complete({ tenant: 'school-a', feature: 't-count', user: 'two' })).toBe('fine');
     expect(await usage('t-count')).toMatchObject([
       {
         model: 'amazon.nova-micro-v1:0',
@@ -184,6 +184,7 @@ describe('central AI service', () => {
 
   it('the model is configuration: a different AI_MODEL is called and counted as itself', async () => {
     await service({ AI_MODEL: 'au.anthropic.claude-haiku-4-5-20251001-v1:0' }).complete({
+      tenant: 'school-a',
       feature: 't-model',
       user: 'hello',
     });
@@ -193,7 +194,7 @@ describe('central AI service', () => {
 
   it('answers a repeated question from the cache, and two at once with one call', async () => {
     const ai = service();
-    const q = { feature: 't-cache', user: 'same question' };
+    const q = { tenant: 'school-a', feature: 't-cache', user: 'same question' };
     expect(await Promise.all([ai.complete(q), ai.complete(q)])).toEqual(['OK', 'OK']);
     expect(calls.length).toBe(1);
     await ai.complete(q);
@@ -203,6 +204,7 @@ describe('central AI service', () => {
 
   it('never asks for more output than the ceiling', async () => {
     await service({ AI_MAX_OUTPUT_TOKENS: '50' }).complete({
+      tenant: 'school-a',
       feature: 't-max',
       user: 'x',
       maxTokens: 4000,
@@ -217,7 +219,9 @@ describe('central AI service', () => {
       { AI_MONTHLY_BUDGET_USD: '0.000001' },
     ];
     for (const env of tiny)
-      expect(await service(env).complete({ feature: 't-budget', user: 'hello' })).toBeNull();
+      expect(
+        await service(env).complete({ tenant: 'school-a', feature: 't-budget', user: 'hello' }),
+      ).toBeNull();
     expect(calls.length).toBe(0);
     expect(await usage('t-budget')).toMatchObject([{ requests: 0, blocked: 2, costUsd: 0 }]);
   });
@@ -225,21 +229,44 @@ describe('central AI service', () => {
   it('stops a flood: no more calls than the per-minute ceiling', async () => {
     const ai = service({ AI_MAX_REQUESTS_PER_MINUTE: '3' });
     const got = [];
-    for (let i = 0; i < 6; i++) got.push(await ai.complete({ feature: 't-flood', user: `q${i}` }));
+    // Each from a different school, so no one school's share is what stops them.
+    for (let i = 0; i < 6; i++)
+      got.push(await ai.complete({ tenant: `school-${i}`, feature: 't-flood', user: `q${i}` }));
     expect(got.filter((x) => x !== null).length).toBe(3);
     expect(calls.length).toBe(3);
   });
 
+  it('one school gets only its share of the minute: another school is still answered', async () => {
+    const ai = service({ AI_MAX_REQUESTS_PER_MINUTE: '8' }); // a quarter each: 2 a minute
+    const got = [];
+    for (let i = 0; i < 5; i++)
+      got.push(await ai.complete({ tenant: 'school-a', feature: 't-share', user: `a${i}` }));
+    expect(got.filter((x) => x !== null).length).toBe(2);
+    expect(await ai.complete({ tenant: 'school-b', feature: 't-share', user: 'b0' })).toBe('OK');
+  });
+
+  it('one school gets only its share of the daily budget', async () => {
+    const ai = service(); // $1 a day: a quarter is $0.25 a school
+    answer = () => says('OK', 2_000_000, 0); // $0.12 a call at Nova Lite prices
+    const got = [];
+    for (let i = 0; i < 4; i++)
+      got.push(await ai.complete({ tenant: 'school-a', feature: 't-day', user: `a${i}` }));
+    expect(got.filter((x) => x !== null).length).toBe(3); // $0, $0.12, $0.24 spent before each
+    expect(await ai.complete({ tenant: 'school-b', feature: 't-day', user: 'b0' })).toBe('OK');
+  });
+
   it('refuses a prompt far too long to be a question', async () => {
-    expect(await service().complete({ feature: 't-long', user: 'x'.repeat(30_000) })).toBeNull();
+    expect(
+      await service().complete({ tenant: 'school-a', feature: 't-long', user: 'x'.repeat(30_000) }),
+    ).toBeNull();
     expect(calls.length).toBe(0);
   });
 
   it('after a refused key it answers null and stops calling for a while', async () => {
     const ai = service();
     answer = () => fails(403, 'The security token included in the request is invalid.');
-    expect(await ai.complete({ feature: 't-key', user: 'a' })).toBeNull();
-    expect(await ai.complete({ feature: 't-key', user: 'b' })).toBeNull();
+    expect(await ai.complete({ tenant: 'school-a', feature: 't-key', user: 'a' })).toBeNull();
+    expect(await ai.complete({ tenant: 'school-a', feature: 't-key', user: 'b' })).toBeNull();
     expect(calls.length).toBe(1);
     expect(await usage('t-key')).toMatchObject([{ requests: 0, errors: 1, blocked: 1 }]);
   });

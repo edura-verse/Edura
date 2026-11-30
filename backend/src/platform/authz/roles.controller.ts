@@ -3,6 +3,7 @@ import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { RequireFeature } from '../../modules/billing/http/require-feature.js';
+import { RESERVED_ROLE_KEYS } from '../../modules/tenancy/application/tenancy.service.js';
 import { recordAudit } from '../audit/audit.js';
 import { Db } from '../db/db.js';
 import { AppError } from '../errors/app-error.js';
@@ -16,6 +17,7 @@ const createRole = z.object({
   key: z
     .string()
     .regex(/^[a-z][a-z0-9_]{1,40}$/)
+    .refine((k) => !RESERVED_ROLE_KEYS.includes(k), 'that key belongs to a built-in role')
     .optional(),
   name: z.string().min(1).max(80),
   permissions: z.array(z.string()).max(PERMISSIONS.length),

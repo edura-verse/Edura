@@ -469,6 +469,8 @@ describe('campus administrators, messages to a role, and super admin review', ()
       expect((await review(`?q=canteen${qs}`)).length, qs).toBe(found ? 1 : 0);
     }
     expect((await h.call('GET', '/messages/review?from=yesterday', h.adminA)).statusCode).toBe(400);
+    // Audit fix: 1-2 letters cannot use the search index and would scan every message.
+    expect((await h.call('GET', '/messages/review?q=zq', h.adminA)).statusCode).toBe(400);
   });
 
   it('opens a whole chat without marking it read, and records every look in the audit log', async () => {

@@ -5,6 +5,7 @@ import { Public } from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { headcount, planKey } from '../../billing/http/billing.controller.js';
@@ -100,7 +101,7 @@ export class SignupController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const body = signupBody.parse(raw);
-    const limit = this.limits.signupIp.check(req.ip);
+    const limit = this.limits.signupIp.check(ipKey(req.ip));
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
 
     const count = { students: body.students, teachers: body.teachers };

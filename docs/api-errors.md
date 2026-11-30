@@ -97,7 +97,7 @@ Every error is `application/problem+json` (RFC 9457):
 
 | Code | HTTP | Meaning |
 | ---- | ---- | ------- |
-| `SIGNUP_EMAIL_UNAVAILABLE` | 409 | That email address cannot be used to sign up |
+| `SIGNUP_UNAVAILABLE` | 409 | That email address or school code cannot be used to sign up (one answer for both) |
 | `SIGNUP_CODE_UNAVAILABLE` | 409 | That school code is not available |
 
 ## Tenancy

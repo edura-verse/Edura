@@ -41,7 +41,7 @@ export default async function ReviewChats({ searchParams }: { searchParams: Prom
       <form method="get" className="inline-form form card card-body">
         <label>
           Words in a message
-          <input name="q" defaultValue={f.q} maxLength={100} />
+          <input name="q" defaultValue={f.q} minLength={3} maxLength={100} />
         </label>
         <label>
           Person

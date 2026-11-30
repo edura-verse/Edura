@@ -1,9 +1,18 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { AppError } from '../errors/app-error.js';
 
 export type Database = NodePgDatabase;
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Transactions one tenant may run at once on the shared runtime pool (of 10). Its other calls
+ * wait their turn, so one tenant's slow requests can never hold every connection.
+ */
+export const TENANT_SLOTS = 4;
+const SLOT_WAIT_MS = 10_000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,6 +44,9 @@ export interface TenantContext {
 export class Db {
   private readonly runtime: Database;
   private readonly platform?: Database;
+  private readonly slots = new Map<string, { busy: number; waiting: (() => void)[] }>();
+  /** The tenants whose slot the current call chain already holds. */
+  private readonly holding = new AsyncLocalStorage<Set<string>>();
 
   constructor(
     private readonly runtimePool: pg.Pool,
@@ -50,12 +62,53 @@ export class Db {
     const campusId = 'campusId' in ctx.campus ? ctx.campus.campusId : '';
     if (campusId) assertUuid(campusId, 'campusId');
     const orgLevel = 'orgLevel' in ctx.campus ? 'on' : '';
-    return this.runtime.transaction(async (tx) => {
-      await tx.execute(
-        sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.actorUserId ?? ''}, true), set_config('app.campus_id', ${campusId}, true), set_config('app.org_level', ${orgLevel}, true)`,
-      );
-      return fn(tx);
+    const run = () =>
+      this.runtime.transaction(async (tx) => {
+        await tx.execute(
+          sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.actorUserId ?? ''}, true), set_config('app.campus_id', ${campusId}, true), set_config('app.org_level', ${orgLevel}, true)`,
+        );
+        return fn(tx);
+      });
+    // A call made inside one of this tenant's transactions already holds a slot: waiting for
+    // another one could mean waiting on itself.
+    const held = this.holding.getStore();
+    if (held?.has(ctx.tenantId)) return run();
+    await this.slot(ctx.tenantId);
+    try {
+      return await this.holding.run(new Set(held).add(ctx.tenantId), run);
+    } finally {
+      this.free(ctx.tenantId);
+    }
+  }
+
+  /** Waits for one of the tenant's slots, or gives up after SLOT_WAIT_MS. */
+  private slot(tenant: string): Promise<void> {
+    const t = this.slots.get(tenant) ?? { busy: 0, waiting: [] };
+    this.slots.set(tenant, t);
+    if (t.busy < TENANT_SLOTS) {
+      t.busy++;
+      return Promise.resolve();
+    }
+    return new Promise((ok, fail) => {
+      const go = () => {
+        clearTimeout(timer);
+        ok();
+      };
+      const timer = setTimeout(() => {
+        t.waiting.splice(t.waiting.indexOf(go), 1);
+        fail(new AppError('SERVICE_UNAVAILABLE'));
+      }, SLOT_WAIT_MS);
+      t.waiting.push(go);
     });
+  }
+
+  private free(tenant: string): void {
+    const t = this.slots.get(tenant);
+    if (!t) return;
+    const next = t.waiting.shift();
+    if (next)
+      next(); // the slot passes straight to the next waiting call
+    else if (--t.busy === 0) this.slots.delete(tenant);
   }
 
   async withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -110,7 +163,13 @@ export function createDb(
   // require = TLS with certificate verification (managed databases present valid certificates).
   const tls = ssl === 'require' ? { rejectUnauthorized: true } : undefined;
   return new Db(
-    new pg.Pool({ connectionString: runtimeUrl, max: 10, ssl: tls }),
+    // Waiting longer than this for a connection fails the request instead of queueing it forever.
+    new pg.Pool({
+      connectionString: runtimeUrl,
+      max: 10,
+      connectionTimeoutMillis: 10_000,
+      ssl: tls,
+    }),
     platformUrl ? new pg.Pool({ connectionString: platformUrl, max: 3, ssl: tls }) : undefined,
   );
 }

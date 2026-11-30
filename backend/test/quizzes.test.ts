@@ -950,6 +950,12 @@ describe('everything the quiz page needs is wired', () => {
     expect(match?.view.lefts).toHaveLength(2);
     expect(match?.view.rights).toHaveLength(2);
     expect(JSON.stringify(view)).not.toContain('bucketId');
+    // Matching rights and ordering items carry per-attempt tokens; answers use them, picked by text.
+    const order = view.questions.find((q) => q.id === ids.order);
+    const tok = (list: unknown[] | undefined, text: string) =>
+      (list as { id: string; text: string }[]).find((x) => x.text === text)?.id;
+    const r = (text: string) => tok(match?.view.rights, text);
+    const o = (text: string) => tok(order?.view.items, text);
 
     await made(
       h.call(
@@ -963,8 +969,8 @@ describe('everything the quiz page needs is wired', () => {
           short: ' YES ',
           fill: { '1': 'x', '2': 'wrong' },
           num: '2,55',
-          match: { p1: 'p1', p2: 'p2' },
-          order: ['i1', 'i3', 'i2'],
+          match: { p1: r('R1'), p2: r('R2') },
+          order: [o('one'), o('three'), o('two')],
           cat: { x1: 'u', x2: 'd' },
         }),
       ),

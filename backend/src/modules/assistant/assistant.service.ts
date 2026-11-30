@@ -99,7 +99,13 @@ export class AssistantService extends TenantService {
     // the answers this caller is allowed (router.ts). No answer from it = the engine's own answer.
     const r = this.ai.enabled ? routing(text, ctx, u) : undefined;
     const chosen = r
-      ? await this.ai.complete({ feature: 'rahbar', system: r.system, user: r.user, maxTokens: 8 })
+      ? await this.ai.complete({
+          feature: 'rahbar',
+          tenant: a.institutionId,
+          system: r.system,
+          user: r.user,
+          maxTokens: 8,
+        })
       : null;
     if (r && chosen !== null) u = pick(chosen, r, u);
     const t = translator(u.lang);

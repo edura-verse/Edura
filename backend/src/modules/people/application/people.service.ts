@@ -9,7 +9,11 @@ import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.
 import { AppError } from '../../../platform/errors/app-error.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
 import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
-import { generateTempPassword, hashPassword } from '../../identity/application/password.js';
+import {
+  generateTempPassword,
+  hashPassword,
+  hashPasswordBulk,
+} from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
@@ -178,19 +182,23 @@ export class PeopleService {
 
   /**
    * Archive keeps every academic and financial record; the person simply cannot sign in until restored.
-   * Owners cannot be archived. Sessions are revoked immediately.
+   * Owners, and anyone above the actor (assertNotAbove), cannot be archived. Sessions are revoked immediately.
    */
-  setArchived(a: Actor, kind: 'student' | 'staff', userId: string, archived: boolean) {
+  setArchived(
+    a: Actor,
+    held: ReadonlySet<string>,
+    kind: 'student' | 'staff',
+    userId: string,
+    archived: boolean,
+  ) {
     return this.db
       .withTenant(tenantCtx(a), async (tx) => {
-        const [m] = (
-          await tx.execute<{ id: string; role: string; status: string }>(sql`
-        select m.id, r.key as role, m.status from memberships m
-        join membership_roles mr on mr.membership_id = m.id join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
-        where m.user_id = ${userId} and ${memberInScope('m')} limit 1`)
-        ).rows;
+        const [m] = await tx
+          .select({ id: memberships.id, status: memberships.status })
+          .from(memberships)
+          .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
         if (!m) throw new AppError('RESOURCE_NOT_FOUND');
-        if (m.role === 'owner' || userId === a.userId)
+        if (userId === a.userId || (await assertNotAbove(tx, a, m.id, held)))
           throw new AppError('AUTHZ_PERMISSION_DENIED');
         // Only an active member is suspended. Someone still waiting for payment approval stays
         // pending, so restoring them cannot skip the approval.
@@ -311,7 +319,7 @@ export class PeopleService {
       throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
     const email = input.email.trim().toLowerCase();
     const tempPassword = generateTempPassword();
-    const passwordHash = await hashPassword(tempPassword);
+    const passwordHash = await hashPasswordBulk(tempPassword);
     if (tpl) await ensureTemplateRole(this.db, a.institutionId, a.userId, tpl);
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       if (!tpl) {
@@ -443,7 +451,7 @@ export class PeopleService {
   async addTeacher(a: Actor, input: { name: string; email: string; details?: StaffDetails }) {
     const email = input.email.trim().toLowerCase();
     const tempPassword = generateTempPassword();
-    const passwordHash = await hashPassword(tempPassword);
+    const passwordHash = await hashPasswordBulk(tempPassword);
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       // The plan caps teachers (plans.limits.max_teachers).
       await assertHeadroom(tx, a.institutionId, 'teachers');
@@ -479,8 +487,8 @@ export class PeopleService {
     const studentPassword = generateTempPassword();
     const guardianPassword = generateTempPassword();
     const [studentHash, guardianHash] = await Promise.all([
-      hashPassword(studentPassword),
-      hashPassword(guardianPassword),
+      hashPasswordBulk(studentPassword),
+      hashPasswordBulk(guardianPassword),
     ]);
     return { studentPassword, studentHash, guardianPassword, guardianHash };
   }
@@ -601,27 +609,19 @@ export class PeopleService {
   }
 
   /**
-   * Administrators can reset teachers, students and guardians, never owners, and never an account
-   * still pending payment (it cannot sign in, so nothing about it is usable until approval).
+   * Administrators can reset teachers, students and guardians, never owners or anyone above them
+   * (assertNotAbove), and never an account still pending payment (it cannot sign in, so nothing
+   * about it is usable until approval).
    */
-  async resetPassword(a: Actor, membershipId: string) {
-    const tempPassword = generateTempPassword();
-    const passwordHash = await hashPassword(tempPassword);
+  async resetPassword(a: Actor, held: ReadonlySet<string>, membershipId: string) {
     const userId = await this.db.withTenant(tenantCtx(a), async (tx) => {
       const [m] = await tx
-        .select({ userId: memberships.userId, role: roles.key, status: memberships.status })
+        .select({ userId: memberships.userId, status: memberships.status })
         .from(memberships)
-        .innerJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
-        .innerJoin(
-          roles,
-          and(
-            eq(roles.id, membershipRoles.roleId),
-            eq(roles.institutionId, memberships.institutionId),
-          ),
-        )
         .where(and(eq(memberships.id, membershipId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
-      if (m.role === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED');
+      if (await assertNotAbove(tx, a, membershipId, held))
+        throw new AppError('AUTHZ_PERMISSION_DENIED');
       if (m.status === 'pending_payment') throw new AppError('STUDENT_NOT_ACTIVE');
       return m.userId;
     });
@@ -631,6 +631,8 @@ export class PeopleService {
       tx.select({ id: memberships.id }).from(memberships).where(eq(memberships.userId, userId)),
     );
     if (mine.length !== 1) throw new AppError('AUTHZ_PERMISSION_DENIED');
+    const tempPassword = generateTempPassword();
+    const passwordHash = await hashPassword(tempPassword);
 
     await this.db.global(async (tx) => {
       await tx
@@ -753,4 +755,36 @@ export function assignmentCampus(a: Actor, roleKey: string): string | null {
   if (roleKey === 'student' || roleKey === 'guardian') return null;
   if ('campusId' in a.campus) return a.campus.campusId;
   throw new AppError('CAMPUS_NOT_SELECTED');
+}
+
+/**
+ * Before resetting, archiving, suspending, re-roling or watching a member: they must not be above
+ * the actor. Refused when they hold any permission the actor lacks (`held`), in any campus, or are
+ * an Owner and the actor is not. Decided from all their roles, never one joined row. Returns
+ * whether the member is an Owner, for actions no one may take on an Owner.
+ */
+export async function assertNotAbove(
+  tx: Tx,
+  a: Actor,
+  membershipId: string,
+  held: ReadonlySet<string>,
+): Promise<boolean> {
+  const rows = (
+    await tx.execute<{ key: string; k: string | null }>(sql`
+      select r.key, rp.permission_key as k from membership_roles mr
+      join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+      left join role_permissions rp on rp.role_id = r.id and rp.institution_id = r.institution_id
+      where mr.membership_id = ${membershipId}`)
+  ).rows;
+  if (rows.some((x) => x.k !== null && !held.has(x.k)))
+    throw new AppError('AUTHZ_PERMISSION_DENIED');
+  const isOwner = rows.some((x) => x.key === 'owner');
+  if (isOwner) {
+    const me = await tx.execute(sql`
+      select 1 from memberships m join membership_roles mr on mr.membership_id = m.id
+      join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+      where m.user_id = ${a.userId} and m.institution_id = ${a.institutionId} and r.key = 'owner'`);
+    if (!me.rows.length) throw new AppError('AUTHZ_PERMISSION_DENIED');
+  }
+  return isOwner;
 }

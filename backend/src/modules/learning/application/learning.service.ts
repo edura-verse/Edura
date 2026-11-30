@@ -11,6 +11,7 @@ import { notifyUsers } from '../../communications/application/notify.js';
 import type { Scope } from '../../courses/application/courses.service.js';
 import { mediaKinds } from '../../files/application/files.service.js';
 import {
+  answerFromView,
   markFraction,
   parseAnswer,
   type QuestionType,
@@ -259,8 +260,11 @@ export class LearningService {
           { path: 'answer', message: 'not a valid answer to this question' },
         ]);
       }
-      const fraction = markFraction(q.type, q.body, clean);
       const today = await todayFor(tx);
+      // The revision view gave tokens for today's shuffle (see due()); map them back before marking.
+      // ponytail: an answer sent after midnight to yesterday's view marks against the wrong shuffle.
+      clean = answerFromView(q.type, q.body, hash(`${questionId}${today}`), clean);
+      const fraction = markFraction(q.type, q.body, clean);
       const next = await scheduleReview(tx, who, questionId, fraction);
       if (q.skill) await recordSkill(tx, who, q.skill, q.course_id, fraction);
       const given = await award(tx, who, {

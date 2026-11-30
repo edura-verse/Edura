@@ -147,6 +147,15 @@ export async function assertHeadroom(
   assertFits(plan, { [kind]: (await headcount(tx))[kind] + adding });
 }
 
+/**
+ * How many more students or teachers the plan takes right now (null: no limit). Lets an import
+ * refuse rows before hashing passwords for them; assertHeadroom stays the real check.
+ */
+export async function headroom(tx: Tx, institutionId: string, kind: keyof Headcount) {
+  const max = maxOf(await currentPlan(tx, institutionId), kind);
+  return max === null ? null : Math.max(max - (await headcount(tx))[kind], 0);
+}
+
 /** Before a suspended member becomes active again: they count against the plan once more. */
 export async function assertRoomToRestore(tx: Tx, institutionId: string, membershipId: string) {
   const keys = (
