@@ -19,6 +19,9 @@ export type AdjustmentKind =
 const sign = (k: AdjustmentKind, amount: number) =>
   k === 'late_fee' ? Math.abs(amount) : k === 'custom' ? amount : -Math.abs(amount);
 
+/** Money columns and the fee_voucher_balances view are int4: no voucher may be worth more than this. */
+export const MAX_MINOR = 2_147_483_647;
+
 const inList = (ids: string[]) =>
   sql.join(
     ids.map((i) => sql`${i}`),
@@ -154,6 +157,10 @@ export class FinanceService extends TenantService {
       // A reduction may not take the voucher below what has already been paid (that would need a refund).
       if (v.net + delta < Math.max(v.paid, 0) || v.net + delta < 0)
         throw new AppError('FEE_ADJUSTMENT_EXCEEDS');
+      if (v.net + delta > MAX_MINOR)
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'amountMinor', message: 'would take the voucher above PKR 21,474,836.47' },
+        ]);
       const [row] = await tx
         .insert(feeAdjustments)
         .values({
@@ -207,12 +214,18 @@ export class FinanceService extends TenantService {
   /** Adds a late fee to every overdue, unpaid-in-full voucher that has not been charged one yet. */
   applyLateFees(a: Actor, amountMinor: number, reason: string) {
     return this.tenant(a, async (tx) => {
+      // One run at a time per school, so two overlapping runs cannot both charge the same voucher.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`late-fees:${a.institutionId}`}, 0))`,
+      );
       const today = await todayFor(tx);
+      // Lock the overdue vouchers as adjust() and pay() do, so the int4 bound below sees their latest adjustments.
+      await tx.execute(sql`select 1 from fee_vouchers where due_on < ${today}::date for update`);
       const r = await tx.execute(sql`
         insert into fee_adjustments (institution_id, voucher_id, kind, amount_minor, reason, authorized_by)
         select b.institution_id, b.id, 'late_fee', ${amountMinor}, ${reason}, ${a.userId}
         from fee_voucher_balances b
-        where b.due_on < ${today}::date and b.balance_minor > 0
+        where b.due_on < ${today}::date and b.balance_minor > 0 and b.net_minor::bigint + ${amountMinor} <= ${MAX_MINOR}
           and not exists (select 1 from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee')`);
       await this.audit(tx, a, 'finance.late_fees_applied', undefined, undefined, {
         amountMinor,
@@ -298,10 +311,11 @@ export class FinanceService extends TenantService {
   async ledgerCsv(a: Actor, f: { from?: string; to?: string; kind?: string }) {
     const rows = await this.listLedger(a, f);
     const esc = (v: unknown) => {
-      const s = String(v ?? '');
+      // A bare CR would end the row in some readers and start an unguarded cell, so make it LF and quote it.
+      const s = String(v ?? '').replace(/\r\n?/g, '\n');
       // Neutralise spreadsheet formulas in user-typed text.
       const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+      return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
     };
     return ['Date,Type,Category,Amount (PKR),Reference,Note,Recorded by,Voided']
       .concat(
@@ -327,52 +341,56 @@ export class FinanceService extends TenantService {
   overview(a: Actor) {
     return this.tenant(a, async (tx) => {
       const today = await todayFor(tx);
+      // Money sums are bigint (a school's total can pass int4); pg returns them as strings.
       const [t] = (
         await tx.execute<{
-          gross: number;
-          adj: number;
-          net: number;
-          paid: number;
-          outstanding: number;
-          overdue: number;
+          gross: string;
+          adj: string;
+          net: string;
+          paid: string;
+          outstanding: string;
+          overdue: string;
           vouchers: number;
         }>(sql`
-        select coalesce(sum(gross_minor), 0)::int as gross, coalesce(sum(adjustments_minor), 0)::int as adj, coalesce(sum(net_minor), 0)::int as net,
-          coalesce(sum(paid_minor), 0)::int as paid, coalesce(sum(balance_minor), 0)::int as outstanding,
-          coalesce(sum(balance_minor) filter (where due_on < ${today}::date and balance_minor > 0), 0)::int as overdue, count(*)::int as vouchers
+        select coalesce(sum(gross_minor), 0)::bigint as gross, coalesce(sum(adjustments_minor), 0)::bigint as adj, coalesce(sum(net_minor), 0)::bigint as net,
+          coalesce(sum(paid_minor), 0)::bigint as paid, coalesce(sum(balance_minor), 0)::bigint as outstanding,
+          coalesce(sum(balance_minor) filter (where due_on < ${today}::date and balance_minor > 0), 0)::bigint as overdue, count(*)::int as vouchers
         from fee_voucher_balances`)
       ).rows;
-      const months = await tx.execute<{ month: string; collected: number }>(sql`
+      const months = await tx.execute<{ month: string; collected: string }>(sql`
         select to_char(m, 'YYYY-MM') as month,
-          coalesce((select sum(amount_minor) from fee_payments p where date_trunc('month', p.received_on) = m), 0)::int as collected
+          coalesce((select sum(amount_minor) from fee_payments p where date_trunc('month', p.received_on) = m), 0)::bigint as collected
         from generate_series(date_trunc('month', ${today}::date) - interval '11 months', date_trunc('month', ${today}::date), interval '1 month') m order by 1`);
       const [l] = (
-        await tx.execute<{ income: number; expense: number }>(sql`
-        select coalesce(sum(amount_minor) filter (where kind = 'income'), 0)::int as income, coalesce(sum(amount_minor) filter (where kind = 'expense'), 0)::int as expense
+        await tx.execute<{ income: string; expense: string }>(sql`
+        select coalesce(sum(amount_minor) filter (where kind = 'income'), 0)::bigint as income, coalesce(sum(amount_minor) filter (where kind = 'expense'), 0)::bigint as expense
         from ledger_entries where voided_at is null`)
       ).rows;
-      const byCat = await tx.execute<{ kind: string; category: string; total: number }>(sql`
-        select kind, category, sum(amount_minor)::int as total from ledger_entries where voided_at is null group by 1, 2 order by 1, 3 desc`);
+      const byCat = await tx.execute<{ kind: string; category: string; total: string }>(sql`
+        select kind, category, sum(amount_minor)::bigint as total from ledger_entries where voided_at is null group by 1, 2 order by 1, 3 desc`);
+      const paid = Number(t?.paid ?? 0);
+      const income = Number(l?.income ?? 0);
+      const expense = Number(l?.expense ?? 0);
       return {
-        generatedMinor: t?.gross ?? 0,
-        adjustmentsMinor: t?.adj ?? 0,
-        dueMinor: t?.net ?? 0,
-        collectedMinor: t?.paid ?? 0,
-        outstandingMinor: t?.outstanding ?? 0,
-        overdueMinor: t?.overdue ?? 0,
+        generatedMinor: Number(t?.gross ?? 0),
+        adjustmentsMinor: Number(t?.adj ?? 0),
+        dueMinor: Number(t?.net ?? 0),
+        collectedMinor: paid,
+        outstandingMinor: Number(t?.outstanding ?? 0),
+        overdueMinor: Number(t?.overdue ?? 0),
         vouchers: t?.vouchers ?? 0,
-        monthly: months.rows,
+        monthly: months.rows.map((x) => ({ month: x.month, collected: Number(x.collected) })),
         ledger: {
-          incomeMinor: l?.income ?? 0,
-          expenseMinor: l?.expense ?? 0,
+          incomeMinor: income,
+          expenseMinor: expense,
           byCategory: byCat.rows.map((x) => ({
             kind: x.kind,
             category: x.category,
-            totalMinor: x.total,
+            totalMinor: Number(x.total),
           })),
         },
         // Everything the school received (fees + other income) less what it spent.
-        netPositionMinor: (t?.paid ?? 0) + (l?.income ?? 0) - (l?.expense ?? 0),
+        netPositionMinor: paid + income - expense,
       };
     });
   }
@@ -385,11 +403,11 @@ export class FinanceService extends TenantService {
           user_id: string;
           name: string;
           payments: number;
-          total: number;
-          cash: number;
+          total: string;
+          cash: string;
         }>(sql`
-          select p.recorded_by as user_id, u.display_name as name, count(*)::int as payments, sum(p.amount_minor)::int as total,
-            coalesce(sum(p.amount_minor) filter (where p.method = 'cash'), 0)::int as cash
+          select p.recorded_by as user_id, u.display_name as name, count(*)::int as payments, sum(p.amount_minor)::bigint as total,
+            coalesce(sum(p.amount_minor) filter (where p.method = 'cash'), 0)::bigint as cash
           from fee_payments p join users u on u.id = p.recorded_by
           where true ${f.from ? sql`and p.received_on >= ${f.from}::date` : sql``} ${f.to ? sql`and p.received_on <= ${f.to}::date` : sql``}
           group by 1, 2 order by 4 desc`)
@@ -397,8 +415,8 @@ export class FinanceService extends TenantService {
         userId: x.user_id,
         name: x.name,
         payments: x.payments,
-        totalMinor: x.total,
-        cashMinor: x.cash,
+        totalMinor: Number(x.total),
+        cashMinor: Number(x.cash),
       })),
     );
   }

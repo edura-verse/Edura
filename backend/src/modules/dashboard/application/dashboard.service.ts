@@ -128,10 +128,10 @@ export class DashboardService extends TenantService {
       const att = await one<{ marked: number; present: number }>(sql`
         select count(*)::int as marked, count(*) filter (where status in ('present', 'late'))::int as present
         from class_attendance where on_date = ${today}::date`);
-      const fees = await one<{ collected: number; outstanding: number }>(sql`
+      const fees = await one<{ collected: string; outstanding: string }>(sql`
         select
-          coalesce((select sum(amount_minor) from fee_payments where date_trunc('month', received_on) = date_trunc('month', ${today}::date)), 0)::int as collected,
-          coalesce((select sum(balance_minor) from fee_voucher_balances), 0)::int as outstanding`);
+          coalesce((select sum(amount_minor) from fee_payments where date_trunc('month', received_on) = date_trunc('month', ${today}::date)), 0)::bigint as collected,
+          coalesce((select sum(balance_minor) from fee_voucher_balances), 0)::bigint as outstanding`);
       // Class names repeat across sections (Grade 1 in A and in B), so label with the section.
       const byClass = await tx.execute<{ id: string; name: string; n: number }>(sql`
         select c.id, c.name || ' · ' || sec.name ${'campusId' in a.campus ? sql`` : sql`|| ' (' || cp.name || ')'`} as name,
@@ -185,8 +185,8 @@ export class DashboardService extends TenantService {
             present: att.present,
             percent: att.marked ? Math.round((100 * att.present) / att.marked) : null,
           },
-          feeCollectedThisMonthMinor: fees.collected,
-          outstandingMinor: fees.outstanding,
+          feeCollectedThisMonthMinor: Number(fees.collected),
+          outstandingMinor: Number(fees.outstanding),
         },
         studentsByClass: byClass.rows.map((x) => ({ id: x.id, name: x.name, count: x.n })),
         gender: gender.rows.map((x) => ({ gender: x.g, count: x.n })),
