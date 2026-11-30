@@ -15,9 +15,9 @@ import { Auth, type AuthContext, RequirePermission } from '../../../platform/aut
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
-import { FinanceService } from '../application/finance.service.js';
+import { FinanceService, MAX_MINOR } from '../application/finance.service.js';
 
-const money = z.number().int().min(1).max(100_000_000_00); // paisa, up to PKR 100 million
+const money = z.number().int().min(1).max(MAX_MINOR); // paisa, up to PKR 21,474,836.47 (int4)
 const structure = z
   .object({
     name,
@@ -43,7 +43,7 @@ const adjustment = z.object({
   amountMinor: z
     .number()
     .int()
-    .refine((n) => n !== 0 && Math.abs(n) <= 100_000_000_00, 'must be a non-zero amount'),
+    .refine((n) => n !== 0 && Math.abs(n) <= MAX_MINOR, 'must be a non-zero amount'),
   reason: z.string().trim().min(3).max(300),
 });
 const lateFees = z.object({
