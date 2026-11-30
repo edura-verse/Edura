@@ -7,6 +7,7 @@ import { AppModule } from './app.module.js';
 import type { Env } from './platform/config/env.js';
 import { problem } from './platform/errors/app-error.js';
 import { ProblemFilter } from './platform/http/problem.js';
+import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -53,7 +54,7 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   // exempt so monitoring cannot lock itself out; user/tenant ceilings apply after authentication.
   fastify.addHook('onRequest', async (req, reply) => {
     if (req.url === '/healthz' || req.url === '/readyz') return;
-    const r = limits.ip.check(req.ip);
+    const r = limits.ip.check(ipKey(req.ip));
     if (!r.allowed) {
       return reply
         .status(429)

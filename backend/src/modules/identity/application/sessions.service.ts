@@ -57,6 +57,8 @@ export interface NewSession {
   activeCampusId?: string | null;
   ip?: string;
   userAgent?: string;
+  /** Token rotation (institution or campus switch): never outlive the session being replaced. */
+  absoluteExpiresAt?: Date;
 }
 
 @Injectable()
@@ -84,7 +86,9 @@ export class SessionService implements SessionResolver {
           ip: input.ip,
           userAgent: input.userAgent?.slice(0, 300),
           idleExpiresAt: new Date(now + IDLE_MS),
-          absoluteExpiresAt: new Date(now + ABSOLUTE_MS),
+          absoluteExpiresAt: new Date(
+            Math.min(now + ABSOLUTE_MS, input.absoluteExpiresAt?.getTime() ?? Infinity),
+          ),
         })
         .returning({ id: sessions.id }),
     );
@@ -179,6 +183,7 @@ export class SessionService implements SessionResolver {
     let ctx: AuthContext = {
       sessionId: session.id,
       userId: session.userId,
+      absoluteExpiresAt: session.absoluteExpiresAt,
       permissions: new Set(),
       mfaVerified: Boolean(session.mfaVerifiedAt),
       mfaRequired: false,

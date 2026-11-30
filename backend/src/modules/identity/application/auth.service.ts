@@ -185,7 +185,7 @@ export class AuthService {
 
   /** Picks the active institution from the user's own verified memberships; rotates the session. */
   async switchInstitution(
-    auth: { userId: string; sessionId: string; mfaVerified: boolean },
+    auth: { userId: string; sessionId: string; mfaVerified: boolean; absoluteExpiresAt?: Date },
     institutionId: string,
     meta: ClientMeta,
   ) {
@@ -197,6 +197,7 @@ export class AuthService {
       institutionId: chosen.institutionId,
       membershipId: chosen.membershipId,
       mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      absoluteExpiresAt: auth.absoluteExpiresAt,
       ...meta,
     });
     await this.sessions.revoke(auth.sessionId, 'switched_institution');
@@ -244,6 +245,7 @@ export class AuthService {
       membershipId: auth.membershipId,
       activeCampusId: campusId,
       mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      absoluteExpiresAt: auth.absoluteExpiresAt,
       ...meta,
     });
     await this.sessions.revoke(auth.sessionId, 'switched_campus');

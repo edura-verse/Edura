@@ -14,6 +14,7 @@ import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { OrganizationsService } from '../../organizations/organizations.service.js';
@@ -81,18 +82,20 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const body = loginBody.parse(raw);
-    const idKey = `${req.ip}|${(body.email ?? `${body.school}/${body.username}`).toLowerCase()}`;
-    const ipLimit = this.limits.loginIp.check(req.ip);
-    const idLimit = this.limits.loginIdentity.check(idKey);
-    if (!ipLimit.allowed || !idLimit.allowed) {
-      throw new AppError(
-        'RATE_LIMITED',
-        undefined,
-        Math.max(ipLimit.retryAfterS, idLimit.retryAfterS),
-      );
+    const account = (body.email ?? `${body.school}/${body.username}`).toLowerCase();
+    const ip = ipKey(req.ip);
+    const idKey = `${ip}|${account}`;
+    const limits = [
+      this.limits.loginIp.check(ip),
+      this.limits.loginIdentity.check(idKey),
+      this.limits.loginAccount.check(account),
+    ];
+    if (limits.some((l) => !l.allowed)) {
+      throw new AppError('RATE_LIMITED', undefined, Math.max(...limits.map((l) => l.retryAfterS)));
     }
     const r = await this.auth.login(body, { ip: req.ip, userAgent: req.headers['user-agent'] });
     this.limits.loginIdentity.reset(idKey);
+    this.limits.loginAccount.reset(account);
     this.setCookie(reply, r.token);
     return {
       user: { id: r.user.id, displayName: r.user.displayName },

@@ -2,8 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import {
+  INSTITUTE_ADMIN,
   MEMBER_ROLES,
   PERMISSIONS,
+  ROLE_TEMPLATES,
   TEACHER_PERMISSIONS,
 } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
@@ -43,6 +45,24 @@ export interface MembershipSummary {
 }
 
 /**
+ * Keys only Edura's own (is_system) roles may carry: code treats them as identity (owner, institute
+ * administrator, ...). A custom role can never take one (RolesController), and key checks also
+ * require is_system, so a custom role that holds one from before cannot pass for the real role.
+ */
+export const RESERVED_ROLE_KEYS: readonly string[] = [
+  'owner',
+  ...MEMBER_ROLES.map((r) => r.key),
+  INSTITUTE_ADMIN.key,
+  ...ROLE_TEMPLATES.map((t) => t.key),
+];
+
+const list = (xs: readonly string[]) =>
+  sql`array[${sql.join(
+    xs.map((p) => sql`${p}`),
+    sql`, `,
+  )}]::text[]`;
+
+/**
  * Standard (template) roles are shared definitions, one per organization and assignable in every
  * campus, so they are created at organization level (campus NULL) whichever campus the actor is
  * in. Trusted internal write (pinned ALL_CAMPUSES use): the definitions are code-owned and the
@@ -57,7 +77,12 @@ export async function ensureTemplateRole(
   const ctx = { tenantId: institutionId, actorUserId, campus: ALL_CAMPUSES };
   return db.withTenant(ctx, async (tx) => {
     const find = async () =>
-      (await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, tpl.key)))[0]?.id;
+      (
+        await tx
+          .select({ id: roles.id })
+          .from(roles)
+          .where(and(eq(roles.key, tpl.key), eq(roles.isSystem, true)))
+      )[0]?.id;
     const existing = await find();
     if (existing) return existing;
     const [role] = await tx
@@ -212,11 +237,6 @@ export class TenancyService {
     const email = input.owner.email.trim().toLowerCase();
     assertPasswordPolicy(input.owner.password, email);
     const passwordHash = await hashPassword(input.owner.password);
-    const list = (xs: readonly string[]) =>
-      sql`array[${sql.join(
-        xs.map((p) => sql`${p}`),
-        sql`, `,
-      )}]::text[]`;
     try {
       const r = await this.db.global((tx) =>
         tx.execute<{ o_institution_id: string; o_user_id: string }>(sql`
@@ -228,11 +248,10 @@ export class TenancyService {
       if (!row) throw new Error('signup returned no row');
       return { institutionId: row.o_institution_id, userId: row.o_user_id };
     } catch (e) {
-      const cause = (e as { cause?: { code?: string; constraint?: string } }).cause ?? {};
-      if (cause.code === 'EDU01' || (cause.code === '23505' && cause.constraint?.includes('email')))
-        throw new AppError('SIGNUP_EMAIL_UNAVAILABLE');
-      if (cause.code === 'EDU02' || (cause.code === '23505' && cause.constraint?.includes('slug')))
-        throw new AppError('SIGNUP_CODE_UNAVAILABLE');
+      // A taken email and a taken school code answer the same, so sign-up is no email oracle.
+      const cause = (e as { cause?: { code?: string } }).cause ?? {};
+      if (cause.code === 'EDU01' || cause.code === 'EDU02' || cause.code === '23505')
+        throw new AppError('SIGNUP_UNAVAILABLE');
       throw e;
     }
   }
@@ -324,11 +343,13 @@ export class TenancyService {
         join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
         where mr.membership_id = ${membershipId}
           and (mr.campus_id is null or mr.campus_id = ${campusId}::uuid)`);
+      // A reserved key (owner, institute_admin, ...) counts only on Edura's own role.
       const keys = await tx.execute<{ key: string }>(sql`
         select r.key from membership_roles mr
         join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
         where mr.membership_id = ${membershipId}
           and (mr.campus_id is null or mr.campus_id = ${campusId}::uuid)
+          and (r.is_system or r.key <> all(${list(RESERVED_ROLE_KEYS)}))
         order by r.key`);
       return {
         permissions: new Set(rows.rows.map((r) => r.permission_key)),

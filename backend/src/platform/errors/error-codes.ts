@@ -220,7 +220,6 @@ export const ERROR_CATALOG = {
   },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
-  SIGNUP_EMAIL_UNAVAILABLE: { status: 409, title: 'That email address cannot be used to sign up' },
   SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That school code is not available' },
 
   // ── Tenancy ──────────────────────────────────────────────────────────────
@@ -262,6 +261,12 @@ export const ERROR_CATALOG = {
   ROLE_GRANT_EXCEEDS_HELD: {
     status: 403,
     title: 'A role cannot grant permissions the actor does not hold',
+  },
+  // Public sign-up: one answer for a taken email or school code, so it never tells whether an
+  // email has an Edura account.
+  SIGNUP_UNAVAILABLE: {
+    status: 409,
+    title: 'That email address or school code cannot be used to sign up',
   },
 } as const satisfies Record<string, { status: number; title: string }>;
 
