@@ -85,17 +85,12 @@ export class AuthController {
     const account = (body.email ?? `${body.school}/${body.username}`).toLowerCase();
     const ip = ipKey(req.ip);
     const idKey = `${ip}|${account}`;
-    const limits = [
-      this.limits.loginIp.check(ip),
-      this.limits.loginIdentity.check(idKey),
-      this.limits.loginAccount.check(account),
-    ];
+    const limits = [this.limits.loginIp.check(ip), this.limits.loginIdentity.check(idKey)];
     if (limits.some((l) => !l.allowed)) {
       throw new AppError('RATE_LIMITED', undefined, Math.max(...limits.map((l) => l.retryAfterS)));
     }
     const r = await this.auth.login(body, { ip: req.ip, userAgent: req.headers['user-agent'] });
     this.limits.loginIdentity.reset(idKey);
-    this.limits.loginAccount.reset(account);
     this.setCookie(reply, r.token);
     return {
       user: { id: r.user.id, displayName: r.user.displayName },

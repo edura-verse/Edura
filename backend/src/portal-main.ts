@@ -33,7 +33,7 @@ import { createDb } from './platform/db/db.js';
 import { createEmail } from './platform/email/email.js';
 import { AppError, problem } from './platform/errors/app-error.js';
 import { ProblemFilter } from './platform/http/problem.js';
-import { RateLimiter } from './platform/http/rate-limit.js';
+import { ipKey, RateLimiter } from './platform/http/rate-limit.js';
 
 /**
  * Edura's internal portal API (spec 2026-11-09 Q6/Q7): a separate process, the only one holding the
@@ -114,7 +114,7 @@ class PortalController {
   @Post('auth/login')
   @HttpCode(200)
   login(@Body() raw: unknown, @Req() req: FastifyRequest) {
-    limitLogin(req.ip);
+    limitLogin(ipKey(req.ip));
     const b = z
       .object({ email: z.string().email().max(254), password: z.string().min(1).max(256) })
       .parse(raw);
@@ -129,7 +129,7 @@ class PortalController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    limitLogin(req.ip);
+    limitLogin(ipKey(req.ip));
     const b = z
       .object({ challengeId: uid, emailCode: sixDigits, totpCode: sixDigits.optional() })
       .parse(raw);
@@ -147,7 +147,7 @@ class PortalController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    limitLogin(req.ip);
+    limitLogin(ipKey(req.ip));
     const b = z.object({ challengeId: uid, totpCode: sixDigits }).parse(raw);
     setSession(
       reply,
@@ -361,7 +361,7 @@ const fastify = app.getHttpAdapter().getInstance();
 fastify.addHook('onRequest', async (req, reply) => {
   const origin = req.headers.origin;
   const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-  const limited = !ipLimit.check(req.ip).allowed;
+  const limited = !ipLimit.check(ipKey(req.ip)).allowed;
   if ((write && origin && !env.WEB_ORIGINS.includes(origin)) || limited) {
     return reply
       .status(limited ? 429 : 403)

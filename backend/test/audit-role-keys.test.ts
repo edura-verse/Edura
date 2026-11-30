@@ -87,12 +87,12 @@ it('a custom role cannot take a built-in key, and one that already has it passes
     cause: { constraint: 'campus_shared_owner_only' },
   });
 
-  // 3. Migration 0045 gives the squatted role a key of its own; the real role is then created.
+  // 3. Migration 0044 gives the squatted role a key of its own; the real role is then created.
   const migrator = new pg.Client({ connectionString: process.env.TEST_MIGRATOR_DATABASE_URL });
   await migrator.connect();
   try {
     const file = new URL(
-      '../../database/migrations/0045_m37_reserved_role_keys.sql',
+      '../../database/migrations/0044_m36_reserved_role_keys.sql',
       import.meta.url,
     );
     for (const stmt of readFileSync(file, 'utf8').split('--> statement-breakpoint'))

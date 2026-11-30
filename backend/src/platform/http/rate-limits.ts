@@ -21,12 +21,6 @@ export class RateLimits {
   readonly userWrites: RateLimiter;
   readonly loginIdentity = new RateLimiter(10, QUARTER_HOUR);
   readonly loginIp = new RateLimiter(60, QUARTER_HOUR);
-  /**
-   * Guesses at one account from anywhere (no IP in the key), against many-address guessing.
-   * ponytail: anyone can spend it to block the account's sign-in for up to 15 minutes; move to a
-   * per-account backoff that a correct password (or an IP seen before) bypasses if that is abused.
-   */
-  readonly loginAccount = new RateLimiter(50, QUARTER_HOUR);
   readonly mfaConfirm = new RateLimiter(10, QUARTER_HOUR);
   /** Assistant questions per person: generous for chatting, tight against scraping through it. */
   readonly assistant = new RateLimiter(30, MINUTE);

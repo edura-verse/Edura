@@ -71,28 +71,4 @@ describe('one /64 shares one budget', () => {
     expect(codes.slice(0, 5).every((c) => c === 201)).toBe(true);
     expect(codes[5]).toBe(429);
   }, 120_000);
-
-  it('one account has a ceiling across networks too', async () => {
-    const codes: number[] = [];
-    for (let i = 0; i < 51; i++)
-      codes.push(
-        (
-          await post('/v1/auth/login', `2001:db8:${(0x1000 + i).toString(16)}::1`, {
-            email: h.A.ownerEmail,
-            password: 'nope-nope-nope',
-          })
-        ).statusCode,
-      );
-    expect(codes.slice(0, 50).every((c) => c === 401)).toBe(true);
-    expect(codes[50]).toBe(429);
-    // Another account is not affected.
-    expect(
-      (
-        await post('/v1/auth/login', '2001:db8:ffff::1', {
-          email: h.B.ownerEmail,
-          password: PASSWORD,
-        })
-      ).statusCode,
-    ).not.toBe(429);
-  }, 180_000);
 });
