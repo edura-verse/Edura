@@ -1,3 +1,4 @@
+import { adGapMs } from '@edura/ads/rules';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { todayPk } from '../../lib/format';
@@ -5,7 +6,6 @@ import { apiGet, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
 import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
-import { adGapMs } from './ads/rules';
 import { Assistant } from './assistant';
 import { AttendancePrompt } from './attendance-prompt';
 import { CampusProvider } from './kit';

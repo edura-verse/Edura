@@ -1,13 +1,13 @@
 'use client';
 
+import { AdInterstitial } from '@edura/ads/ad-interstitial';
+import { lastAdAt, markAdShown, shouldShowAd } from '@edura/ads/rules';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { send, signOut } from '../../lib/client';
 import { Icon } from '../icons';
 import { useView } from '../url-mask';
-import { AdInterstitial } from './ads/ad-interstitial';
-import { lastAdAt, markAdShown, shouldShowAd } from './ads/rules';
 import { CampusSwitch, InstituteSwitch } from './campus-switch';
 import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';

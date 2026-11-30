@@ -30,6 +30,8 @@ const securityHeaders = [
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // The ads package (repo-root ads/) ships TypeScript source; Next compiles it.
+  transpilePackages: ['@edura/ads'],
   reactStrictMode: true,
   // forbidden() / unauthorized() and their app/forbidden.tsx, app/unauthorized.tsx pages.
   // Course files for Play & Learn are up to 20 MB; the proxy in front of /api buffers 10 MB by default.
