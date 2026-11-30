@@ -309,6 +309,13 @@
       "when": 1796116270461,
       "tag": "0043_m35_mcp_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796289070461,
+      "tag": "0045_m37_reserved_role_keys",
+      "breakpoints": true
     }
   ]
 }

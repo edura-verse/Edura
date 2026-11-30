@@ -7,9 +7,8 @@ import { PasswordInput } from '../password-input';
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
 const MESSAGES: Record<string, string> = {
-  SIGNUP_EMAIL_UNAVAILABLE:
-    'That email cannot be used to sign up. If you already have an Edura account, sign in instead.',
-  SIGNUP_CODE_UNAVAILABLE: 'That school code is already taken. Please choose another.',
+  SIGNUP_UNAVAILABLE:
+    'That email or school code cannot be used. Try another school code, or sign in if you already have an Edura account.',
   PLAN_STUDENT_LIMIT: 'That plan has room for fewer students. Choose a bigger plan.',
   PLAN_TEACHER_LIMIT: 'That plan has room for fewer teachers. Choose a bigger plan.',
   RATE_LIMITED: 'Too many attempts. Please wait a while and try again.',

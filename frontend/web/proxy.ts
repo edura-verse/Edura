@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import { API_ORIGIN } from './lib/api-origin';
-import { clientIp } from './lib/client-ip';
+import { clientIp, rateKey } from './lib/client-ip';
 import { isPortalPath } from './lib/portal-path';
 
 /**
@@ -66,10 +66,11 @@ const pageHits = new Map<string, { n: number; resetAt: number }>();
 function pageLimited(ip: string, now = Date.now()): number | null {
   if (pageHits.size > 10_000)
     for (const [k, v] of pageHits) if (v.resetAt <= now) pageHits.delete(k);
-  let e = pageHits.get(ip);
+  const key = rateKey(ip);
+  let e = pageHits.get(key);
   if (!e || e.resetAt <= now) {
     e = { n: 0, resetAt: now + 60_000 };
-    pageHits.set(ip, e);
+    pageHits.set(key, e);
   }
   return ++e.n > PAGE_LIMIT ? Math.ceil((e.resetAt - now) / 1000) : null;
 }

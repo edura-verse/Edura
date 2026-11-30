@@ -18,6 +18,8 @@ import type { Permission } from './permissions.js';
 export interface AuthContext {
   sessionId: string;
   userId: string;
+  /** When this session ends regardless of activity; a token rotation keeps it. */
+  absoluteExpiresAt?: Date;
   institutionId?: string;
   institutionSlug?: string;
   membershipId?: string;

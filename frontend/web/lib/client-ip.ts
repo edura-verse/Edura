@@ -22,3 +22,25 @@ export function clientIp(headers: Headers): string {
   const ip = headers.get(header)?.split(',').at(-1)?.trim() ?? '';
   return isIP(ip) ? ip : 'unknown';
 }
+
+/**
+ * The rate-limit key for an IP (same rule as the API's ipKey): one IPv6 host usually holds a whole
+ * /64, so every address in it shares one key; IPv4 (and IPv4-mapped IPv6) stays the full address.
+ */
+export function rateKey(ip: string): string {
+  const bare = ip.split('%')[0] ?? ''; // drop an IPv6 zone id
+  if (isIP(bare) !== 6) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(bare);
+  if (mapped?.[1]) return mapped[1];
+  const [head = '', tail] = bare.split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const rest = tail ? tail.split(':') : [];
+    const size = rest.length + (rest.at(-1)?.includes('.') ? 1 : 0); // a dotted IPv4 tail is 2 groups
+    groups.push(...Array(8 - groups.length - size).fill('0'), ...rest);
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((g) => Number.parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
+}

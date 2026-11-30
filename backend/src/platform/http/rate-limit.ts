@@ -1,6 +1,30 @@
+import { isIP } from 'node:net';
+
 // ponytail: in-process counters, correct for the single pilot API node.
 // Move to Redis/shared store when a second API node exists (see cloud.md Part D6).
 const SWEEP_AT = 10_000;
+
+/**
+ * The rate-limit key for a client IP. One IPv6 host usually holds a whole /64, so every address in
+ * it shares one key; IPv4 (and IPv4-mapped IPv6) stays the full address.
+ */
+export function ipKey(ip: string): string {
+  const bare = ip.split('%')[0] ?? ''; // drop an IPv6 zone id
+  if (isIP(bare) !== 6) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(bare);
+  if (mapped?.[1]) return mapped[1];
+  const [head = '', tail] = bare.split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const rest = tail ? tail.split(':') : [];
+    const size = rest.length + (rest.at(-1)?.includes('.') ? 1 : 0); // a dotted IPv4 tail is 2 groups
+    groups.push(...Array(8 - groups.length - size).fill('0'), ...rest);
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((g) => Number.parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
+}
 
 export interface LimitResult {
   allowed: boolean;
