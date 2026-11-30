@@ -26,6 +26,8 @@ export interface Session {
     features: string[];
     enrollmentMinor: number;
     monthlyMinor: number;
+    /** Still in the free trial (no ads until it ends). */
+    trial: boolean;
   } | null;
   /** The organization above this institute (Organization -> Institutes -> Campuses). */
   organization: { id: string; name: string; superAdmin: boolean; institutes: number } | null;

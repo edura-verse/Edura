@@ -61,6 +61,9 @@ services:
       API_ORIGIN: http://127.0.0.1:4000
       # Only the tunnel can reach this server, and Cloudflare sets this header on every request.
       CLIENT_IP_HEADER: cf-connecting-ip
+      # Adsterra smart link (ad id 32572271) for Basic/Standard ads. Set ADSTERRA_SMART_LINK= (empty)
+      # in the host's .env to turn ads off everywhere.
+      ADSTERRA_SMART_LINK: ${ADSTERRA_SMART_LINK-https://asiafilm.org/4/b9e1bc0845e32c7125895a7849eec22e}
       PORT: "8080"
       HOSTNAME: 0.0.0.0
     tmpfs: [/tmp, /app/frontend/web/.next/cache]

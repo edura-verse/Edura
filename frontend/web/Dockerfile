@@ -4,8 +4,10 @@ RUN corepack enable
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY frontend/web/package.json frontend/web/
+COPY ads/package.json ads/
 RUN pnpm install --frozen-lockfile --filter @edura/web...
 COPY frontend/web frontend/web
+COPY ads ads
 # next.config.ts bakes the /api rewrite target into the build, so the API address is fixed here.
 ARG API_ORIGIN=http://127.0.0.1:4000
 ENV API_ORIGIN=$API_ORIGIN NEXT_TELEMETRY_DISABLED=1
