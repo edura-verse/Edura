@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { when } from '../../../../lib/quiz';
+import { Icon } from '../../../icons';
 
 interface Who {
   id: string;
@@ -33,8 +34,8 @@ export interface Channel {
   }[];
 }
 const KINDS = [
-  ['like', '👍 Like'],
-  ['helpful', '💡 Helpful'],
+  ['like', 'Like'],
+  ['helpful', 'Helpful'],
 ] as const;
 
 function Name({ a }: { a: Who }) {
@@ -176,7 +177,11 @@ export function Thread({ channelId, c }: { channelId: string; c: Channel }) {
 
             {p.replies.map((r) => (
               <div key={r.id} className={r.accepted ? 'reply accepted' : 'reply'}>
-                {r.accepted && <p className="status ok">✓ Accepted answer</p>}
+                {r.accepted && (
+                  <p className="status ok level-title">
+                    <Icon name="check" size={16} /> Accepted answer
+                  </p>
+                )}
                 <p className="quiz-passage">
                   <Name a={r.author} /> · <span className="muted">{when(r.at)}</span>
                   {'\n'}

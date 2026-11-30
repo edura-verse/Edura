@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { describeSolution } from '../../../../lib/quiz';
+import { Reward } from '../../../icons';
 import { QuestionInput, type SQuestion } from '../../quizzes/question-input';
 
 export type Due = Omit<SQuestion, 'id' | 'parentId'> & { questionId: string; quiz: string };
@@ -32,7 +33,7 @@ export function Reviser({ items }: { items: Due[] }) {
     return (
       <section className="card">
         <div className="card-body stack-sm">
-          <h2>All done for now 🎉</h2>
+          <h2>All done for now</h2>
           <p>
             You got {score} of {items.length} right. These questions will come back when it is time.
           </p>
@@ -83,12 +84,17 @@ export function Reviser({ items }: { items: Due[] }) {
           <div className="stack-sm" role="status">
             <p className={result.correct ? 'status ok' : 'status warn'}>
               {result.correct
-                ? 'Correct!'
+                ? 'Correct.'
                 : result.fraction > 0
                   ? 'Partly right.'
                   : 'Not this time.'}
               {result.points > 0 && ` +${result.points} points`}
-              {result.badges.map((b) => ` 🏅 ${b}`)}
+              {result.badges.map((b) => (
+                <span key={b}>
+                  {' '}
+                  <Reward name="medal" size={16} /> {b}
+                </span>
+              ))}
             </p>
             {!result.correct && <p>Answer: {describeSolution(q.type, result.solution)}</p>}
             {result.explanation && <p className="hint">{result.explanation}</p>}

@@ -109,8 +109,7 @@ export default async function Dashboard() {
       <div className="stack">
         <section className="hero">
           <div>
-            <p className="eyebrow">{today}</p>
-            <h1>Welcome back!</h1>
+            <h1>{today}</h1>
             <p>
               {session.institutionSlug
                 ? `You are signed in to ${session.institutionSlug}.`
@@ -226,7 +225,7 @@ export default async function Dashboard() {
         </section>
       )}
 
-      <dl className="stats">
+      <dl className="stats dash-stats">
         <Stat label="Active students" value={s.activeStudents} icon="students" hue="teal" />
         <Stat label="Classes" value={s.classes} icon="courses" hue="blue" />
         <Stat label="Staff members" value={s.staff} icon="staff" hue="red" />

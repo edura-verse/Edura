@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { type Profile, skillLabel, TROPHY_LABEL } from '../../../lib/learning';
+import { Reward } from '../../icons';
 import { Bar, Card, Pill, Stat } from '../ui';
 
 /**
@@ -33,7 +34,7 @@ export function LearningHome({ p, own }: { p: Profile; own: boolean }) {
             <Bar percent={goal} />
             <span className="muted">
               {p.today.done >= p.today.goal
-                ? 'Done for today!'
+                ? 'Done for today'
                 : `${p.today.goal - p.today.done} more today (a lesson, a quiz or a revision question)`}
             </span>
           </div>
@@ -100,7 +101,9 @@ export function LearningHome({ p, own }: { p: Profile; own: boolean }) {
           <ul className="plain-list stack-sm">
             {p.badges.earned.map((b) => (
               <li key={b.name}>
-                <strong>🏅 {b.name}</strong>
+                <strong className="level-title">
+                  <Reward name="medal" size={18} /> {b.name}
+                </strong>
                 <small className="block muted">{b.description}</small>
               </li>
             ))}
@@ -126,7 +129,9 @@ export function LearningHome({ p, own }: { p: Profile; own: boolean }) {
           <ul className="plain-list stack-sm">
             {(Object.keys(TROPHY_LABEL) as (keyof typeof TROPHY_LABEL)[]).map((t) => (
               <li key={t} className="row quiz-meter">
-                <span>🏆 {TROPHY_LABEL[t]}</span>
+                <span className="level-title">
+                  <Reward size={18} /> {TROPHY_LABEL[t]}
+                </span>
                 <strong>{p.trophies[t]}</strong>
               </li>
             ))}

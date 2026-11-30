@@ -43,6 +43,12 @@ const PATHS = {
     'M9 3h6v3H9zM9 4.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5.5a1 1 0 0 0-1-1h-3M9 12h6M9 16h4',
   settings:
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
+  medal: 'M7 9a5 5 0 1 0 10 0 5 5 0 1 0-10 0M8.5 13 7 22l5-3 5 3-1.5-9',
+  repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+  play: 'M7 4v16l13-8z',
+  volume: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
+  circle: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -62,6 +68,29 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
     >
       <path d={PATHS[name]} />
     </svg>
+  );
+}
+
+/** A reward (stars, badges, mastery): the one icon drawn in highlighter yellow. */
+export function Reward({ name = 'star', size = 20 }: { name?: 'star' | 'medal'; size?: number }) {
+  return (
+    <span className="reward">
+      <Icon name={name} size={size} />
+    </span>
+  );
+}
+
+/** A row of `of` stars, `n` of them filled. */
+export function Stars({ n, of = 3 }: { n: number; of?: number }) {
+  return (
+    <span className="stars" role="img" aria-label={`${n} of ${of} stars`}>
+      {Array.from({ length: of }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length row, position is the identity
+        <span key={i} className={i < n ? 'reward' : 'reward off'}>
+          <Icon name="star" size={18} />
+        </span>
+      ))}
+    </span>
   );
 }
 

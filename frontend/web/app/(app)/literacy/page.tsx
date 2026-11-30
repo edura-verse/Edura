@@ -45,7 +45,7 @@ export default async function LiteracyPage() {
       <div className="stack">
         <PageHead
           title="Letters, words and numbers"
-          sub="Short activities with ten questions each. Pick one and play!"
+          sub="Short activities with ten questions each. Pick one and play"
         />
         {m.assignments.some((a) => !a.done) && (
           <section className="card">

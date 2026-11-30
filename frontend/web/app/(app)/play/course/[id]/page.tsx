@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, requireStudent } from '../../../../../lib/session';
+import { Icon, Reward } from '../../../../icons';
 import { Bar, PageHead } from '../../../ui';
 
 export const metadata = { title: 'Topics' };
@@ -33,14 +34,18 @@ export default async function CourseTopicsPage({ params }: { params: Promise<{ i
         <div className="game-cards">
           {d.topics.map((t) => (
             <Link key={t.id} className="game-card" href={`/play/topic/${t.id}`}>
-              <span className="game-card-emoji" aria-hidden="true">
-                {t.mastered ? '🏆' : t.needsPractice ? '🔁' : '🎯'}
+              <span className="game-card-emoji">
+                {t.mastered ? (
+                  <Reward size={40} />
+                ) : (
+                  <Icon name={t.needsPractice ? 'repeat' : 'play'} size={40} />
+                )}
               </span>
               <strong>{t.title}</strong>
               <Bar percent={t.levels ? Math.round((100 * t.cleared) / t.levels) : 0} />
               <span className="muted">
                 {t.mastered
-                  ? 'Mastered!'
+                  ? 'Mastered'
                   : t.needsPractice
                     ? 'Practise again'
                     : `${t.cleared} of ${t.levels} levels`}

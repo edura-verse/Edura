@@ -30,7 +30,7 @@ export default async function PlayPage({ params }: { params: Promise<{ id: strin
           <Link href="/literacy">← All activities</Link>
         </p>
       </div>
-      <PageHead title={s.completed ? 'Your result' : 'Let’s play!'} sub={`Level ${s.level}`} />
+      <PageHead title={s.completed ? 'Your result' : 'Let’s play'} sub={`Level ${s.level}`} />
       {s.completed ? (
         <ResultView score={s.score} total={s.total} review={s.review} />
       ) : (

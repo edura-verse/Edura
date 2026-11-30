@@ -57,7 +57,7 @@ describe('revision', () => {
     await userEvent.click(screen.getByLabelText('Four'));
     await userEvent.click(check);
     expect(send).toHaveBeenCalledWith('POST', '/learning/revise/q1', { answer: 'b' });
-    expect(await screen.findByText(/Correct!/)).toBeTruthy();
+    expect(await screen.findByText(/Correct\./)).toBeTruthy();
     expect(screen.getByText(/\+2 points/)).toBeTruthy();
     expect(screen.getByText(/see this again on 2026-11-24/)).toBeTruthy();
     expect(screen.getByText('Two and two.')).toBeTruthy();
@@ -106,7 +106,7 @@ describe('revision', () => {
     await userEvent.click(screen.getByLabelText('Four'));
     await userEvent.click(screen.getByRole('button', { name: 'Check my answer' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Too many attempts/);
-    expect(screen.queryByText(/Correct!/)).toBeNull();
+    expect(screen.queryByText(/Correct\./)).toBeNull();
     expect(
       (screen.getByRole('button', { name: 'Check my answer' }) as HTMLButtonElement).disabled,
     ).toBe(false); // can try again
