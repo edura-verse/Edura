@@ -187,6 +187,9 @@ export function shuffled<T>(items: readonly T[], seed: number): T[] {
   return out;
 }
 
+/** Opaque id of the j-th piece in a student's shuffled view (matching rights, ordering items). */
+const token = (j: number) => `t${j}`;
+
 const parse = <T>(schema: z.ZodType<T>, v: unknown): T => schema.parse(v);
 const ratio = (right: number, total: number) => (total === 0 ? 0 : right / total);
 
@@ -321,11 +324,9 @@ const DEFS: { [K in QuestionType]: Def<Bodies[K]> } = {
     manual: false,
     view: (b, o) => ({
       lefts: b.pairs.map((p) => ({ id: p.id, text: p.left })),
-      // Right-hand items carry the pair id; shuffled so the position gives nothing away.
-      rights: shuffled(
-        b.pairs.map((p) => ({ id: p.id, text: p.right })),
-        o.seed,
-      ),
+      // Right-hand items carry a token for their shuffled position, never the pair id (that would
+      // be the answer key); answerFromView maps tokens back.
+      rights: shuffled(b.pairs, o.seed).map((p, j) => ({ id: token(j), text: p.right })),
     }),
     mark: (b, a) => {
       const given = parse(answerSchemas.matching, a);
@@ -338,7 +339,10 @@ const DEFS: { [K in QuestionType]: Def<Bodies[K]> } = {
     answer: answerSchemas.ordering,
     scorable: true,
     manual: false,
-    view: (b, o) => ({ items: shuffled(b.items, o.seed) }),
+    // Tokens, not authoring ids: editor ids follow creation order, which is the solution.
+    view: (b, o) => ({
+      items: shuffled(b.items, o.seed).map((it, j) => ({ id: token(j), text: it.text })),
+    }),
     mark: (b, a) => {
       const given = parse(answerSchemas.ordering, a);
       return ratio(b.items.filter((it, i) => given[i] === it.id).length, b.items.length);
@@ -418,3 +422,39 @@ export function markFraction(t: QuestionType, body: unknown, answer: unknown): n
 /** Points for one answer: whole points times the fraction, to two decimals. */
 export const pointsFor = (points: number, fraction: number) =>
   Math.round(points * fraction * 100) / 100;
+
+/** The pieces a student sees under view tokens, in view order; null for types without tokens. */
+const viewPieces = (t: QuestionType, body: unknown, seed: number): { id: string }[] | null =>
+  t === 'matching'
+    ? shuffled((body as Bodies['matching']).pairs, seed)
+    : t === 'ordering'
+      ? shuffled((body as Bodies['ordering']).items, seed)
+      : null;
+
+function mapPieces(
+  t: QuestionType,
+  body: unknown,
+  seed: number,
+  answer: unknown,
+  toIds: boolean,
+): unknown {
+  const pieces = viewPieces(t, body, seed);
+  if (!pieces || answer === null || typeof answer !== 'object') return answer;
+  const f = toIds
+    ? (v: string) => pieces[Number(/^t(\d{1,2})$/.exec(v)?.[1] ?? -1)]?.id ?? ''
+    : (v: string) => {
+        const j = pieces.findIndex((p) => p.id === v);
+        return j < 0 ? '' : token(j);
+      };
+  return Array.isArray(answer)
+    ? answer.map((v) => f(String(v)))
+    : Object.fromEntries(Object.entries(answer).map(([k, v]) => [k, f(String(v))]));
+}
+
+/** A parsed answer given in view tokens -> authoring ids (same seed as the view). Unknown tokens become ''. */
+export const answerFromView = (t: QuestionType, body: unknown, seed: number, answer: unknown) =>
+  mapPieces(t, body, seed, answer, true);
+
+/** A stored answer (authoring ids) -> view tokens, so echoing it never pairs a token with its id. */
+export const answerToView = (t: QuestionType, body: unknown, seed: number, answer: unknown) =>
+  mapPieces(t, body, seed, answer, false);

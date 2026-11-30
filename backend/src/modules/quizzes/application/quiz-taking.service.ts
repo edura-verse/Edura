@@ -7,7 +7,15 @@ import { tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { mediaKinds } from '../../files/application/files.service.js';
-import { isScorable, parseAnswer, type QuestionType, shuffled, viewFor } from './question-types.js';
+import {
+  answerFromView,
+  answerToView,
+  isScorable,
+  parseAnswer,
+  type QuestionType,
+  shuffled,
+  viewFor,
+} from './question-types.js';
 import { finalizeExpired, GRACE_SECONDS, iso, submitAttempt } from './quiz-attempts.js';
 
 type QRow = {
@@ -291,8 +299,14 @@ export class QuizTakingService {
       );
       const media = (x: QRow) =>
         x.media_file_id ? { id: x.media_file_id, kind: kinds.get(x.media_file_id) ?? null } : null;
+      const seedOf = (x: QRow) => t.seed + x.position * 7919;
       const view = (x: QRow) =>
-        viewFor(x.type, x.body, { shuffle: q.shuffle_options, seed: t.seed + x.position * 7919 });
+        viewFor(x.type, x.body, { shuffle: q.shuffle_options, seed: seedOf(x) });
+      // Saved answers are stored with authoring ids; the student only ever sees view tokens.
+      const given = (x: QRow) => {
+        const r = answers.get(x.id)?.answer;
+        return r == null ? null : answerToView(x.type, x.body, seedOf(x), r);
+      };
 
       if (t.status === 'in_progress') {
         return {
@@ -308,7 +322,7 @@ export class QuizTakingService {
             view: view(x),
           })),
           answers: Object.fromEntries(
-            [...answers].filter(([, r]) => r.answer !== null).map(([id, r]) => [id, r.answer]),
+            ordered.filter((x) => given(x) !== null).map((x) => [x.id, given(x)]),
           ),
         };
       }
@@ -331,7 +345,7 @@ export class QuizTakingService {
             points: x.points,
             media: media(x),
             view: view(x),
-            answer: r?.answer ?? null,
+            answer: given(x),
             awarded: isScorable(x.type) ? (r?.points ?? 0) : null,
             feedback: r?.feedback ?? null,
             // Solutions only when the teacher chose to show them.
@@ -359,9 +373,10 @@ export class QuizTakingService {
         quiz_id: string;
         campus_id: string;
         status: string;
+        seed: number;
         expired: boolean;
       }>(sql`
-        select t.id, t.quiz_id, t.campus_id, t.status,
+        select t.id, t.quiz_id, t.campus_id, t.status, t.seed,
                (q.status = 'closed' or (t.due_at is not null and now() > t.due_at + ${sql.raw(`interval '${GRACE_SECONDS} seconds'`)})) as expired
         from quiz_attempts t join quizzes q on q.id = t.quiz_id
         where t.id = ${attemptId} and t.student_user_id = ${a.userId}
@@ -383,20 +398,21 @@ export class QuizTakingService {
       }
       const qs = new Map(
         (
-          await tx.execute<{ id: string; type: QuestionType }>(
-            sql`select id, type from quiz_questions where quiz_id = ${t.quiz_id}`,
+          await tx.execute<{ id: string; type: QuestionType; body: unknown; position: number }>(
+            sql`select id, type, body, position from quiz_questions where quiz_id = ${t.quiz_id}`,
           )
-        ).rows.map((r) => [r.id, r.type]),
+        ).rows.map((r) => [r.id, r]),
       );
       const problems: { path: string; message: string }[] = [];
       const clean = new Map<string, unknown>();
       for (const [qid, value] of Object.entries(answers)) {
-        const type = qs.get(qid);
-        if (!type || !isScorable(type)) {
+        const x = qs.get(qid);
+        if (!x || !isScorable(x.type)) {
           problems.push({ path: `answers.${qid}`, message: 'not a question of this quiz' });
         } else if (value !== null) {
           try {
-            clean.set(qid, parseAnswer(type, value));
+            const seed = t.seed + x.position * 7919; // as in the take view
+            clean.set(qid, answerFromView(x.type, x.body, seed, parseAnswer(x.type, value)));
           } catch (e) {
             problems.push({
               path: `answers.${qid}`,

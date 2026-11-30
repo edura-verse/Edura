@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db } from '../../../platform/db/db.js';
-import { TenantService } from '../../../platform/db/tenant-service.js';
+import { memberInScope, roleApplies, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
 import { books } from '../infrastructure/schema.js';
@@ -95,7 +95,7 @@ export class LibraryService extends TenantService {
       // Only an active member of this school can borrow, and a loan cannot be due in the past.
       const [who] = (
         await tx.execute<{ status: string }>(
-          sql`select status from memberships where user_id = ${input.borrowerUserId}`,
+          sql`select m.status from memberships m where m.user_id = ${input.borrowerUserId} and ${memberInScope('m')}`,
         )
       ).rows;
       if (!who) throw new AppError('RESOURCE_NOT_FOUND');
@@ -192,8 +192,9 @@ export class LibraryService extends TenantService {
         (
           await tx.execute<{ id: string; name: string; kind: string }>(sql`
           select distinct m.user_id as id, u.display_name as name, case when r.key = 'student' then 'student' else 'staff' end as kind
-          from memberships m join users u on u.id = m.user_id join membership_roles mr on mr.membership_id = m.id
-          join roles r on r.id = mr.role_id and r.institution_id = m.institution_id where m.status = 'active' and r.key <> 'guardian' order by 2`)
+          from memberships m join users u on u.id = m.user_id join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
+          join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
+          where m.status = 'active' and r.key <> 'guardian' and ${memberInScope('m')} order by 2`)
         ).rows,
     );
   }

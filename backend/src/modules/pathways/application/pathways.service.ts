@@ -153,7 +153,8 @@ export class PathwaysService {
 
   /**
    * Assigns the pathway to every student of a class and/or the named students, and enrols each in
-   * the pathway's courses. Students whose payment is pending are skipped, as everywhere.
+   * the pathway's courses. Students whose payment is pending are skipped, as everywhere; so are,
+   * for a teacher without courses:manage, students not already in one of their courses.
    */
   assign(s: Scope, id: string, input: { classId?: string; studentIds?: string[] }) {
     return this.tenant(s, async (tx) => {
@@ -167,16 +168,24 @@ export class PathwaysService {
         : [];
       const all = [...new Set([...fromClass, ...(input.studentIds ?? [])])];
       if (!all.length) throw invalid('studentIds', 'choose a class or some students');
+      // Without courses:manage, only students already in one of the caller's courses can be
+      // assigned (the rest are skipped), and only into courses the caller teaches, so assigning
+      // never creates a new teacher-of-student relation.
+      const mine = s.all ? sql`` : sql`and c.teacher_user_id = ${s.userId}`;
+      const taught = s.all
+        ? sql``
+        : sql`and exists (select 1 from enrollments e join courses c on c.id = e.course_id
+                          where e.student_user_id = s.user_id ${mine})`;
       const active = new Set(
         (
           await tx.execute<{ user_id: string }>(sql`
             select s.user_id from students s join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id and m.status = 'active'
-            where s.user_id in (${inList(all)})`)
+            where s.user_id in (${inList(all)}) ${taught}`)
         ).rows.map((r) => r.user_id),
       );
       const courses = (
         await tx.execute<{ course_id: string; campus_id: string }>(
-          sql`select pc.course_id, c.campus_id from pathway_courses pc join courses c on c.id = pc.course_id where pc.pathway_id = ${id}`,
+          sql`select pc.course_id, c.campus_id from pathway_courses pc join courses c on c.id = pc.course_id where pc.pathway_id = ${id} ${mine}`,
         )
       ).rows;
       for (const stu of all.filter((x) => active.has(x))) {
