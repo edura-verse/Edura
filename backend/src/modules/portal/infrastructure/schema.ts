@@ -52,6 +52,9 @@ export const platformSessions = pgTable('platform_sessions', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   ip: text('ip'),
   userAgent: text('user_agent'),
+  // 'web' = portal sign-in; 'mcp' = a staff AI app key, accepted only by /portal/mcp.
+  kind: text('kind').notNull().default('web'),
+  label: text('label'),
 });
 
 /** How schools pay Edura, shown on every quote. One row. */

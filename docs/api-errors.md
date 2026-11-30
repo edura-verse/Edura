@@ -54,6 +54,7 @@ Every error is `application/problem+json` (RFC 9457):
 | `AUTH_MFA_NOT_STARTED` | 409 | Multi-factor enrolment has not been started |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | The temporary password must be changed before using the application |
 | `AUTH_CURRENT_PASSWORD_INCORRECT` | 400 | The current password is incorrect |
+| `MCP_CONNECTION_LIMIT` | 409 | You already have 5 AI app connections; remove one first |
 
 ## People
 

@@ -11,6 +11,11 @@ const COMMON: Record<string, string> = {
   ORG_SUPER_ADMIN_ONLY: 'Only a Super Admin of the organization can do that.',
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
+  MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
+  AUTH_CURRENT_PASSWORD_INCORRECT: 'That password is not right.',
+  AUTH_MFA_CODE_REQUIRED: 'Enter the 6-digit code from your authenticator app.',
+  AUTH_MFA_INVALID_CODE:
+    'That code is not right or was already used. Wait for the next code and try again.',
   AUTH_MFA_VERIFICATION_REQUIRED:
     'Your role needs two-step verification. Turn it on from your account (the round button at the top right), then try again.',
   AUTH_PASSWORD_CHANGE_REQUIRED: 'Change your temporary password first, then try again.',

@@ -306,7 +306,7 @@ export class PortalService {
           select st.id, st.email, st.display_name from platform_sessions se
           join platform_staff st on st.id = se.staff_id
           where se.token_hash = ${sha256(token)} and se.revoked_at is null and se.expires_at > now()
-            and st.status = 'active'`)
+            and se.kind = 'web' and st.status = 'active'`)
         ).rows,
     );
     return r ? { id: r.id, email: r.email, name: r.display_name } : null;

@@ -53,6 +53,7 @@ import { LibraryService } from './modules/library/application/library.service.js
 import { LibraryController } from './modules/library/http/library.controller.js';
 import { LiteracyService } from './modules/literacy/application/literacy.service.js';
 import { LiteracyController } from './modules/literacy/http/literacy.controller.js';
+import { MCP_CONTROLLERS, MCP_PROVIDERS } from './modules/mcp/mcp.module.js';
 import { MeController } from './modules/me/http/me.controller.js';
 import { MessageEvents } from './modules/messages/application/live.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
@@ -142,6 +143,7 @@ export class AppModule {
         MessagesController,
         LiteracyController,
         GamesController,
+        ...MCP_CONTROLLERS,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -201,6 +203,7 @@ export class AppModule {
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
         AccessCheck,
+        ...MCP_PROVIDERS,
       ],
       exports: [Db, TenancyService, SessionService],
     };

@@ -48,6 +48,10 @@ export const ERROR_CATALOG = {
     title: 'The temporary password must be changed before using the application',
   },
   AUTH_CURRENT_PASSWORD_INCORRECT: { status: 400, title: 'The current password is incorrect' },
+  MCP_CONNECTION_LIMIT: {
+    status: 409,
+    title: 'You already have 5 AI app connections; remove one first',
+  },
 
   // ── People ───────────────────────────────────────────────────────────────
   PEOPLE_USERNAME_TAKEN: {

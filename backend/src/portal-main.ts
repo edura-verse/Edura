@@ -24,6 +24,9 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { PortalKeys } from './modules/mcp/portal-keys.js';
+import { PORTAL_INSTRUCTIONS, portalTools } from './modules/mcp/portal-tools.js';
+import { handleRpc } from './modules/mcp/rpc.js';
 import { PortalService, type Staff } from './modules/portal/application/portal.service.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb } from './platform/db/db.js';
@@ -57,8 +60,10 @@ const env = z
 
 const COOKIE = 'edura_portal';
 const SERVICE = Symbol('PortalService');
+const KEYS = Symbol('PortalKeys');
 const loginLimit = new RateLimiter(20, 15 * 60_000); // sign-in steps per IP
 const ipLimit = new RateLimiter(300, 60_000); // every request per IP
+const mcpLimit = new RateLimiter(30, 60_000); // AI app tool calls per staff member
 
 const StaffParam = createParamDecorator(
   (_d: unknown, ctx: ExecutionContext) =>
@@ -100,7 +105,10 @@ const qr = z
 
 @Controller('portal')
 class PortalController {
-  constructor(@Inject(SERVICE) private readonly svc: PortalService) {}
+  constructor(
+    @Inject(SERVICE) private readonly svc: PortalService,
+    @Inject(KEYS) private readonly keys: PortalKeys,
+  ) {}
 
   /** Step 1: email + password. A code is emailed; the reply says whether an authenticator is set up. */
   @Post('auth/login')
@@ -247,6 +255,60 @@ class PortalController {
     return this.svc.aiUsage(s);
   }
 
+  /** Staff AI app keys (spec 2026-11-30 §8). Creating one needs a full portal sign-in. */
+  @UseGuards(StaffGuard)
+  @Get('ai-keys')
+  aiKeys(@StaffParam() s: Staff) {
+    return this.keys.list(s);
+  }
+
+  @UseGuards(StaffGuard)
+  @Post('ai-keys')
+  @HttpCode(201)
+  createAiKey(@StaffParam() s: Staff, @Body() raw: unknown, @Req() req: FastifyRequest) {
+    const { label } = z.object({ label: z.string().trim().min(1).max(60) }).parse(raw);
+    return this.keys.create(s, label, meta(req));
+  }
+
+  @UseGuards(StaffGuard)
+  @Delete('ai-keys/:id')
+  @HttpCode(204)
+  async removeAiKey(@StaffParam() s: Staff, @Param('id') id: string) {
+    if (!(await this.keys.revoke(s, uid.parse(id)))) throw new AppError('RESOURCE_NOT_FOUND');
+  }
+
+  /** Read-only MCP endpoint for staff AI app keys (Bearer), stateless JSON-RPC. */
+  @Get('mcp')
+  mcpStream(@Res() reply: FastifyReply) {
+    return reply.status(405).header('allow', 'POST').send();
+  }
+
+  @Post('mcp')
+  async mcp(@Req() req: FastifyRequest, @Body() body: unknown, @Res() reply: FastifyReply) {
+    const h = req.headers.authorization ?? '';
+    const staff = h.startsWith('Bearer ') ? await this.keys.resolve(h.slice(7).trim()) : null;
+    if (!staff)
+      return reply
+        .status(401)
+        .header('www-authenticate', 'Bearer realm="edura-portal"')
+        .send({ code: 'AUTH_UNAUTHENTICATED' });
+    const lim = mcpLimit.check(staff.id);
+    if (!lim.allowed)
+      return reply
+        .status(429)
+        .header('retry-after', String(lim.retryAfterS))
+        .send({ code: 'RATE_LIMITED' });
+    const r = await handleRpc(
+      body,
+      portalTools(this.svc, staff),
+      { name: 'edura-portal', version: '1' },
+      PORTAL_INSTRUCTIONS,
+    );
+    return r.body === undefined
+      ? reply.status(r.status).send()
+      : reply.status(r.status).send(r.body);
+  }
+
   @UseGuards(StaffGuard)
   @Get('settings')
   settings(@StaffParam() s: Staff) {
@@ -270,18 +332,17 @@ class PortalController {
   }
 }
 
+const db = createDb(env.DATABASE_URL, env.PLATFORM_DATABASE_URL, env.DATABASE_SSL);
+
 @Module({
   controllers: [PortalController],
   providers: [
     {
       provide: SERVICE,
       useFactory: () =>
-        new PortalService(
-          createDb(env.DATABASE_URL, env.PLATFORM_DATABASE_URL, env.DATABASE_SSL),
-          new SecretBox(env.APP_ENCRYPTION_KEY),
-          createEmail(env),
-        ),
+        new PortalService(db, new SecretBox(env.APP_ENCRYPTION_KEY), createEmail(env)),
     },
+    { provide: KEYS, useFactory: () => new PortalKeys(db) },
     StaffGuard,
   ],
 })

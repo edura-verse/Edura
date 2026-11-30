@@ -36,6 +36,7 @@ export default async function PortalLayout({
             <Link href={`${base}/quotes`}>Quotes</Link>
             <Link href={`${base}/plans`}>Plan requests</Link>
             <Link href={`${base}/ai`}>AI usage</Link>
+            <Link href={`${base}/ai-apps`}>AI apps</Link>
             <Link href={`${base}/settings`}>Payment settings</Link>
           </nav>
           <SignOut slug={PORTAL_PATH} />
