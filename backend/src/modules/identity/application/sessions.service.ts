@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import type { AuthContext, SessionResolver } from '../../../platform/authz/access.js';
+import type { AuthContext, ResolveOpts, SessionResolver } from '../../../platform/authz/access.js';
 import { TtlCache } from '../../../platform/cache/ttl-cache.js';
 import { Db } from '../../../platform/db/db.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 import { credentials, sessions, users } from '../infrastructure/schema.js';
@@ -13,6 +14,11 @@ import { canUseOrgLevel, pickLevel } from './campus-level.js';
 const IDLE_MS = 8 * 60 * 60 * 1000;
 const ABSOLUTE_MS = 24 * 60 * 60 * 1000;
 const TOUCH_AFTER_MS = 60 * 1000;
+// AI app connections (Edura MCP, spec 2026-11-30 §5.1): long-lived, read-only, at most 5 a person.
+const MCP_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
+const MCP_ABSOLUTE_MS = 90 * 24 * 60 * 60 * 1000;
+export const MCP_MAX_PER_USER = 5;
+export const MCP_TOKEN_PREFIX = 'edura_mcp_';
 
 /**
  * What a membership may do: campuses, level and permissions. Recomputing it costs ~8 database
@@ -91,7 +97,7 @@ export class SessionService implements SessionResolver {
    * idle-timer touch share a BEGIN/COMMIT (the database is a long round trip away). Nothing here
    * is cached: sign-out, disabling a user and removing a membership still apply at once.
    */
-  async resolve(token: string): Promise<AuthContext | null> {
+  async resolve(token: string, opts: ResolveOpts = {}): Promise<AuthContext | null> {
     const now = new Date();
     const found = await this.db.global(async (tx) => {
       const [s] = await tx
@@ -117,8 +123,24 @@ export class SessionService implements SessionResolver {
       ) {
         return null;
       }
+      // A key is accepted only by the MCP endpoint, a browser session only everywhere else.
+      if ((session.kind === 'mcp') !== Boolean(opts.mcp)) return null;
+      let institutionId = session.activeInstitutionId;
+      let membershipId = session.membershipId;
+      if (opts.mcp && opts.school) {
+        // An organization owner asks about another institute of theirs (spec §5.3). Same rule as
+        // /auth/switch: an active (or alumni) membership in an active institute (checked below).
+        const [m] = await tx
+          .select({ id: memberships.id, institutionId: institutions.id })
+          .from(memberships)
+          .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
+          .where(and(eq(memberships.userId, session.userId), eq(institutions.slug, opts.school)));
+        if (!m) return null;
+        institutionId = m.institutionId;
+        membershipId = m.id;
+      }
       let live: { slug: string; status: string } | undefined;
-      if (session.activeInstitutionId && session.membershipId) {
+      if (institutionId && membershipId) {
         // Re-verify on every request (never cached): membership and institution still active.
         [live] = await tx
           .select({ slug: institutions.slug, status: memberships.status })
@@ -126,9 +148,9 @@ export class SessionService implements SessionResolver {
           .innerJoin(institutions, eq(institutions.id, memberships.institutionId))
           .where(
             and(
-              eq(memberships.id, session.membershipId),
+              eq(memberships.id, membershipId),
               eq(memberships.userId, session.userId),
-              eq(memberships.institutionId, session.activeInstitutionId),
+              eq(memberships.institutionId, institutionId),
               inArray(memberships.status, ['active', 'alumni']),
               eq(institutions.status, 'active'),
             ),
@@ -136,20 +158,23 @@ export class SessionService implements SessionResolver {
         if (!live) return null;
       }
       if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_AFTER_MS) {
+        const idle = session.kind === 'mcp' ? MCP_IDLE_MS : IDLE_MS;
         await tx
           .update(sessions)
           .set({
             lastSeenAt: now,
             idleExpiresAt: new Date(
-              Math.min(now.getTime() + IDLE_MS, session.absoluteExpiresAt.getTime()),
+              Math.min(now.getTime() + idle, session.absoluteExpiresAt.getTime()),
             ),
           })
           .where(eq(sessions.id, session.id));
       }
-      return { session, mustChange: s.mustChange, live };
+      return { session, mustChange: s.mustChange, live, institutionId, membershipId };
     });
     if (!found) return null;
-    const { session, live } = found;
+    const { session, live, institutionId, membershipId } = found;
+    // A key always works at the member's default level (organization level when allowed).
+    const campusChoice = session.kind === 'mcp' ? null : session.activeCampusId;
 
     let ctx: AuthContext = {
       sessionId: session.id,
@@ -163,14 +188,12 @@ export class SessionService implements SessionResolver {
       orgLevel: false,
       canOrgLevel: false,
       campuses: [],
+      ...(session.kind === 'mcp' ? { viaMcp: true } : {}),
     };
-    if (session.activeInstitutionId && session.membershipId && live) {
-      const institutionId = session.activeInstitutionId;
-      const membershipId = session.membershipId;
+    if (institutionId && membershipId && live) {
       const access = await this.accessCache.getOrLoad(
-        `${institutionId}:${membershipId}:${session.userId}:${session.activeCampusId ?? ''}`,
-        () =>
-          this.tenantAccess(session.userId, institutionId, membershipId, session.activeCampusId),
+        `${institutionId}:${membershipId}:${session.userId}:${campusChoice ?? ''}`,
+        () => this.tenantAccess(session.userId, institutionId, membershipId, campusChoice),
       );
       ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };
       if (live.status === 'alumni') ctx.readOnly = true;
@@ -202,6 +225,91 @@ export class SessionService implements SessionResolver {
       canOrgLevel: canUseOrgLevel(campusAccess),
       campuses: campusAccess.campuses,
     };
+  }
+
+  /** An AI app connection: a long-lived, read-only session whose key is shown to the person once. */
+  async createConnection(
+    input: NewSession & { label: string },
+  ): Promise<{ token: string; id: string }> {
+    const token = MCP_TOKEN_PREFIX + randomBytes(32).toString('base64url');
+    const now = Date.now();
+    return this.db.global(async (tx) => {
+      const [c] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.userId, input.userId),
+            eq(sessions.kind, 'mcp'),
+            isNull(sessions.revokedAt),
+            sql`${sessions.absoluteExpiresAt} > now()`,
+            sql`${sessions.idleExpiresAt} > now()`,
+          ),
+        );
+      if ((c?.n ?? 0) >= MCP_MAX_PER_USER) throw new AppError('MCP_CONNECTION_LIMIT');
+      const [row] = await tx
+        .insert(sessions)
+        .values({
+          tokenHash: hashToken(token),
+          userId: input.userId,
+          activeInstitutionId: input.institutionId,
+          membershipId: input.membershipId,
+          mfaVerifiedAt: input.mfaVerifiedAt,
+          ip: input.ip,
+          userAgent: input.userAgent?.slice(0, 300),
+          kind: 'mcp',
+          label: input.label,
+          idleExpiresAt: new Date(now + MCP_IDLE_MS),
+          absoluteExpiresAt: new Date(now + MCP_ABSOLUTE_MS),
+        })
+        .returning({ id: sessions.id });
+      if (!row) throw new Error('connection insert failed');
+      return { token, id: row.id };
+    });
+  }
+
+  /** A person's live AI app connections (never the key: only its hash is stored). */
+  listConnections(userId: string) {
+    return this.db.global((tx) =>
+      tx
+        .select({
+          id: sessions.id,
+          label: sessions.label,
+          createdAt: sessions.createdAt,
+          lastSeenAt: sessions.lastSeenAt,
+          absoluteExpiresAt: sessions.absoluteExpiresAt,
+        })
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.userId, userId),
+            eq(sessions.kind, 'mcp'),
+            isNull(sessions.revokedAt),
+            sql`${sessions.absoluteExpiresAt} > now()`,
+            sql`${sessions.idleExpiresAt} > now()`,
+          ),
+        )
+        .orderBy(sessions.createdAt),
+    );
+  }
+
+  /** Removes one of the person's own AI app connections; false when there is no such live one. */
+  async revokeConnection(userId: string, id: string): Promise<boolean> {
+    const rows = await this.db.global((tx) =>
+      tx
+        .update(sessions)
+        .set({ revokedAt: new Date(), revokedReason: 'mcp_removed' })
+        .where(
+          and(
+            eq(sessions.id, id),
+            eq(sessions.userId, userId),
+            eq(sessions.kind, 'mcp'),
+            isNull(sessions.revokedAt),
+          ),
+        )
+        .returning({ id: sessions.id }),
+    );
+    return rows.length > 0;
   }
 
   revoke(sessionId: string, reason: string): Promise<void> {

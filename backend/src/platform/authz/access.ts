@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
+import { McpGate } from '../../modules/mcp/mcp-gate.js';
 import type { Env } from '../config/env.js';
 import { ENV } from '../config/tokens.js';
 import { AppError } from '../errors/app-error.js';
@@ -38,6 +39,8 @@ export interface AuthContext {
   campuses: { id: string; name: string }[];
   /** A graduated student (membership `alumni`): may look at their records, change nothing. */
   readOnly?: boolean;
+  /** Request made through an AI app connection (Edura MCP): read-only. */
+  viaMcp?: boolean;
 }
 
 /** Writes an alumni session may still make: its own account, the assistant, notifications read. */
@@ -72,8 +75,14 @@ export const Auth = createParamDecorator((_data: unknown, ctx: ExecutionContext)
   return auth;
 });
 
+export interface ResolveOpts {
+  /** Resolve an AI app key (kind 'mcp'); without it only browser sessions resolve. */
+  mcp?: boolean;
+  /** MCP only: answer as the user's membership in this institute (code), not the default one. */
+  school?: string;
+}
 export interface SessionResolver {
-  resolve(token: string): Promise<AuthContext | null>;
+  resolve(token: string, opts?: ResolveOpts): Promise<AuthContext | null>;
 }
 export const SESSION_RESOLVER = Symbol('SESSION_RESOLVER');
 
@@ -84,6 +93,7 @@ export class AuthGuard implements CanActivate {
     @Inject(SESSION_RESOLVER) private readonly sessions: SessionResolver,
     @Inject(ENV) private readonly env: Env,
     @Inject(RateLimits) private readonly limits: RateLimits,
+    @Inject(McpGate) private readonly mcp: McpGate,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -96,7 +106,15 @@ export class AuthGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest<FastifyRequest>();
     const token = req.cookies?.[this.env.SESSION_COOKIE_NAME];
-    const auth = token ? await this.sessions.resolve(token) : null;
+    // Only the MCP endpoint's own in-process replays carry the gate secret (modules/mcp).
+    const viaMcp = this.mcp.matches(req.headers[McpGate.HEADER]);
+    const school = viaMcp ? req.headers[McpGate.SCHOOL] : undefined;
+    const auth = token
+      ? await this.sessions.resolve(token, {
+          mcp: viaMcp,
+          school: typeof school === 'string' && school ? school : undefined,
+        })
+      : null;
     if (!auth) throw new AppError('AUTH_UNAUTHENTICATED');
     if (
       auth.mustChangePassword &&
@@ -107,6 +125,9 @@ export class AuthGuard implements CanActivate {
     ) {
       throw new AppError('AUTH_PASSWORD_CHANGE_REQUIRED');
     }
+    // AI app connections only ever read (spec 2026-11-30 §4).
+    if (auth.viaMcp && !['GET', 'HEAD'].includes(req.method))
+      throw new AppError('AUTHZ_PERMISSION_DENIED');
 
     // Per-user, per-tenant and per-user-writes ceilings (the per-IP one runs before authentication).
     const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
