@@ -1,4 +1,4 @@
-import { openPdf } from '../../../platform/pdf/open.js';
+import { openPdf, pageText } from '../../../platform/pdf/open.js';
 
 /**
  * Reads a school's own list of students or staff (PDF or CSV) into the rows the import checks.
@@ -175,10 +175,16 @@ const words = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+/** A cell longer than this, or past this column, is not a column name; no pattern reads it. */
+const MAX_NAME = 60;
+const MAX_COLUMNS = 100;
+
 /** Which column gives each field (by position). A column gives at most one field. */
 export function matchColumns(headers: string[], kind: ImportKind): Map<string, number> {
   // A cell holding an email address, a long number or "Label: value" is not a column name.
-  const names = headers.map((h) => (/@|\d{4}|:\s*\S/.test(h) ? '' : words(h)));
+  const names = headers.map((h, i) =>
+    i >= MAX_COLUMNS || h.length > MAX_NAME || /@|\d{4}|:\s*\S/.test(h) ? '' : words(h),
+  );
   const used = new Set<number>();
   const out = new Map<string, number>();
   for (const tier of [0, 1])
@@ -278,10 +284,11 @@ async function pdfLines(bytes: Uint8Array): Promise<Line[]> {
   const doc = await openPdf(bytes);
   try {
     const lines: Line[] = [];
+    const read = { items: 0 };
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const view = page.getViewport({ scale: 1 }); // upright even when the page is stored rotated
-      const items = ((await page.getTextContent()).items as TextItem[])
+      const items = ((await pageText(page, read)) as TextItem[])
         .filter((i) => 'str' in i && i.str.trim())
         .map((i) => {
           const [a = 0, b = 0, , , tx = 0, ty = 0] = i.transform;
@@ -563,7 +570,7 @@ function recordsFromLabels(grid: string[][], kind: ImportKind) {
       const cell = cells[i] as string;
       const pair = /^([^:]{2,40}):\s*(\S.*)$/.exec(cell);
       if (pair) put(pair[1] as string, pair[2] as string);
-      else if (put(cell.replace(/:\s*$/, ''), cells[i + 1] ?? '')) i++; // label and value in two cells
+      else if (cell.length <= 41 && put(cell.replace(/:\s*$/, ''), cells[i + 1] ?? '')) i++; // label and value in two cells
     }
   records.push(current);
   return { labels, records: records.filter((r) => r.size >= 2) };

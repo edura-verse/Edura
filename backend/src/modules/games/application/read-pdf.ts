@@ -1,5 +1,5 @@
 import { AppError } from '../../../platform/errors/app-error.js';
-import { openPdf } from '../../../platform/pdf/open.js';
+import { openPdf, pageText } from '../../../platform/pdf/open.js';
 import { clean, listsFrom, type Piece, type Run, textOf } from './outline.js';
 
 interface Line {
@@ -29,9 +29,10 @@ async function readLines(bytes: Uint8Array): Promise<Line[]> {
   const doc = await openPdf(bytes);
   try {
     const lines: Line[] = [];
+    const read = { items: 0 };
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
-      const content = await page.getTextContent();
+      const items = await pageText(page, read);
       const pageWidth = page.view[2] ?? 595;
       await page.getOperatorList(); // loads the fonts' real names (to tell bold from regular)
       const bold = new Map<string, boolean>();
@@ -48,7 +49,7 @@ async function readLines(bytes: Uint8Array): Promise<Line[]> {
         return b;
       };
       let line: Line | null = null;
-      for (const raw of content.items as TextItem[]) {
+      for (const raw of items as TextItem[]) {
         if (!('str' in raw)) continue;
         const [a = 0, b = 0, , , x = 0, y = 0] = raw.transform;
         const size = Math.round(Math.hypot(a, b) * 2) / 2;
