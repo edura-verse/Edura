@@ -13,7 +13,10 @@ async function forward(
   const { portal, path } = await params;
   if (!PORTAL_ON || portal !== PORTAL_PATH) notFound();
   const headers: Record<string, string> = {};
-  for (const h of ['cookie', 'content-type', 'origin', 'user-agent', 'x-forwarded-for']) {
+  const names = ['cookie', 'content-type', 'origin', 'user-agent', 'x-forwarded-for'];
+  // The read-only MCP endpoint is called by AI apps with a staff key (spec 2026-11-30 §8).
+  if (path.length === 1 && path[0] === 'mcp') names.push('authorization', 'accept');
+  for (const h of names) {
     const v = req.headers.get(h);
     if (v) headers[h] = v;
   }
