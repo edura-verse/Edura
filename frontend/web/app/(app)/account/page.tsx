@@ -126,6 +126,16 @@ export default async function AccountPage() {
               </Link>
             </li>
             <li>
+              <Icon name="key" />
+              <div>
+                <strong>Connected AI apps</strong>
+                <small>Ask about your Edura data from Claude, VS Code, Cursor or LM Studio.</small>
+              </div>
+              <Link className="btn small secondary" href="/account/ai-apps">
+                Manage
+              </Link>
+            </li>
+            <li>
               <Icon name="logout" />
               <div>
                 <strong>Lost a phone or used a shared computer?</strong>
