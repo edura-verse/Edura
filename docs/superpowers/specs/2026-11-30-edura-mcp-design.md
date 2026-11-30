@@ -55,9 +55,10 @@ AI app ──HTTPS──> web host /api/mcp ──> API process  POST /v1/mcp  (
 AI app ──HTTPS──> web host /<PORTAL_PATH>/api/mcp ──> portal process POST /portal/mcp (staff keys)
 ```
 
-- New module `backend/src/modules/mcp/`: the MCP server built on the official
-  `@modelcontextprotocol/sdk` (new dependency; the protocol is not worth hand-writing), Streamable HTTP
-  transport in **stateless** mode (no server-side MCP session store; every request carries its token).
+- New module `backend/src/modules/mcp/`. The MCP protocol is hand-written (JSON-RPC 2.0 over one
+  `POST`, stateless, JSON responses only: `initialize`, `ping`, `tools/list`, `tools/call`,
+  `notifications/initialized`). The official `@modelcontextprotocol/sdk` 1.32 was rejected: 16 runtime
+  packages (express, hono, cors, jose, ...) for five messages, on a server holding children's data.
 - **No new access rules.** Each data tool names one existing GET route. The MCP layer runs that route
   in-process with `app.inject`, so the existing `AuthGuard`, `@RequirePermission`, `@RequireFeature`,
   RLS and rate limits decide the answer. Routes cannot drift from screens because they *are* the

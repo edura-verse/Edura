@@ -62,6 +62,10 @@ export const sessions = pgTable(
     mfaVerifiedAt: timestamp('mfa_verified_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokedReason: text('revoked_reason'),
+    // 'web' = browser sign-in; 'mcp' = an AI app connection (personal key), accepted only by /v1/mcp.
+    kind: text('kind').notNull().default('web'),
+    /** The name the person gave an AI connection ("Claude on my laptop"). */
+    label: text('label'),
   },
   (t) => [index('sessions_user_idx').on(t.userId)],
 );
