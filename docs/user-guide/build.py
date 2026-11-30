@@ -157,6 +157,14 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Read the answer or follow the steps it gives."],
       "Quick answers without waiting for the office. Students can ask about their own attendance, results, fees and timetable.",
       "To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Amazon Web Services), which only picks the matching help topic. Your school's records are never sent, and every answer comes from Edura itself."),
+    F("Ads and your plan", "Any menu page", "Everyone at schools on Basic or Standard",
+      "Schools on the Basic and Standard plans see a sponsored ad now and then, which keeps those plans affordable. The ad fills the screen when you open a page from the menu, before the page itself. On Basic it shows at most once every 3 minutes; on Standard at most once every 7.5 minutes (60% fewer). Enterprise schools see no ads, and nobody sees ads during the free trial.",
+      ["Click a page in the menu, for example <b>Academics &rarr; Timetables</b>.",
+       "If an ad is due, a full-screen page marked <b>Advertisement</b> appears first.",
+       "Not interested? Press <b>Skip</b> in the top-right corner (or the Esc key). Your page opens straight away.",
+       "Interested? Tap anywhere else on the ad. The sponsor's website opens in a new tab, and your Edura page opens in the tab you were using."],
+      "Basic and Standard stay low-priced, and skipping an ad always takes one tap.",
+      "Ads never appear in front of quizzes, fee payments or the Upgrade Plan page. To remove ads for your whole school, move to Enterprise under Admin &rarr; Upgrade Plan."),
 ])
 
 chapter("Set up your school in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [

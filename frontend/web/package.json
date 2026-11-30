@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@edura/ads": "workspace:*",
     "clsx": "^2.1.1",
     "motion": "^14.12.0",
     "next": "^16.4.5",

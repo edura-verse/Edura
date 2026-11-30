@@ -24,6 +24,9 @@ export interface PlanView {
   currency: string;
 }
 
+/** The school's own plan, plus whether it is still in its free trial (no ads during the trial). */
+export type CurrentPlan = PlanView & { trial: boolean };
+
 const PLAN_COLUMNS = sql`p.key, p.name, p.features, (p.limits->>'max_campuses')::int as "maxCampuses",
   (p.limits->>'max_students')::int as "maxStudents", (p.limits->>'max_teachers')::int as "maxTeachers",
   pr.enrollment_fee_minor as "enrollmentMinor", pr.monthly_fee_minor as "monthlyMinor", pr.currency`;
@@ -42,11 +45,11 @@ async function ensure(tx: Tx, institutionId: string, planKey = DEFAULT_PLAN) {
 }
 
 /** The institution's current plan, inside an existing tenant transaction. */
-export async function currentPlan(tx: Tx, institutionId: string): Promise<PlanView> {
+export async function currentPlan(tx: Tx, institutionId: string): Promise<CurrentPlan> {
   await ensure(tx, institutionId);
   const [p] = (
-    await tx.execute<PlanView & Record<string, unknown>>(
-      sql`select ${PLAN_COLUMNS} from subscriptions s join plans p on p.id = s.plan_id ${PRICE_JOIN}`,
+    await tx.execute<CurrentPlan & Record<string, unknown>>(
+      sql`select ${PLAN_COLUMNS}, s.status = 'trial' as trial from subscriptions s join plans p on p.id = s.plan_id ${PRICE_JOIN}`,
     )
   ).rows;
   if (!p) throw new Error('subscription has no plan or price');
@@ -182,7 +185,7 @@ export class BillingService extends TenantService {
   }
 
   /** The plan any signed-in member's school is on (guardians have no campus, so org level). */
-  planOf(institutionId: string, userId: string): Promise<PlanView> {
+  planOf(institutionId: string, userId: string): Promise<CurrentPlan> {
     return this.db.withTenant(
       { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES },
       (tx) => currentPlan(tx, institutionId),
