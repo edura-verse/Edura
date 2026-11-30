@@ -14,6 +14,11 @@ export interface RouteTool {
   required?: string[];
   /** Matching Edura screen, for "Open in Edura". */
   screen?: string;
+  /**
+   * Offered only to people holding one of these roles. Listing only: the route still decides who
+   * may use it, so this can never grant anything; it keeps other people's tools out of the list.
+   */
+  roles?: string[];
 }
 
 const DATE = 'Date as YYYY-MM-DD';
@@ -58,16 +63,27 @@ export const ROUTE_TOOLS: RouteTool[] = [
     description: "Your (or your children's) fees: what is due and when.",
   },
   { name: 'my_courses', path: '/me/courses', description: 'Courses you (or your children) study.' },
-  { name: 'my_children', path: '/me/students', description: 'Parents: your children here.' },
+  {
+    name: 'my_children',
+    path: '/me/students',
+    roles: ['guardian'],
+    description: 'Parents: your children here.',
+  },
   {
     name: 'my_homework',
     path: '/homework/mine',
     description: "Your (or your children's) homework.",
   },
-  { name: 'my_quizzes', path: '/quizzes/mine', description: 'Students: quizzes open to you.' },
+  {
+    name: 'my_quizzes',
+    path: '/quizzes/mine',
+    roles: ['student'],
+    description: 'Students: quizzes open to you.',
+  },
   {
     name: 'my_learning',
     path: '/learning/me',
+    roles: ['student'],
     description: 'Students: your learning progress, streak and badges.',
   },
   {

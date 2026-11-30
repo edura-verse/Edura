@@ -185,6 +185,7 @@ export class SchoolTools {
       list: async () => [
         ...BUILT_INS,
         ...ROUTE_TOOLS.filter((t) => {
+          if (t.roles && !t.roles.some((r) => auth.roles.includes(r))) return false;
           const a = this.routes.access(t.path);
           return a?.kind !== 'permission' || auth.permissions.has(a.permission);
         }).map((t) => ({ name: t.name, description: t.description, inputSchema: inputSchema(t) })),
