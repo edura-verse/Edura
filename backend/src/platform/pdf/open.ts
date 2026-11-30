@@ -8,7 +8,7 @@ export const MAX_PAGES = 300;
  * of upload can unpack to gigabytes, and pdf.js spends time and memory on every operator it reads
  * (about half a second per megabyte of tiny ones), all on the event loop every school shares.
  */
-export const MAX_UNPACKED = 4 * 1024 * 1024;
+export const MAX_UNPACKED = 16 * 1024 * 1024;
 /** Text pieces read from one file at most: each costs far more memory than the bytes drawing it. */
 export const MAX_TEXT_ITEMS = 50_000;
 
