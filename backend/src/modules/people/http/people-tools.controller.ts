@@ -142,7 +142,7 @@ export class PeopleToolsController {
         userIds: z.array(id).min(1).max(200),
       })
       .parse(raw);
-    return this.tools.bulk(actorOf(a), b.kind, b.action, b.userIds);
+    return this.tools.bulk(actorOf(a), a.permissions, b.kind, b.action, b.userIds);
   }
 
   @RequirePermission('people:read')

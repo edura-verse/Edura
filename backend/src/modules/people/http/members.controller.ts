@@ -63,7 +63,9 @@ export class MembersController {
     if (!a.orgLevel) throw new AppError('CAMPUS_NOT_ALLOWED');
     if (campusIds.some((c) => !a.campuses.some((x) => x.id === c)))
       throw new AppError('CAMPUS_NOT_ALLOWED');
-    await this.svc.setStaffCampuses(actorOf(a), uid.parse(id), [...new Set(campusIds)]);
+    await this.svc.setStaffCampuses(actorOf(a), a.permissions, uid.parse(id), [
+      ...new Set(campusIds),
+    ]);
   }
 
   @RequirePermission('members:manage')
@@ -74,7 +76,7 @@ export class MembersController {
     @Param('userId') id: string,
     @Param('roleId') roleId: string,
   ) {
-    await this.svc.removeRole(actorOf(a), uid.parse(id), uid.parse(roleId));
+    await this.svc.removeRole(actorOf(a), a.permissions, uid.parse(id), uid.parse(roleId));
   }
 
   @RequirePermission('members:manage')
@@ -83,6 +85,7 @@ export class MembersController {
   async status(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
     await this.svc.setStatus(
       actorOf(a),
+      a.permissions,
       uid.parse(id),
       z.object({ status: z.enum(['active', 'suspended']) }).parse(raw).status,
     );
@@ -91,6 +94,6 @@ export class MembersController {
   @RequirePermission('members:manage')
   @Get(':userId/logins')
   logins(@Auth() a: AuthContext, @Param('userId') id: string) {
-    return this.svc.loginHistory(actorOf(a), uid.parse(id));
+    return this.svc.loginHistory(actorOf(a), a.permissions, uid.parse(id));
   }
 }

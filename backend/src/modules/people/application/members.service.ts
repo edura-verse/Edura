@@ -11,7 +11,7 @@ import { AccessCache } from '../../identity/application/sessions.service.js';
 import { sessions } from '../../identity/infrastructure/schema.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { memberships } from '../../tenancy/infrastructure/schema.js';
-import { assignmentCampus } from './people.service.js';
+import { assertNotAbove, assignmentCampus } from './people.service.js';
 
 /** Platform accounts of one institution: who they are, their roles, whether they can sign in. */
 @Injectable()
@@ -78,24 +78,21 @@ export class MembersService extends TenantService {
     });
   }
 
-  private async guard(tx: Tx, userId: string) {
+  private async guard(tx: Tx, a: Actor, held: ReadonlySet<string>, userId: string) {
     // Someone outside this campus is reported as not found, never as "exists but forbidden".
     const [m] = await tx
       .select({ id: memberships.id })
       .from(memberships)
       .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
     if (!m) throw new AppError('RESOURCE_NOT_FOUND');
-    const owner = await tx.execute(sql`
-      select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-      where mr.membership_id = ${m.id} and r.key = 'owner'`);
-    // Owners are managed only by owners (checked through the permission set below), never self-demoted here.
-    return { membershipId: m.id, isOwner: owner.rows.length > 0 };
+    // Only someone holding everything they hold manages them; Owners only by Owners.
+    return { membershipId: m.id, isOwner: await assertNotAbove(tx, a, m.id, held) };
   }
 
   /** Grant a role. The actor must hold every permission the role carries and cannot grant Owner. */
   async assignRole(a: Actor, held: ReadonlySet<string>, userId: string, roleId: string) {
     await this.tenant(a, async (tx) => {
-      const g = await this.guard(tx, userId);
+      const g = await this.guard(tx, a, held, userId);
       const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
       if (!role) throw new AppError('RESOURCE_NOT_FOUND');
       if (role.key === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED');
@@ -106,12 +103,13 @@ export class MembersService extends TenantService {
           .where(eq(rolePermissions.roleId, roleId))
       ).map((p) => p.k);
       if (!perms.every((p) => held.has(p))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
-      // A new teacher counts against the plan's teacher limit.
-      if (role.key === 'teacher') {
+      // A new teacher or student counts against the plan's limits.
+      const kind = role.key === 'teacher' ? 'teachers' : role.key === 'student' ? 'students' : null;
+      if (kind) {
         const has = await tx.execute(
           sql`select 1 from membership_roles where membership_id = ${g.membershipId} and role_id = ${roleId}`,
         );
-        if (!has.rows.length) await assertHeadroom(tx, a.institutionId, 'teachers');
+        if (!has.rows.length) await assertHeadroom(tx, a.institutionId, kind);
       }
       await tx
         .insert(membershipRoles)
@@ -131,28 +129,28 @@ export class MembersService extends TenantService {
    * Moves a staff member: their staff roles (never Owner) now apply in exactly these campuses.
    * Organization level only, so every campus is visible; the caller checks the campuses are theirs.
    */
-  async setStaffCampuses(a: Actor, userId: string, campusIds: string[]) {
+  async setStaffCampuses(a: Actor, held: ReadonlySet<string>, userId: string, campusIds: string[]) {
     if ('campusId' in a.campus) throw new AppError('CAMPUS_NOT_ALLOWED');
     await this.tenant(a, async (tx) => {
-      const g = await this.guard(tx, userId);
+      const g = await this.guard(tx, a, held, userId);
       if (g.isOwner) throw new AppError('AUTHZ_PERMISSION_DENIED');
-      const held = (
+      const staffRoles = (
         await tx.execute<{ role_id: string }>(sql`
           select distinct mr.role_id from membership_roles mr
           join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
           where mr.membership_id = ${g.membershipId} and r.key not in ('student', 'guardian')`)
       ).rows.map((r) => r.role_id);
-      if (!held.length) throw new AppError('RESOURCE_NOT_FOUND');
+      if (!staffRoles.length) throw new AppError('RESOURCE_NOT_FOUND');
       await tx
         .delete(membershipRoles)
         .where(
           and(
             eq(membershipRoles.membershipId, g.membershipId),
-            inArray(membershipRoles.roleId, held),
+            inArray(membershipRoles.roleId, staffRoles),
           ),
         );
       await tx.insert(membershipRoles).values(
-        held.flatMap((roleId) =>
+        staffRoles.flatMap((roleId) =>
           campusIds.map((campusId) => ({
             institutionId: a.institutionId,
             membershipId: g.membershipId,
@@ -167,9 +165,9 @@ export class MembersService extends TenantService {
     this.accessCache.forgetInstitution(a.institutionId);
   }
 
-  async removeRole(a: Actor, userId: string, roleId: string) {
+  async removeRole(a: Actor, held: ReadonlySet<string>, userId: string, roleId: string) {
     await this.tenant(a, async (tx) => {
-      const g = await this.guard(tx, userId);
+      const g = await this.guard(tx, a, held, userId);
       const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
       if (!role) throw new AppError('RESOURCE_NOT_FOUND');
       if (role.key === 'owner') throw new AppError('AUTHZ_PERMISSION_DENIED'); // an institution always keeps its owner
@@ -189,10 +187,15 @@ export class MembersService extends TenantService {
   }
 
   /** Activate or deactivate sign-in for one member. Deactivating revokes their live sessions. */
-  async setStatus(a: Actor, userId: string, status: 'active' | 'suspended') {
+  async setStatus(
+    a: Actor,
+    held: ReadonlySet<string>,
+    userId: string,
+    status: 'active' | 'suspended',
+  ) {
     if (userId === a.userId) throw new AppError('AUTHZ_PERMISSION_DENIED');
     await this.tenant(a, async (tx) => {
-      const g = await this.guard(tx, userId);
+      const g = await this.guard(tx, a, held, userId);
       if (g.isOwner) throw new AppError('AUTHZ_PERMISSION_DENIED');
       // Only an active or deactivated account can be switched. Someone still waiting for payment
       // approval is released by that approval alone, never from this screen.
@@ -231,8 +234,8 @@ export class MembersService extends TenantService {
   }
 
   /** Recent sign-ins to THIS institution only (sessions carry the institution they were opened for). */
-  async loginHistory(a: Actor, userId: string) {
-    await this.tenant(a, (tx) => this.guard(tx, userId));
+  async loginHistory(a: Actor, held: ReadonlySet<string>, userId: string) {
+    await this.tenant(a, (tx) => this.guard(tx, a, held, userId));
     return this.db.global(async (tx) =>
       (
         await tx

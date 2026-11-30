@@ -7,6 +7,7 @@ import { Db } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { buildXlsx } from '../../../platform/export/xlsx.js';
+import { headroom } from '../../billing/application/billing.service.js';
 import { staffBody, studentForm, studentProfile } from '../http/people.controller.js';
 import { type ImportKind, readImportFile } from './import-file.js';
 import { PeopleService } from './people.service.js';
@@ -166,11 +167,16 @@ export class PeopleToolsService {
         )
       ).rows.map((r) => r.username),
     );
-    const ready = valid.filter((v) => {
-      if (!taken.has(v.value.username)) return true;
-      errors.push({ row: v.row, field: 'username', message: 'already used in this school' });
-      return false;
-    });
+    const ready = await this.withinPlan(
+      a,
+      'students',
+      valid.filter((v) => {
+        if (!taken.has(v.value.username)) return true;
+        errors.push({ row: v.row, field: 'username', message: 'already used in this school' });
+        return false;
+      }),
+      errors,
+    );
     if (dryRun)
       return {
         dryRun,
@@ -316,11 +322,17 @@ export class PeopleToolsService {
         )
       ).rows.map((r) => r.email),
     );
-    const ready = valid.filter((v) => {
-      if (!taken.has(v.value.email.toLowerCase())) return true;
-      errors.push({ row: v.row, field: 'email', message: 'already belongs to another account' });
-      return false;
-    });
+    const ready = await this.withinPlan(
+      a,
+      'teachers',
+      valid.filter((v) => {
+        if (!taken.has(v.value.email.toLowerCase())) return true;
+        errors.push({ row: v.row, field: 'email', message: 'already belongs to another account' });
+        return false;
+      }),
+      errors,
+      (v) => v.value.roleKey === 'teacher',
+    );
     const created: { row: number; name: string; username: string; tempPassword: string }[] = [];
     if (!dryRun)
       for (const v of ready) {
@@ -343,11 +355,38 @@ export class PeopleToolsService {
     return { dryRun, valid: ready.length, errors: errors.sort((x, y) => x.row - y.row), created };
   }
 
+  /**
+   * Rows past the plan's student or teacher limit are refused here, before a password is hashed
+   * for any of them (each add still checks the limit itself). `counts` picks the rows that count.
+   */
+  private async withinPlan<T extends { row: number }>(
+    a: Actor,
+    kind: 'students' | 'teachers',
+    rows: T[],
+    errors: ImportRow[],
+    counts: (v: T) => boolean = () => true,
+  ): Promise<T[]> {
+    const room = await this.db.withTenant(tenantCtx(a), (tx) =>
+      headroom(tx, a.institutionId, kind),
+    );
+    if (room === null) return rows;
+    let left = room;
+    return rows.filter((v) => {
+      if (!counts(v) || left-- > 0) return true;
+      errors.push({
+        row: v.row,
+        message: kind === 'students' ? 'PLAN_STUDENT_LIMIT' : 'PLAN_TEACHER_LIMIT',
+      });
+      return false;
+    });
+  }
+
   // ── Bulk archive, export ───────────────────────────────────────────────
 
-  /** Archives or restores several people, one at a time through the normal rules (owners and yourself stay). */
+  /** Archives or restores several people, one at a time through the normal rules (owners, yourself and anyone above you stay). */
   async bulk(
     a: Actor,
+    held: ReadonlySet<string>,
     kind: 'student' | 'staff',
     action: 'archive' | 'restore',
     userIds: string[],
@@ -355,7 +394,7 @@ export class PeopleToolsService {
     const results: { userId: string; ok: boolean; code?: string }[] = [];
     for (const id of [...new Set(userIds)]) {
       try {
-        await this.people.setArchived(a, kind, id, action === 'archive');
+        await this.people.setArchived(a, held, kind, id, action === 'archive');
         results.push({ userId: id, ok: true });
       } catch (e) {
         results.push({ userId: id, ok: false, code: e instanceof AppError ? e.code : 'FAILED' });
