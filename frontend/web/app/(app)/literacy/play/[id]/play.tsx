@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
+import { Reward } from '../../../../icons';
 import { ResultView, type Review } from '../../result-view';
 
 export interface Q {
@@ -39,7 +40,7 @@ export function Play({ id, questions }: { id: string; questions: Q[] }) {
         />
         {done.badges.length > 0 && (
           <p role="status" className="status ok">
-            🏅 New badge: {done.badges.join(', ')}
+            <Reward name="medal" size={18} /> New badge: {done.badges.join(', ')}
           </p>
         )}
         <div className="row">

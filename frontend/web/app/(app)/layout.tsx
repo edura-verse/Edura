@@ -3,7 +3,6 @@ import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { todayPk } from '../../lib/format';
 import { apiGet, hasFeature, requireSession } from '../../lib/session';
-import { EduBackdrop } from '../edu-backdrop';
 import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
@@ -43,7 +42,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     adLink.startsWith('https://') && adGap !== null ? { link: adLink, gapMs: adGap } : null;
   return (
     <div className="app">
-      <EduBackdrop quiet />
       <PageMotion />
       <Topbar
         permissions={session.permissions}

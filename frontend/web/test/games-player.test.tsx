@@ -59,7 +59,7 @@ describe('game player', () => {
     expect(screen.getByRole('button', { name: 'small' }).className).toContain('right');
     expect(screen.getByRole('button', { name: 'cold' }).className).toContain('wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await userEvent.click(screen.getByRole('button', { name: '✅ True' }));
+    await userEvent.click(screen.getByRole('button', { name: 'True' }));
     expect(send).toHaveBeenLastCalledWith('POST', '/games/play/plays/p1/answers', {
       round: 1,
       answer: true,
@@ -94,10 +94,10 @@ describe('game player', () => {
         }),
       );
     render(<Player play={play} />);
-    await userEvent.click(screen.getByRole('button', { name: '❌ False' }));
+    await userEvent.click(screen.getByRole('button', { name: 'False' }));
     expect(screen.queryByText(/Well done|Not this time/)).toBeNull();
     expect(screen.getByText('Question 2 of 2')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: '✅ True' }));
+    await userEvent.click(screen.getByRole('button', { name: 'True' }));
     expect(screen.getByText(/practise “Animals” again/)).toBeTruthy();
   });
 
@@ -132,9 +132,9 @@ describe('game player', () => {
     const check = screen.getByRole('button', { name: 'Check' }) as HTMLButtonElement;
     expect(check.disabled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'cow' }));
-    await userEvent.click(screen.getByRole('button', { name: '🧺 Farm animals' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Farm animals' }));
     await userEvent.click(screen.getByRole('button', { name: 'lion' }));
-    await userEvent.click(screen.getByRole('button', { name: '🧺 Wild animals' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Wild animals' }));
     await userEvent.click(screen.getByRole('button', { name: 'Check' }));
     expect(send).toHaveBeenCalledWith('POST', '/games/play/plays/p1/answers', {
       round: 0,

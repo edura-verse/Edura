@@ -1,42 +1,20 @@
 'use client';
 
-// Adapted from React Bits (reactbits.dev, MIT + Commons Clause): BlurText, CountUp,
-// SpotlightCard and AnimatedContent, trimmed to what Edura needs and run on `motion`.
+// Adapted from React Bits (reactbits.dev, MIT + Commons Clause): CountUp and AnimatedContent,
+// trimmed to what Edura needs and run on `motion`.
 // Everything here stands still when the visitor asks for reduced motion.
 import { animate, inView } from 'motion';
-import { type CSSProperties, type ReactNode, useEffect } from 'react';
+import { useEffect } from 'react';
 
-const EASE = [0.33, 1, 0.68, 1] as const;
+const EASE = [0.22, 1, 0.36, 1] as const;
 const stillPlease = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** BlurText: each word arrives out of a soft blur. Pure CSS, so the headline paints before
- * any script loads. Screen readers get `label` as one plain sentence. */
-export function BlurText({ words, label }: { words: ReactNode[]; label: string }) {
-  return (
-    <>
-      <span className="sr-only">{label}</span>
-      <span aria-hidden="true">
-        {words.map((w, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: fixed list, position is the identity
-          <span key={i}>
-            <span className="blur-word" style={{ '--i': i } as CSSProperties}>
-              {w}
-            </span>{' '}
-          </span>
-        ))}
-      </span>
-    </>
-  );
-}
-
-// Cards that get the spotlight (public site, app and portal).
-const SPOT = '.door, .tile, .pillar, .feature-group, .guide-group, .plan-card, .stat, .step';
 // Grids whose items rise in one after another; headings that fade up on their own.
 const GROUPS =
   '.doors, .tiles, .pillars, .feature-groups, .guide-groups, .year-line, .how, .faq, .plan-cards, .stats, .steps-grid';
 const ITEMS = `.section-head, :is(${GROUPS}) > *`;
-// Numbers that count up (CountUp): dashboard stat values and anything marked `.count`.
-const COUNTS = '.stat dd, .count';
+// Numbers that count up (CountUp): the dashboard's stat figures only.
+const COUNTS = '.dash-stats dd';
 const NUMBER = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/;
 
 /** The page's top-level blocks: skips single wrappers like `.stack`, then splits grids. */
@@ -91,22 +69,13 @@ function countUp(el: Element): (() => void) | undefined {
 }
 
 /** Motion for every Edura screen, mounted once by each shell (public site, app, portal):
- * - SpotlightCard: a soft light follows the pointer across cards.
  * - AnimatedContent: headings, cards and page blocks fade up as they scroll in, and a new page's
  *   blocks rise in with a short stagger when you navigate (watched on <main>, so it also catches
  *   pages that stream in after the loading screen).
- * - CountUp: stat numbers count up the first time they are seen.
+ * - CountUp: dashboard figures count up the first time they are seen.
  * On first load only things below the fold are hidden, so nothing on screen blinks out. */
 export function PageMotion() {
   useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const card = (e.target as Element | null)?.closest?.<HTMLElement>(SPOT);
-      if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      card.style.setProperty('--my', `${e.clientY - r.top}px`);
-    };
-    document.addEventListener('pointermove', onMove, { passive: true });
     const stops: (() => void)[] = [];
     const main = document.querySelector('main');
 
@@ -115,7 +84,7 @@ export function PageMotion() {
       let batch = 0;
       const nextDelay = () => {
         if (batch === 0) requestAnimationFrame(() => (batch = 0));
-        return Math.min(batch++, 8) * 0.05;
+        return Math.min(batch++, 6) * 0.05;
       };
       const reveal = (els: HTMLElement[]) => {
         for (const el of els) {
@@ -125,11 +94,11 @@ export function PageMotion() {
               el,
               () => {
                 // `translate`, not `y`: motion leaves `transform: none` behind, which would block
-                // the stylesheet's hover lifts (transforms). The two properties stack.
+                // transforms set in the stylesheet. The two properties stack.
                 animate(
                   el,
-                  { opacity: [0, 1], translate: ['0 18px', '0 0'] },
-                  { duration: 0.45, ease: EASE, delay: nextDelay() },
+                  { opacity: [0, 1], translate: ['0 8px', '0 0'] },
+                  { duration: 0.4, ease: EASE, delay: nextDelay() },
                 );
               },
               { margin: '0px 0px -40px 0px' },
@@ -170,7 +139,6 @@ export function PageMotion() {
     }
 
     return () => {
-      document.removeEventListener('pointermove', onMove);
       for (const stop of stops) stop();
     };
   }, []);

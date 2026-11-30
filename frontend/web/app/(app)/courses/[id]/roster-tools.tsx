@@ -59,7 +59,7 @@ export function RosterTools({ students }: { students: { userId: string; name: st
           </div>
           {picked.length > 0 && (
             <p role="status" className="roster-picked">
-              🎲 {picked.join(', ')}
+              {picked.join(', ')}
             </p>
           )}
         </div>

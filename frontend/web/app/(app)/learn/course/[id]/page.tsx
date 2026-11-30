@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, requireStudent } from '../../../../../lib/session';
+import { Icon } from '../../../../icons';
 import { PageHead } from '../../../ui';
 
 export const metadata = { title: 'Course' };
@@ -28,7 +29,7 @@ function Tree({ nodes, parent, depth }: { nodes: Node[]; parent: string | null; 
         <li key={n.id}>
           {n.kind === 'lesson' ? (
             <Link className="lesson-link" href={`/learn/lesson/${n.id}`}>
-              <span aria-hidden="true">{n.done ? '✅' : '⭕'}</span> {n.title}
+              <Icon name={n.done ? 'check' : 'circle'} size={16} /> {n.title}
               {n.done && <span className="sr-only"> (finished)</span>}
             </Link>
           ) : (

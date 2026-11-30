@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
+import { Icon, Reward, Stars } from '../../../../icons';
 import { StartButton } from '../../topic/[id]/start-button';
 
 type Opt = { id: string; text: string };
@@ -60,13 +61,12 @@ export function Speak({ text }: { text: string }) {
       aria-label={`Read aloud: ${text}`}
       onClick={() => speak(text)}
     >
-      🔊
+      <Icon name="volume" />
     </button>
   );
 }
 
 const QUIZ = 'quiz_final';
-const stars = (n: number) => '⭐'.repeat(n) || '—';
 
 /**
  * Plays one game (or the topic quiz) round by round. Each answer goes to the server, which marks
@@ -127,8 +127,8 @@ export function Player({ play }: { play: PlayView }) {
             {quiz ? 'Question' : 'Round'} {at + 1} of {play.rounds.length}
           </span>
           {!quiz && (
-            <span role="img" aria-label={`${score} points`}>
-              ⭐ {score}
+            <span className="level-title" role="img" aria-label={`${score} points`}>
+              <Reward size={18} /> {score}
             </span>
           )}
         </div>
@@ -142,10 +142,10 @@ export function Player({ play }: { play: PlayView }) {
               }
             >
               {feedback.earned === feedback.possible
-                ? '🎉 Well done!'
+                ? 'Well done'
                 : feedback.earned > 0
-                  ? `👍 ${feedback.earned} of ${feedback.possible} right. The right answers are shown.`
-                  : '💡 Not this time. The right answer is shown.'}
+                  ? `${feedback.earned} of ${feedback.possible} right. The right answers are shown.`
+                  : 'Not this time. The right answer is shown.'}
             </p>
             <button type="button" className="btn" onClick={next}>
               {pendingSummary ? 'See my score' : 'Next'}
@@ -183,8 +183,8 @@ function RoundBody({
             prompt: round.statement,
             display: null,
             options: [
-              { id: 'true', text: '✅ True' },
-              { id: 'false', text: '❌ False' },
+              { id: 'true', text: 'True' },
+              { id: 'false', text: 'False' },
             ],
           }}
           feedback={
@@ -372,7 +372,7 @@ function Sort({ r, feedback, locked, onAnswer }: Props<{ baskets: Opt[]; things:
                 setPicked(null);
               }}
             >
-              🧺 {b.text}
+              {b.text}
             </button>
             <ul className="plain-list row wrap">
               {r.things
@@ -574,7 +574,7 @@ function Memory({
   return (
     <div className="stack">
       <p className="literacy-prompt">
-        Find the pairs! <Speak text="Find the pairs!" />
+        Find the pairs <Speak text="Find the pairs" />
       </p>
       <div className="memory-grid">
         {r.cards.map((c) => {
@@ -587,7 +587,7 @@ function Memory({
               aria-label={up ? c.text : 'Hidden card'}
               onClick={() => flip(c.id)}
             >
-              {up ? c.text : '❓'}
+              {up ? c.text : '?'}
             </button>
           );
         })}
@@ -604,16 +604,16 @@ function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
       <section className="card game">
         <div className="card-body stack literacy-score">
           <h2>
-            {stars(s.stars ?? 0)} {s.percent}%
+            <Stars n={s.stars ?? 0} /> {s.percent}%
           </h2>
           <p>
             {s.cleared
               ? s.next
-                ? `Level cleared! “${s.next.title}” is open now.`
+                ? `Level cleared. “${s.next.title}” is open now.`
                 : s.quizOpen
-                  ? 'Level cleared! The quiz is open now.'
-                  : 'Level cleared!'
-              : 'You need 75% to clear the level. Try again, you can do it!'}
+                  ? 'Level cleared. The quiz is open now.'
+                  : 'Level cleared'
+              : 'You need 75% to clear the level. Try again.'}
           </p>
           <div className="row">
             {play.levelId && (
@@ -635,10 +635,10 @@ function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
     <section className="card game">
       <div className="card-body stack literacy-score">
         <h2>
-          {s.passed ? '🏆' : '💪'} {s.percent}%
+          {s.passed && <Reward size={24} />} {s.percent}%
         </h2>
         {s.passed ? (
-          <p>You have mastered this topic!{s.points ? ` +${s.points} points.` : ''}</p>
+          <p>You have mastered this topic.{s.points ? ` +${s.points} points.` : ''}</p>
         ) : (
           <p>
             Let’s practise{' '}
@@ -658,7 +658,9 @@ function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
                     : r.type === 'truefalse'
                       ? `${r.statement} → ${r.solution ? 'True' : 'False'}`
                       : ''}{' '}
-                  {r.earned === r.possible ? '✅' : '❌'}
+                  <span className={r.earned === r.possible ? 'mark-ok' : 'mark-bad'}>
+                    <Icon name={r.earned === r.possible ? 'check' : 'close'} size={16} />
+                  </span>
                 </li>
               ))}
             </ol>

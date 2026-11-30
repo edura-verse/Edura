@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { apiGet, can, requireSession } from '../../../lib/session';
+import { Icon } from '../../icons';
 import { PageHead } from '../ui';
 import { ClassPicker } from './class-picker';
 
@@ -15,7 +16,7 @@ export default async function PlayPage() {
       <div className="stack">
         <PageHead
           title="Play & Learn"
-          sub="Pick a subject, then a topic, and play your way through the levels!"
+          sub="Pick a subject, then a topic, and play your way through the levels"
         />
         {courses.length === 0 ? (
           <p className="empty-state card">No games yet. Your teachers will add them soon.</p>
@@ -23,8 +24,8 @@ export default async function PlayPage() {
           <div className="game-cards">
             {courses.map((c) => (
               <Link key={c.id} className="game-card" href={`/play/course/${c.id}`}>
-                <span className="game-card-emoji" aria-hidden="true">
-                  📚
+                <span className="game-card-emoji">
+                  <Icon name="book" />
                 </span>
                 <strong>{c.name}</strong>
                 <span className="muted">

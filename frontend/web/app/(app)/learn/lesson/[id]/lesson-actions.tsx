@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
+import { Reward } from '../../../../icons';
 
 /**
  * "I have finished this lesson", and a quiet heartbeat that adds reading time while the page is
@@ -46,9 +47,14 @@ export function LessonActions({
         {done || won ? (
           <>
             <p role="status">
-              <strong>✅ Lesson finished.</strong>
+              <strong>Lesson finished.</strong>
               {won && won.points > 0 && ` You earned ${won.points} points.`}
-              {won?.badges.map((b) => ` 🏅 New badge: ${b}!`)}
+              {won?.badges.map((b) => (
+                <span key={b}>
+                  {' '}
+                  <Reward name="medal" size={16} /> New badge: {b}.
+                </span>
+              ))}
             </p>
             <div className="row">
               <button

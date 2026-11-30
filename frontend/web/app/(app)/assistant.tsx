@@ -22,7 +22,7 @@ type Msg = { id: number } & (
 const START: Reply = {
   kind: 'unsure',
   lang: 'en',
-  title: 'Hi! I am Rahbar. Ask me how to do something in Edura, or about your data.',
+  title: 'Hi, I am Rahbar. Ask me how to do something in Edura, or about your data.',
   lines: ['English, Roman Urdu and اردو all work.'],
   suggestions: ['What can you do?', 'How do I change my password?'],
 };

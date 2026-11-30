@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, requireStudent } from '../../../../../lib/session';
+import { Icon, Stars } from '../../../../icons';
 import { PageHead } from '../../../ui';
 import { StartButton } from './start-button';
 
@@ -33,8 +34,6 @@ interface TopicMap {
   };
 }
 
-const starRow = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
-
 /** The level map: levels in order with stars and locks, each level's games, then the quiz. */
 export default async function TopicPage({ params }: { params: Promise<{ id: string }> }) {
   await requireStudent();
@@ -49,9 +48,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
       <PageHead
         title={m.topic.title}
         sub={
-          m.quiz.mastered
-            ? '🏆 You have mastered this topic!'
-            : 'Clear each level, then take the quiz.'
+          m.quiz.mastered ? 'You have mastered this topic' : 'Clear each level, then take the quiz.'
         }
       />
       <ol className="level-path">
@@ -61,22 +58,25 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
             className={`level-step${l.locked ? ' locked' : ''}${l.needsPractice ? ' practice' : ''}`}
           >
             <div className="row">
-              <strong>
-                {l.locked
-                  ? '🔒'
-                  : l.cleared && !l.needsPractice
-                    ? '✅'
-                    : l.needsPractice
-                      ? '🔁'
-                      : '▶️'}{' '}
+              <strong className="level-title">
+                <Icon
+                  name={
+                    l.locked
+                      ? 'lock'
+                      : l.cleared && !l.needsPractice
+                        ? 'check'
+                        : l.needsPractice
+                          ? 'repeat'
+                          : 'play'
+                  }
+                  size={18}
+                />
                 Level {i + 1}: {l.title}
               </strong>
-              <span className="stars" role="img" aria-label={`${l.stars} of 3 stars`}>
-                {starRow(l.stars)}
-              </span>
+              <Stars n={l.stars} />
             </div>
             {l.needsPractice && (
-              <p className="muted">The quiz showed this needs more practice. Play a game again!</p>
+              <p className="muted">The quiz showed this needs more practice. Play a game again.</p>
             )}
             {l.locked ? (
               <p className="muted">Clear the level before to open this one.</p>
@@ -87,7 +87,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
                     key={g}
                     path={`/games/play/levels/${l.id}/start`}
                     body={{ game: g }}
-                    label={`${game(g)?.emoji ?? ''} ${game(g)?.name ?? g}`}
+                    label={game(g)?.name ?? g}
                     title={game(g)?.about}
                   />
                 ))}
@@ -96,7 +96,10 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
           </li>
         ))}
         <li className={`level-step quiz${m.quiz.open ? '' : ' locked'}`}>
-          <strong>{m.quiz.open ? '📝' : '🔒'} Final quiz</strong>
+          <strong className="level-title">
+            <Icon name={m.quiz.open ? 'clipboard' : 'lock'} size={18} />
+            Final quiz
+          </strong>
           {m.quiz.last !== null && (
             <p className="muted">
               Last score {m.quiz.last}% · best {m.quiz.best}% · you need 75% to master the topic.
