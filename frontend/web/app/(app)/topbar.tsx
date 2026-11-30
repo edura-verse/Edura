@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { send, signOut } from '../../lib/client';
 import { Icon } from '../icons';
 import { useView } from '../url-mask';
+import { AdInterstitial } from './ads/ad-interstitial';
+import { lastAdAt, markAdShown, shouldShowAd } from './ads/rules';
 import { CampusSwitch, InstituteSwitch } from './campus-switch';
 import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';
@@ -32,6 +34,7 @@ export function Topbar({
   canOrgLevel,
   institutionId,
   institutes,
+  ad,
 }: {
   permissions: string[];
   roles: string[];
@@ -43,6 +46,8 @@ export function Topbar({
   canOrgLevel: boolean;
   institutionId: string | null;
   institutes: { id: string; name: string }[];
+  /** Sponsored ads for this school's plan (null on Enterprise, during the trial, or when off). */
+  ad: { link: string; gapMs: number } | null;
 }) {
   const staff = roles.some((r) => r !== 'student' && r !== 'guardian');
   const view = useView();
@@ -54,6 +59,19 @@ export function Topbar({
   const [items, setItems] = useState<Note[] | null>(null);
   const [inbox, setInbox] = useState(0);
   const router = useRouter();
+  const [adFor, setAdFor] = useState<{ href: string; label: string } | null>(null);
+
+  // A menu feature first shows the ad when the plan's gap since the last one has passed.
+  const openFeature = (e: React.MouseEvent, href: string, label: string) => {
+    if (!ad || !shouldShowAd(ad.gapMs, href, lastAdAt(), Date.now())) return;
+    e.preventDefault();
+    markAdShown();
+    setAdFor({ href, label });
+  };
+  const adDone = useCallback(() => {
+    if (adFor) router.push(adFor.href);
+    setAdFor(null);
+  }, [adFor, router]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: close menus on navigation
   useEffect(() => {
@@ -114,6 +132,7 @@ export function Topbar({
   return (
     <header className="topbar" ref={bar}>
       <NotificationToasts onUnread={setUnread} />
+      {adFor && ad && <AdInterstitial link={ad.link} feature={adFor.label} onDone={adDone} />}
       <div className="topbar-inner">
         <Link href="/dashboard" className="topbar-logo" aria-label="Edura home">
           <span className="brand">
@@ -158,7 +177,11 @@ export function Topbar({
                   <ul className="dd-menu">
                     {g.items.map((i) => (
                       <li key={i.href}>
-                        <Link href={i.href} aria-current={active(i.href) ? 'page' : undefined}>
+                        <Link
+                          href={i.href}
+                          aria-current={active(i.href) ? 'page' : undefined}
+                          onClick={(e) => openFeature(e, i.href, i.label)}
+                        >
                           {i.label}
                         </Link>
                       </li>

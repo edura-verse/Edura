@@ -217,9 +217,10 @@ describe('pricing plans', () => {
     expect(r.statusCode).toBe(201);
     const me = (await h.call('GET', '/auth/me', cookie)).json() as {
       institutionId: string;
-      plan: { key: string };
+      plan: { key: string; trial: boolean };
     };
-    expect(me.plan.key).toBe('basic');
+    // The session says "trial" so the web app shows no ads until the trial ends.
+    expect(me.plan).toMatchObject({ key: 'basic', trial: true });
     const [s] = await asPlatform<{ status: string; days: number; plan: string }[]>(
       async (tx) =>
         (

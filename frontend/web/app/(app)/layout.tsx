@@ -5,6 +5,7 @@ import { apiGet, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
 import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
+import { adGapMs } from './ads/rules';
 import { Assistant } from './assistant';
 import { AttendancePrompt } from './attendance-prompt';
 import { CampusProvider } from './kit';
@@ -35,6 +36,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           Math.ceil((Date.parse(`${plan.trialEndsOn}T00:00:00Z`) - Date.now()) / 86_400_000),
         )
       : null;
+  // Sponsored ads (Basic, Standard): the smart link is a server setting; empty turns ads off.
+  const adLink = process.env.ADSTERRA_SMART_LINK ?? '';
+  const adGap = adGapMs(session.plan);
+  const ad =
+    adLink.startsWith('https://') && adGap !== null ? { link: adLink, gapMs: adGap } : null;
   return (
     <div className="app">
       <EduBackdrop quiet />
@@ -50,6 +56,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         canOrgLevel={session.canOrgLevel}
         institutionId={session.institutionId}
         institutes={session.institutes ?? []}
+        ad={ad}
       />
       {days !== null && <TrialBand days={days} />}
       <main className="content">
