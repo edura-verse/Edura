@@ -26,6 +26,10 @@ export class RateLimits {
   readonly assistant = new RateLimiter(30, MINUTE);
   /** Public organization sign-up: few per IP per hour (each creates a tenant). */
   readonly signupIp = new RateLimiter(5, 4 * QUARTER_HOUR);
+  /** MCP tool calls per AI app connection. */
+  readonly mcp = new RateLimiter(30, MINUTE);
+  /** New AI app keys per person (each needs the password). */
+  readonly mcpCreate = new RateLimiter(10, QUARTER_HOUR);
 
   constructor(@Inject(ENV) env: Env) {
     this.ip = new RateLimiter(env.RATE_LIMIT_IP_PER_MINUTE, MINUTE);

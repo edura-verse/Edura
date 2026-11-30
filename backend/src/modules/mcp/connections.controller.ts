@@ -1,0 +1,79 @@
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { Auth, type AuthContext, SessionOnly } from '../../platform/authz/access.js';
+import { Db } from '../../platform/db/db.js';
+import { AppError } from '../../platform/errors/app-error.js';
+import { RateLimits } from '../../platform/http/rate-limits.js';
+import { verifyPassword } from '../identity/application/password.js';
+import { SessionService } from '../identity/application/sessions.service.js';
+import { credentials } from '../identity/infrastructure/schema.js';
+
+const createBody = z.object({
+  label: z.string().trim().min(1).max(60),
+  password: z.string().min(1).max(256),
+});
+const id = z.string().uuid();
+
+/**
+ * Profile -> Connected AI apps (spec 2026-11-30 §5.2). Everyone signed in, from a browser session
+ * (an AI app's own key never reaches these routes: AuthGuard refuses it outside /v1/mcp).
+ */
+@Controller('ai-connections')
+export class ConnectionsController {
+  constructor(
+    @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(Db) private readonly db: Db,
+    @Inject(RateLimits) private readonly limits: RateLimits,
+  ) {}
+
+  @SessionOnly()
+  @Get()
+  async list(@Auth() a: AuthContext) {
+    return (await this.sessions.listConnections(a.userId)).map((c) => ({
+      id: c.id,
+      label: c.label,
+      createdAt: c.createdAt,
+      lastSeenAt: c.lastSeenAt,
+      expiresAt: c.absoluteExpiresAt,
+    }));
+  }
+
+  /** The key is in this response only; Edura keeps its hash. Needs the password again. */
+  @SessionOnly()
+  @Post()
+  @HttpCode(201)
+  async create(@Auth() a: AuthContext, @Body() raw: unknown, @Req() req: FastifyRequest) {
+    if (a.mfaRequired && !a.mfaVerified) throw new AppError('AUTH_MFA_VERIFICATION_REQUIRED');
+    const r = this.limits.mcpCreate.check(a.userId);
+    if (!r.allowed) throw new AppError('RATE_LIMITED', undefined, r.retryAfterS);
+    const b = createBody.parse(raw);
+    const [cred] = await this.db.global((tx) =>
+      tx
+        .select({ hash: credentials.passwordHash })
+        .from(credentials)
+        .where(eq(credentials.userId, a.userId)),
+    );
+    if (!cred || !(await verifyPassword(cred.hash, b.password)))
+      throw new AppError('AUTH_CURRENT_PASSWORD_INCORRECT');
+    const made = await this.sessions.createConnection({
+      userId: a.userId,
+      institutionId: a.institutionId,
+      membershipId: a.membershipId,
+      mfaVerifiedAt: a.mfaVerified ? new Date() : undefined,
+      label: b.label,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    return { id: made.id, token: made.token };
+  }
+
+  @SessionOnly()
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Auth() a: AuthContext, @Param('id') raw: string) {
+    if (!(await this.sessions.revokeConnection(a.userId, id.parse(raw))))
+      throw new AppError('RESOURCE_NOT_FOUND');
+  }
+}
