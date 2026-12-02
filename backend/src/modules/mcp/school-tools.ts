@@ -13,11 +13,11 @@ import { BillingService } from '../billing/application/billing.service.js';
 import { TenancyService } from '../tenancy/application/tenancy.service.js';
 import { ROUTE_TOOLS, type RouteTool } from './allowlist.js';
 import { McpGate } from './mcp-gate.js';
+import { CODE, type CodeScope, codesIn, POLICIES, protect, render, utcDay } from './privacy.js';
+import { Pseudonyms } from './pseudonyms.js';
 import { RouteMap } from './route-map.js';
 import type { McpTool, ToolResult, ToolSet } from './rpc.js';
 
-const MAX_ROWS = 50;
-const MAX_CHARS = 30_000;
 const text = (t: string, isError = false): ToolResult => ({
   content: [{ type: 'text', text: t }],
   ...(isError ? { isError } : {}),
@@ -67,6 +67,8 @@ const BUILT_INS: McpTool[] = [
   },
 ];
 
+export const BUILT_IN_NAMES = BUILT_INS.map((b) => b.name);
+
 export function inputSchema(t: RouteTool) {
   const props: Record<string, unknown> = { ...SCHOOL_ARG };
   for (const [k, d] of Object.entries(t.params ?? {}))
@@ -78,22 +80,6 @@ export function inputSchema(t: RouteTool) {
     required: [...Object.keys(t.params ?? {}), ...(t.required ?? [])],
     additionalProperties: false,
   };
-}
-
-/** Caps what goes to the AI app: at most MAX_ROWS rows of a list and MAX_CHARS characters. */
-export function shapeResult(data: unknown): string {
-  let note = '';
-  let out = data;
-  if (Array.isArray(data) && data.length > MAX_ROWS) {
-    out = data.slice(0, MAX_ROWS);
-    note = `\n(Showing ${MAX_ROWS} of ${data.length}. Ask a narrower question to see others.)`;
-  }
-  let s = typeof out === 'string' ? out : JSON.stringify(out ?? null);
-  if (s.length > MAX_CHARS) {
-    s = s.slice(0, MAX_CHARS);
-    note = '\n(Cut short: too long. Ask a narrower question.)';
-  }
-  return s + note;
 }
 
 const FEATURE_NAMES: Record<string, string> = {
@@ -134,7 +120,8 @@ export function friendly(
     case 'RESOURCE_NOT_FOUND':
       return 'Not found. It may have been removed, or the id is wrong.';
     case 'VALIDATION_FAILED':
-      return `Edura did not accept those details: ${JSON.stringify(detail ?? '')}`;
+      // Ids are masked: one may be a person's real id that Edura resolved from a code.
+      return `Edura did not accept those details: ${JSON.stringify(detail ?? '').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '(id)')}`;
     default:
       return 'Edura could not answer that.';
   }
@@ -156,7 +143,6 @@ const PARAM = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The parts of GET /auth/me that whoami passes on. */
 interface Me {
-  displayName: string;
   institutionName: string | null;
   institutionSlug: string | null;
   roles: string[];
@@ -176,6 +162,7 @@ export class SchoolTools {
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(Db) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
+    @Inject(Pseudonyms) private readonly pseudonyms: Pseudonyms,
   ) {}
 
   forRequest(token: string, auth: AuthContext, ip: string): ToolSet {
@@ -210,21 +197,37 @@ export class SchoolTools {
     auth: AuthContext,
     ip: string,
   ): Promise<ToolResult | null> {
+    const t = ROUTE_TOOLS.find((x) => x.name === name);
+    if (!t && !BUILT_INS.some((b) => b.name === name)) return null;
+    // Fail closed: a tool without a privacy policy answers nothing.
+    if (!POLICIES[name]) return text('Edura could not answer that.', true);
+    const school = typeof args.school === 'string' ? args.school : undefined;
+    const institutionId = school
+      ? (await this.tenancy.listActiveMemberships(auth.userId)).find((m) => m.slug === school)
+          ?.institutionId
+      : auth.institutionId;
+    if (school && !institutionId)
+      return text('You are not a member of that institute, or it is not active.', true);
+    const scope: CodeScope = {
+      connection: auth.sessionId,
+      institutionId: institutionId ?? '',
+      day: utcDay(),
+    };
     switch (name) {
       case 'whoami': {
         // /auth/me already answers as the right membership (also for another "school").
         const r = await this.replay('/auth/me', {}, args, token, ip);
-        return r.isError ? r : text(JSON.stringify(await this.whoami(r.data as Me)));
+        return 'error' in r ? r.error : this.answer(name, await this.whoami(r.data as Me), scope);
       }
       case 'list_my_schools':
-        return text(
-          JSON.stringify(
-            (await this.tenancy.listActiveMemberships(auth.userId)).map((m) => ({
-              code: m.slug,
-              name: m.name,
-              current: m.institutionId === auth.institutionId,
-            })),
-          ),
+        return this.answer(
+          name,
+          (await this.tenancy.listActiveMemberships(auth.userId)).map((m) => ({
+            code: m.slug,
+            name: m.name,
+            current: m.institutionId === auth.institutionId,
+          })),
+          scope,
         );
       case 'search_guide': {
         const q = words(String(args.query ?? '')).slice(0, 12);
@@ -238,38 +241,83 @@ export class SchoolTools {
           .sort((a, b) => b.score - a.score)
           .slice(0, 8)
           .map(({ m }) => ({ id: m.id, title: m.title }));
-        return text(JSON.stringify(hits));
+        return this.answer(name, hits, scope);
       }
       case 'read_guide': {
         const m = MANUAL.find((x) => x.id === args.id);
         if (!m || !manualAllowed(m, ctxOf(auth))) return text('No such guide entry for you.', true);
-        return text(`${m.title}\n${m.lines.join('\n')}`);
+        return this.answer(name, `${m.title}\n${m.lines.join('\n')}`, scope);
       }
     }
-    const t = ROUTE_TOOLS.find((x) => x.name === name);
     if (!t) return null;
+    // A person code from an earlier answer stands for that person's id; Edura turns it back here.
+    const given: Record<string, string> = {};
+    for (const k of [...Object.keys(t.params ?? {}), ...Object.keys(t.query ?? {})]) {
+      const v = args[k];
+      if (typeof v !== 'string' || !v) continue;
+      if (!CODE.test(v)) {
+        given[k] = v;
+        continue;
+      }
+      const who = (await this.pseudonyms.resolve(scope, auth.userId, [v])).get(v);
+      if (!who)
+        return text(
+          `Unknown person code "${v}". Codes change every day: use one from today's answers.`,
+          true,
+        );
+      given[k] = who.userId;
+    }
     let path = t.path;
     for (const k of Object.keys(t.params ?? {})) {
-      const v = args[k];
+      const v = given[k];
       if (typeof v !== 'string' || !PARAM.test(v)) return text(`Missing or invalid "${k}".`, true);
       path = path.replace(`:${k}`, encodeURIComponent(v));
     }
     const query: Record<string, string> = {};
     for (const k of Object.keys(t.query ?? {})) {
-      const v = args[k];
-      if (typeof v === 'string' && v) query[k] = v.slice(0, 200);
+      const v = given[k];
+      if (v) query[k] = v.slice(0, 200);
     }
     for (const k of t.required ?? []) if (!query[k]) return text(`Missing "${k}".`, true);
     const r = await this.replay(path, query, args, token, ip);
+    if ('error' in r) return r.error;
+    // The filters as the AI app gave them (codes, not ids), so it can state what was asked.
+    const filters: Record<string, unknown> = {};
+    for (const k of [...Object.keys(t.params ?? {}), ...Object.keys(t.query ?? {})])
+      if (typeof args[k] === 'string' && args[k]) filters[k] = args[k];
+    if (school) filters.school = school;
+    return this.answer(name, r.data, scope, filters, t.screen);
+  }
+
+  /**
+   * The only way data leaves for the AI app: the tool's privacy policy is applied first, then the
+   * answer is sized, then the Edura links are added (the screen, and where to see who codes are).
+   */
+  private answer(
+    name: string,
+    data: unknown,
+    scope: CodeScope,
+    filters?: Record<string, unknown>,
+    screen?: string,
+  ): ToolResult {
+    const p = protect(POLICIES[name], data, this.pseudonyms.coder(scope), filters);
+    const body = render(p);
     const origin = this.env.WEB_ORIGINS[0];
-    return r.isError || !t.screen || !origin
-      ? r
-      : text(`${r.content[0]?.text}\nOpen in Edura: ${origin}${t.screen}`);
+    if (!origin) return text(body);
+    const links: string[] = [];
+    if (screen) links.push(`Open in Edura: ${origin}${screen}`);
+    const codes = codesIn(JSON.stringify(p.data));
+    if (codes.length)
+      links.push(
+        `The person can see who these codes are in Edura (signed in): ${origin}/account/ai-apps/reveal?c=${scope.connection}&d=${scope.day}${codes.length <= 50 ? `&codes=${codes.join(',')}` : ''}`,
+      );
+    return text(links.length ? `${body}\n${links.join('\n')}` : body);
   }
 
   /**
    * Runs one GET route in-process as this connection. AuthGuard, permissions, plan features,
-   * tenant + RLS and rate limits all apply exactly as for the person's own screens.
+   * tenant + RLS and rate limits all apply exactly as for the person's own screens. Returns parsed
+   * data only: turning it into text is answer()'s job, after the privacy policy.
    */
   private async replay(
     path: string,
@@ -277,7 +325,7 @@ export class SchoolTools {
     args: Record<string, unknown>,
     token: string,
     ip: string,
-  ): Promise<ToolResult & { data?: unknown }> {
+  ): Promise<{ data: unknown } | { error: ToolResult }> {
     const school = typeof args.school === 'string' ? args.school.slice(0, 64) : '';
     const q = new URLSearchParams(query);
     const fastify = this.host.httpAdapter.getInstance<FastifyInstance>();
@@ -299,20 +347,24 @@ export class SchoolTools {
     }
     if (res.statusCode >= 400) {
       if (res.statusCode === 401 && school)
-        return text('You are not a member of that institute, or it is not active.', true);
+        return {
+          error: text('You are not a member of that institute, or it is not active.', true),
+        };
       const p = (body ?? {}) as { code?: string; detail?: unknown };
       const retry = res.headers['retry-after'];
-      return text(
-        friendly(
-          p.code ?? '',
-          p.detail,
-          await this.firstPlanWith(),
-          typeof retry === 'string' ? retry : undefined,
+      return {
+        error: text(
+          friendly(
+            p.code ?? '',
+            p.detail,
+            await this.firstPlanWith(),
+            typeof retry === 'string' ? retry : undefined,
+          ),
+          true,
         ),
-        true,
-      );
+      };
     }
-    return { ...text(shapeResult(body)), data: body };
+    return { data: body };
   }
 
   /** Plan that first adds each feature (plans in price order), for upgrade answers. */
@@ -328,7 +380,6 @@ export class SchoolTools {
     const has = new Set(me.plan?.features ?? []);
     const name = (f: string) => FEATURE_NAMES[f] ?? f;
     return {
-      name: me.displayName,
       roles: me.roles,
       school: { code: me.institutionSlug, name: me.institutionName },
       level: me.orgLevel ? 'whole organization' : (me.campus?.name ?? null),

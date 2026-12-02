@@ -170,9 +170,11 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
       ["Open <b>Account</b> and choose <b>Manage</b> next to <b>Connected AI apps</b>.",
        "Read the note, give the connection a name (for example <i>Claude on my laptop</i>), enter your password (and the 6-digit code from your authenticator app if you use two-step verification), then choose <b>Connect an AI app</b>.",
        "Copy the key now: it is shown only once. Open the setup for your app and paste it where the page says.",
-       "Ask your question in the AI app. If a feature is not on your school's plan, the answer says which plan includes it; ask your administrator to upgrade."],
+       "Ask your question in the AI app. If a feature is not on your school's plan, the answer says which plan includes it; ask your administrator to upgrade.",
+       "The AI app never gets people's names, phone numbers, emails or addresses. It sees each person as a code such as <i>P-3F9A1C07B2</i>, with their marks, attendance or fees exact, so it can still compare and rank. To see who a code is, open the link at the end of the answer: Edura shows the names to you, signed in, on <b>Who are these codes?</b>. Codes change every day and differ for each AI app.",
+       "Some answers are totals only: student and staff lists, members, alumni, incidents, notifications and messages give counts, not the people or the text. Open the screen in Edura for the details."],
       "Answers in plain words from your own data, in the AI app you already use, without giving it the power to change anything.",
-      "Your questions, and the school records you can see that answer them, go to the AI company you choose and are handled under its privacy terms. LM Studio runs the AI on your own computer, so nothing leaves it. A connection lasts 90 days and you can have up to 5. Remove one under Connected AI apps at any time; changing your password, turning on two-step verification or signing out everywhere removes all of them."),
+      "Your questions and the coded records that answer them go to the AI company you choose and are handled under its privacy terms. Names, contact details and written remarks stay in Edura. LM Studio runs the AI on your own computer, so nothing leaves it. A connection lasts 90 days and you can have up to 5. Remove one under Connected AI apps at any time; changing your password, turning on two-step verification or signing out everywhere removes all of them."),
 ])
 
 chapter("Set up your school in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [
@@ -822,7 +824,7 @@ chapter("Good to know and common questions", "Current limits, and answers to que
             ("Two siblings share one guardian.", "Use the same guardian email for both children; Edura links them to one guardian account automatically."),
             ("I lost my phone with the authenticator app.", "Sign in with one of your recovery codes, then set up two-step verification again on your new phone."),
             ("How do I get help?", "Use the Rahbar help chat, or contact Edura support using the WhatsApp contact shown in the app."),
-            ("Can an AI app I connect see other students' data?", "No. It sees exactly what your own Edura screens show you, and it cannot change anything. Remove the connection under Account &rarr; Connected AI apps whenever you like."),
+            ("Can an AI app I connect see other students' data?", "No. It sees only what your own Edura screens show you, with every person turned into a code (names, contacts and remarks stay in Edura), and it cannot change anything. Remove the connection under Account &rarr; Connected AI apps whenever you like."),
         ])),
 ])
 
@@ -853,7 +855,7 @@ chapter("Glossary", "Words used in Edura and in this guide.", [
         ["Streak", "The number of days in a row a student has been learning"],
         ["Two-step verification", "A second sign-in check using a code from an app on your phone"],
         ["Audit log", "A permanent record of who did what, and when"],
-        ["AI app connection (MCP)", "A key that lets an AI app read what you can see in Edura, and nothing more. MCP (Model Context Protocol) is the standard way AI apps connect to other services"],
+        ["AI app connection (MCP)", "A key that lets an AI app read what you can see in Edura, with people as codes, and nothing more. MCP (Model Context Protocol) is the standard way AI apps connect to other services"],
     ])),
 ])
 
