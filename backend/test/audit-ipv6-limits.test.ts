@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ipKey } from '../src/platform/http/rate-limit.js';
-import { PASSWORD } from './fixtures.js';
 import { harness } from './harness.js';
 
 // Security audit N3 (ipv6-full-address-rate-limit-key): every address in one IPv6 /64 had a fresh

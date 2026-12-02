@@ -314,7 +314,7 @@ describe('course library', () => {
   it('lets colleagues browse shared courses and copy lessons in as drafts, without quizzes', async () => {
     const aid = await W.newAssessment('Source quiz');
     const file = (await upload(W.teacher.cookie, png())).id;
-    const src = await lessonIn(h, W, {
+    await lessonIn(h, W, {
       title: 'Shared lesson',
       skill: 'fractions',
       blocks: [

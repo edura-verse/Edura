@@ -15,7 +15,6 @@ const asPlatform = <T>(fn: Parameters<H['db']['withPlatform']>[1]) =>
     { actor: 'test', action: 'test.fixture', reason: 'learning tests' },
     fn,
   ) as Promise<T>;
-const code = (r: { json(): unknown }) => (r.json() as { code?: string }).code;
 interface Prof {
   student: { id: string; name: string };
   points: { total: number; thisWeek: number };
