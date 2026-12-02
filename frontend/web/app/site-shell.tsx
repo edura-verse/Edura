@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PORTAL_ON, PORTAL_PATH } from '../lib/portal-path';
 import { getSession } from '../lib/session';
+import { EduBackdrop } from './edu-backdrop';
 import { Icon, Logo } from './icons';
 import { ROLES } from './login/roles';
 import { PageMotion } from './motion-bits';
@@ -24,6 +25,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
   ];
   return (
     <div className="site">
+      <EduBackdrop />
       <PageMotion />
       <header className="site-header">
         <div className="container site-bar">

@@ -205,10 +205,11 @@ chapter("Set up your school in 10 steps", "A checklist for a new organization. T
 
 chapter("Owner and administrator: running the organization", "For the owner and administrators. These pages control the whole school.", [
     F("Dashboard", "Dashboard", "Everyone (each sees their own version)",
-      "Your home page. Administrators see live numbers such as active students, classes, staff and students waiting for payment, plus the setup checklist and shortcuts. Teachers, students and guardians see what matters to them.",
+      "Your home page. Administrators see four key figures (active students, today's attendance, fees collected this month and outstanding fees), a chart of attendance over the last 14 school days, the classes still to mark today, fees collected in each of the last six months, fee vouchers by status (paid, part paid, not yet due, overdue), students by gender and class, recent payments and recently added students, plus the setup checklist and shortcut buttons. The one figure that needs attention today is highlighted in yellow. Teachers, students and guardians see what matters to them.",
       ["Open <b>Dashboard</b> from the top menu.",
-       "Read the figures. They come straight from your data and only cover the campus you have selected.",
-       "Use the setup checklist (new schools) or the shortcuts, such as <b>Enrol new students</b>, to jump to a task."],
+       "Read the figures and charts. They come straight from your data and only cover the campus you have selected. Point at a dot or bar in a chart to see its exact value.",
+       "Check <b>Still to mark today</b> for classes whose attendance has not been taken, and choose <b>Take attendance</b>.",
+       "Use the setup checklist (new schools) or the shortcut buttons under the school name, such as <b>Enrol new students</b>, to jump to a task."],
       "A quick picture of the school every morning, without building any report."),
     F("Organization settings", "Admin &rarr; Settings", "Owner, administrators with settings permission",
       "Your school's basic details and rules that the rest of Edura uses.",

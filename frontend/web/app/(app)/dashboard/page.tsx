@@ -3,10 +3,15 @@ import { LabeledProgressIndicator } from '@/components/watermelon/labeled-progre
 import { fmtDate, pkr } from '../../../lib/format';
 import { apiGet, requireSession } from '../../../lib/session';
 import { Icon, type IconName } from '../../icons';
+import { CountUp } from '../../motion-bits';
 import { NAV, visible } from '../nav-config';
-import { Card, Pill, Stat } from '../ui';
+import { Card } from '../ui';
+import { AttendanceTrend, FeesByMonth, Segments } from './charts';
 
 export const metadata = { title: 'Dashboard' };
+
+const monthName = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
 
 interface Summary {
   institution: { name: string };
@@ -35,7 +40,10 @@ interface Summary {
     feeCollectedThisMonthMinor: number;
     outstandingMinor: number;
   };
-  studentsByClass: { id: string; name: string; count: number }[];
+  studentsByClass: { id: string; name: string; count: number; markedToday: boolean }[];
+  attendanceTrend: { date: string; marked: number; present: number; percent: number }[];
+  feesByMonth: { month: string; collectedMinor: number }[];
+  feeStatus: { status: string; vouchers: number; balanceMinor: number }[];
   gender: { gender: string; count: number }[];
   recentPayments: {
     id: string;
@@ -139,41 +147,56 @@ export default async function Dashboard() {
   }
 
   const s = d.stats;
-  const hour = Number(
-    new Date().toLocaleString('en-GB', {
-      hour: '2-digit',
-      hour12: false,
-      timeZone: 'Asia/Karachi',
-    }),
-  );
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const first = session.displayName.split(' ')[0] || 'there';
-  const maxByClass = Math.max(1, ...d.studentsByClass.map((c) => c.count));
-  // The dashboard shows the biggest classes; the full list is on the classes page.
+  const may = (perm: string, href: string) =>
+    session.permissions.includes(perm) ? href : undefined;
+  // "Session 2026-27" already says session; a term named like its year is not repeated.
+  const period = d.session
+    ? [
+        /^session\b/i.test(d.session) ? d.session : `Session ${d.session}`,
+        d.term && d.term.toLowerCase() !== d.session.toLowerCase() ? d.term : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+  const toMark = d.studentsByClass.filter((c) => !c.markedToday && c.count > 0);
+  const markedClasses = d.studentsByClass.filter((c) => c.markedToday).length;
   const TOP_CLASSES = 8;
   const topClasses = [...d.studentsByClass].sort((a, b) => b.count - a.count).slice(0, TOP_CLASSES);
   const hiddenClasses = d.studentsByClass.length - topClasses.length;
-  const may = (perm: string, href: string) =>
-    session.permissions.includes(perm) ? href : undefined;
+  const maxByClass = Math.max(1, ...topClasses.map((c) => c.count));
+  const thisMonth = d.feesByMonth.at(-1);
+  const lastMonth = d.feesByMonth.at(-2);
+  const status = (k: string) => d.feeStatus.find((f) => f.status === k);
+  const overdue = status('overdue');
+  const anyPayments = d.feesByMonth.some((m) => m.collectedMinor > 0);
   const genderTotal = d.gender.reduce((n, g) => n + g.count, 0);
+  // The highlighter marks the one figure that needs attention today, and only one.
+  const attention =
+    s.attendanceToday.marked === 0 && toMark.length > 0
+      ? 'attendance'
+      : (overdue?.vouchers ?? 0) > 0
+        ? 'fees'
+        : null;
+  const GENDER_COLOR: Record<string, string> = { female: '#c2410c', male: '#1f5fbf' };
   return (
-    <div className="stack">
+    <div className="stack dash">
       <section className="welcome">
         <div>
-          <h1>
-            {greeting}, {first}
-          </h1>
-          <p>
-            {d.institution.name} ·{' '}
-            {d.session ? (
-              `Session ${d.session}${d.term ? `, ${d.term}` : ''}`
-            ) : (
-              <Link href="/academics/periods">Set up a current period</Link>
-            )}
-          </p>
+          <h1>{d.institution.name}</h1>
+          <p>{period ?? <Link href="/academics/periods">Set up a current period</Link>}</p>
         </div>
         <span className="date">{today}</span>
       </section>
+      {QUICK.some((q) => session.permissions.includes(q.perm)) && (
+        <nav className="dash-actions" aria-label="Quick actions">
+          {QUICK.filter((q) => session.permissions.includes(q.perm)).map((q) => (
+            <Link key={q.href} className="btn secondary small" href={q.href}>
+              <Icon name={q.icon} size={16} />
+              {q.label}
+            </Link>
+          ))}
+        </nav>
+      )}
       {mfa}
 
       {d.onboarding.completed < d.onboarding.total && (
@@ -225,23 +248,47 @@ export default async function Dashboard() {
         </section>
       )}
 
-      <dl className="stats dash-stats">
-        <Stat label="Active students" value={s.activeStudents} icon="students" hue="teal" />
-        <Stat label="Classes" value={s.classes} icon="courses" hue="blue" />
-        <Stat label="Staff members" value={s.staff} icon="staff" hue="red" />
-        <Stat
-          label="Attendance today"
-          value={s.attendanceToday.percent === null ? 'Not taken' : `${s.attendanceToday.percent}%`}
-          icon="attendance"
-          hue="green"
-        />
-        <Stat
-          label="Collected this month"
-          value={pkr(s.feeCollectedThisMonthMinor)}
-          icon="fees"
-          hue="yellow"
-        />
-        <Stat label="Outstanding fees" value={pkr(s.outstandingMinor)} icon="fees" hue="orange" />
+      <dl className="dash-stats">
+        <div className="kpi">
+          <dt>Active students</dt>
+          <dd>
+            <CountUp>{s.activeStudents.toLocaleString('en-PK')}</CountUp>
+          </dd>
+          <p>
+            {s.classes} classes · {s.staff} staff
+          </p>
+        </div>
+        <div className={attention === 'attendance' ? 'kpi attention' : 'kpi'}>
+          <dt>Attendance today</dt>
+          <dd>
+            <CountUp>
+              {s.attendanceToday.percent === null ? 'Not taken' : `${s.attendanceToday.percent}%`}
+            </CountUp>
+          </dd>
+          <p>
+            {markedClasses} of {d.studentsByClass.length} classes marked
+          </p>
+        </div>
+        <div className="kpi">
+          <dt>Collected this month</dt>
+          <dd>
+            <CountUp>{pkr(s.feeCollectedThisMonthMinor)}</CountUp>
+          </dd>
+          {lastMonth && (
+            <p>
+              {pkr(lastMonth.collectedMinor)} in {monthName(lastMonth.month)}
+            </p>
+          )}
+        </div>
+        <div className={attention === 'fees' ? 'kpi attention' : 'kpi'}>
+          <dt>Outstanding fees</dt>
+          <dd>
+            <CountUp>{pkr(s.outstandingMinor)}</CountUp>
+          </dd>
+          <p>
+            {overdue?.vouchers ?? 0} voucher{overdue?.vouchers === 1 ? '' : 's'} overdue
+          </p>
+        </div>
       </dl>
       {ended.map((y) => (
         <p key={y.id} className="notice">
@@ -268,28 +315,98 @@ export default async function Dashboard() {
         </p>
       )}
 
-      <Card title="Quick actions">
-        <ul className="tiles">
-          {QUICK.filter((q) => session.permissions.includes(q.perm)).map((q) => (
-            <li key={q.href} className="tile open">
-              <Link className="tile-link" href={q.href}>
-                <span className="stat-icon blue">
-                  <Icon name={q.icon} />
-                </span>
-                <div>
-                  <h3>{q.label}</h3>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <div className="grid-2">
-        <Card title="Students by class" more={may('academics:read', '/academics/classes')}>
+      <div className="dash-row">
+        <Card
+          title="Attendance, last 14 school days"
+          more={may('attendance:read', '/academics/attendance')}
+        >
+          {d.attendanceTrend.length === 0 ? (
+            <p className="empty">
+              No attendance taken yet. <Link href="/academics/attendance">Take attendance</Link>
+            </p>
+          ) : (
+            <AttendanceTrend days={d.attendanceTrend} />
+          )}
+        </Card>
+        <Card title="Still to mark today">
           {d.studentsByClass.length === 0 ? (
             <p className="empty">
-              No classes yet. <Link href="/academics/classes">Create the first class</Link>.
+              No classes yet. <Link href="/academics/classes">Create the first class</Link>
+            </p>
+          ) : toMark.length === 0 ? (
+            <p className="empty">Every class has been marked today</p>
+          ) : (
+            <>
+              <ul className="dash-list">
+                {toMark.slice(0, 6).map((c) => (
+                  <li key={c.id}>
+                    <span>{c.name}</span>
+                    <span className="num">{c.count} students</span>
+                  </li>
+                ))}
+              </ul>
+              {toMark.length > 6 && <p className="muted">and {toMark.length - 6} more</p>}
+              {session.permissions.includes('attendance:mark') && (
+                <Link className="btn small" href="/academics/attendance">
+                  Take attendance
+                </Link>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
+
+      <div className="dash-row">
+        <Card title="Fees collected, last 6 months" more={may('fees:read', '/fees')}>
+          {anyPayments && thisMonth ? (
+            <FeesByMonth months={d.feesByMonth} />
+          ) : (
+            <p className="empty">No payments recorded in the last six months</p>
+          )}
+        </Card>
+        <Card title="Fee vouchers">
+          {d.feeStatus.length === 0 ? (
+            <p className="empty">No fee vouchers issued yet</p>
+          ) : (
+            <Segments
+              label="Fee vouchers by status"
+              parts={[
+                { key: 'paid', label: 'Paid', color: '#298559' },
+                { key: 'partial', label: 'Part paid', color: '#d9a521' },
+                { key: 'unpaid', label: 'Not yet due', color: '#ccd8d1' },
+                { key: 'overdue', label: 'Overdue', color: '#b42318' },
+              ].map((p) => {
+                const f = status(p.key);
+                return {
+                  ...p,
+                  value: f?.vouchers ?? 0,
+                  note:
+                    f && p.key !== 'paid' && f.balanceMinor > 0
+                      ? `${pkr(f.balanceMinor)} due`
+                      : undefined,
+                };
+              })}
+            />
+          )}
+        </Card>
+      </div>
+
+      <div className="dash-row three">
+        <Card title="Students" more={may('academics:read', '/academics/classes')}>
+          {genderTotal > 0 && (
+            <Segments
+              label="Active students by gender"
+              parts={d.gender.map((g) => ({
+                key: g.gender,
+                label: g.gender[0].toUpperCase() + g.gender.slice(1),
+                value: g.count,
+                color: GENDER_COLOR[g.gender] ?? '#ccd8d1',
+              }))}
+            />
+          )}
+          {d.studentsByClass.length === 0 ? (
+            <p className="empty">
+              No classes yet. <Link href="/academics/classes">Create the first class</Link>
             </p>
           ) : (
             <div className="bars">
@@ -314,47 +431,20 @@ export default async function Dashboard() {
             </div>
           )}
         </Card>
-        <Card title="Gender breakdown" more={may('people:read', '/students')}>
-          {genderTotal === 0 ? (
-            <p className="empty">No active students yet.</p>
-          ) : (
-            <div className="bars">
-              {d.gender.map((g) => (
-                <div key={g.gender}>
-                  <span style={{ textTransform: 'capitalize' }}>{g.gender}</span>
-                  <span className="progress">
-                    <span style={{ width: `${(100 * g.count) / genderTotal}%` }} />
-                  </span>
-                  <strong>{g.count}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-        <Card title="Today's attendance" more={may('attendance:read', '/academics/attendance')}>
-          {s.attendanceToday.marked === 0 ? (
-            <p className="empty">
-              Attendance has not been taken today.{' '}
-              <Link href="/academics/attendance">Take attendance</Link>.
-            </p>
-          ) : (
-            <p>
-              <strong>{s.attendanceToday.present}</strong> of {s.attendanceToday.marked} students
-              present or late ({s.attendanceToday.percent}%).
-            </p>
-          )}
-        </Card>
         <Card title="Recent payments" more={may('fees:read', '/fees')}>
           {d.recentPayments.length === 0 ? (
-            <p className="empty">No payments recorded yet.</p>
+            <p className="empty">No payments recorded yet</p>
           ) : (
-            <ul className="todo">
+            <ul className="dash-list">
               {d.recentPayments.map((p) => (
                 <li key={p.id}>
                   <span>
-                    {p.student} · <strong>{pkr(p.amountMinor)}</strong> <Pill>{p.method}</Pill>{' '}
-                    <small className="muted">{fmtDate(p.receivedOn)}</small>
+                    {p.student}
+                    <small>
+                      {fmtDate(p.receivedOn)} · {p.method}
+                    </small>
                   </span>
+                  <span className="num">{pkr(p.amountMinor)}</span>
                 </li>
               ))}
             </ul>
@@ -363,10 +453,10 @@ export default async function Dashboard() {
         <Card title="Recently added students" more={may('people:read', '/students')}>
           {d.recentStudents.length === 0 ? (
             <p className="empty">
-              No students yet. <Link href="/store">Enrol your first students</Link>.
+              No students yet. <Link href="/store">Enrol your first students</Link>
             </p>
           ) : (
-            <ul className="todo">
+            <ul className="dash-list">
               {d.recentStudents.map((r) => (
                 <li key={r.userId}>
                   <span>
@@ -374,9 +464,9 @@ export default async function Dashboard() {
                       <Link href={`/students/${r.userId}`}>{r.name}</Link>
                     ) : (
                       r.name
-                    )}{' '}
-                    {r.className && <Pill>{r.className}</Pill>}
+                    )}
                   </span>
+                  {r.className && <span className="muted">{r.className}</span>}
                 </li>
               ))}
             </ul>
