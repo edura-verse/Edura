@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -9,6 +20,7 @@ import {
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { MessageEvents } from '../application/live.js';
 import { MessagesService } from '../application/messages.service.js';
 
@@ -16,6 +28,44 @@ const HEARTBEAT_MS = 20_000; // under the API's 30 s socket timeout and Next's p
 const STREAM_MS = 5 * 60_000;
 const id = z.string().uuid();
 const body = z.string().trim().min(1).max(4000);
+/** A message: text, a file I uploaded (the text is then its caption), or both. */
+const message = z
+  .object({ body: z.string().trim().max(4000).default(''), fileId: id.optional() })
+  .refine((m) => m.body || m.fileId, {
+    message: 'Write a message or attach a file',
+    path: ['body'],
+  });
+
+/** Sends a stored chat file: inline for media, always a download for documents; byte ranges for video. */
+function serve(
+  reply: FastifyReply,
+  range: string | undefined,
+  f: { body: Buffer; kind: string; contentType: string; name: string },
+) {
+  const size = f.body.length;
+  reply.header('content-type', f.contentType);
+  reply.header(
+    'content-disposition',
+    `${f.kind === 'doc' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+  );
+  reply.header('x-content-type-options', 'nosniff');
+  reply.header('content-security-policy', "default-src 'none'; sandbox");
+  reply.header('cache-control', 'private, max-age=86400, immutable'); // a sent file never changes
+  reply.header('accept-ranges', 'bytes');
+  const m = range?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) return f.body;
+  // ponytail: the whole file is read from storage for every range; pass the range to R2 if videos grow.
+  let start = m[1] ? Number(m[1]) : Math.max(size - Number(m[2]), 0);
+  let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size || start > end) {
+    reply.code(416).header('content-range', `bytes */${size}`);
+    return Buffer.alloc(0);
+  }
+  start = Math.max(start, 0);
+  end = Math.max(end, start);
+  reply.code(206).header('content-range', `bytes ${start}-${end}/${size}`);
+  return f.body.subarray(start, end + 1);
+}
 const blank = (v: unknown) => (v === '' ? undefined : v);
 const isoDate = z.preprocess(
   blank,
@@ -39,7 +89,45 @@ export class MessagesController {
   constructor(
     @Inject(MessagesService) private readonly svc: MessagesService,
     @Inject(MessageEvents) private readonly live: MessageEvents,
+    @Inject(RateLimits) private readonly limits: RateLimits,
   ) {}
+
+  /**
+   * A file for a chat message: raw bytes (application/octet-stream), its name in the query string.
+   * `voice=1` with `duration` (seconds) for a recorded voice message. Send it with its id after.
+   */
+  @SessionOnly()
+  @Post('upload')
+  @HttpCode(201)
+  upload(
+    @Auth() a: AuthContext,
+    @Body() raw: unknown,
+    @Query('name') name?: string,
+    @Query('voice') voice?: string,
+    @Query('duration') duration?: string,
+  ) {
+    const r = this.limits.chatUploads.check(a.userId);
+    if (!r.allowed) throw new AppError('RATE_LIMITED', undefined, r.retryAfterS);
+    if (!Buffer.isBuffer(raw) || raw.length === 0) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    return this.svc.upload(
+      actorOf(a),
+      z.string().trim().max(200).optional().parse(name) ?? 'file',
+      raw,
+      voice === '1',
+      z.coerce.number().min(0).max(3600).optional().parse(duration),
+    );
+  }
+
+  @SessionOnly()
+  @Get('files/:fileId')
+  async file(
+    @Auth() a: AuthContext,
+    @Param('fileId') fid: string,
+    @Headers('range') range: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return serve(reply, range, await this.svc.file(actorOf(a), id.parse(fid)));
+  }
 
   @SessionOnly()
   @Get('recipients')
@@ -62,9 +150,14 @@ export class MessagesController {
   @Get('stream')
   stream(@Auth() a: AuthContext, @Res() reply: FastifyReply) {
     const raw = reply.raw;
+    // An open stream means this person's Edura is online: what reaches it counts as delivered.
+    const delivered = () => void this.svc.delivered(actorOf(a)).catch(() => undefined);
     const stop = this.live.subscribe(
       a.userId,
-      (threadId) => raw.write(`data: ${JSON.stringify({ threadId })}\n\n`),
+      (e) => {
+        raw.write(`data: ${JSON.stringify(e)}\n\n`);
+        if (!e.typing) delivered();
+      },
       () => raw.end(),
     );
     if (!stop) throw new AppError('RATE_LIMITED');
@@ -77,6 +170,7 @@ export class MessagesController {
       'x-accel-buffering': 'no',
     });
     raw.write('retry: 3000\n\n');
+    delivered();
     // Comment lines keep the connection (and every proxy's idle timer) alive.
     const beat = setInterval(() => raw.write(': ping\n\n'), HEARTBEAT_MS);
     const end = setTimeout(() => raw.end(), STREAM_MS);
@@ -97,8 +191,8 @@ export class MessagesController {
   @Post('threads')
   @HttpCode(201)
   open(@Auth() a: AuthContext, @Body() raw: unknown) {
-    const b = z.object({ toUserId: id, body }).parse(raw);
-    return this.svc.open(actorOf(a), b.toUserId, b.body);
+    const b = message.and(z.object({ toUserId: id })).parse(raw);
+    return this.svc.open(actorOf(a), b.toUserId, b.body, b.fileId);
   }
 
   @SessionOnly()
@@ -111,7 +205,16 @@ export class MessagesController {
   @Post('threads/:threadId/messages')
   @HttpCode(204)
   async send(@Auth() a: AuthContext, @Param('threadId') tid: string, @Body() raw: unknown) {
-    await this.svc.send(actorOf(a), id.parse(tid), z.object({ body }).parse(raw).body);
+    const m = message.parse(raw);
+    await this.svc.send(actorOf(a), id.parse(tid), m.body, m.fileId);
+  }
+
+  /** "Typing…" for the other person's open chat. Sent at most every few seconds; nothing is stored. */
+  @SessionOnly()
+  @Post('threads/:threadId/typing')
+  @HttpCode(204)
+  async typing(@Auth() a: AuthContext, @Param('threadId') tid: string) {
+    await this.svc.typing(actorOf(a), id.parse(tid));
   }
 
   /** Roles and campuses I can message as a group (both empty unless I run a campus or more). */
@@ -134,6 +237,17 @@ export class MessagesController {
   @Get('review')
   review(@Auth() a: AuthContext, @Query() q: unknown) {
     return this.svc.review(actorOf(a), reviewFilter.parse(q));
+  }
+
+  @RequirePermission('settings:manage')
+  @Get('review/files/:fileId')
+  async reviewFile(
+    @Auth() a: AuthContext,
+    @Param('fileId') fid: string,
+    @Headers('range') range: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return serve(reply, range, await this.svc.file(actorOf(a), id.parse(fid), true));
   }
 
   @RequirePermission('settings:manage')

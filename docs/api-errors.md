@@ -74,7 +74,6 @@ Every error is `application/problem+json` (RFC 9457):
 | `RESULT_MARKS_EXCEED_TOTAL` | 400 | Marks cannot be more than the total marks |
 | `FEE_OVERPAYMENT` | 409 | The payment is more than the amount still owed |
 | `STORAGE_NOT_CONFIGURED` | 503 | File storage is not set up yet |
-| `FILE_QUOTA_EXCEEDED` | 409 | The organization has used all of its file storage |
 | `CONTENT_HAS_PROGRESS` | 409 | Students have already worked on this, so it cannot be deleted |
 | `PATHWAY_NOT_ELIGIBLE` | 409 | The pathway is not finished yet |
 | `GAMES_OLD_FILE_FORMAT` | 415 | Old .doc and .ppt files cannot be read; save the file as .docx or .pptx |

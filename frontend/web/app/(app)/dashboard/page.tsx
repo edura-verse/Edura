@@ -1,12 +1,17 @@
 import Link from 'next/link';
-import { LabeledProgressIndicator } from '@/components/watermelon/labeled-progress-indicator';
+import type { ReactNode } from 'react';
 import { fmtDate, pkr } from '../../../lib/format';
 import { apiGet, requireSession } from '../../../lib/session';
-import { Icon, type IconName } from '../../icons';
+import { Icon } from '../../icons';
+import { CountUp } from '../../motion-bits';
 import { NAV, visible } from '../nav-config';
-import { Card, Pill, Stat } from '../ui';
+import { AttendanceTrend, Donut, FeesByMonth } from './charts';
+import { GuardianDashboard, StudentDashboard, TeacherDashboard } from './roles';
 
 export const metadata = { title: 'Dashboard' };
+
+const monthName = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
 
 interface Summary {
   institution: { name: string };
@@ -35,7 +40,10 @@ interface Summary {
     feeCollectedThisMonthMinor: number;
     outstandingMinor: number;
   };
-  studentsByClass: { id: string; name: string; count: number }[];
+  studentsByClass: { id: string; name: string; count: number; markedToday: boolean }[];
+  attendanceTrend: { date: string; marked: number; present: number; percent: number }[];
+  feesByMonth: { month: string; collectedMinor: number }[];
+  feeStatus: { status: string; vouchers: number; balanceMinor: number }[];
   gender: { gender: string; count: number }[];
   recentPayments: {
     id: string;
@@ -47,25 +55,11 @@ interface Summary {
   recentStudents: { userId: string; name: string; addedAt: string; className: string | null }[];
 }
 
-const QUICK: { label: string; href: string; icon: IconName; perm: string }[] = [
-  {
-    label: "Take today's attendance",
-    href: '/academics/attendance',
-    icon: 'attendance',
-    perm: 'attendance:mark',
-  },
-  {
-    label: 'Enter examination scores',
-    href: '/assessments',
-    icon: 'assessments',
-    perm: 'assessments:manage',
-  },
-  { label: 'Record fee payment', href: '/fees', icon: 'fees', perm: 'fees:manage' },
-  { label: 'Enrol new students', href: '/store', icon: 'students', perm: 'people:manage' },
-  { label: 'School settings', href: '/admin/settings', icon: 'settings', perm: 'settings:read' },
-];
-
-export default async function Dashboard() {
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ child?: string }>;
+}) {
   const session = await requireSession({ allowWithoutMfa: true });
   const needsMfa = session.mfaRequired && !session.mfaVerified;
   const d = session.permissions.includes('people:read')
@@ -100,8 +94,14 @@ export default async function Dashboard() {
     </div>
   );
 
+  if (!d && !needsMfa) {
+    if (session.roles.includes('teacher')) return <TeacherDashboard session={session} />;
+    if (session.roles.includes('guardian'))
+      return <GuardianDashboard session={session} child={(await searchParams).child} />;
+    if (session.roles.includes('student')) return <StudentDashboard session={session} />;
+  }
   if (!d) {
-    // Teachers, students and guardians: their own shortcuts, from what they are allowed to open.
+    // Anyone else without the school overview: their own shortcuts, from what they are allowed to open.
     const items = NAV.flatMap((g) =>
       visible(g.items, session.permissions, session.roles, session.plan?.features ?? []),
     );
@@ -139,112 +139,69 @@ export default async function Dashboard() {
   }
 
   const s = d.stats;
-  const hour = Number(
-    new Date().toLocaleString('en-GB', {
-      hour: '2-digit',
-      hour12: false,
-      timeZone: 'Asia/Karachi',
-    }),
-  );
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const first = session.displayName.split(' ')[0] || 'there';
-  const maxByClass = Math.max(1, ...d.studentsByClass.map((c) => c.count));
-  // The dashboard shows the biggest classes; the full list is on the classes page.
-  const TOP_CLASSES = 8;
-  const topClasses = [...d.studentsByClass].sort((a, b) => b.count - a.count).slice(0, TOP_CLASSES);
-  const hiddenClasses = d.studentsByClass.length - topClasses.length;
   const may = (perm: string, href: string) =>
     session.permissions.includes(perm) ? href : undefined;
-  const genderTotal = d.gender.reduce((n, g) => n + g.count, 0);
+  // "Session 2026-27" already says session; a term named like its year is not repeated.
+  const period = d.session
+    ? [
+        /^session\b/i.test(d.session) ? d.session : `Session ${d.session}`,
+        d.term && d.term.toLowerCase() !== d.session.toLowerCase() ? d.term : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+  const toMark = d.studentsByClass.filter((c) => !c.markedToday && c.count > 0);
+  const lastMonth = d.feesByMonth.at(-2);
+  const status = (k: string) => d.feeStatus.find((f) => f.status === k);
+  const overdue = status('overdue');
+  const anyPayments = d.feesByMonth.some((m) => m.collectedMinor > 0);
+  const vouchers = d.feeStatus.reduce((n, f) => n + f.vouchers, 0);
+  const activity = session.permissions.includes('audit:read')
+    ? ((await apiGet<{ id: string; at: string; actor: string | null; action: string }[]>(
+        '/audit?limit=6',
+      )) ?? [])
+    : [];
+  // The one figure that needs attention today gets an amber outline, and only one.
+  const attention =
+    s.attendanceToday.marked === 0 && toMark.length > 0
+      ? 'attendance'
+      : (overdue?.vouchers ?? 0) > 0
+        ? 'fees'
+        : null;
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const next = d.onboarding.steps.find((st) => !st.done);
   return (
-    <div className="stack">
+    <div className="stack dash">
+      <nav className="crumbs" aria-label="You are here">
+        <Icon name="book" size={16} />
+        <span>{d.institution.name}</span>
+        <span aria-hidden="true">/</span>
+        <span>School office</span>
+      </nav>
       <section className="welcome">
         <div>
-          <h1>
-            {greeting}, {first}
-          </h1>
+          <h1>A calmer school day</h1>
           <p>
-            {d.institution.name} ·{' '}
-            {d.session ? (
-              `Session ${d.session}${d.term ? `, ${d.term}` : ''}`
-            ) : (
-              <Link href="/academics/periods">Set up a current period</Link>
+            {today} · Here’s how your school is doing today.
+            {!period && (
+              <>
+                {' '}
+                <Link href="/academics/periods">Set up a current period</Link>
+              </>
             )}
           </p>
         </div>
-        <span className="date">{today}</span>
+        {session.permissions.includes('people:manage') && (
+          <Link className="btn" href="/store">
+            <Icon name="plus" size={18} />
+            Enrol new students
+          </Link>
+        )}
       </section>
       {mfa}
-
-      {d.onboarding.completed < d.onboarding.total && (
-        <section className="setup">
-          <div className="setup-head">
-            <div>
-              <h2>Set up your school</h2>
-              <p>
-                Complete these steps to get {d.institution.name} ready. {d.onboarding.completed} of{' '}
-                {d.onboarding.total} done.
-              </p>
-            </div>
-            <div
-              className="setup-progress"
-              role="progressbar"
-              aria-valuenow={d.onboarding.percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="School setup"
-            >
-              <LabeledProgressIndicator
-                progress={`${d.onboarding.percent}%`}
-                labels={[
-                  `${d.onboarding.percent}% done`,
-                  ...d.onboarding.steps
-                    .filter((st) => !st.done)
-                    .slice(0, 1)
-                    .map((st) => `Next: ${st.label}`),
-                ]}
-              />
-            </div>
-          </div>
-          <ul className="steps-grid">
-            {d.onboarding.steps.map((st) => (
-              <li key={st.key}>
-                <Link href={st.href} className={st.done ? 'step done' : 'step'}>
-                  <span className="ico">
-                    <Icon name={st.done ? 'check' : (st.icon as IconName)} size={20} />
-                  </span>
-                  <span>
-                    <b>{st.label}</b>
-                    <small>{st.hint}</small>
-                  </span>
-                  {!st.done && <span className="go">Start →</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <dl className="stats dash-stats">
-        <Stat label="Active students" value={s.activeStudents} icon="students" hue="teal" />
-        <Stat label="Classes" value={s.classes} icon="courses" hue="blue" />
-        <Stat label="Staff members" value={s.staff} icon="staff" hue="red" />
-        <Stat
-          label="Attendance today"
-          value={s.attendanceToday.percent === null ? 'Not taken' : `${s.attendanceToday.percent}%`}
-          icon="attendance"
-          hue="green"
-        />
-        <Stat
-          label="Collected this month"
-          value={pkr(s.feeCollectedThisMonthMinor)}
-          icon="fees"
-          hue="yellow"
-        />
-        <Stat label="Outstanding fees" value={pkr(s.outstandingMinor)} icon="fees" hue="orange" />
-      </dl>
       {ended.map((y) => (
         <p key={y.id} className="notice">
+          <Icon name="calendar" size={18} />
           <span>
             {y.name} has ended.{' '}
             {y.nextYear
@@ -252,137 +209,321 @@ export default async function Dashboard() {
               : 'Create the next academic year so its students can be promoted.'}
           </span>
           <Link href={y.nextYear ? '/academics/promotions' : '/academics/periods'}>
-            {y.nextYear ? 'See promotions →' : 'Academic Periods →'}
+            {y.nextYear ? 'See promotions' : 'Academic Periods'}
           </Link>
         </p>
       ))}
       {s.pendingStudents > 0 && (
         <p className="notice">
-          <span>
-            {s.pendingStudents} student{s.pendingStudents === 1 ? '' : 's'} waiting for payment
-            approval.
-          </span>
+          <Icon name="students" size={18} />
+          <span>{plural(s.pendingStudents, 'student')} waiting for payment approval.</span>
           {session.permissions.includes('people:manage') && (
-            <Link href="/quotes">See the quotes →</Link>
+            <Link href="/quotes">See the quotes</Link>
           )}
         </p>
       )}
 
-      <Card title="Quick actions">
-        <ul className="tiles">
-          {QUICK.filter((q) => session.permissions.includes(q.perm)).map((q) => (
-            <li key={q.href} className="tile open">
-              <Link className="tile-link" href={q.href}>
-                <span className="stat-icon blue">
-                  <Icon name={q.icon} />
-                </span>
-                <div>
-                  <h3>{q.label}</h3>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <dl className="dash-stats">
+        <div className="kpi">
+          <dt>Active students</dt>
+          <dd>
+            <CountUp>{s.activeStudents.toLocaleString('en-PK')}</CountUp>
+          </dd>
+          <p>
+            {plural(s.classes, 'class', 'classes')} · {s.staff} staff
+          </p>
+        </div>
+        <div className={attention === 'attendance' ? 'kpi attention' : 'kpi'}>
+          <dt>Today’s attendance</dt>
+          <dd>
+            <CountUp>
+              {s.attendanceToday.percent === null ? 'Not taken' : `${s.attendanceToday.percent}%`}
+            </CountUp>
+          </dd>
+          <p>
+            {s.attendanceToday.present} of {s.attendanceToday.marked} marked
+          </p>
+        </div>
+        <div className="kpi">
+          <dt>Collected this month</dt>
+          <dd>
+            <CountUp>{pkr(s.feeCollectedThisMonthMinor)}</CountUp>
+          </dd>
+          <p>
+            {lastMonth
+              ? `${pkr(lastMonth.collectedMinor)} in ${monthName(lastMonth.month)}`
+              : 'This month so far'}
+          </p>
+        </div>
+        <div className={attention === 'fees' ? 'kpi attention' : 'kpi'}>
+          <dt>Outstanding fees</dt>
+          <dd>
+            <CountUp>{pkr(s.outstandingMinor)}</CountUp>
+          </dd>
+          <p>{plural(overdue?.vouchers ?? 0, 'voucher')} to follow up</p>
+        </div>
+      </dl>
 
-      <div className="grid-2">
-        <Card title="Students by class" more={may('academics:read', '/academics/classes')}>
+      <div className="dash-row fill">
+        <div className="stack">
+          <Panel title="Attendance over time" sub="Last 14 school days · Present students">
+            {d.attendanceTrend.length === 0 ? (
+              <p className="empty">
+                No attendance taken yet. <Link href="/academics/attendance">Take attendance</Link>
+              </p>
+            ) : (
+              <AttendanceTrend days={d.attendanceTrend} />
+            )}
+          </Panel>
+          <Panel title="Recent payments" more={may('fees:read', '/fees')}>
+            {d.recentPayments.length === 0 ? (
+              <p className="empty">No payments recorded yet</p>
+            ) : (
+              <ul className="dash-list">
+                {d.recentPayments.map((p) => (
+                  <li key={p.id}>
+                    <span>
+                      {p.student}
+                      <small>
+                        {fmtDate(p.receivedOn)} · {p.method}
+                      </small>
+                    </span>
+                    <span className="pill">{pkr(p.amountMinor)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+        <Panel
+          title="Still to mark today"
+          sub={
+            d.studentsByClass.length === 0
+              ? undefined
+              : toMark.length === 0
+                ? 'Every class has been marked today'
+                : `${plural(toMark.length, 'class', 'classes')} need a little attention`
+          }
+        >
           {d.studentsByClass.length === 0 ? (
             <p className="empty">
-              No classes yet. <Link href="/academics/classes">Create the first class</Link>.
+              No classes yet. <Link href="/academics/classes">Create the first class</Link>
             </p>
           ) : (
-            <div className="bars">
-              {topClasses.map((c) => (
-                <div key={c.id}>
-                  {session.permissions.includes('academics:read') ? (
-                    <Link href={`/academics/classes/${c.id}`}>{c.name}</Link>
-                  ) : (
-                    <span>{c.name}</span>
+            <ul className="to-mark">
+              {toMark.slice(0, 5).map((c) => (
+                <li key={c.id}>
+                  <span>
+                    <strong>{c.name}</strong>
+                    <small>{plural(c.count, 'student')}</small>
+                  </span>
+                  {session.permissions.includes('attendance:mark') && (
+                    <Link
+                      className="btn secondary small"
+                      href={`/academics/attendance?classId=${c.id}`}
+                    >
+                      Take attendance
+                    </Link>
                   )}
-                  <span className="progress">
-                    <span style={{ width: `${(100 * c.count) / maxByClass}%` }} />
-                  </span>
-                  <strong>{c.count}</strong>
-                </div>
+                </li>
               ))}
-              {hiddenClasses > 0 && (
-                <p className="muted">
-                  and {hiddenClasses} more class{hiddenClasses === 1 ? '' : 'es'}
-                </p>
+              {toMark.length > 5 && (
+                <li className="to-mark-more">
+                  <Link href="/academics/attendance">and {toMark.length - 5} more</Link>
+                </li>
               )}
-            </div>
+            </ul>
           )}
-        </Card>
-        <Card title="Gender breakdown" more={may('people:read', '/students')}>
-          {genderTotal === 0 ? (
-            <p className="empty">No active students yet.</p>
+        </Panel>
+      </div>
+
+      <div className="dash-row three">
+        <Panel title="Fees collected" sub="PKR · Last 6 months" more={may('fees:read', '/fees')}>
+          {anyPayments ? (
+            <FeesByMonth months={d.feesByMonth} />
           ) : (
-            <div className="bars">
-              {d.gender.map((g) => (
-                <div key={g.gender}>
-                  <span style={{ textTransform: 'capitalize' }}>{g.gender}</span>
-                  <span className="progress">
-                    <span style={{ width: `${(100 * g.count) / genderTotal}%` }} />
-                  </span>
-                  <strong>{g.count}</strong>
-                </div>
-              ))}
-            </div>
+            <p className="empty">No payments recorded in the last six months</p>
           )}
-        </Card>
-        <Card title="Today's attendance" more={may('attendance:read', '/academics/attendance')}>
-          {s.attendanceToday.marked === 0 ? (
+        </Panel>
+        <Panel title="Vouchers at a glance" sub={monthName(d.today.slice(0, 7))}>
+          {vouchers === 0 ? (
+            <p className="empty">No fee vouchers issued yet</p>
+          ) : (
+            <>
+              <Donut
+                part={status('paid')?.vouchers ?? 0}
+                total={vouchers}
+                label={`${vouchers} vouchers`}
+              />
+              <ul className="dash-list">
+                {(
+                  [
+                    ['paid', 'Paid', 'ok'],
+                    ['partial', 'Part paid', 'warn'],
+                    ['unpaid', 'Not yet due', 'info'],
+                    ['overdue', 'Overdue', 'danger'],
+                  ] as const
+                ).map(([k, label, tone]) => (
+                  <li key={k}>
+                    <span>{label}</span>
+                    <span className={`pill ${tone}`}>{status(k)?.vouchers ?? 0}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Panel>
+        <Panel
+          title="Our students"
+          sub={`${s.activeStudents.toLocaleString('en-PK')} active ${s.activeStudents === 1 ? 'student' : 'students'}`}
+          more={may('academics:read', '/academics/classes')}
+        >
+          {d.studentsByClass.length === 0 ? (
             <p className="empty">
-              Attendance has not been taken today.{' '}
-              <Link href="/academics/attendance">Take attendance</Link>.
+              No classes yet. <Link href="/academics/classes">Create the first class</Link>
             </p>
           ) : (
-            <p>
-              <strong>{s.attendanceToday.present}</strong> of {s.attendanceToday.marked} students
-              present or late ({s.attendanceToday.percent}%).
-            </p>
+            <ul className="dash-list">
+              {d.gender
+                .filter((g) => g.gender === 'female' || g.gender === 'male')
+                .map((g) => (
+                  <li key={g.gender}>
+                    <span>{g.gender === 'female' ? 'Girls' : 'Boys'}</span>
+                    <span className="pill">{g.count}</span>
+                  </li>
+                ))}
+              {[...d.studentsByClass]
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 6)
+                .map((c) => (
+                  <li key={c.id}>
+                    <span>{c.name}</span>
+                    <span className="pill">{c.count}</span>
+                  </li>
+                ))}
+            </ul>
           )}
-        </Card>
-        <Card title="Recent payments" more={may('fees:read', '/fees')}>
-          {d.recentPayments.length === 0 ? (
-            <p className="empty">No payments recorded yet.</p>
-          ) : (
-            <ul className="todo">
-              {d.recentPayments.map((p) => (
-                <li key={p.id}>
-                  <span>
-                    {p.student} · <strong>{pkr(p.amountMinor)}</strong> <Pill>{p.method}</Pill>{' '}
-                    <small className="muted">{fmtDate(p.receivedOn)}</small>
-                  </span>
+        </Panel>
+      </div>
+
+      <div className="dash-row halves">
+        {next ? (
+          <Panel
+            title="A good start, step by step"
+            sub={`${d.onboarding.completed} of ${d.onboarding.total} setup steps complete`}
+          >
+            <ul className="dash-list">
+              {d.onboarding.steps.map((st) => (
+                <li key={st.key}>
+                  <Link href={st.href}>{st.label}</Link>
+                  {st.done ? (
+                    <span className="pill">Done</span>
+                  ) : st === next ? (
+                    <span className="pill warn">Next</span>
+                  ) : null}
                 </li>
               ))}
             </ul>
-          )}
-        </Card>
-        <Card title="Recently added students" more={may('people:read', '/students')}>
-          {d.recentStudents.length === 0 ? (
-            <p className="empty">
-              No students yet. <Link href="/store">Enrol your first students</Link>.
-            </p>
-          ) : (
-            <ul className="todo">
-              {d.recentStudents.map((r) => (
-                <li key={r.userId}>
-                  <span>
-                    {session.permissions.includes('people:read') ? (
+            <Link className="btn secondary" href={next.href}>
+              Continue setup
+            </Link>
+          </Panel>
+        ) : (
+          <Panel title="Recently added students" more={may('people:read', '/students')}>
+            {d.recentStudents.length === 0 ? (
+              <p className="empty">
+                No students yet. <Link href="/store">Enrol your first students</Link>
+              </p>
+            ) : (
+              <ul className="dash-list">
+                {d.recentStudents.map((r) => (
+                  <li key={r.userId}>
+                    <span>
                       <Link href={`/students/${r.userId}`}>{r.name}</Link>
-                    ) : (
-                      r.name
-                    )}{' '}
-                    {r.className && <Pill>{r.className}</Pill>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+                      <small>{fmtDate(r.addedAt.slice(0, 10))}</small>
+                    </span>
+                    {r.className && <span className="pill plain">{r.className}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+        {session.permissions.includes('audit:read') && (
+          <Panel title="Recent activity" sub="Every change has a record." more="/admin/audit">
+            {activity.length === 0 ? (
+              <p className="empty">Nothing recorded yet</p>
+            ) : (
+              <ul className="dash-list">
+                {activity.map((a) => (
+                  <li key={a.id}>
+                    <span>
+                      {actionLabel(a.action)}
+                      <small>
+                        {a.actor ?? 'Edura'} · {ago(a.at)}
+                      </small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
       </div>
     </div>
   );
+}
+
+/** A dashboard card in the Figma style: title, a quiet line under it, then the content. */
+function Panel({
+  title,
+  sub,
+  more,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  more?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="card panel">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        {more && (
+          <Link className="card-more" href={more}>
+            View all
+          </Link>
+        )}
+      </div>
+      {sub && <p className="panel-sub">{sub}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** "finance.voucher.create" -> "Voucher created" */
+const PAST: Record<string, string> = {
+  create: 'created',
+  update: 'updated',
+  delete: 'removed',
+  archive: 'archived',
+  restore: 'restored',
+  publish: 'published',
+};
+function actionLabel(action: string) {
+  const parts = action.split('.');
+  const verb = parts.at(-1) ?? action;
+  const noun = (parts.at(-2) ?? '').replace(/_/g, ' ');
+  const text = `${noun} ${PAST[verb] ?? verb.replace(/_/g, ' ')}`.trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+/** "24 minutes ago", "Yesterday", or a date. */
+function ago(iso: string) {
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  if (min < 1) return 'Just now';
+  if (min < 60) return `${min} minute${min === 1 ? '' : 's'} ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return h < 48 ? 'Yesterday' : fmtDate(iso.slice(0, 10));
 }

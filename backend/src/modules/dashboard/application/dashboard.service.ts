@@ -142,6 +142,37 @@ export class DashboardService extends TenantService {
           and not exists (select 1 from students st where st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is not null)
         where ${inCurrent('c.session_id')}
         group by c.id, c.name, sec.name, cp.name, c.created_at order by c.name, sec.name, cp.name`);
+      // Classes with at least one mark today, so the dashboard can list the ones still to do.
+      const markedToday = new Set(
+        (
+          await tx.execute<{ class_id: string }>(
+            sql`select distinct class_id from class_attendance where on_date = ${today}::date`,
+          )
+        ).rows.map((r) => r.class_id),
+      );
+      // The last 14 days that have any attendance, oldest first: days with no marks are not school days.
+      const trend = await tx.execute<{ on: string; marked: number; present: number }>(sql`
+        select * from (
+          select on_date::text as on, count(*)::int as marked,
+            count(*) filter (where status in ('present', 'late'))::int as present
+          from class_attendance where on_date <= ${today}::date
+          group by on_date order by on_date desc limit 14
+        ) t order by t.on`);
+      // Payments per calendar month for the last six months, the current one last; empty months are 0.
+      const months = await tx.execute<{ month: string; collected: number }>(sql`
+        select to_char(m, 'YYYY-MM') as month, coalesce(sum(p.amount_minor), 0)::bigint::float8 as collected
+        from generate_series(date_trunc('month', ${today}::date) - interval '5 months', date_trunc('month', ${today}::date), interval '1 month') m
+        left join fee_payments p on date_trunc('month', p.received_on) = m
+        group by m order by m`);
+      // Vouchers by state, worked out the same way as on the fees page.
+      const feeStatus = await tx.execute<{ status: string; n: number; balance: number }>(sql`
+        select case
+            when paid_minor >= net_minor then 'paid'
+            when due_on < ${today}::date then 'overdue'
+            when paid_minor > 0 then 'partial'
+            else 'unpaid'
+          end as status, count(*)::int as n, coalesce(sum(greatest(net_minor - paid_minor, 0)), 0)::bigint::float8 as balance
+        from fee_voucher_balances group by 1`);
       const gender = await tx.execute<{ g: string; n: number }>(sql`
         select coalesce(s.gender, 'unspecified') as g, count(*)::int as n from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id and m.status = 'active' group by 1 order by 1`);
@@ -188,7 +219,24 @@ export class DashboardService extends TenantService {
           feeCollectedThisMonthMinor: Number(fees.collected),
           outstandingMinor: Number(fees.outstanding),
         },
-        studentsByClass: byClass.rows.map((x) => ({ id: x.id, name: x.name, count: x.n })),
+        studentsByClass: byClass.rows.map((x) => ({
+          id: x.id,
+          name: x.name,
+          count: x.n,
+          markedToday: markedToday.has(x.id),
+        })),
+        attendanceTrend: trend.rows.map((x) => ({
+          date: x.on,
+          marked: x.marked,
+          present: x.present,
+          percent: Math.round((100 * x.present) / x.marked),
+        })),
+        feesByMonth: months.rows.map((x) => ({ month: x.month, collectedMinor: x.collected })),
+        feeStatus: feeStatus.rows.map((x) => ({
+          status: x.status,
+          vouchers: x.n,
+          balanceMinor: x.balance,
+        })),
         gender: gender.rows.map((x) => ({ gender: x.g, count: x.n })),
         recentPayments: payments.rows.map((x) => ({
           id: x.id,

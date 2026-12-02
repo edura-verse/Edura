@@ -1,5 +1,5 @@
 import { fmtDate } from '../../../lib/format';
-import { apiClasses, apiGet, can, requirePermission } from '../../../lib/session';
+import { apiClasses, apiGet, can, hasFeature, requirePermission } from '../../../lib/session';
 import { ActionButton, DataForm } from '../kit';
 import { Card, opts, PageHead, Pill, Table } from '../ui';
 
@@ -86,7 +86,8 @@ export default async function Communications() {
             ]}
           />
         </Card>
-        {can(s, 'finance:manage') && (
+        {/* Fee reminders belong to the Finance plan feature (the API refuses them without it). */}
+        {can(s, 'finance:manage') && hasFeature(s, 'finance') && (
           <Card title="Fee reminders">
             <p>
               Send a reminder to the guardians of every student with an overdue fee (at most one per

@@ -14,7 +14,6 @@ const OWN = {
   UNSUPPORTED_MEDIA_TYPE:
     'That file type is not allowed. Use a PNG, JPEG, GIF or WebP image, an MP3, OGG, WAV or M4A clip, or a PDF.',
   PAYLOAD_TOO_LARGE: 'That file is too large (images up to 5 MB, audio and PDFs up to 8 MB).',
-  FILE_QUOTA_EXCEEDED: 'Your school has used all of its file storage.',
   STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this school yet.',
 };
 

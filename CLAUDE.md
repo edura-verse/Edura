@@ -7,7 +7,7 @@ Whenever a change adds, removes or alters something a person using Edura can see
 1. **Edit the content** in `docs/user-guide/build.py`. It is the only source (`chapter(...)` / `F(...)` feature entries, plus the quick-reference, FAQ, glossary and good-to-know tables). A removed feature means deleting its entry and any mention of it in those tables.
 2. **Gate new sections** in `GATE` in `docs/user-guide/export-assistant.py` (section number -> permission or role). A section with no entry is answered to anyone signed in. Adding or removing a feature renumbers the sections after it, so re-check the numbers.
 3. **Rebuild the PDF:** `python3 docs/user-guide/build.py` (needs `google-chrome` and `pdftotext`). It writes `docs/user-guide/Edura-User-Guide.pdf` and the HTML beside it.
-4. **Regenerate the assistant's knowledge:** `python3 docs/user-guide/export-assistant.py`. It rewrites `backend/src/modules/assistant/content/manual.ts`, which the in-app assistant answers from. Never hand-edit that file.
+4. **Regenerate the assistant's knowledge and the search box's features:** `python3 docs/user-guide/export-assistant.py`. It rewrites `backend/src/modules/assistant/content/manual.ts` (what the in-app assistant answers from) and `frontend/web/app/(app)/features.ts` (the Features group of the search box). Never hand-edit either file. A new or renamed feature that opens somewhere needs its link in `LINKS` in `build.py` (the script stops if a link names a feature that no longer exists).
 5. **Check the result:** the build prints the feature count and how many were located in the PDF; open the changed pages.
 
 These outputs are generated files. If they have uncommitted changes you did not make this session, ask before regenerating them.

@@ -78,7 +78,6 @@ export const ERROR_CATALOG = {
   FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
 
   STORAGE_NOT_CONFIGURED: { status: 503, title: 'File storage is not set up yet' },
-  FILE_QUOTA_EXCEEDED: { status: 409, title: 'The organization has used all of its file storage' },
 
   CONTENT_HAS_PROGRESS: {
     status: 409,

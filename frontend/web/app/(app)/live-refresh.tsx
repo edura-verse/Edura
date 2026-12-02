@@ -6,6 +6,13 @@ import { useEffect } from 'react';
 /** Even with the stream open, re-read this often: a proxy that buffers events cannot hide them for long. */
 const SAFETY_MS = 60_000;
 
+/** Every live event, for parts of the page that react without a re-read (the "typing…" line). */
+export const LIVE_EVENT = 'edura:live';
+export interface LiveEvent {
+  threadId?: string;
+  typing?: true;
+}
+
 /**
  * Re-reads the page the moment one of my conversations gets a message (server-sent events from
  * /api/messages/stream). While the stream is down or refused, falls back to re-reading every
@@ -26,7 +33,13 @@ export function LiveRefresh({ seconds = 10 }: { seconds?: number }) {
       if (opened) refresh(); // a reconnect: catch up on anything sent while it was down
       opened = true;
     };
-    es.onmessage = () => {
+    es.onmessage = (m?: MessageEvent) => {
+      let e: LiveEvent = {};
+      try {
+        e = JSON.parse(m?.data ?? '{}');
+      } catch {}
+      window.dispatchEvent(new CustomEvent(LIVE_EVENT, { detail: e }));
+      if (e.typing) return; // nothing changed on the server
       clearTimeout(soon); // a group message can arrive as a burst: one refresh
       soon = setTimeout(refresh, 150);
     };

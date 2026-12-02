@@ -26,6 +26,8 @@ export class RateLimits {
   readonly assistant = new RateLimiter(30, MINUTE);
   /** Public organization sign-up: few per IP per hour (each creates a tenant). */
   readonly signupIp = new RateLimiter(5, 4 * QUARTER_HOUR);
+  /** Chat file and voice-message uploads per person. */
+  readonly chatUploads = new RateLimiter(30, MINUTE);
   /** MCP tool calls per AI app connection. */
   readonly mcp = new RateLimiter(30, MINUTE);
   /** New AI app keys per person (each needs the password). */

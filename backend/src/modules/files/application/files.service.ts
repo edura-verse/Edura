@@ -2,8 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
-import type { Env } from '../../../platform/config/env.js';
-import { ENV } from '../../../platform/config/tokens.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
@@ -38,7 +36,6 @@ export function sniff(b: Buffer): { kind: FileKind; contentType: string } | null
 export class FilesService {
   constructor(
     @Inject(Db) private readonly db: Db,
-    @Inject(ENV) private readonly env: Env,
     @Inject(FILE_STORE) private readonly store: FileStore | null,
   ) {}
 
@@ -52,15 +49,8 @@ export class FilesService {
 
     const id = randomUUID();
     const key = `${a.institutionId}/${id}`;
-    const quota = this.env.STORAGE_QUOTA_MB * MB;
-    // Checked and recorded in one transaction; the bytes are stored after the quota passes.
+    // ponytail: no per-organization storage limit (owner, 2026-12-02); decide one before launch.
     return this.db.withTenant(tenantCtx(a), async (tx) => {
-      const used = (
-        await tx.execute<{ n: string }>(
-          sql`select coalesce(sum(size_bytes), 0)::text as n from files`,
-        )
-      ).rows[0]?.n;
-      if (Number(used) + body.length > quota) throw new AppError('FILE_QUOTA_EXCEEDED');
       await this.store?.put(key, body, type.contentType);
       await tx.execute(sql`
         insert into files (institution_id, campus_id, id, uploaded_by, kind, content_type, size_bytes, original_name, storage_key)
