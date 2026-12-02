@@ -67,6 +67,87 @@ function countUp(el: Element): (() => void) | undefined {
   return () => run.stop();
 }
 
+/** Charts and meters draw themselves in the first time they are seen: the attendance line traces
+ * left to right and its dots pop in, fee bars grow from the baseline, split bars and progress bars
+ * fill from the left. Only element.animate(), so React's attributes are never touched. */
+type Part = { el: Element; from: Keyframe; to: Keyframe; delay: number; ms: number };
+const SHOWN: Keyframe = { opacity: 1, transform: 'none' };
+
+function partsOf(box: Element): Part[] {
+  const all = (sel: string) => [...box.querySelectorAll(sel)];
+  if (box.matches('.donut')) {
+    return all('.donut-part').map((el) => ({
+      el,
+      from: { strokeDasharray: '0 1' },
+      to: { strokeDasharray: el.getAttribute('stroke-dasharray') ?? '0 1' },
+      delay: 100,
+      ms: 1200,
+    }));
+  }
+  if (!box.matches('.chart')) {
+    return [...box.children].map((el, i) => ({
+      el,
+      from: { transform: 'scaleX(0)' },
+      to: { transform: 'scaleX(1)' },
+      delay: i * 90,
+      ms: 900,
+    }));
+  }
+  return [
+    ...all('.line').map((el) => ({
+      el,
+      from: { strokeDashoffset: 1 },
+      to: { strokeDashoffset: 0 },
+      delay: 0,
+      ms: 1400,
+    })),
+    ...all('.bar').map((el, i) => ({
+      el,
+      from: { transform: 'scaleY(0)' },
+      to: { transform: 'scaleY(1)' },
+      delay: i * 80,
+      ms: 900,
+    })),
+    ...all('.dot, .end').map((el, i) => ({
+      el,
+      from: { opacity: 0, transform: 'scale(0.4)' },
+      to: SHOWN,
+      delay: 250 + i * 60,
+      ms: 450,
+    })),
+  ];
+}
+
+function drawIn(boxes: Element[]): (() => void)[] {
+  return boxes.map((box) => {
+    const parts = partsOf(box);
+    const holds = parts.map((p) => p.el.animate([p.from], { fill: 'forwards' }));
+    const stop = inView(
+      box,
+      () => {
+        for (const [i, p] of parts.entries()) {
+          p.el.animate([p.from, p.to], {
+            duration: p.ms,
+            delay: p.delay,
+            easing: EASE_CSS,
+            fill: 'backwards',
+          });
+          holds[i].cancel();
+        }
+      },
+      { margin: '0px 0px -40px 0px' },
+    );
+    return () => {
+      stop();
+      for (const h of holds) h.cancel();
+    };
+  });
+}
+
+const DRAWN = '.chart, .donut, .progress';
+const drawnIn = (roots: HTMLElement[]) =>
+  roots.flatMap((r) => [...(r.matches(DRAWN) ? [r] : []), ...r.querySelectorAll(DRAWN)]);
+
 /** Motion for every Edura screen, mounted once by each shell (public site, app, portal):
  * - AnimatedContent: headings, cards and page blocks fade up as they scroll in, and a new page's
  *   blocks rise in with a short stagger when you navigate (watched on <main>, so it also catches
@@ -110,6 +191,7 @@ export function PageMotion() {
       };
       const below = (el: Element) => el.getBoundingClientRect().top > window.innerHeight;
       reveal(targetsIn([...main.children] as HTMLElement[]).filter(below));
+      stops.push(...drawIn(drawnIn([main]).filter(below)));
 
       // New page content (navigation, or a page replacing the loading screen).
       const watch = new MutationObserver((records) => {
@@ -118,6 +200,7 @@ export function PageMotion() {
           .filter((n): n is HTMLElement => n instanceof HTMLElement);
         if (added.length === 0) return;
         reveal(targetsIn(added));
+        stops.push(...drawIn(drawnIn(added)));
       });
       watch.observe(main, { childList: true });
       stops.push(() => watch.disconnect());

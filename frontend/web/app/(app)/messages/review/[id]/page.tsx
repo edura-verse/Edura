@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { when } from '../../../../../lib/quiz';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { PageHead } from '../../../ui';
+import { Attachment, type ChatFile } from '../../bits';
 
 export const metadata = { title: 'Review chat' };
 
@@ -11,7 +12,7 @@ export default async function ReviewChat({ params }: { params: Promise<{ id: str
   await requirePermission('settings:manage');
   const t = await apiGet<{
     people: { id: string; name: string }[];
-    messages: { id: string; sender: string; body: string; at: string }[];
+    messages: { id: string; sender: string; body: string; at: string; file?: ChatFile }[];
   }>(`/messages/review/${(await params).id}`);
   if (!t) notFound();
   const name = new Map(t.people.map((p) => [p.id, p.name]));
@@ -31,7 +32,8 @@ export default async function ReviewChat({ params }: { params: Promise<{ id: str
           {t.messages.map((m) => (
             <li key={m.id} className={m.sender === first ? 'bubble' : 'bubble mine'}>
               <strong>{name.get(m.sender) ?? 'Someone'}</strong>
-              <span>{m.body}</span>
+              {m.file && <Attachment file={m.file} base="/api/messages/review/files" />}
+              {m.body && <span>{m.body}</span>}
               <small className="muted">{when(m.at)}</small>
             </li>
           ))}

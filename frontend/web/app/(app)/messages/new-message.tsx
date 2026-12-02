@@ -3,8 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
+import { Icon } from '../../icons';
+import { Avatar, KEPT, SendIcon } from './bits';
+import s from './messages.module.css';
 
-interface R {
+export interface Person {
   id: string;
   name: string;
   kind: string;
@@ -14,22 +17,25 @@ interface Options {
   campuses: { id: string; name: string }[];
 }
 
-/** Owner decision 2026-11-25: people are told their chats are kept and may be reviewed. */
-export const KeptNotice = () => (
-  <p className="hint">Messages are kept and may be reviewed by your school's administration.</p>
-);
-
 /**
- * Choose someone from the people you are allowed to write to, then say hello. The Owner and
- * administrators can also write to everyone with a role; each person gets their own private chat.
+ * Like WhatsApp's "New chat" drawer: pick someone from the people you are allowed to write to and
+ * their chat opens on the right. The Owner and administrators can also write to everyone with a
+ * role; each person gets their own private chat.
  */
-export function NewMessage() {
+export function NewMessage({
+  onBack,
+  onPick,
+  picked,
+}: {
+  onBack: () => void;
+  onPick: (p: Person) => void;
+  picked?: string;
+}) {
   const router = useRouter();
   const [q, setQ] = useState('');
-  const [people, setPeople] = useState<R[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [opts, setOpts] = useState<Options>({ roles: [], campuses: [] });
   const [toRole, setToRole] = useState(false);
-  const [to, setTo] = useState('');
   const [roleId, setRoleId] = useState('');
   const [campusId, setCampusId] = useState('');
   const [body, setBody] = useState('');
@@ -48,7 +54,7 @@ export function NewMessage() {
         const res = await fetch(`/api/messages/recipients?q=${encodeURIComponent(q)}`, {
           credentials: 'same-origin',
         });
-        setPeople(res.ok ? ((await res.json()) as R[]) : []);
+        setPeople(res.ok ? ((await res.json()) as Person[]) : []);
       } catch {
         setPeople([]);
       }
@@ -56,55 +62,61 @@ export function NewMessage() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const fail = (code: unknown) =>
-    setErr(
-      code === 'AUTHZ_PERMISSION_DENIED'
-        ? 'You cannot write to that person.'
-        : code === 'CAMPUS_NOT_ALLOWED'
-          ? 'You can only write to people on your own campus.'
-          : messageFor(code as string | undefined),
-    );
-
   return (
-    <form
-      className="card quiz-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setErr(null);
-        setDone(null);
-        if (toRole) {
-          const { ok, data } = await send('POST', '/messages/broadcast', {
-            roleId,
-            ...(campusId ? { campusId } : {}),
-            body,
-          });
-          if (!ok) return fail(data.code);
-          setBody('');
-          setDone(`Sent to ${data.sent} ${data.sent === 1 ? 'person' : 'people'}.`);
-          router.refresh();
-          return;
-        }
-        const { ok, data } = await send('POST', '/messages/threads', { toUserId: to, body });
-        if (ok && typeof data.id === 'string') router.push(`/messages/${data.id}`);
-        else fail(data.code);
-      }}
-    >
-      <div className="card-body stack-sm">
+    <div className={s.compose}>
+      <header className={s.bar}>
+        <button type="button" className={s.iconBtn} onClick={onBack} aria-label="Back to chats">
+          <span className={s.flip}>
+            <Icon name="arrow" />
+          </span>
+        </button>
         <h2>New message</h2>
-        {opts.roles.length > 0 && (
-          <fieldset className="row">
-            <legend className="sr-only">Send to</legend>
-            <label>
-              <input type="radio" checked={!toRole} onChange={() => setToRole(false)} /> One person
-            </label>
-            <label>
-              <input type="radio" checked={toRole} onChange={() => setToRole(true)} /> Everyone with
-              a role
-            </label>
-          </fieldset>
-        )}
-        {toRole ? (
-          <div className="grid-2">
+      </header>
+      {opts.roles.length > 0 && (
+        <fieldset className={s.chips}>
+          <legend className="sr-only">Send to</legend>
+          <button
+            type="button"
+            className={s.chip}
+            aria-pressed={!toRole}
+            onClick={() => setToRole(false)}
+          >
+            One person
+          </button>
+          <button
+            type="button"
+            className={s.chip}
+            aria-pressed={toRole}
+            onClick={() => setToRole(true)}
+          >
+            Everyone with a role
+          </button>
+        </fieldset>
+      )}
+      {toRole ? (
+        <form
+          className={s.compose}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setErr(null);
+            setDone(null);
+            const { ok, data } = await send('POST', '/messages/broadcast', {
+              roleId,
+              ...(campusId ? { campusId } : {}),
+              body,
+            });
+            if (!ok)
+              return setErr(
+                data.code === 'CAMPUS_NOT_ALLOWED'
+                  ? 'You can only write to people on your own campus.'
+                  : messageFor(data.code as string | undefined),
+              );
+            setBody('');
+            setDone(`Sent to ${data.sent} ${data.sent === 1 ? 'person' : 'people'}.`);
+            router.refresh();
+          }}
+        >
+          <div className={s.fields}>
             <label>
               Role
               <select required value={roleId} onChange={(e) => setRoleId(e.target.value)}>
@@ -129,68 +141,84 @@ export function NewMessage() {
                 </select>
               </label>
             )}
+            <p className={s.hint}>
+              Each person gets it as their own chat, so replies come only to you.
+            </p>
           </div>
-        ) : (
-          <div className="grid-2">
+          <div className={s.composeFoot}>
+            {done && (
+              <p role="status" className={s.ok}>
+                {done}
+              </p>
+            )}
+            {err && (
+              <p role="alert" className={s.err}>
+                {err}
+              </p>
+            )}
+            <div className={s.composer}>
+              <textarea
+                rows={2}
+                required
+                maxLength={4000}
+                placeholder="Type a message"
+                aria-label="Message"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+              <button
+                type="submit"
+                className={s.send}
+                aria-label="Send"
+                disabled={!roleId || !body.trim()}
+              >
+                <SendIcon />
+              </button>
+            </div>
+            <p className={s.hint}>{KEPT}</p>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className={s.search}>
             <label>
-              Find someone
+              <Icon name="search" size={16} />
               <input
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Type a name"
+                placeholder="Find someone"
+                aria-label="Find someone"
               />
             </label>
-            <label>
-              To
-              <select required value={to} onChange={(e) => setTo(e.target.value)}>
-                <option value="">Choose…</option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.kind})
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
-        )}
-        {!toRole && people.length === 0 && (
-          <p className="hint">
-            You can write to the teachers and administrators you work with, and to the families they
-            teach.
-          </p>
-        )}
-        {toRole && (
-          <p className="hint">
-            Each person gets it as their own chat, so replies come only to you.
-          </p>
-        )}
-        <label>
-          Message
-          <textarea
-            rows={3}
-            required
-            maxLength={4000}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </label>
-        <div className="row">
-          <button type="submit" className="btn" disabled={toRole ? !roleId : !to}>
-            Send
-          </button>
-        </div>
-        {done && (
-          <p role="status" className="notice">
-            {done}
-          </p>
-        )}
-        {err && (
-          <p role="alert" className="alert">
-            {err}
-          </p>
-        )}
-      </div>
-    </form>
+          <ul className={s.list}>
+            {people.length === 0 && (
+              <li className={s.emptyList}>
+                You can write to the teachers and administrators you work with, and to the families
+                they teach.
+              </li>
+            )}
+            {people.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={s.item}
+                  aria-pressed={picked === p.id}
+                  onClick={() => onPick(p)}
+                >
+                  <Avatar name={p.name} />
+                  <span className={s.itemText}>
+                    <span className={s.name}>{p.name}</span>
+                    <span />
+                    <span className={`${s.preview} ${s.kind}`}>{p.kind}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }

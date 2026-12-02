@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { type SQL, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
@@ -5,7 +6,9 @@ import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { FILE_STORE, type FileStore } from '../../../platform/storage/storage.js';
 import { notifyUsers } from '../../communications/application/notify.js';
+import { CHAT_LIMITS, fileLabel, sniffChat, VOICE_MAX_S } from './attachments.js';
 import { MessageEvents } from './live.js';
 
 /** Campuses a role applies to: every campus, some, or none. */
@@ -32,6 +35,39 @@ export interface ReviewFilter {
   to?: string;
   q?: string;
 }
+
+/** A file on a message, as the chat screens show it. */
+export interface ChatFile {
+  id: string;
+  kind: string;
+  name: string;
+  size: number;
+  duration: number | null;
+}
+type FileRow = {
+  file_id: string | null;
+  file_kind: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  file_duration: number | null;
+};
+/** Selects a message's file columns; needs `left join dm_files f on f.id = m.file_id`. */
+const FILE_COLS = sql.raw(
+  'f.id as file_id, f.kind as file_kind, f.original_name as file_name, f.size_bytes as file_size, f.duration_s as file_duration',
+);
+const fileOf = (r: FileRow): ChatFile | undefined =>
+  r.file_id && r.file_kind
+    ? {
+        id: r.file_id,
+        kind: r.file_kind,
+        name: r.file_name ?? 'file',
+        size: r.file_size ?? 0,
+        duration: r.file_duration,
+      }
+    : undefined;
+/** What a message says in the chat list and notifications: its text, else what it carries. */
+const gist = (body: string, f?: { kind: string; name: string; duration: number | null }) =>
+  body.trim() || (f ? fileLabel(f) : '');
 
 const snippet = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}...` : s);
 const like = (q: string) => `%${q.replace(/[%_\\]/g, '\\$&')}%`;
@@ -88,6 +124,7 @@ export class MessagesService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(MessageEvents) private readonly live: MessageEvents,
+    @Inject(FILE_STORE) private readonly store: FileStore | null,
   ) {}
 
   private tenant<T>(a: Actor, fn: (tx: Tx) => Promise<T>) {
@@ -172,11 +209,14 @@ export class MessagesService {
     threads: { id: string; other: string }[],
     body: string,
     link: (threadId: string) => string,
+    fileId?: string,
   ) {
     const ids = inList(threads.map((t) => t.id));
+    // Only a single conversation carries a file (messages to a role are text only).
+    const file = fileId && threads.length === 1 ? await this.unsentFile(tx, a, fileId) : undefined;
     await tx.execute(sql`
-      insert into dm_messages (institution_id, thread_id, sender_user_id, body)
-      select ${a.institutionId}, t, ${a.userId}, ${body.trim()} from unnest(array[${ids}]::uuid[]) as t`);
+      insert into dm_messages (institution_id, thread_id, sender_user_id, body, file_id)
+      select ${a.institutionId}, t, ${a.userId}, ${body.trim()}, ${file ? fileId : null}::uuid from unnest(array[${ids}]::uuid[]) as t`);
     await tx.execute(sql`
       insert into dm_reads (institution_id, thread_id, user_id, last_read_at)
       select ${a.institutionId}, t, ${a.userId}, now() from unnest(array[${ids}]::uuid[]) as t
@@ -202,7 +242,7 @@ export class MessagesService {
         await notifyUsers(tx, a.institutionId, to, {
           kind: 'message',
           title: `New message from ${me?.name ?? 'someone'}`,
-          body: snippet(body.trim()),
+          body: snippet(gist(body, file)),
           link: l,
           campusId,
         });
@@ -225,6 +265,67 @@ export class MessagesService {
     ).rows;
   }
 
+  /** A file I uploaded and have not sent yet; anything else is "not found". */
+  private async unsentFile(tx: Tx, a: Actor, fileId: string) {
+    const [f] = (
+      await tx.execute<{ kind: string; name: string; duration: number | null }>(sql`
+        select kind, original_name as name, duration_s as duration from dm_files f
+        where f.id = ${fileId} and f.uploaded_by = ${a.userId}
+          and not exists (select 1 from dm_messages m where m.file_id = f.id)`)
+    ).rows;
+    if (!f) throw new AppError('RESOURCE_NOT_FOUND');
+    return f;
+  }
+
+  /**
+   * Stores a file for a chat message (sent afterwards with its id). What it is comes from its bytes;
+   * each kind has a size cap. ponytail: no per-school storage limit (owner, 2026-12-02: decide before
+   * launch); files picked but never sent are kept, add a nightly sweep if they pile up.
+   */
+  async upload(a: Actor, name: string, body: Buffer, voice: boolean, duration?: number) {
+    if (!this.store) throw new AppError('STORAGE_NOT_CONFIGURED');
+    const type = sniffChat(body, name, voice);
+    if (!type) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    if (body.length > CHAT_LIMITS[type.kind]) throw new AppError('PAYLOAD_TOO_LARGE');
+    const seconds = voice ? Math.min(Math.max(Math.round(duration ?? 0), 0), VOICE_MAX_S) : null;
+    const id = randomUUID();
+    const key = `${a.institutionId}/${id}`;
+    await this.store.put(key, body, type.contentType);
+    await this.tenant(a, (tx) =>
+      tx.execute(sql`
+        insert into dm_files (institution_id, id, uploaded_by, kind, content_type, size_bytes, original_name, storage_key, duration_s)
+        values (${a.institutionId}, ${id}, ${a.userId}, ${type.kind}, ${type.contentType}, ${body.length}, ${name.slice(0, 200) || 'file'}, ${key}, ${seconds})`),
+    );
+    return { id, kind: type.kind, contentType: type.contentType, sizeBytes: body.length };
+  }
+
+  /**
+   * A chat file's bytes. The database decides who may see the row (uploader, the two people in the
+   * chat, or review mode), so anyone else gets "not found".
+   */
+  async file(a: Actor, id: string, review = false) {
+    if (!this.store) throw new AppError('STORAGE_NOT_CONFIGURED');
+    const run = review ? this.reviewing.bind(this) : this.tenant.bind(this);
+    const [f] = await run(
+      a,
+      async (tx) =>
+        (
+          await tx.execute<{
+            kind: string;
+            content_type: string;
+            storage_key: string;
+            original_name: string;
+          }>(
+            sql`select kind, content_type, storage_key, original_name from dm_files where id = ${id}`,
+          )
+        ).rows,
+    );
+    if (!f) throw new AppError('RESOURCE_NOT_FOUND');
+    const body = await this.store.get(f.storage_key);
+    if (!body) throw new AppError('RESOURCE_NOT_FOUND');
+    return { body, kind: f.kind, contentType: f.content_type, name: f.original_name };
+  }
+
   /** People I may start a conversation with, optionally filtered by name. */
   recipients(a: Actor, q?: string) {
     return this.tenant(a, async (tx) => {
@@ -245,37 +346,106 @@ export class MessagesService {
     });
   }
 
-  threads(a: Actor) {
-    return this.tenant(a, async (tx) => {
+  /**
+   * Everything sent to me so far has reached my Edura (the grey double tick). Returns the
+   * conversations where that changed, so their senders can be told. Up to the newest message seen,
+   * not now(), so a message committed during this transaction is not counted before it is read.
+   */
+  private async markDelivered(tx: Tx, a: Actor) {
+    return (
+      await tx.execute<{ id: string; other: string }>(sql`
+        with due as (
+          select t.id, case when t.user_a = ${a.userId} then t.user_b else t.user_a end as other, l.upto
+          from dm_threads t
+          cross join lateral (select max(m.created_at) as upto from dm_messages m
+            where m.thread_id = t.id and m.sender_user_id <> ${a.userId}) l
+          left join dm_reads x on x.thread_id = t.id and x.user_id = ${a.userId}
+          where ${a.userId} in (t.user_a, t.user_b)
+            and l.upto > greatest(coalesce(x.last_read_at, 'epoch'), coalesce(x.last_delivered_at, 'epoch'))),
+        up as (
+          insert into dm_reads (institution_id, thread_id, user_id, last_read_at, last_delivered_at)
+          select ${a.institutionId}, id, ${a.userId}, 'epoch', upto from due
+          on conflict (thread_id, user_id) do update set last_delivered_at = excluded.last_delivered_at)
+        select id, other from due`)
+    ).rows;
+  }
+
+  /** Re-read prompts for the other side of these conversations (their ticks changed). */
+  private told(threads: { id: string; other: string }[]) {
+    for (const t of threads) this.live.tell(t.other, { threadId: t.id });
+  }
+
+  /** My Edura is online (an open live stream): mark what was sent to me as delivered. */
+  async delivered(a: Actor) {
+    this.told(await this.tenant(a, (tx) => this.markDelivered(tx, a)));
+  }
+
+  /** "Typing…" to the other person in a conversation I am part of. Nothing is stored. */
+  async typing(a: Actor, id: string) {
+    const [t] = await this.tenant(
+      a,
+      async (tx) =>
+        (
+          await tx.execute<{ other: string }>(
+            sql`select case when user_a = ${a.userId} then user_b else user_a end as other from dm_threads where id = ${id} and ${a.userId} in (user_a, user_b)`,
+          )
+        ).rows,
+    );
+    if (!t) throw new AppError('RESOURCE_NOT_FOUND');
+    this.live.tell(t.other, { threadId: id, typing: true });
+  }
+
+  async threads(a: Actor) {
+    const [rows, due] = await this.tenant(a, async (tx) => {
+      const due = await this.markDelivered(tx, a);
       const r = await tx.execute<{
         id: string;
         other_id: string;
         other: string;
         last_body: string | null;
         last_at: string | null;
+        last_kind: string | null;
+        last_file: string | null;
+        last_duration: number | null;
         unread: number;
       }>(sql`
         select t.id, o.id as other_id, o.display_name as other,
-          (select body from dm_messages m where m.thread_id = t.id order by created_at desc limit 1) as last_body,
-          (select to_json(created_at)#>>'{}' from dm_messages m where m.thread_id = t.id order by created_at desc limit 1) as last_at,
+          l.body as last_body, to_json(l.created_at)#>>'{}' as last_at,
+          l.kind as last_kind, l.name as last_file, l.duration as last_duration,
           (select count(*)::int from dm_messages m where m.thread_id = t.id and m.sender_user_id <> ${a.userId}
              and m.created_at > coalesce((select last_read_at from dm_reads x where x.thread_id = t.id and x.user_id = ${a.userId}), 'epoch')) as unread
         from dm_threads t join users o on o.id = case when t.user_a = ${a.userId} then t.user_b else t.user_a end
+        left join lateral (select m.body, m.created_at, f.kind, f.original_name as name, f.duration_s as duration
+          from dm_messages m left join dm_files f on f.id = m.file_id
+          where m.thread_id = t.id order by m.created_at desc limit 1) l on true
         where ${a.userId} in (t.user_a, t.user_b)
         order by last_at desc nulls last`);
-      return r.rows.map((x) => ({
-        id: x.id,
-        with: { id: x.other_id, name: x.other },
-        last: x.last_body ? snippet(x.last_body) : null,
-        lastAt: x.last_at,
-        unread: x.unread,
-      }));
+      return [r.rows, due] as const;
     });
+    this.told(due);
+    return rows.map((x) => ({
+      id: x.id,
+      with: { id: x.other_id, name: x.other },
+      last:
+        x.last_body === null
+          ? null
+          : snippet(
+              gist(
+                x.last_body,
+                x.last_kind
+                  ? { kind: x.last_kind, name: x.last_file ?? 'file', duration: x.last_duration }
+                  : undefined,
+              ),
+            ),
+      lastAt: x.last_at,
+      unread: x.unread,
+    }));
   }
 
   /** How many messages to me I have not read yet (the Inbox icon's number). */
-  unread(a: Actor) {
-    return this.tenant(a, async (tx) => {
+  async unread(a: Actor) {
+    const [n, due] = await this.tenant(a, async (tx) => {
+      const due = await this.markDelivered(tx, a);
       const [r] = (
         await tx.execute<{ n: number }>(sql`
           select count(*)::int as n from dm_messages m join dm_threads t on t.id = m.thread_id
@@ -283,12 +453,14 @@ export class MessagesService {
           where ${a.userId} in (t.user_a, t.user_b) and m.sender_user_id <> ${a.userId}
             and m.created_at > coalesce(x.last_read_at, 'epoch')`)
       ).rows;
-      return { count: r?.n ?? 0 };
+      return [r?.n ?? 0, due] as const;
     });
+    this.told(due);
+    return { count: n };
   }
 
   /** Starts (or continues) the conversation with someone and sends the first message. */
-  async open(a: Actor, toUserId: string, body: string) {
+  async open(a: Actor, toUserId: string, body: string, fileId?: string) {
     const t = await this.tenant(a, async (tx) => {
       const me = await this.profile(tx, a.userId);
       // Starting needs my own right; an existing conversation only needs the reply rule.
@@ -299,7 +471,7 @@ export class MessagesService {
       if (!allowed) throw new AppError('AUTHZ_PERMISSION_DENIED');
       const [t] = await this.threadsWith(tx, a, [toUserId]);
       if (!t) throw new AppError('AUTHZ_PERMISSION_DENIED');
-      await this.deliver(tx, a, [t], body, (id) => `/messages/${id}`);
+      await this.deliver(tx, a, [t], body, (id) => `/messages/${id}`, fileId);
       return t;
     });
     this.live.published(a.userId, [t]);
@@ -315,16 +487,36 @@ export class MessagesService {
   }
 
   /** Messages in a conversation I am part of (anyone else's is "not found"); opening it marks it read. */
-  thread(a: Actor, id: string) {
-    return this.tenant(a, async (tx) => {
+  async thread(a: Actor, id: string) {
+    const out = await this.tenant(a, async (tx) => {
       const [t] = (
         await tx.execute<{ other_id: string; other: string }>(sql`
         select o.id as other_id, o.display_name as other from dm_threads t join users o on o.id = case when t.user_a = ${a.userId} then t.user_b else t.user_a end where t.id = ${id} and ${a.userId} in (t.user_a, t.user_b)`)
       ).rows;
       if (!t) throw new AppError('RESOURCE_NOT_FOUND');
+      // My ticks: up to when the other person's Edura received (grey) and read (blue) this chat.
       const messages = (
-        await tx.execute<{ id: string; sender: string; body: string; at: string }>(sql`
-          select * from (select id, sender_user_id as sender, body, (to_json(created_at)#>>'{}') as at, created_at from dm_messages where thread_id = ${id} order by created_at desc limit 100) x order by created_at`)
+        await tx.execute<
+          {
+            id: string;
+            sender: string;
+            body: string;
+            at: string;
+            status: 'sent' | 'delivered' | 'read';
+          } & FileRow
+        >(sql`
+          select * from (select m.id, m.sender_user_id as sender, m.body, (to_json(m.created_at)#>>'{}') as at, m.created_at,
+              case when m.created_at <= o.last_read_at then 'read'
+                when m.created_at <= o.last_delivered_at then 'delivered' else 'sent' end as status,
+              ${FILE_COLS}
+            from dm_messages m left join dm_reads o on o.thread_id = m.thread_id and o.user_id = ${t.other_id}
+            left join dm_files f on f.id = m.file_id
+            where m.thread_id = ${id} order by m.created_at desc limit 100) x order by created_at`)
+      ).rows;
+      const [fresh] = (
+        await tx.execute<{ yes: boolean }>(sql`
+          select exists (select 1 from dm_messages m where m.thread_id = ${id} and m.sender_user_id <> ${a.userId}
+            and m.created_at > coalesce((select last_read_at from dm_reads where thread_id = ${id} and user_id = ${a.userId}), 'epoch')) as yes`)
       ).rows;
       await tx.execute(sql`
         insert into dm_reads (institution_id, thread_id, user_id, last_read_at) values (${a.institutionId}, ${id}, ${a.userId}, now())
@@ -337,12 +529,19 @@ export class MessagesService {
           mine: m.sender === a.userId,
           body: m.body,
           at: m.at,
+          file: fileOf(m),
+          ...(m.sender === a.userId ? { status: m.status } : {}),
         })),
+        fresh: Boolean(fresh?.yes),
       };
     });
+    // I just read new messages: their sender's ticks turn blue.
+    const { fresh, ...thread } = out;
+    if (fresh) this.live.tell(thread.with.id, { threadId: id });
+    return thread;
   }
 
-  async send(a: Actor, id: string, body: string) {
+  async send(a: Actor, id: string, body: string, fileId?: string) {
     const other = await this.tenant(a, async (tx) => {
       const [t] = (
         await tx.execute<{ other: string }>(
@@ -353,7 +552,7 @@ export class MessagesService {
       // Checked on every message: the link between them may have ended since the first one.
       if (!(await this.canReply(tx, a.userId, t.other)))
         throw new AppError('AUTHZ_PERMISSION_DENIED');
-      await this.deliver(tx, a, [{ id, other: t.other }], body, (x) => `/messages/${x}`);
+      await this.deliver(tx, a, [{ id, other: t.other }], body, (x) => `/messages/${x}`, fileId);
       return t.other;
     });
     this.live.published(a.userId, [{ id, other }]);
@@ -498,10 +697,14 @@ export class MessagesService {
       if (!t) throw new AppError('RESOURCE_NOT_FOUND');
       // ponytail: whole history in one page; paginate when a chat passes a few thousand messages.
       const messages = (
-        await tx.execute<{ id: string; sender: string; body: string; at: string }>(sql`
-          select id, sender_user_id as sender, body, (to_json(created_at)#>>'{}') as at
-          from dm_messages where thread_id = ${id} order by created_at limit 5000`)
-      ).rows;
+        await tx.execute<{ id: string; sender: string; body: string; at: string } & FileRow>(sql`
+          select m.id, m.sender_user_id as sender, m.body, (to_json(m.created_at)#>>'{}') as at, ${FILE_COLS}
+          from dm_messages m left join dm_files f on f.id = m.file_id
+          where m.thread_id = ${id} order by m.created_at limit 5000`)
+      ).rows.map(({ file_id, file_kind, file_name, file_size, file_duration, ...m }) => ({
+        ...m,
+        file: fileOf({ file_id, file_kind, file_name, file_size, file_duration }),
+      }));
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,

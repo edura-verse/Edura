@@ -1,139 +1,104 @@
 import Link from 'next/link';
-import { FEATURE_GROUPS, PILLARS } from './features';
 import { Icon, type IconName } from './icons';
-import { ROLES } from './login/roles';
+import { CountUp } from './motion-bits';
 import { SiteShell } from './site-shell';
 
-const AUDIENCES: { who: string; icon: IconName; hue: string; does: string[] }[] = [
+// The landing page, as in the Figma design (Dec 2026).
+
+/** The five sign-in doors, owner first. Slugs match login/roles.ts. */
+const DOORS: { slug: string; label: string; icon: IconName; blurb: string }[] = [
+  { slug: 'owner', label: 'School owner', icon: 'shield', blurb: 'Manage your organization' },
+  { slug: 'administrator', label: 'Administrator', icon: 'grid', blurb: 'Keep the school running' },
+  { slug: 'teacher', label: 'Teacher', icon: 'book', blurb: 'Make room for teaching' },
+  { slug: 'student', label: 'Student', icon: 'cap', blurb: 'See what’s next to learn' },
+  { slug: 'guardian', label: 'Guardian', icon: 'user', blurb: 'Stay close to their progress' },
+];
+
+const AUDIENCES = [
   {
-    who: 'Administrators',
-    icon: 'building',
-    hue: 'red',
-    does: [
-      'Set up campuses, classes and academic years',
-      'Add staff for free and students with their guardians',
-      'Watch attendance, results and fees for the whole school',
-    ],
+    title: 'A clear desk for the office',
+    text: 'Keep admissions, fees and records together. Find what you need without opening another register.',
   },
   {
-    who: 'Teachers',
-    icon: 'teacher',
-    hue: 'blue',
-    does: [
-      'Mark attendance for your classes in a few taps',
-      'Set homework, enter marks and write remarks',
-      'See your timetable and your students in one place',
-    ],
+    title: 'More time with students',
+    text: 'Take attendance in a few taps. Set homework and share results without taking work home.',
   },
   {
-    who: 'Students',
-    icon: 'cap',
-    hue: 'green',
-    does: [
-      'Courses, homework and the timetable for your class',
-      'Published results and report cards',
-      'Your own fee vouchers and balance',
-    ],
+    title: 'A window into their day',
+    text: 'Parents see attendance, homework and fees in one place. No important update lost in a group chat.',
+  },
+];
+
+const DAY: { title: string; icon: IconName; text: string }[] = [
+  {
+    title: 'Attendance, without the register',
+    icon: 'check',
+    text: 'Mark the class. Let absent students’ families know.',
   },
   {
-    who: 'Guardians',
-    icon: 'students',
-    hue: 'orange',
-    does: [
-      'Each child’s attendance, day by day',
-      'Results as soon as the school publishes them',
-      'Fee vouchers and what is still owed',
-    ],
+    title: 'Results, without the wait',
+    icon: 'book',
+    text: 'From marks entry to a report card worth keeping.',
+  },
+  {
+    title: 'Fees, without the chasing',
+    icon: 'grid',
+    text: 'Clear vouchers, payment records and gentle reminders.',
+  },
+  {
+    title: 'A calendar everyone shares',
+    icon: 'calendar',
+    text: 'Lessons, holidays and exams, all in the right place.',
   },
 ];
 
 const YEAR = [
-  { icon: 'calendar', title: 'Open the year', text: 'Create the academic year and its terms.' },
-  {
-    icon: 'book',
-    title: 'Copy the structure',
-    text: 'Bring last year’s sections, classes and subjects across in one step.',
-  },
-  {
-    icon: 'students',
-    title: 'Admit and enrol',
-    text: 'Add students with a class and roll no.; guardians are linked.',
-  },
-  {
-    icon: 'attendance',
-    title: 'Run each day',
-    text: 'Attendance, homework, timetables and fee vouchers.',
-  },
-  { icon: 'chart', title: 'Exams and results', text: 'Enter marks, review, publish report cards.' },
-  {
-    icon: 'arrow',
-    title: 'Promote',
-    text: 'Pick students and move them into next year’s classes.',
-  },
-] satisfies { icon: IconName; title: string; text: string }[];
+  { title: 'Open the year', text: 'Set your session and terms.' },
+  { title: 'Copy the structure', text: 'Bring forward classes, subjects and fees.' },
+  { title: 'Admit and enrol', text: 'Welcome students and connect families.' },
+  { title: 'Run each day', text: 'Attendance, lessons, homework and fees.' },
+  { title: 'Exams and results', text: 'Enter, review, approve and publish.' },
+  { title: 'Promote', text: 'Move classes up and celebrate your alumni.' },
+];
 
 const STEPS = [
   {
-    title: 'Register your school',
-    text: 'Takes about two minutes. You become the administrator; no card, no paperwork.',
+    title: 'Register',
+    text: 'Create your school and choose a plan. Every plan starts with a 14-day free trial.',
   },
   {
     title: 'Add your people',
-    text: 'Add teachers, students and parents. Everyone gets their own sign-in.',
+    text: 'Import a spreadsheet or PDF. Add your classes and invite your staff.',
   },
   {
     title: 'Everyone gets going',
-    text: 'Teachers mark attendance, parents see results, you see the whole picture.',
+    text: 'Teachers, students and parents sign in through their own simple door.',
   },
 ];
 
-const TRUST: { icon: IconName; title: string; text: string }[] = [
-  {
-    icon: 'lock',
-    title: 'Your data stays yours',
-    text: 'Each school’s records are walled off inside the database itself, not just in the screens.',
-  },
-  {
-    icon: 'shield',
-    title: 'Two-step verification',
-    text: 'Owners must use an authenticator app; everyone else can turn it on.',
-  },
-  {
-    icon: 'eye',
-    title: 'A record of every change',
-    text: 'The audit log shows who did what and when, and nobody can edit it.',
-  },
-  {
-    icon: 'key',
-    title: 'Everyone sees only their part',
-    text: 'Roles and permissions are checked on the server for every request.',
-  },
+const TRUST = [
+  { title: 'Your data stays yours', text: 'School records belong to your school.' },
+  { title: 'A record of every change', text: 'Know who changed what and when.' },
+  { title: 'Two-step sign-in', text: 'An extra layer of safety for your account.' },
+  { title: 'Everyone sees only their part', text: 'Permissions follow each person’s role.' },
 ];
 
 const FAQ = [
   {
-    q: 'What does Edura cost?',
-    a: 'Teachers and staff are free. Schools pay per student, and you see the amount before you pay anything.',
-  },
-  {
     q: 'Do we need to install anything?',
-    a: 'No. Edura runs in the browser on a computer or a phone. Registering takes about two minutes.',
+    a: 'No. Edura runs in a browser on a computer, tablet or phone.',
   },
   {
-    q: 'Can we run more than one campus?',
-    a: 'Yes. Add each branch under Campuses, give it a vice administrator, and switch campus from the top bar.',
+    q: 'Will it work for a small academy?',
+    a: 'Yes. Start with one class or a whole school, and grow at your own pace.',
   },
   {
-    q: 'How do students sign in without an email?',
-    a: 'You pick a username for each student. They sign in with your school code, that username and their password.',
+    q: 'Can parents use it on their phones?',
+    a: 'Yes. Attendance, results, homework and fees are easy to read on a phone.',
   },
   {
-    q: 'What happens at the end of the academic year?',
-    a: 'Create the new year, copy last year’s classes and subjects across (students are not copied), then promote students into their new classes.',
-  },
-  {
-    q: 'Can parents see marks before teachers are ready?',
-    a: 'No. Marks stay with the teacher until they are reviewed and published.',
+    q: 'Can we bring our existing records?',
+    a: 'Yes. Import students from a spreadsheet or PDF.',
   },
 ];
 
@@ -144,7 +109,7 @@ export default function Home() {
         <div className="hero-copy">
           <p className="eyebrow">Made for schools, colleges and academies in Pakistan</p>
           <h1>
-            Run your <mark>whole school</mark> from one calm place
+            Run your <em>whole school</em> from one calm place.
           </h1>
           <p className="lead">
             Attendance, results, fees and timetables, so teachers teach, parents stay in the loop
@@ -152,36 +117,32 @@ export default function Home() {
           </p>
           <div className="row hero-actions">
             <Link className="btn" href="/signup">
+              <Icon name="arrow" size={18} />
               Register your school
             </Link>
             <Link className="btn secondary" href="/how-it-works">
               See how it works
             </Link>
           </div>
-          <p className="hint">
-            Free for teachers. Your school's data stays private to your school.
-          </p>
+          <p className="hint">14 days free · Nothing to install · Your data stays yours</p>
         </div>
         <HeroPreview />
       </section>
 
       <section className="container section" aria-labelledby="doors-title">
-        <h2 id="doors-title" className="sr-only">
-          Sign in as
-        </h2>
-        <p className="doors-lead">Already with us? Pick your door.</p>
-        <ul className="doors four">
-          {ROLES.map((r) => (
+        <div className="section-head">
+          <h2 id="doors-title">Sign in as</h2>
+        </div>
+        <ul className="doors five">
+          {DOORS.map((r) => (
             <li key={r.slug}>
               <Link className="door" href={`/login/${r.slug}`}>
-                <span className={`stat-icon ${r.hue}`}>
-                  <Icon name={r.icon} />
+                <strong>{r.label}</strong>
+                <Icon name={r.icon} size={24} />
+                <small>{r.blurb}</small>
+                <span className="door-go">
+                  <Icon name="arrow" size={16} /> Sign in
                 </span>
-                <span>
-                  <strong>{r.label}</strong>
-                  <small>{r.blurb}</small>
-                </span>
-                <Icon name="arrow" size={18} />
               </Link>
             </li>
           ))}
@@ -189,167 +150,111 @@ export default function Home() {
       </section>
 
       <section className="container section" aria-labelledby="who-title">
-        <div className="section-head center">
+        <div className="section-head">
           <h2 id="who-title">Built for everyone in the school</h2>
-          <p>Each person signs in and sees only what concerns them.</p>
         </div>
-        <ul className="tiles">
+        <ul className="tiles three">
           {AUDIENCES.map((a) => (
-            <li key={a.who} className="tile">
-              <span className={`stat-icon ${a.hue}`}>
-                <Icon name={a.icon} />
-              </span>
-              <div>
-                <h3>{a.who}</h3>
-                <ul className="ticks">
-                  {a.does.map((d) => (
-                    <li key={d}>
-                      <Icon name="check" size={14} />
-                      {d}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <li key={a.title} className="tile">
+              <h3>{a.title}</h3>
+              <p>{a.text}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="container section" aria-labelledby="pillars-title">
-        <div className="section-head center">
-          <h2 id="pillars-title">Room to grow with your school</h2>
-          <p>From one classroom to several campuses, without changing systems.</p>
+      <section className="container section">
+        <div className="grow-band">
+          <h2>Room to grow with your school</h2>
+          <p>
+            One campus today. A whole organization tomorrow. Start with what you need, and keep your
+            people and records together as you grow.
+          </p>
+          <Link className="btn secondary" href="/pricing">
+            <Icon name="arrow" size={16} />
+            Explore the plans
+          </Link>
         </div>
-        <ul className="pillars">
-          {PILLARS.map((p) => (
-            <li key={p.id} className="pillar">
-              <span className={`stat-icon ${p.hue}`}>
-                <Icon name={p.icon} />
-              </span>
-              <h3>{p.name}</h3>
-              <p>{p.blurb}</p>
-              <ul className="ticks">
-                {p.points.map((x) => (
-                  <li key={x}>
-                    <Icon name="check" size={14} />
-                    {x}
-                  </li>
-                ))}
-              </ul>
-              <Link href={`/how-it-works#${p.id}`} className="pillar-link">
-                How to use it <Icon name="arrow" size={14} />
-              </Link>
+      </section>
+
+      <section id="features" className="container section" aria-labelledby="day-title">
+        <div className="section-head">
+          <h2 id="day-title">Everything a school day needs</h2>
+        </div>
+        <ul className="tiles four">
+          {DAY.map((d) => (
+            <li key={d.title} className="tile">
+              <h3>{d.title}</h3>
+              <Icon name={d.icon} size={24} />
+              <p>{d.text}</p>
             </li>
           ))}
         </ul>
-      </section>
-
-      <section id="features" className="container section">
-        <div className="section-head center">
-          <h2>Everything a school day needs</h2>
-          <p>Built with teachers and school offices, one module at a time.</p>
-        </div>
-        <div className="feature-groups">
-          {FEATURE_GROUPS.map((g) => (
-            <section key={g.title} className="feature-group">
-              <h3>
-                <span className={`stat-icon ${g.hue}`}>
-                  <Icon name={g.icon} />
-                </span>
-                {g.title}
-              </h3>
-              <ul>
-                {g.items.map((i) => (
-                  <li key={i.name}>
-                    <strong>{i.name}</strong>
-                    <span>{i.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
       </section>
 
       <section className="container section" aria-labelledby="year-title">
-        <div className="section-head center">
+        <div className="section-head">
           <h2 id="year-title">A whole school year, start to finish</h2>
-          <p>The same system from admissions to promotions at the end of the year.</p>
         </div>
-        <ol className="year-line">
-          {YEAR.map((y) => (
-            <li key={y.title}>
-              <span className="year-dot">
-                <Icon name={y.icon} size={18} />
-              </span>
-              <h3>{y.title}</h3>
+        <ol className="year-grid">
+          {YEAR.map((y, i) => (
+            <li key={y.title} className="tile">
+              <h3>
+                <span className="num">{String(i + 1).padStart(2, '0')}</span> {y.title}
+              </h3>
               <p>{y.text}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section id="how" className="container section">
-        <div className="section-head center">
-          <h2>Up and running in an afternoon</h2>
+      <section id="how" className="container section" aria-labelledby="how-title">
+        <div className="section-head">
+          <h2 id="how-title">Up and running in an afternoon</h2>
         </div>
-        <ol className="how">
+        <ol className="how-cols">
           {STEPS.map((s, i) => (
             <li key={s.title}>
-              <span className="num">{i + 1}</span>
-              <div>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
-              </div>
+              <h3>
+                {i + 1}. {s.title}
+              </h3>
+              <p>{s.text}</p>
             </li>
           ))}
         </ol>
-        <p className="center how-more">
-          <Link href="/how-it-works">See how Edura works in detail</Link>
-        </p>
+        <section className="card trust" aria-labelledby="trust-title">
+          <h3 id="trust-title">Safe with children’s data</h3>
+          <ul>
+            {TRUST.map((t) => (
+              <li key={t.title}>
+                <strong>{t.title}</strong>
+                <small>{t.text}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
       </section>
 
-      <section className="container section" aria-labelledby="trust-title">
-        <div className="section-head center">
-          <h2 id="trust-title">Safe with children’s data</h2>
-          <p>Security is part of every screen, not an extra you pay for.</p>
+      <section id="faq" className="container section" aria-labelledby="faq-title">
+        <div className="section-head">
+          <h2 id="faq-title">A few things you might be wondering</h2>
         </div>
-        <ul className="tiles">
-          {TRUST.map((t) => (
-            <li key={t.title} className="tile">
-              <span className="stat-icon green">
-                <Icon name={t.icon} />
-              </span>
-              <div>
-                <h3>{t.title}</h3>
-                <p>{t.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section id="faq" className="container section narrow-wide" aria-labelledby="faq-title">
-        <div className="section-head center">
-          <h2 id="faq-title">Common questions</h2>
-        </div>
-        <div className="faq">
+        <dl className="card qa">
           {FAQ.map((f) => (
-            <details key={f.q}>
-              <summary>{f.q}</summary>
-              <p>{f.a}</p>
-            </details>
+            <div key={f.q}>
+              <dt>{f.q}</dt>
+              <dd>{f.a}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </section>
 
-      <section className="cta">
-        <div className="container">
-          <div>
-            <h2>Ready to give your school a calmer week?</h2>
-            <p>Register today, add your first class tomorrow.</p>
-          </div>
-          <Link className="btn yellow" href="/signup">
+      <section className="container section">
+        <div className="cta-band">
+          <h2>Ready to give your school a calmer week?</h2>
+          <p>Start with 14 free days. Make the next school day a little simpler.</p>
+          <Link className="btn light" href="/signup">
+            <Icon name="arrow" size={16} />
             Register your school
           </Link>
         </div>
@@ -360,63 +265,52 @@ export default function Home() {
 
 /** An illustration of a school's day in Edura. Example figures, not data. */
 function HeroPreview() {
+  const today = new Date().toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Karachi',
+  });
+  const rows = [
+    { title: 'Class 7-B attendance', note: 'All 32 students marked', pill: 'Saved', tone: 'ok' },
+    { title: 'December fee vouchers', note: 'Shared with guardians', pill: 'Sent', tone: 'ok' },
+    { title: 'Term results', note: 'Ready for your review', pill: 'Review', tone: 'warn' },
+  ];
   return (
     <figure className="hero-preview" aria-label="Example of a school's day in Edura">
-      <div className="preview-bar">
-        <span />
-        <span />
-        <span />
-        <small>Today · example school</small>
-      </div>
-      <div className="preview-body">
-        <div className="preview-row">
-          <span className="stat-icon green">
-            <Icon name="attendance" size={18} />
-          </span>
-          <div>
-            <strong>Class 5-A attendance</strong>
-            <span className="preview-meter">
-              <span style={{ width: '93%' }} />
-            </span>
-          </div>
-          <b>28 / 30</b>
+      <strong className="hp-school">Greenfield School</strong>
+      <small className="hp-date">{today}</small>
+      <span className="pill ok">A good day is taking shape</span>
+      <div className="hp-stats">
+        <div>
+          <small>In class today</small>
+          <b>
+            <CountUp>94.2%</CountUp>
+          </b>
         </div>
-        <div className="preview-row">
-          <span className="stat-icon orange">
-            <Icon name="chart" size={18} />
-          </span>
-          <div>
-            <strong>Mid-term results</strong>
-            <small>Reviewed and published to families</small>
-          </div>
-          <b className="preview-pill">Published</b>
-        </div>
-        <div className="preview-row">
-          <span className="stat-icon yellow">
-            <Icon name="fees" size={18} />
-          </span>
-          <div>
-            <strong>November fees</strong>
-            <span className="preview-meter gold">
-              <span style={{ width: '71%' }} />
-            </span>
-          </div>
-          <b>71%</b>
-        </div>
-        <div className="preview-row">
-          <span className="stat-icon blue">
-            <Icon name="calendar" size={18} />
-          </span>
-          <div>
-            <strong>Science fair</strong>
-            <small>Friday · whole school</small>
-          </div>
-          <b className="preview-pill blue">Event</b>
+        <div>
+          <small>Fees collected</small>
+          <b>
+            <CountUp>PKR 842,500</CountUp>
+          </b>
         </div>
       </div>
-      <figcaption className="sr-only">
-        Example only: attendance, results, fees and events on one screen.
-      </figcaption>
+      <div className="hp-list">
+        <strong>A little less chasing.</strong>
+        <ul>
+          {rows.map((r) => (
+            <li key={r.title}>
+              <span>
+                {r.title}
+                <small>{r.note}</small>
+              </span>
+              <span className={`pill ${r.tone}`}>{r.pill}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <figcaption>One school. One clear picture.</figcaption>
     </figure>
   );
 }

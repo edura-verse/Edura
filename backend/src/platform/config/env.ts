@@ -55,8 +55,6 @@ const schema = z.object({
   /** Overrides https://<account>.r2.cloudflarestorage.com (tests point it at a local server). */
   R2_ENDPOINT: z.string().url().optional(),
   STORAGE_LOCAL_DIR: z.string().default('.data/files'),
-  /** Per organization. */
-  STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
   AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),

@@ -1,5 +1,7 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
+  PLAN_FEATURE_NOT_INCLUDED:
+    'Your plan does not include this feature. The super admin can upgrade under Admin → Upgrade Plan.',
   PLAN_CAMPUS_LIMIT:
     'Your plan allows fewer campuses. Archive a campus, or ask for a bigger plan under Admin, Upgrade Plan.',
   PLAN_STUDENT_LIMIT:
@@ -87,7 +89,6 @@ const COMMON: Record<string, string> = {
   PATHWAY_NOT_ELIGIBLE:
     'The pathway is not finished yet: complete every lesson and reach the pass mark first.',
   STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this school yet.',
-  FILE_QUOTA_EXCEEDED: 'Your school has used all of its file storage.',
   UNSUPPORTED_MEDIA_TYPE: 'That file type is not allowed.',
   PAYLOAD_TOO_LARGE: 'That is too large.',
   NETWORK: 'Could not reach the server. Please try again.',

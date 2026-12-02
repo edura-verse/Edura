@@ -107,6 +107,41 @@ export const MANUAL: Manual[] = [
 {body}
 ];
 """)
+# The search box's Features group: each guide feature that opens somewhere, with its menu path.
+FEATURES_OUT = HERE.parent.parent / "frontend/web/app/(app)/features.ts"
+LINKS = g2["LINKS"]
+features, titles = [], set()
+for ci, ch in enumerate(g2["CHAPTERS"], 1):
+    n = 0
+    for it in ch["items"]:
+        if it["kind"] != "feature":
+            continue
+        n += 1; sec = f"{ci}.{n}"; title = clean(it["title"]); titles.add(title)
+        if title in LINKS:
+            what = clean(it["what"])
+            features.append({"title": title, "path": clean(it["menu"]), "href": LINKS[title], **GATE.get(sec, {}),
+                             "about": re.split(r"(?<=[.!?]) ", what)[0]})
+stale = set(LINKS) - titles
+if stale: raise SystemExit(f"LINKS names features that are not in the guide: {sorted(stale)}")
+FEATURES_OUT.write_text(f"""// GENERATED from docs/user-guide/build.py (LINKS) by docs/user-guide/export-assistant.py. Do not
+// edit by hand. The search box lists a feature only when its page is in the person's menu and they
+// hold `perm` / have `role` (the same gates Rahbar uses).
+export interface Feature {{
+  title: string;
+  /** How to get there through the menus, as the user guide says it. */
+  path: string;
+  href: string;
+  perm?: string;
+  role?: 'student' | 'guardian';
+  /** The guide's first sentence about it, so searching what it does finds it too. */
+  about: string;
+}}
+
+export const FEATURES: Feature[] = [
+""" + "\n".join("  " + json.dumps(f, ensure_ascii=False) + "," for f in features) + "\n];\n")
+
 import subprocess
-subprocess.run(["npx", "biome", "format", "--write", str(OUT)], cwd=HERE.parent.parent, capture_output=True)  # repo style
+for out in (OUT, FEATURES_OUT):
+    subprocess.run(["npx", "biome", "format", "--write", str(out)], cwd=HERE.parent.parent, capture_output=True)  # repo style
 print(len(entries), "entries ->", OUT)
+print(len(features), "features ->", FEATURES_OUT)

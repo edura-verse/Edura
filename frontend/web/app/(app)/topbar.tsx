@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { send, signOut } from '../../lib/client';
-import { Icon } from '../icons';
+import { Icon, type IconName, Logo } from '../icons';
 import { useView } from '../url-mask';
 import { CampusSwitch, InstituteSwitch } from './campus-switch';
 import { GlobalSearch } from './global-search';
@@ -128,58 +128,64 @@ export function Topbar({
     items: visible(g.items, permissions, roles, features),
   })).filter((g) => g.href || g.items.length);
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
+  // The deepest menu entry this page is under (on /communications/inbox: Notifications, not Communications).
+  const current = groups
+    .flatMap((g) => g.items)
+    .filter((i) => active(i.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const here = groups.find((g) => current && g.items.includes(current));
+  const page = current?.label ?? 'Workspace';
+  // Sections open in place, like the Figma sidebar; the one holding this page starts open.
+  const [shut, setShut] = useState<Record<string, boolean>>({});
+  const isOpen = (label: string) =>
+    shut[label] === false || (shut[label] !== true && here?.label === label);
+  const portal = PORTAL(roles);
+  const initial = name.trim().charAt(0).toUpperCase() || '?';
 
   return (
-    <header className="topbar" ref={bar}>
-      <NotificationToasts onUnread={setUnread} />
-      {adFor && ad && <AdInterstitial link={ad.link} feature={adFor.label} onDone={adDone} />}
-      <div className="topbar-inner">
-        <Link href="/dashboard" className="topbar-logo" aria-label="Edura home">
-          <span className="brand">
-            edura<span>.</span>
-          </span>
-        </Link>
-        <button
-          type="button"
-          className="topbar-burger"
-          aria-expanded={menu}
-          aria-controls="topnav"
-          aria-label="Menu"
-          onClick={() => setMenu((m) => !m)}
-        >
-          <Icon name={menu ? 'close' : 'menu'} />
-        </button>
-        <nav id="topnav" className={menu ? 'topnav show' : 'topnav'} aria-label="Main">
+    <>
+      <aside id="sidebar" className={menu ? 'sidebar show' : 'sidebar'} aria-label="Main">
+        <div className="sb-brand">
+          <Link href="/dashboard" aria-label="Edura home">
+            <Logo />
+          </Link>
+          <small>School workspace</small>
+        </div>
+        <div className="sb-school">
+          <Icon name="home" size={22} />
+          <div>
+            <strong title={institution}>{institution}</strong>
+            <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
+          </div>
+        </div>
+        <InstituteSwitch current={institutionId} institutes={institutes} />
+        <p className="sb-label">{portal.label} portal</p>
+        <nav className="sb-nav">
           {groups.map((g) =>
             g.href ? (
               <Link key={g.label} href={g.href} aria-current={active(g.href) ? 'page' : undefined}>
-                {g.label}
+                <Icon name="grid" size={20} />
+                {portal.home}
               </Link>
             ) : (
-              // biome-ignore lint/a11y/noStaticElementInteractions: hover is a convenience; the button inside is the keyboard and touch control
-              <div
-                key={g.label}
-                className="dd"
-                onMouseEnter={() => setOpen(g.label)}
-                onMouseLeave={() => setOpen((cur) => (cur === g.label ? null : cur))}
-              >
+              <div key={g.label} className={isOpen(g.label) ? 'sb-group open' : 'sb-group'}>
                 <button
                   type="button"
-                  aria-expanded={open === g.label}
-                  aria-haspopup="true"
-                  className={g.items.some((i) => active(i.href)) ? 'on' : undefined}
-                  onClick={() => setOpen(open === g.label ? null : g.label)}
+                  aria-expanded={isOpen(g.label)}
+                  className={here?.label === g.label ? 'on' : undefined}
+                  onClick={() => setShut((x) => ({ ...x, [g.label]: isOpen(g.label) }))}
                 >
+                  <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={20} />
                   {g.label}
-                  <Icon name="chevron" size={14} />
+                  <Icon name="chevron" size={16} />
                 </button>
-                {open === g.label && (
-                  <ul className="dd-menu">
+                {isOpen(g.label) && (
+                  <ul>
                     {g.items.map((i) => (
                       <li key={i.href}>
                         <Link
                           href={i.href}
-                          aria-current={active(i.href) ? 'page' : undefined}
+                          aria-current={i === current ? 'page' : undefined}
                           onClick={(e) => openFeature(e, i.href, i.label)}
                         >
                           {i.label}
@@ -192,160 +198,52 @@ export function Topbar({
             ),
           )}
         </nav>
-        <div className="topbar-user">
-          <div className="who">
+        <div className="sb-help">
+          <strong>
+            <Icon name="help" size={20} /> A little help?
+          </strong>
+          <small>We’re here for your school.</small>
+          <a href="/how-it-works#guide" target="_blank" rel="noreferrer">
+            Visit help center <Icon name="external" size={14} />
+          </a>
+        </div>
+        <div className="sb-user">
+          <div>
             <strong>{name}</strong>
-            <small title={institution}>{institution}</small>
+            <small>{roles[0] ? roleLabel(roles[0]) : institution}</small>
           </div>
-          <div className="dd bell-dd">
-            <button
-              type="button"
-              className="bell-btn"
-              aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-              aria-expanded={open === 'bell'}
-              aria-haspopup="true"
-              title="Notifications"
-              onClick={() => (open === 'bell' ? setOpen(null) : openBell())}
-            >
-              <Icon name="bell" size={20} />
-              {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
-            </button>
-            {open === 'bell' && (
-              <div className="dd-menu bell-menu">
-                <div className="bell-head">
-                  <strong>Notifications</strong>
-                  {unread > 0 && (
-                    <button type="button" onClick={readAll}>
-                      Mark all as read
-                    </button>
-                  )}
-                </div>
-                {items === null ? (
-                  <p className="bell-empty">Loading…</p>
-                ) : items.length === 0 ? (
-                  <p className="bell-empty">You have no notifications.</p>
-                ) : (
-                  <ul>
-                    {items.slice(0, 8).map((n) => (
-                      <li key={n.id}>
-                        <button
-                          type="button"
-                          className={n.read ? 'bell-item' : 'bell-item unread'}
-                          onClick={() => openItem(n)}
-                        >
-                          <strong>{n.title}</strong>
-                          <span>{n.body}</span>
-                          <small>
-                            {new Date(n.at).toLocaleString('en-GB', {
-                              timeZone: 'Asia/Karachi',
-                              day: 'numeric',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </small>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Link className="bell-all" href="/communications/inbox">
-                  See all notifications
-                </Link>
-              </div>
-            )}
-          </div>
-          <Link
-            href="/messages"
-            className="inbox-btn"
-            aria-label={inbox ? `Messages, ${inbox} unread` : 'Messages'}
-            aria-current={active('/messages') ? 'page' : undefined}
-            title="Messages"
-          >
-            <Icon name="chat" size={20} />
-            {inbox > 0 && <span className="bell-count">{inbox > 99 ? '99+' : inbox}</span>}
-          </Link>
-          <div className="dd account-dd">
-            <button
-              type="button"
-              className="avatar-btn"
-              aria-label="My account"
-              aria-expanded={open === 'account'}
-              aria-haspopup="true"
-              title="My account"
-              onClick={() => setOpen(open === 'account' ? null : 'account')}
-            >
-              {name.trim().charAt(0).toUpperCase() || '?'}
-            </button>
-            {open === 'account' && (
-              <div className="dd-menu account-menu">
-                <div className="account-head">
-                  <span className="avatar-btn big" aria-hidden="true">
-                    {name.trim().charAt(0).toUpperCase() || '?'}
-                  </span>
-                  <div>
-                    <strong>{name}</strong>
-                    <small>{institution}</small>
-                    {campus && <small>{campus.name}</small>}
-                  </div>
-                </div>
-                <ul className="account-roles" aria-label="Your roles">
-                  {roles.map((r) => (
-                    <li key={r}>{roleLabel(r)}</li>
-                  ))}
-                </ul>
-                <ul>
-                  <li>
-                    <Link href="/communications/inbox">
-                      <Icon name="bell" size={16} /> Notifications
-                      {unread > 0 && (
-                        <span className="count-badge">{unread > 99 ? '99+' : unread}</span>
-                      )}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/account">
-                      <Icon name="user" size={16} /> My account
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/account/password">
-                      <Icon name="key" size={16} /> Change password
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/security">
-                      <Icon name="shield" size={16} /> Two-step verification
-                    </Link>
-                  </li>
-                  {staff && (
-                    <li>
-                      <Link href="/people/staff-attendance">
-                        <Icon name="attendance" size={16} /> My attendance
-                      </Link>
-                    </li>
-                  )}
-                  <li>
-                    <button type="button" onClick={() => signOut(true)}>
-                      <Icon name="logout" size={16} /> Sign out of all devices
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => signOut()}>
-                      <Icon name="logout" size={16} /> Sign out
-                    </button>
-                  </li>
-                </ul>
-              </div>
-            )}
-          </div>
+          <button type="button" aria-label="Sign out" title="Sign out" onClick={() => signOut()}>
+            <Icon name="logout" size={20} />
+          </button>
         </div>
-      </div>
-      <div className="topbar-sub">
-        <div className="topbar-sub-campus">
-          <InstituteSwitch current={institutionId} institutes={institutes} />
-          <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
-        </div>
+      </aside>
+      {menu && (
+        <button
+          type="button"
+          className="sb-scrim"
+          aria-label="Close menu"
+          onClick={() => setMenu(false)}
+        />
+      )}
+      <header className="topbar" ref={bar}>
+        <NotificationToasts onUnread={setUnread} />
+        {adFor && ad && <AdInterstitial link={ad.link} feature={adFor.label} onDone={adDone} />}
+        <button
+          type="button"
+          className="topbar-burger"
+          aria-expanded={menu}
+          aria-controls="sidebar"
+          aria-label="Menu"
+          onClick={() => setMenu((m) => !m)}
+        >
+          <Icon name={menu ? 'close' : 'menu'} />
+        </button>
+        <Link href="/dashboard" className="topbar-logo" aria-label="Edura home">
+          <Logo />
+        </Link>
+        <p className="tb-crumbs">
+          <span>{institution}</span> / <span>{page}</span>
+        </p>
         <GlobalSearch
           permissions={permissions}
           roles={roles}
@@ -353,7 +251,172 @@ export function Topbar({
           campusId={campus?.id ?? null}
           campuses={campuses}
         />
-      </div>
-    </header>
+        <span className="tb-portal">{portal.label} portal</span>
+        <div className="dd bell-dd">
+          <button
+            type="button"
+            className="bell-btn"
+            aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+            aria-expanded={open === 'bell'}
+            aria-haspopup="true"
+            title="Notifications"
+            onClick={() => (open === 'bell' ? setOpen(null) : openBell())}
+          >
+            <Icon name="bell" size={22} />
+            {unread > 0 && <span className="bell-dot" />}
+          </button>
+          {open === 'bell' && (
+            <div className="dd-menu bell-menu">
+              <div className="bell-head">
+                <strong>Notifications</strong>
+                {unread > 0 && (
+                  <button type="button" onClick={readAll}>
+                    Mark all as read
+                  </button>
+                )}
+              </div>
+              {items === null ? (
+                <p className="bell-empty">Loading…</p>
+              ) : items.length === 0 ? (
+                <p className="bell-empty">You have no notifications.</p>
+              ) : (
+                <ul>
+                  {items.slice(0, 8).map((n) => (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        className={n.read ? 'bell-item' : 'bell-item unread'}
+                        onClick={() => openItem(n)}
+                      >
+                        <strong>{n.title}</strong>
+                        <span>{n.body}</span>
+                        <small>
+                          {new Date(n.at).toLocaleString('en-GB', {
+                            timeZone: 'Asia/Karachi',
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link className="bell-all" href="/communications/inbox">
+                See all notifications
+              </Link>
+            </div>
+          )}
+        </div>
+        <Link
+          href="/messages"
+          className="inbox-btn"
+          aria-label={inbox ? `Messages, ${inbox} unread` : 'Messages'}
+          aria-current={active('/messages') ? 'page' : undefined}
+          title="Messages"
+        >
+          <Icon name="chat" size={21} />
+          {inbox > 0 && <span className="inbox-count">{inbox > 99 ? '99+' : inbox}</span>}
+        </Link>
+        <div className="dd account-dd">
+          <button
+            type="button"
+            className="tb-account"
+            aria-label="My account"
+            aria-expanded={open === 'account'}
+            aria-haspopup="true"
+            onClick={() => setOpen(open === 'account' ? null : 'account')}
+          >
+            <span>
+              <strong>{name}</strong>
+              <small>Account settings</small>
+            </span>
+            <Icon name="chevron" size={18} />
+          </button>
+          {open === 'account' && (
+            <div className="dd-menu account-menu">
+              <div className="account-head">
+                <span className="avatar-btn big" aria-hidden="true">
+                  {initial}
+                </span>
+                <div>
+                  <strong>{name}</strong>
+                  <small>{institution}</small>
+                  {campus && <small>{campus.name}</small>}
+                </div>
+              </div>
+              <ul className="account-roles" aria-label="Your roles">
+                {roles.map((r) => (
+                  <li key={r}>{roleLabel(r)}</li>
+                ))}
+              </ul>
+              <ul>
+                <li>
+                  <Link href="/communications/inbox">
+                    <Icon name="bell" size={16} /> Notifications
+                    {unread > 0 && (
+                      <span className="count-badge">{unread > 99 ? '99+' : unread}</span>
+                    )}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/account">
+                    <Icon name="user" size={16} /> My account
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/account/password">
+                    <Icon name="key" size={16} /> Change password
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/security">
+                    <Icon name="shield" size={16} /> Two-step verification
+                  </Link>
+                </li>
+                {staff && (
+                  <li>
+                    <Link href="/people/staff-attendance">
+                      <Icon name="attendance" size={16} /> My attendance
+                    </Link>
+                  </li>
+                )}
+                <li>
+                  <button type="button" onClick={() => signOut(true)}>
+                    <Icon name="logout" size={16} /> Sign out of all devices
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => signOut()}>
+                    <Icon name="logout" size={16} /> Sign out
+                  </button>
+                </li>
+              </ul>
+            </div>
+          )}
+        </div>
+      </header>
+    </>
   );
+}
+
+const GROUP_ICON: Record<string, IconName> = {
+  Academics: 'book',
+  Results: 'chart',
+  People: 'students',
+  Communication: 'chat',
+  Finance: 'fees',
+  Admin: 'settings',
+  'My Account': 'user',
+};
+
+/** The portal named in the Figma shell, from the person's roles. */
+function PORTAL(roles: string[]): { label: string; home: string } {
+  if (roles.some((r) => r !== 'teacher' && r !== 'student' && r !== 'guardian'))
+    return { label: 'Admin', home: 'Overview' };
+  if (roles.includes('teacher')) return { label: 'Teacher', home: 'Overview' };
+  if (roles.includes('guardian')) return { label: 'Parent', home: 'Overview' };
+  return { label: 'Student', home: 'My day' };
 }

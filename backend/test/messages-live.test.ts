@@ -63,6 +63,43 @@ it('pushes the conversation id, and nothing else, to the recipient when a messag
   live.abort();
 });
 
+it('ticks my message: sent, delivered once their Edura fetches it, read once they open it', async () => {
+  const teacher = await h.teacher(h.adminA);
+  const opened = await h.call('POST', '/messages/threads', h.adminA, {
+    toUserId: teacher.userId,
+    body: 'Hello',
+  });
+  const { id } = opened.json() as { id: string };
+  const status = async () =>
+    (
+      (await h.call('GET', `/messages/threads/${id}`, h.adminA)).json() as {
+        messages: { status?: string }[];
+      }
+    ).messages.at(-1)?.status;
+  expect(await status()).toBe('sent');
+  await h.call('GET', '/messages/unread', teacher.cookie); // their top bar, on any page
+  expect(await status()).toBe('delivered');
+  const theirs = (await h.call('GET', `/messages/threads/${id}`, teacher.cookie)).json() as {
+    messages: { status?: string }[];
+  };
+  expect(theirs.messages.at(-1)?.status).toBeUndefined(); // no ticks on messages to me
+  expect(await status()).toBe('read');
+});
+
+it('passes "typing" to the other person, and to no one outside the chat', async () => {
+  const teacher = await h.teacher(h.adminA);
+  const opened = await h.call('POST', '/messages/threads', h.adminA, {
+    toUserId: teacher.userId,
+    body: 'Are you free?',
+  });
+  const { id } = opened.json() as { id: string };
+  const live = await connect(teacher.cookie);
+  expect((await h.call('POST', `/messages/threads/${id}/typing`, h.adminA)).statusCode).toBe(204);
+  expect(await nextEvent(live.res)).toEqual({ threadId: id, typing: true });
+  expect((await h.call('POST', `/messages/threads/${id}/typing`, h.adminB)).statusCode).toBe(404);
+  live.abort();
+});
+
 it('refuses a visitor without a session', async () => {
   expect((await connect('')).res.status).toBe(401);
 });

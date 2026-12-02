@@ -11,11 +11,6 @@ const dayLabel = (iso: string) => {
 };
 /** "2026-11" -> "Nov" */
 export const monthLabel = (ym: string) => MONTHS[Number(ym.split('-')[1]) - 1];
-/** 1250000 minor -> "12.5K" (rupees, for axis ticks) */
-const compact = (minor: number) =>
-  new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
-    minor / 100,
-  );
 
 // One drawing box for both charts; the SVG scales to its card, so text stays proportional.
 const W = 640;
@@ -32,7 +27,7 @@ export function AttendanceTrend({
   const n = days.length;
   // Start the scale just below the worst day so normal ups and downs are visible, never below 0.
   const lo = Math.max(0, Math.floor((Math.min(...days.map((d) => d.percent)) - 5) / 10) * 10);
-  const ticks = [lo, Math.round((lo + 100) / 2), 100];
+  const ticks = [0, 1, 2, 3].map((i) => Math.round(lo + (i * (100 - lo)) / 3));
   const x = (i: number) => PAD.l + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1));
   const y = (p: number) => PAD.t + ((100 - p) * plotH) / (100 - lo || 1);
   const path = days.map((d, i) => `${i ? 'L' : 'M'}${x(i)},${y(d.percent)}`).join('');
@@ -66,7 +61,7 @@ export function AttendanceTrend({
             </text>
           ) : null,
         )}
-        <path className="line" d={path} />
+        <path className="line" d={path} pathLength={1} />
         {days.map((d, i) => (
           <g key={d.date} className="pt">
             <title>{`${dayLabel(d.date)}: ${d.percent}% (${d.present} of ${d.marked} present or late)`}</title>
@@ -79,9 +74,6 @@ export function AttendanceTrend({
             />
           </g>
         ))}
-        <text className="end" x={x(n - 1) + 10} y={y(last.percent)} dy="0.35em">
-          {last.percent}%
-        </text>
       </svg>
       <table className="sr-only">
         <caption>Attendance by day</caption>
@@ -106,9 +98,8 @@ const niceMax = (v: number) => {
 
 export function FeesByMonth({ months }: { months: { month: string; collectedMinor: number }[] }) {
   const top = niceMax(Math.max(...months.map((m) => m.collectedMinor)));
-  const ticks = [0, top / 2, top];
   const slot = plotW / months.length;
-  const bw = 24;
+  const bw = Math.min(56, slot * 0.64);
   const y = (v: number) => PAD.t + plotH - (v * plotH) / top;
   const cur = months.length - 1;
   return (
@@ -118,14 +109,6 @@ export function FeesByMonth({ months }: { months: { month: string; collectedMino
         role="img"
         aria-label="Fees collected in each of the last six months"
       >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line className="grid" x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} />
-            <text className="tick" x={PAD.l - 8} y={y(t)} dy="0.35em" textAnchor="end">
-              {compact(t)}
-            </text>
-          </g>
-        ))}
         {months.map((m, i) => {
           const cx = PAD.l + slot * i + slot / 2;
           const h = y(0) - y(m.collectedMinor);
@@ -149,11 +132,6 @@ export function FeesByMonth({ months }: { months: { month: string; collectedMino
               >
                 {monthLabel(m.month)}
               </text>
-              {i === cur && (
-                <text className="end" x={cx} y={y(m.collectedMinor) - 8} textAnchor="middle">
-                  {compact(m.collectedMinor)}
-                </text>
-              )}
             </g>
           );
         })}
@@ -173,40 +151,24 @@ export function FeesByMonth({ months }: { months: { month: string; collectedMino
   );
 }
 
-/** One whole split into parts: a thin segmented bar with a legend that carries every figure. */
-export function Segments({
-  label,
-  parts,
-}: {
-  label: string;
-  parts: { key: string; label: string; value: number; color: string; note?: string }[];
-}) {
-  const total = parts.reduce((n, p) => n + p.value, 0);
-  const shown = parts.filter((p) => p.value > 0);
+/** One share of a whole as a ring (Figma "Vouchers at a glance"), with the total beside it. */
+export function Donut({ part, total, label }: { part: number; total: number; label: string }) {
+  const r = 42;
+  const c = 2 * Math.PI * r;
   return (
-    <div className="segments">
-      <div className="seg-bar" role="img" aria-label={label}>
-        {shown.map((p) => (
-          <span
-            key={p.key}
-            title={`${p.label}: ${p.value}`}
-            style={{ flexGrow: p.value, background: p.color }}
-          />
-        ))}
-      </div>
-      <ul className="seg-legend">
-        {parts.map((p) => (
-          <li key={p.key}>
-            <span className="key" style={{ background: p.color }} />
-            <span>{p.label}</span>
-            <span className="num">
-              {p.value}
-              {total > 0 && <small> · {Math.round((100 * p.value) / total)}%</small>}
-            </span>
-            {p.note && <small className="note">{p.note}</small>}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <figure className="donut">
+      <svg viewBox="0 0 100 100" role="img" aria-label={`${part} of ${total} paid`}>
+        <circle className="donut-track" cx="50" cy="50" r={r} />
+        <circle
+          className="donut-part"
+          cx="50"
+          cy="50"
+          r={r}
+          pathLength={1}
+          strokeDasharray={`${total ? part / total : 0} 1`}
+        />
+      </svg>
+      <figcaption>{label}</figcaption>
+    </figure>
   );
 }

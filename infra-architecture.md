@@ -212,6 +212,7 @@ When the domain is bought (registrar is your choice; about $10 a year **[U]**):
 4. At the registrar, set the domain's name servers to the two Cloudflare shows for the new zone.
 5. Copy the tunnel token (Zero Trust → Networks → Tunnels → `edura`) into Parameter Store as `/edura/tunnel-token`, and `https://<domain>` as `/edura/site-url`. The next start of the server uses the named tunnel and the real address.
 6. Confirm in Cloudflare → Security → WAF that the Free Managed Ruleset is on, and wire the Turnstile site key (output `turnstile_site_key`) into the sign-in and sign-up forms: an application change, not done yet.
+7. Decide file storage limits with the owner before going live (removed for now on 2026-12-02): a per-school or per-plan cap on R2 storage, and a sweep for chat files that were uploaded but never sent.
 
 ## 13. Risks and open decisions
 
@@ -228,7 +229,7 @@ When the domain is bought (registrar is your choice; about $10 a year **[U]**):
 
 Open owner decisions: domain and registrar; email provider (for `OtpService`); **R2 key for file uploads**; when to widen the power schedule; GitHub Pro (branch protection and environment secrets); Supabase Pro. Settled by the one-time setup above: the R2 backup key. Deliberately not adopted from the Ilmiya audit (they cost real money or need a team): Kubernetes with Karpenter, NAT gateway, load balancer, multi-account setup, Tailscale, Infisical (Parameter Store does this free), paid log and alert services, a nightly drift plan (add when someone besides the owner has console access).
 
-**File uploads (quiz images and audio, lesson media, pathway resources).** The API stores files in the R2 bucket `edura-files` through R2's S3 API. It reads `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (optionally `R2_BUCKET`, default `edura-files`) from its environment. The owner creates a key scoped to Object Read & Write on that one bucket (Cloudflare dashboard → R2 → Manage API tokens) and adds the three values to the host's secrets; this is not wired into `infra/aws/host` yet. Until it is, the production API answers uploads with `STORAGE_NOT_CONFIGURED` and every other feature keeps working. Development and tests use a local folder (`.data/files`), never R2. Each organization may store `STORAGE_QUOTA_MB` (default 500).
+**File uploads (quiz images and audio, lesson media, pathway resources).** The API stores files in the R2 bucket `edura-files` through R2's S3 API. It reads `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (optionally `R2_BUCKET`, default `edura-files`) from its environment. The owner creates a key scoped to Object Read & Write on that one bucket (Cloudflare dashboard → R2 → Manage API tokens) and adds the three values to the host's secrets; this is not wired into `infra/aws/host` yet. Until it is, the production API answers uploads with `STORAGE_NOT_CONFIGURED` and every other feature keeps working. Development and tests use a local folder (`.data/files`), never R2. There is no per-organization storage limit for now (owner, 2026-12-02): only per-file size caps and upload rate limits. Storage limits are to be decided before Domain day. Chat attachments (photos, videos, documents, voice messages) use the same bucket.
 
 ## 14. References
 
