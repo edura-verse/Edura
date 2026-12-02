@@ -15,7 +15,6 @@ import {
   markFraction,
   parseAnswer,
   type QuestionType,
-  shuffled,
   viewFor,
 } from '../../quizzes/application/question-types.js';
 import {
@@ -32,8 +31,6 @@ import { DAILY_GOAL, POINTS, round1, skillStatus, trophyFor, WEEK_DAYS } from '.
 
 /** A number from text, so a question's shuffle is the same all day for one student. */
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
-
-export type Profile = Awaited<ReturnType<LearningService['profile']>>;
 
 @Injectable()
 export class LearningService {

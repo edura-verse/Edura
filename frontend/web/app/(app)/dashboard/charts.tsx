@@ -154,7 +154,6 @@ export function FeesByMonth({ months }: { months: { month: string; collectedMino
 /** One share of a whole as a ring (Figma "Vouchers at a glance"), with the total beside it. */
 export function Donut({ part, total, label }: { part: number; total: number; label: string }) {
   const r = 42;
-  const c = 2 * Math.PI * r;
   return (
     <figure className="donut">
       <svg viewBox="0 0 100 100" role="img" aria-label={`${part} of ${total} paid`}>

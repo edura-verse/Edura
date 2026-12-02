@@ -20,7 +20,6 @@ export type Item =
   | { kind: 'group'; name: string; members: string[] }
   | { kind: 'sequence'; name: string; steps: string[] }
   | { kind: 'word'; word: string; hint: string | null };
-export type ItemKind = Item['kind'];
 export interface Found {
   item: Item;
   source: string;
