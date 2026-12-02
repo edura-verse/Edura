@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -11,6 +22,8 @@ import { MfaService } from '../identity/application/mfa.service.js';
 import { verifyPassword } from '../identity/application/password.js';
 import { SessionService } from '../identity/application/sessions.service.js';
 import { credentials } from '../identity/infrastructure/schema.js';
+import { CODE } from './privacy.js';
+import { Pseudonyms } from './pseudonyms.js';
 
 const createBody = z.object({
   label: z.string().trim().min(1).max(60),
@@ -23,6 +36,14 @@ const createBody = z.object({
     .optional(),
 });
 const id = z.string().uuid();
+const revealQuery = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  codes: z
+    .string()
+    .max(1300)
+    .transform((s) => [...new Set(s.split(/[\s,]+/).filter(Boolean))])
+    .pipe(z.array(z.string().regex(CODE)).min(1).max(100)),
+});
 
 /**
  * Profile -> Connected AI apps (spec 2026-11-30 §5.2). Everyone signed in, from a browser session
@@ -35,6 +56,7 @@ export class ConnectionsController {
     @Inject(Db) private readonly db: Db,
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(MfaService) private readonly mfa: MfaService,
+    @Inject(Pseudonyms) private readonly pseudonyms: Pseudonyms,
   ) {}
 
   /** Key created or removed, in the school's audit log (never the key). */
@@ -102,6 +124,28 @@ export class ConnectionsController {
     });
     await this.audit(a, 'mcp.connection_created', made.id, b.label);
     return { id: made.id, token: made.token };
+  }
+
+  /**
+   * Who the person codes in an AI app's answer are (MCP privacy, 2026-12-02). Only for the owner of
+   * that connection, signed in to Edura in a browser, and only the names: the AI app never sees
+   * this. Recorded in the audit log (the count, never the names).
+   */
+  @SessionOnly()
+  @Get(':id/reveal')
+  async reveal(@Auth() a: AuthContext, @Param('id') raw: string, @Query() q: unknown) {
+    const cid = id.parse(raw);
+    const { day, codes } = revealQuery.parse(q);
+    if (!a.institutionId) throw new AppError('TENANT_NOT_SELECTED');
+    if (!(await this.sessions.listConnections(a.userId)).some((c) => c.id === cid))
+      throw new AppError('RESOURCE_NOT_FOUND');
+    const found = await this.pseudonyms.resolve(
+      { connection: cid, institutionId: a.institutionId, day },
+      a.userId,
+      codes,
+    );
+    await this.audit(a, 'mcp.codes_revealed', cid, `${found.size} of ${codes.length}`);
+    return codes.map((c) => ({ code: c, name: found.get(c)?.name ?? null }));
   }
 
   @SessionOnly()

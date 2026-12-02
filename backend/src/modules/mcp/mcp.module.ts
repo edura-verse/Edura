@@ -1,6 +1,7 @@
 import { ConnectionsController } from './connections.controller.js';
 import { McpController } from './mcp.controller.js';
 import { McpGate } from './mcp-gate.js';
+import { Pseudonyms } from './pseudonyms.js';
 import { RouteMap } from './route-map.js';
 import { SchoolTools } from './school-tools.js';
 
@@ -9,4 +10,4 @@ import { SchoolTools } from './school-tools.js';
  * listed here so app.module.ts only spreads these two arrays.
  */
 export const MCP_CONTROLLERS = [ConnectionsController, McpController];
-export const MCP_PROVIDERS = [McpGate, RouteMap, SchoolTools];
+export const MCP_PROVIDERS = [McpGate, Pseudonyms, RouteMap, SchoolTools];
