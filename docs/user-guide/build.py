@@ -193,7 +193,7 @@ chapter("Set up your school in 10 steps", "A checklist for a new organization. T
     ], "steps tight") + """
 <h3 class="plain">A normal school day in Edura</h3>
 """ + table(["When", "Who", "What happens in Edura"], [
-        ["Arrival", "Staff", "Open Edura and tap <b>Check in</b> for staff attendance"],
+        ["Arrival", "Staff", "Open Edura and tap <b>Check in</b> for staff attendance (with face and location once the campus location is set)"],
         ["First period", "Class teachers", "Mark class attendance; guardians of absent students get a notification"],
         ["During lessons", "Teachers and students", "Students open lessons, take quizzes and submit homework; teachers set homework and share lessons"],
         ["Fee desk", "Accounts office", "Record payments against vouchers and print receipts"],
@@ -230,7 +230,7 @@ chapter("Owner and administrator: running the organization", "For the owner and 
       "Each branch manager gets full control of their own campus, while the owner keeps the full picture.",
       "You can copy academic years, classes and courses from one campus to others instead of typing them again."),
     F("Upgrade or change your plan", "Admin &rarr; Upgrade Plan", "Owner, administrators",
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play &amp; Learn, unlimited campuses and several institutes in one organization). Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play &amp; Learn, unlimited campuses and several institutes in one organization). Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
       ["Open <b>Admin &rarr; Upgrade Plan</b>.",
        "Press <b>Ask for ...</b> (a bigger plan) or <b>Switch to ...</b> (a smaller plan) on the one you want.",
        "Enter how many students and teachers you have. The numbers must fit the plan you picked.",
@@ -264,6 +264,16 @@ chapter("Owner and administrator: running the organization", "For the owner and 
        "Rename the organization at the bottom of the page."],
       "One group, one login and one bill, while each school or college keeps its own data and its own administrator.",
       "Plan limits (students, teachers) count every institute together, and moving below Enterprise is refused while you have more than one institute."),
+    F("Campus location, school Wi-Fi and hours", "Admin &rarr; Campuses", "Owner and holders of the organization settings permission",
+      "Tells Edura where each campus is, which internet connections belong to the school and when the school day runs. Setting a campus's location turns on <b>face check-in</b> for its staff; until then staff check in with one tap as before. School hours are used for phone alerts.",
+      ["Open <b>Admin &rarr; Campuses</b> and open <b>Location, school Wi-Fi and hours</b> on the campus.",
+       "Stand at the school and press <b>Use my current location</b>, or type the latitude and longitude. Set the boundary radius (150 metres suits most schools).",
+       "While connected to the school Wi-Fi, press <b>Add this network</b>. Staff on that network pass the location check even without GPS.",
+       "Tick <b>Teachers may only check in on the school Wi-Fi</b> if you do not want location (GPS) check-ins.",
+       "Set <b>Staff arrive by</b> and the grace minutes: a check-in after that time is marked late, with the minutes late. Set <b>School starts</b> and <b>School ends</b> for phone alerts.",
+       "Press <b>Save location and hours</b>."],
+      "Staff can only check in when they are really at school, and lateness is worked out for you.",
+      "School internet addresses can change. If staff on the school Wi-Fi are refused, press <b>Add this network</b> again."),
 ])
 
 chapter("People: students, staff and roles", "Adding people, giving them access and keeping records tidy.", [
@@ -329,11 +339,14 @@ chapter("People: students, staff and roles", "Adding people, giving them access 
       "Fits any school structure. An exam coordinator, a transport in-charge or a part-time accountant gets exactly the access their job needs.",
       "For safety, you cannot give a permission you do not have yourself."),
     F("Staff attendance", "People &rarr; Staff Attendance", "All staff check in; administrators manage",
-      "Records when staff arrive and leave. Edura asks staff to check in when they open it.",
+      "Records when staff arrive and leave. Edura asks staff to check in when they open it. Once the campus location is set, staff check in with their face and location (see Face check-in).",
       ["Staff: tap <b>Check in</b> when you arrive and <b>Check out</b> when you leave.",
-       "Administrators: open <b>People &rarr; Staff Attendance</b> to mark someone absent, on leave or late, or to correct a time.",
-       "View the monthly summary with days present and hours worked."],
-      "Replaces the paper sign-in sheet and gives payroll a ready monthly summary."),
+       "Administrators: open <b>People &rarr; Staff Attendance</b> to mark someone absent, on leave or late, or to correct a day.",
+       "The monthly summary shows days present, late, absent and on leave, hours worked, <b>minutes late</b> and <b>not checked in</b> (school days so far with no record).",
+       "Under <b>Day detail</b>, pick a date to see each check-in's time, status, method (face or recorded by hand), selfie and where it came from (school Wi-Fi or distance from school), plus <b>refused check-ins</b> with their photos.",
+       "Three refused check-ins by one person in a day send administrators a notification."],
+      "Replaces the paper sign-in sheet and gives payroll a ready monthly summary.",
+      "Check-in photos and refused attempts are kept for 90 days, then deleted. A warning shows when the internet address's city is far from the phone's location."),
     F("Archive and restore accounts", "People &rarr; Archived Accounts", "Owner, administrators",
       "When a student or staff member leaves, archive them instead of deleting them. Their sign-in stops, but their records (results, fees, attendance) stay.",
       ["Open the person and choose <b>Archive student</b> or <b>Archive staff member</b>.",
@@ -346,6 +359,21 @@ chapter("People: students, staff and roles", "Adding people, giving them access 
        "Choose a year under <b>Class of</b> to see one graduating group.",
        "Alumni and their guardians can still sign in to see results, attendance and fees, but cannot change anything."],
       "A lasting record of every graduating class, at no monthly cost."),
+    F("Face check-in", "People &rarr; Staff Attendance (or the check-in window)", "All staff, once the campus location is set",
+      "Staff check in with three quick photos and their location. Edura checks the face against the one on file, that the head turns follow the instructions (so a printed photo or a video does not work), and that the person is at school (school Wi-Fi or inside the school boundary). Faces are checked on Edura's own server and never leave Edura.",
+      ["First time: the check-in window shows <b>Set up face check-in</b>. Read what is stored, tick the agreement and take three photos: looking straight, turned a little left, then a little right. You can choose <b>Later</b>, but you cannot check in until it is set up.",
+       "Every day: open Edura and press <b>Check in now</b>, then <b>Start</b>. Allow location and camera when the browser asks.",
+       "Take the three photos in the order shown (it changes every time) and wait a moment.",
+       "If check-in is refused, the message says why: not at school, location not precise enough, not on the school Wi-Fi, face not clear, face not matching or head turns wrong. Fix it and try again (up to 10 tries an hour)."],
+      "Nobody can check in for a colleague or from home, and the school no longer needs a biometric machine.",
+      "Your face is locked after setup. If it needs changing (for example a new look), ask the Owner to allow one re-scan; <b>Re-scan my face</b> then appears on your Staff Attendance page."),
+    F("Face re-scan and face data", "Staff &rarr; open a staff member", "Owner only",
+      "The Owner controls staff face data: allowing a re-scan and deleting it.",
+      ["Open the staff member under <b>Staff</b>.",
+       "Under <b>Face check-in</b>, press <b>Allow one face re-scan</b>. The staff member can replace their face once; after that it is locked again.",
+       "Press <b>Delete face data</b> to remove their face template and photo. They set it up again at their next check-in.",
+       "Face data is also deleted when a staff member is archived."],
+      "Faces cannot be changed quietly, and every change is in the audit log."),
 ])
 
 chapter("Academics", "The structure of your school year and the daily academic work.", [
@@ -409,6 +437,14 @@ chapter("Academics", "The structure of your school year and the daily academic w
        "Student: open the homework and submit before the due date. Late work is still accepted and marked as late.",
        "Teacher: open the submissions, give a mark and feedback. Once marked, it is final."],
       "No lost notebooks or \"I forgot\" excuses. Guardians can see what is due."),
+    F("Phones in school", "Academics &rarr; Phones in School", "Administrators (whole school) and class teachers (their own class)",
+      "Shows students who used Edura on a phone or tablet during school hours. An alert goes to the class teacher and administrators when the student is marked present or late that day, or the phone was on the school Wi-Fi or inside the school. Laptops and computers are ignored.",
+      ["Set the campus location and school hours first (Admin &rarr; Campuses).",
+       "Open <b>Academics &rarr; Phones in School</b>. Today is shown; pick another date if needed.",
+       "Each row shows the student, class, first and last time seen and the evidence, for example \"On school Wi-Fi\" or \"Location outside school while marked present\".",
+       "Press <b>Phone collected</b> when you have taken the phone. Administrators can press <b>School device</b> for a school tablet: Edura ignores that device from then on."],
+      "Teachers know straight away when phones are used in class, with evidence a fake location cannot hide.",
+      "Edura only sees phones that use Edura, and only while Edura is open on them. One alert per student per day."),
 ])
 
 chapter("Finance and fees", "From fee rules to vouchers, payments, receipts and the school's own accounts.", [
@@ -658,6 +694,10 @@ chapter("Student portal", "What students do in Edura. Students only see their ow
       "Ask questions in your course discussion, or message your teacher directly.",
       ["Open <b>Discussions</b> and choose <b>Start a topic</b>, or open <b>Messages</b> and choose <b>New message</b>."],
       "Get help without waiting for the next class."),
+    F("Phone use in school hours", "Dashboard", "Students",
+      "If your school uses phone alerts, your class teacher is told when Edura is used on a phone or tablet during school hours. Your dashboard says so.",
+      ["The first time, Edura explains and your browser asks for your location. Your exact location is not stored, only whether you were inside the school."],
+      "Clear rules: everyone knows the school can see phone use in class."),
 ])
 
 chapter("Guardian portal", "What parents and guardians see. Guardians only see their own children.", [
@@ -820,8 +860,9 @@ chapter("Good to know and common questions", "Current limits, and answers to que
             ("A student cannot sign in.", "Check three things: the student is not still waiting for payment (their quote must be approved), they are typing the right school code and username, and their account is not archived or suspended. If they forgot the password, reset it from their profile."),
             ("A teacher cannot see a class or a marks sheet.", "Teachers only see the classes and courses they teach. Make sure they are the course's teacher, or are assigned in the timetable."),
             ("A menu in this guide is missing for me.", "Either your school's plan does not include that feature (the owner can upgrade under Admin &rarr; Upgrade Plan), or your role does not include that permission (ask your administrator to add it in People &rarr; Users &amp; Roles)."),
-            ("Which plan includes what?", "Basic runs a school day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, gradebook and remarks, staff attendance, custom roles, library, incidents, requisitions and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Early Literacy, Play &amp; Learn, unlimited campuses and several institutes in one organization, for any number of students and up to 150 teachers. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Admin &rarr; Upgrade Plan."),
+            ("Which plan includes what?", "Basic runs a school day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Early Literacy, Play &amp; Learn, unlimited campuses and several institutes in one organization, for any number of students and up to 150 teachers. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Admin &rarr; Upgrade Plan."),
             ("What happens when the academic year ends?", "The first time anyone uses Edura after the year's last day, every class moves up one level into the next year, held-back students repeat their class, and the highest class moves to Alumni. If the next year has not been created yet, nothing moves and administrators see a reminder on the dashboard."),
+            ("A teacher's face check-in keeps failing.", "Check the message: for location problems, connect to the school Wi-Fi or turn on precise location; for face problems, face a window or light and remove a mask. If their look has changed, the Owner can allow one face re-scan from their staff page. An administrator can always record the day by hand in Staff Attendance."),
             ("I made a mistake in attendance after finalising it.", "Ask an administrator to correct it. The correction is saved in the audit log."),
             ("A student does not appear when I generate vouchers.", "Only active students in a class of the current session are billed. Check that the student is active and placed in a class."),
             ("I entered a payment by mistake.", "Payments cannot be edited, which protects your records. Ask your accountant to record a fee adjustment with the reason."),
@@ -888,6 +929,9 @@ LINKS = {
     "Users and roles": "/people/users",
     "Roles and permissions": "/people/roles",
     "Staff attendance": "/people/staff-attendance",
+    "Face check-in": "/people/staff-attendance",
+    "Campus location, school Wi-Fi and hours": "/admin/campuses",
+    "Phones in school": "/academics/phones",
     "Archive and restore accounts": "/people/archived",
     "Alumni": "/people/alumni",
     "Academic periods (sessions and terms)": "/academics/periods",

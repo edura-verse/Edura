@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
-import type { Actor } from '../../../platform/authz/actor.js';
+import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 import { TtlCache } from '../../../platform/cache/ttl-cache.js';
 import { ALL_CAMPUSES, Db, type Tx } from '../../../platform/db/db.js';
+import { memberInScope } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import type { ErrorCode } from '../../../platform/errors/error-codes.js';
 import {
@@ -445,10 +446,11 @@ export class FaceCheckInService {
   /** A stored selfie (check-in or refused attempt), for staff-attendance managers. */
   async photo(a: Actor, key: string): Promise<Buffer> {
     const full = `${a.institutionId}/${key}`;
-    const known = await this.org(a, async (tx) => {
+    const known = await this.db.withTenant(tenantCtx(a), async (tx) => {
       const r = await tx.execute(sql`
         select 1 from staff_attendance where photo_key = ${full}
-        union all select 1 from check_in_attempts where photo_key = ${full} limit 1`);
+        union all select 1 from check_in_attempts c join memberships m on m.user_id = c.user_id
+          where c.photo_key = ${full} and ${memberInScope('m')} limit 1`);
       return r.rows.length > 0;
     });
     const body = known && this.store ? await this.store.get(full) : null;
@@ -458,7 +460,8 @@ export class FaceCheckInService {
 
   /** Who checked in on a day (time, status, method, selfie, evidence) and the refused attempts. */
   day(a: Actor, date: string) {
-    return this.org(a, async (tx) => {
+    // The caller's own campus scope: a campus administrator sees only their campus's staff.
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const records = (
         await tx.execute<{
           user_id: string;
@@ -488,7 +491,8 @@ export class FaceCheckInService {
         }>(sql`
           select a.id, a.user_id, u.display_name as name, a.reason, a.photo_key, a.created_at::text as at
           from check_in_attempts a join users u on u.id = a.user_id
-          where (a.created_at at time zone coalesce((select timezone from institution_settings limit 1), 'Asia/Karachi'))::date = ${date}::date
+          join memberships m on m.user_id = a.user_id
+          where ${memberInScope('m')} and (a.created_at at time zone coalesce((select timezone from institution_settings limit 1), 'Asia/Karachi'))::date = ${date}::date
           order by a.created_at`)
       ).rows;
       const photo = (k: string | null) => (k ? (k.split('/')[1] ?? null) : null);

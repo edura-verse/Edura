@@ -40,6 +40,8 @@ CREATE INDEX "phone_sightings_day" ON "phone_sightings" USING btree ("institutio
 -- Student phone alerts (spec docs/superpowers/specs/2026-12-05-attendance-security-design.md part B).
 SELECT enable_tenant_rls('phone_sightings');
 --> statement-breakpoint
+SELECT enable_campus_rls('phone_sightings', false);
+--> statement-breakpoint
 SELECT enable_tenant_rls('school_devices');
 --> statement-breakpoint
 -- New plan feature, on the same plans as staff attendance. plans is global (no tenant).

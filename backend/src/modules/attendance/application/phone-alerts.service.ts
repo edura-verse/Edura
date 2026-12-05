@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
-import type { Actor } from '../../../platform/authz/actor.js';
+import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 import { TtlCache } from '../../../platform/cache/ttl-cache.js';
 import { ALL_CAMPUSES, Db, type Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
@@ -215,7 +215,8 @@ export class PhoneAlertsService {
 
   /** The Phones in school page: administrators see the school, class teachers their own class. */
   list(a: Actor, date: string | undefined, admin: boolean) {
-    return this.org(a.institutionId, a.userId, async (tx) => {
+    // The caller's own campus scope: a campus administrator sees only their campus.
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const day = date ?? (await todayFor(tx));
       const rows = (
         await tx.execute<{
@@ -271,7 +272,7 @@ export class PhoneAlertsService {
 
   /** "Phone collected" (class teacher of the student, or an administrator) or "School device" (administrators). */
   close(a: Actor, id: string, as: 'collected' | 'school_device', admin: boolean) {
-    return this.org(a.institutionId, a.userId, async (tx) => {
+    return this.db.withTenant(tenantCtx(a), async (tx) => {
       const [r] = (
         await tx.execute<{ device_id: string | null; class_teacher: string | null }>(sql`
           select p.device_id, (select c.class_teacher_user_id from class_enrolments e join classes c on c.id = e.class_id

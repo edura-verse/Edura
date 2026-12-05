@@ -202,4 +202,36 @@ describe('attendance security: student phone alerts', () => {
     );
     expect(rows.rows).toEqual([{ page_seen: false, alerted_at: null }]);
   });
+  it("another campus's administrator sees neither the phones nor the staff check-ins here", async () => {
+    const k = await kid();
+    await ping(k.cookie, PHONE, { location: INSIDE });
+    const campus = await h.ok<{ id: string }>(
+      h.call('POST', '/campuses', h.adminA, {
+        name: 'North',
+        code: `north-${Date.now() % 100000}`,
+      }),
+      201,
+    );
+    const email = `ca-${Date.now()}@example.test`;
+    const made = await h.ok<{ tempPassword: string }>(
+      h.call('POST', `/campuses/${campus.id}/administrators`, h.adminA, {
+        name: 'North Admin',
+        email,
+      }),
+      201,
+    );
+    // The fixture relaxes MFA for owners only; relax it for this role too (not what is tested here).
+    await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx.execute(
+        sql`update roles set requires_mfa = false where institution_id = ${h.A.institutionId}`,
+      ),
+    );
+    const north = await h.signIn({ email }, made.tempPassword);
+    const phones = await h.ok<{ name: string }[]>(h.call('GET', '/phones', north));
+    expect(phones.find((x) => x.name === nameOf(k))).toBeUndefined();
+    const day = await h.ok<{ records: unknown[]; attempts: unknown[] }>(
+      h.call('GET', `/staff-attendance/day?date=${today()}`, north),
+    );
+    expect(day.records).toEqual([]);
+  });
 });
