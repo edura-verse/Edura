@@ -32,6 +32,7 @@ export const RESERVED = new Set([
   'communications',
   'courses',
   'dashboard',
+  'download',
   'edura',
   'fees',
   'finance',

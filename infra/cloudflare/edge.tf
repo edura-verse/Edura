@@ -142,6 +142,18 @@ resource "cloudflare_zero_trust_access_application" "portal" {
   policies         = [{ id = cloudflare_zero_trust_access_policy.owner[0].id, precedence = 1 }]
 }
 
+# Android app downloads and the update check (docs/superpowers/plans/2026-12-05-android-app.md):
+# anyone may read https://get.<domain>/android/*; only the release workflow's token may write.
+resource "cloudflare_r2_custom_domain" "app" {
+  count       = local.edge
+  account_id  = var.account_id
+  bucket_name = cloudflare_r2_bucket.b["edura-app"].name
+  domain      = "get.${var.domain}"
+  zone_id     = cloudflare_zone.site[0].id
+  enabled     = true
+  min_tls     = "1.2"
+}
+
 output "tunnel_id" { value = one(cloudflare_zero_trust_tunnel_cloudflared.site[*].id) }
 output "turnstile_site_key" { value = one(cloudflare_turnstile_widget.site[*].sitekey) }
 output "turnstile_secret" {

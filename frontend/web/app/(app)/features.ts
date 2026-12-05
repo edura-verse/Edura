@@ -39,6 +39,12 @@ export const FEATURES: Feature[] = [
       'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
   },
   {
+    title: 'Edura app for Android',
+    path: 'Edura website → Get the app',
+    href: '/download',
+    about: 'Edura as an app on your Android phone.',
+  },
+  {
     title: 'Dashboard',
     path: 'Overview in the left menu',
     href: '/dashboard',
