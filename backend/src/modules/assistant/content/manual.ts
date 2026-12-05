@@ -1519,6 +1519,29 @@ export const MANUAL: Manual[] = [
   {
     id: 'm11.9',
     role: 'student',
+    title: 'Play & Learn games',
+    asks: [
+      'Play & Learn games',
+      'Academics → Play & Learn',
+      "Games your teacher made from the course's lesson notes: Memory Cards, Match It, Quiz Show, True or False, Fill the Gap, Sort the Baskets, Put in Order and Word Builder.",
+      'Each topic is a path of levels and ends with a quiz.',
+      'A game does not end on a mistake: a question you get wrong comes back later, shuffled, until you get it right.',
+      'Stars and the 75% you need to clear a level count only your first try.',
+    ],
+    lines: [
+      'Where: Academics → Play & Learn',
+      "Games your teacher made from the course's lesson notes: Memory Cards, Match It, Quiz Show, True or False, Fill the Gap, Sort the Baskets, Put in Order and Word Builder. Each topic is a path of levels and ends with a quiz. A game does not end on a mistake: a question you get wrong comes back later, shuffled, until you get it right. Stars and the 75% you need to clear a level count only your first try.",
+      '1. Open Play & Learn, choose a course, then a topic.',
+      '2. Choose Keep going. It opens the next thing to play: the next level, with a different game from last time, and once every level is cleared, the topic quiz.',
+      '3. Play until the end. At the end, choose Keep going again. If you scored under 75%, it gives you the same level again as another game.',
+      '4. Score 75% in the quiz to master the topic. Under 75%, Keep going takes you back to the levels the quiz showed need more practice, then to the quiz again.',
+      'Children never reach a dead end: they keep practising until they have learned the whole topic.',
+      'Tip: You can also pick any open level and game yourself on the topic page, and leave at any time: an unfinished game carries on where you stopped.',
+    ],
+  },
+  {
+    id: 'm11.10',
+    role: 'student',
     title: 'Timetable, attendance, results and fees',
     asks: [
       'Timetable, attendance, results and fees',
@@ -1533,7 +1556,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm11.10',
+    id: 'm11.11',
     role: 'student',
     title: 'Discussions and messages',
     asks: [
@@ -1549,7 +1572,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm11.11',
+    id: 'm11.12',
     role: 'student',
     title: 'Phone use in school hours',
     asks: [
@@ -1777,7 +1800,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq92',
+    id: 'faq93',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -1785,7 +1808,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq93',
+    id: 'faq94',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -1793,7 +1816,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq94',
+    id: 'faq95',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -1801,7 +1824,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq95',
+    id: 'faq96',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
@@ -1809,7 +1832,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq96',
+    id: 'faq97',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -1817,7 +1840,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq97',
+    id: 'faq98',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -1825,13 +1848,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq98',
+    id: 'faq99',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq99',
+    id: 'faq100',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -1839,7 +1862,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq100',
+    id: 'faq101',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -1847,13 +1870,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq101',
+    id: 'faq102',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq102',
+    id: 'faq103',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -1861,7 +1884,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq103',
+    id: 'faq104',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -1869,7 +1892,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq104',
+    id: 'faq105',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -1877,7 +1900,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq105',
+    id: 'faq106',
     title: 'Is the Android app safe to install?',
     asks: ['Is the Android app safe to install?'],
     lines: [
@@ -1885,7 +1908,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq106',
+    id: 'faq107',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -1918,63 +1941,63 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-108',
+    id: 'qr-109',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-109',
+    id: 'qr-110',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-110',
+    id: 'qr-111',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-111',
+    id: 'qr-112',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-112',
+    id: 'qr-113',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-113',
+    id: 'qr-114',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
     lines: ['Go to: People → Users & Roles → Suspend', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-114',
+    id: 'qr-115',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-115',
+    id: 'qr-116',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-116',
+    id: 'qr-117',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -1984,182 +2007,182 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-117',
+    id: 'qr-118',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-118',
+    id: 'qr-119',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-119',
+    id: 'qr-120',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-120',
+    id: 'qr-121',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-121',
+    id: 'qr-122',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-122',
+    id: 'qr-123',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
     lines: ['Go to: Academics → Promotions → class → Hold back', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-123',
+    id: 'qr-124',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-124',
+    id: 'qr-125',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-125',
+    id: 'qr-126',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-126',
+    id: 'qr-127',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-127',
+    id: 'qr-128',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-128',
+    id: 'qr-129',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-129',
+    id: 'qr-130',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-130',
+    id: 'qr-131',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-131',
+    id: 'qr-132',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-132',
+    id: 'qr-133',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Fees → Generate vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-133',
+    id: 'qr-134',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Fees → voucher → Record a payment', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-134',
+    id: 'qr-135',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-135',
+    id: 'qr-136',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-136',
+    id: 'qr-137',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-137',
+    id: 'qr-138',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-138',
+    id: 'qr-139',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-139',
+    id: 'qr-140',
     perm: 'requisitions:request',
     title: 'Request supplies',
     asks: ['Request supplies', 'how do I request supplies'],
     lines: ['Go to: /requisitions → New requisition', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-140',
+    id: 'qr-141',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
     lines: ['Go to: Admin → Audit Log', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-141',
+    id: 'qr-142',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-142',
+    id: 'qr-143',
     perm: 'settings:read',
     title: 'Add a school or college to your organization',
     asks: [
@@ -2169,35 +2192,35 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-143',
+    id: 'qr-144',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-144',
+    id: 'qr-145',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-145',
+    id: 'qr-146',
     role: 'family',
     title: 'Message a teacher',
     asks: ['Message a teacher', 'how do I message a teacher'],
     lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
   },
   {
-    id: 'qr-146',
+    id: 'qr-147',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'gk-147',
+    id: 'gk-148',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -2205,7 +2228,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-148',
+    id: 'gk-149',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -2213,7 +2236,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-149',
+    id: 'gk-150',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -2221,7 +2244,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-150',
+    id: 'gk-151',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -2229,13 +2252,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-151',
+    id: 'gk-152',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-152',
+    id: 'gk-153',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -2243,7 +2266,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-153',
+    id: 'gk-154',
     title: 'Android app',
     asks: ['Android app'],
     lines: [
@@ -2251,7 +2274,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-154',
+    id: 'gk-155',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [
