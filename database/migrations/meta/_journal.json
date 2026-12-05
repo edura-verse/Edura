@@ -337,6 +337,13 @@
       "when": 1796486668716,
       "tag": "0047_m39_attendance_security",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796487824216,
+      "tag": "0048_m40_phone_alerts",
+      "breakpoints": true
     }
   ]
 }

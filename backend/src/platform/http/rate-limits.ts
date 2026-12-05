@@ -32,6 +32,8 @@ export class RateLimits {
   readonly mcp = new RateLimiter(30, MINUTE);
   /** New AI app keys per person (each needs the password). */
   readonly mcpCreate = new RateLimiter(10, QUARTER_HOUR);
+  /** Face check-in and enrolment attempts per person (face matching costs CPU). */
+  readonly faceCheckIn = new RateLimiter(10, 4 * QUARTER_HOUR);
 
   constructor(@Inject(ENV) env: Env) {
     this.ip = new RateLimiter(env.RATE_LIMIT_IP_PER_MINUTE, MINUTE);

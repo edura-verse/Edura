@@ -15,8 +15,14 @@ import { AssistantController } from './modules/assistant/assistant.controller.js
 import { AssistantService } from './modules/assistant/assistant.service.js';
 import { AttendanceService } from './modules/attendance/application/attendance.service.js';
 import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
+import { FaceCheckInService } from './modules/attendance/application/face-check-in.service.js';
+import { PhoneAlertsService } from './modules/attendance/application/phone-alerts.service.js';
 import { AttendanceController } from './modules/attendance/http/attendance.controller.js';
 import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
+import {
+  PhoneSightingInterceptor,
+  PhonesController,
+} from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
@@ -121,6 +127,7 @@ export class AppModule {
         CalendarController,
         PromotionsController,
         DailyAttendanceController,
+        PhonesController,
         MembersController,
         DashboardController,
         FinanceController,
@@ -190,6 +197,8 @@ export class AppModule {
         CalendarService,
         PromotionsService,
         DailyAttendanceService,
+        FaceCheckInService,
+        PhoneAlertsService,
         MembersService,
         DashboardService,
         FinanceService,
@@ -212,6 +221,7 @@ export class AppModule {
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
         ...MCP_PROVIDERS,
       ],

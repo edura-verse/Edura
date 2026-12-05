@@ -134,7 +134,7 @@ const CLASS_ORDER = [
 ];
 
 const db = createDb(need('DATABASE_URL'), need('PLATFORM_DATABASE_URL'));
-const people = new PeopleService(db, new SecretBox(need('APP_ENCRYPTION_KEY')));
+const people = new PeopleService(db, new SecretBox(need('APP_ENCRYPTION_KEY')), null);
 const written: string[] = [];
 try {
   // 1. The organization, found by its owner's email (audited platform read, never created here).

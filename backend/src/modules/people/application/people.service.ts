@@ -7,6 +7,7 @@ import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { FILE_STORE, type FileStore } from '../../../platform/storage/storage.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
 import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
 import {
@@ -49,6 +50,7 @@ export class PeopleService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(SecretBox) private readonly box: SecretBox,
+    @Inject(FILE_STORE) private readonly store: FileStore | null,
   ) {}
 
   /** Contact fields are encrypted at rest, per institution and person (SecretBox.sealPii). */
@@ -210,6 +212,14 @@ export class PeopleService {
           await tx.execute(sql`update memberships set status = 'active' where id = ${m.id}`);
         }
         const at = archived ? new Date() : null;
+        // Spec 2026-12-05: face data goes when the person leaves; they are then recorded by hand.
+        const facePhoto = archived
+          ? (
+              await tx.execute<{ k: string | null }>(
+                sql`delete from staff_faces where user_id = ${userId} returning photo_key as k`,
+              )
+            ).rows[0]?.k
+          : undefined;
         if (kind === 'student') {
           await tx.update(students).set({ archivedAt: at }).where(eq(students.userId, userId));
         } else {
@@ -229,9 +239,10 @@ export class PeopleService {
           entityId: userId,
           meta: { kind },
         });
-        return { id: m.id, archived };
+        return { id: m.id, archived, facePhoto };
       })
-      .then(async (r) => {
+      .then(async ({ facePhoto, ...r }) => {
+        if (facePhoto && this.store) await this.store.delete(facePhoto).catch(() => undefined);
         if (archived) {
           await this.db.global((tx) =>
             tx

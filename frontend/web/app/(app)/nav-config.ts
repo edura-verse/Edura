@@ -35,6 +35,13 @@ export const NAV: NavGroup[] = [
       { label: 'Promotions', href: '/academics/promotions', perm: 'academics:manage' },
       { label: 'Attendance', href: '/academics/attendance', perm: 'attendance:read', family: true },
       { label: 'Subject Attendance', href: '/attendance', perm: 'attendance:read' },
+      // Administrators see the school, class teachers their own class.
+      {
+        label: 'Phones in School',
+        href: '/academics/phones',
+        feature: 'phone_alerts',
+        perm: 'attendance:mark',
+      },
       { label: 'Homework', href: '/academics/homework', perm: 'homework:manage', family: true },
       { label: 'Library', href: '/academics/library', feature: 'library', perm: 'library:read' },
       { label: 'Courses', href: '/courses', perm: 'courses:read', family: true },
