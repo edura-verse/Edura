@@ -58,6 +58,23 @@ const COMMON: Record<string, string> = {
   ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
   ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
   STUDENT_NOT_IN_CLASS: 'That student is not in this class.',
+  FACE_NOT_ENROLLED: 'Set up face check-in first.',
+  FACE_ALREADY_ENROLLED:
+    'Your face is already set up. Ask the Owner to allow a re-scan if you need to change it.',
+  FACE_NOT_FOUND:
+    'We could not see exactly one clear face in every photo. Face the camera in good light and try again.',
+  FACE_NOT_MATCHED: 'Your face did not match the one on file. Try again in better light.',
+  LIVENESS_FAILED:
+    'The head turns did not follow the instructions. Try again, turning a little more.',
+  LOCATION_OUTSIDE_SCHOOL:
+    'You are not at school. Check in from the school, or connect to the school Wi-Fi.',
+  LOCATION_TOO_IMPRECISE:
+    'Your location is not precise enough. Turn on precise location (GPS) or use the school Wi-Fi.',
+  SCHOOL_WIFI_REQUIRED: 'Your school asks you to check in on the school Wi-Fi.',
+  FACE_CHECK_IN_REQUIRED: 'Your school checks staff in with face and location. Use Check in now.',
+  CHECK_IN_CHALLENGE_INVALID: 'That took too long. Start the check-in again.',
+  FACE_ENGINE_UNAVAILABLE:
+    'Face check-in is not available right now. Ask an administrator to record your attendance.',
   RESOURCE_CONFLICT:
     'That conflicts with something that already exists (a duplicate name or number, or it is still in use).',
   PEOPLE_EMAIL_IN_USE: 'That email address already belongs to another account.',

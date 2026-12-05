@@ -29,7 +29,8 @@ const STANDARD = [
   ...BASIC,
   'Finance: fee structures, adjustments, collectors, income and expenses, fee reminders',
   'Gradebook, teacher remarks, aptitude ratings and comment bank',
-  'Staff attendance',
+  'Staff attendance with face and location check-in',
+  'Phone alerts: phone use in school hours',
   'Custom roles and permissions',
   'Library, incidents and requisitions',
 ];

@@ -22,6 +22,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     APP_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
     // Suites script many changes per user; the write ceiling itself is tested in security.test.ts.
     RATE_LIMIT_USER_WRITES_PER_MINUTE: '100000',
+    FACE_ENGINE: 'fake',
     ...overrides,
   });
 }

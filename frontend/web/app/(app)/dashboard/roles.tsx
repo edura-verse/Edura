@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { fmtDate, pkr, todayPk } from '../../../lib/format';
 import type { Profile } from '../../../lib/learning';
-import { apiClasses, apiGet, type Session } from '../../../lib/session';
+import { apiClasses, apiGet, hasFeature, type Session } from '../../../lib/session';
 import { Icon, type IconName } from '../../icons';
 import { CountUp } from '../../motion-bits';
 import type { Period } from '../academics/timetable/grid';
@@ -367,6 +367,11 @@ export async function StudentDashboard({ session }: { session: Session }) {
         sub={[cls, longDate({ year: 'numeric' })].filter(Boolean).join(' · ')}
         action={me ? { href: '/learn', label: 'Continue learning', icon: 'arrow' } : undefined}
       />
+      {hasFeature(session, 'phone_alerts') && (
+        <p className="notice">
+          Your school is notified when Edura is used on a phone during school hours.
+        </p>
+      )}
       <Kpis
         items={
           me

@@ -64,7 +64,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses and several institutes in one organization).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses and several institutes in one organization).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -86,6 +86,14 @@ export const FEATURES: Feature[] = [
     href: '/admin/organization',
     perm: 'billing:manage',
     about: 'Groups several institutes (schools, colleges, academies) under one organization.',
+  },
+  {
+    title: 'Campus location, school Wi-Fi and hours',
+    path: 'Admin → Campuses',
+    href: '/admin/campuses',
+    perm: 'settings:manage',
+    about:
+      'Tells Edura where each campus is, which internet connections belong to the school and when the school day runs.',
   },
   {
     title: 'Add teachers and staff',
@@ -162,6 +170,12 @@ export const FEATURES: Feature[] = [
       'Students who finished the highest class, labelled "Class of" the academic year they finished.',
   },
   {
+    title: 'Face check-in',
+    path: 'People → Staff Attendance (or the check-in window)',
+    href: '/people/staff-attendance',
+    about: 'Staff check in with three quick photos and their location.',
+  },
+  {
     title: 'Academic periods (sessions and terms)',
     path: 'Academics → Academic Periods',
     href: '/academics/periods',
@@ -222,6 +236,13 @@ export const FEATURES: Feature[] = [
     path: 'Academics → Homework',
     href: '/academics/homework',
     about: 'Teachers set homework for a class.',
+  },
+  {
+    title: 'Phones in school',
+    path: 'Academics → Phones in School',
+    href: '/academics/phones',
+    perm: 'attendance:mark',
+    about: 'Shows students who used Edura on a phone or tablet during school hours.',
   },
   {
     title: 'Fee structures',

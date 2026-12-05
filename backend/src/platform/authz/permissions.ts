@@ -41,6 +41,8 @@ export const PERMISSIONS = [
   'campuses:manage',
   // Change the organization's plan and see how to pay Edura. Owner (Super Admin) only.
   'billing:manage',
+  // Grant a staff member one face re-scan, or delete their face data. Owner (Super Admin) only.
+  'faces:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -79,7 +81,14 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'administrator',
     name: 'School Administrator',
     permissions: PERMISSIONS.filter(
-      (p) => !['roles:manage', 'settings:manage', 'campuses:manage', 'billing:manage'].includes(p),
+      (p) =>
+        ![
+          'roles:manage',
+          'settings:manage',
+          'campuses:manage',
+          'billing:manage',
+          'faces:manage',
+        ].includes(p),
     ),
   },
   {
@@ -88,7 +97,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'campus_admin',
     name: 'Campus Administrator',
     permissions: PERMISSIONS.filter(
-      (p) => !['campuses:manage', 'settings:manage', 'billing:manage'].includes(p),
+      (p) => !['campuses:manage', 'settings:manage', 'billing:manage', 'faces:manage'].includes(p),
     ),
   },
   {
