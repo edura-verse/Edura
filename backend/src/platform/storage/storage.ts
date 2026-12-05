@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { Env } from '../config/env.js';
 import { signV4 } from './sigv4.js';
@@ -7,6 +7,8 @@ import { signV4 } from './sigv4.js';
 export interface FileStore {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer | null>;
+  /** Removes the object; a missing one is not an error. */
+  delete(key: string): Promise<void>;
 }
 
 const KEY = /^[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
@@ -32,6 +34,11 @@ export class LocalStore implements FileStore {
       throw e;
     });
   }
+  async delete(key: string) {
+    await unlink(this.path(key)).catch((e: NodeJS.ErrnoException) => {
+      if (e.code !== 'ENOENT') throw e;
+    });
+  }
 }
 
 /** Cloudflare R2 through its S3-compatible API (path-style URLs, region "auto"). */
@@ -47,7 +54,12 @@ export class R2Store implements FileStore {
   ) {
     this.url = new URL(o.endpoint);
   }
-  private async call(method: 'PUT' | 'GET', key: string, body?: Buffer, contentType?: string) {
+  private async call(
+    method: 'PUT' | 'GET' | 'DELETE',
+    key: string,
+    body?: Buffer,
+    contentType?: string,
+  ) {
     const path = `/${this.o.bucket}/${checked(key)}`;
     const headers = signV4({
       method,
@@ -74,6 +86,10 @@ export class R2Store implements FileStore {
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`R2 get failed: ${r.status}`);
     return Buffer.from(await r.arrayBuffer());
+  }
+  async delete(key: string) {
+    const r = await this.call('DELETE', key);
+    if (!r.ok && r.status !== 404) throw new Error(`R2 delete failed: ${r.status}`);
   }
 }
 

@@ -91,6 +91,9 @@ import type { Env } from './platform/config/env.js';
 import { ENV } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
+import { FACE_ENGINE } from './platform/faces/engine.js';
+import { FakeFaceEngine } from './platform/faces/fake-engine.js';
+import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 import { createStore, FILE_STORE } from './platform/storage/storage.js';
@@ -174,6 +177,13 @@ export class AppModule {
         LiteracyService,
         GamesService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
+        {
+          provide: FACE_ENGINE,
+          useFactory: () =>
+            env.FACE_ENGINE === 'fake'
+              ? new FakeFaceEngine()
+              : new OnnxFaceEngine(env.FACE_MODELS_DIR),
+        },
         FeesService,
         AcademicsService,
         TimetableService,

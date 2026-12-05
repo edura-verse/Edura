@@ -165,6 +165,24 @@ export const ERROR_CATALOG = {
     title: 'Attendance for that day is finalised; only an administrator can correct it',
   },
   STUDENT_NOT_IN_CLASS: { status: 409, title: 'The student is not enrolled in that class' },
+  // Face check-in (spec 2026-12-05).
+  FACE_NOT_ENROLLED: { status: 409, title: 'Set up face check-in before checking in' },
+  FACE_ALREADY_ENROLLED: {
+    status: 409,
+    title: 'A face is already on file; ask the Owner to allow a re-scan',
+  },
+  FACE_NOT_FOUND: { status: 422, title: 'Exactly one clear face must be visible in every photo' },
+  FACE_NOT_MATCHED: { status: 403, title: 'The face does not match the one on file' },
+  LIVENESS_FAILED: { status: 403, title: 'The head turns did not follow the instructions' },
+  LOCATION_OUTSIDE_SCHOOL: { status: 403, title: 'You are not at school' },
+  LOCATION_TOO_IMPRECISE: { status: 422, title: 'Your location is not precise enough' },
+  SCHOOL_WIFI_REQUIRED: { status: 403, title: 'Check in on the school Wi-Fi' },
+  FACE_CHECK_IN_REQUIRED: {
+    status: 409,
+    title: 'This school checks staff in with face and location',
+  },
+  CHECK_IN_CHALLENGE_INVALID: { status: 409, title: 'The check-in expired; start again' },
+  FACE_ENGINE_UNAVAILABLE: { status: 503, title: 'Face check-in is not available right now' },
 
   // ── Finance and results ──────────────────────────────────────────────────
   FEE_ADJUSTMENT_EXCEEDS: {

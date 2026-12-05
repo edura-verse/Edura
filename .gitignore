@@ -14,3 +14,4 @@ coverage/
 infra/**/backend.hcl
 *.tfstate*
 .data/
+backend/models/

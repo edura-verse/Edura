@@ -33,6 +33,11 @@ export async function startMockS3(accessKeyId: string) {
         objects.set(path, body);
         return res.end();
       }
+      if (req.method === 'DELETE') {
+        objects.delete(path);
+        res.statusCode = 204;
+        return res.end();
+      }
       const found = objects.get(path);
       res.statusCode = found ? 200 : 404;
       res.end(found);

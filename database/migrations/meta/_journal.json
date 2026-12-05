@@ -330,6 +330,13 @@
       "when": 1796214579814,
       "tag": "0046_m38_dm_files",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796486668716,
+      "tag": "0047_m39_attendance_security",
+      "breakpoints": true
     }
   ]
 }

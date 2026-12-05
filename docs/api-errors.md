@@ -143,6 +143,17 @@ Every error is `application/problem+json` (RFC 9457):
 | `TIMETABLE_ROOM_CONFLICT` | 409 | The room is already used by another class in that slot |
 | `TIMETABLE_BREAK_PERIOD` | 400 | Lessons cannot be placed in a break period |
 | `ATTENDANCE_FINALIZED` | 409 | Attendance for that day is finalised; only an administrator can correct it |
+| `FACE_NOT_ENROLLED` | 409 | Set up face check-in before checking in |
+| `FACE_ALREADY_ENROLLED` | 409 | A face is already on file; ask the Owner to allow a re-scan |
+| `FACE_NOT_FOUND` | 422 | Exactly one clear face must be visible in every photo |
+| `FACE_NOT_MATCHED` | 403 | The face does not match the one on file |
+| `LIVENESS_FAILED` | 403 | The head turns did not follow the instructions |
+| `LOCATION_OUTSIDE_SCHOOL` | 403 | You are not at school |
+| `LOCATION_TOO_IMPRECISE` | 422 | Your location is not precise enough |
+| `SCHOOL_WIFI_REQUIRED` | 403 | Check in on the school Wi-Fi |
+| `FACE_CHECK_IN_REQUIRED` | 409 | This school checks staff in with face and location |
+| `CHECK_IN_CHALLENGE_INVALID` | 409 | The check-in expired; start again |
+| `FACE_ENGINE_UNAVAILABLE` | 503 | Face check-in is not available right now |
 | `STUDENT_NOT_IN_CLASS` | 409 | The student is not enrolled in that class |
 | `FEE_ADJUSTMENT_EXCEEDS` | 409 | The adjustment would take the voucher below zero or below what was already paid |
 | `RESULTS_LOCKED` | 409 | Marks can only be changed while the exam is a draft |
