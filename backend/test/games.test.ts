@@ -107,12 +107,30 @@ function wrongAnswer(r: Round): unknown {
 }
 const answer = (cookie: string, playId: string, round: number, a: unknown) =>
   h.call('POST', `/games/play/plays/${playId}/answers`, cookie, { round, answer: a });
+/** Answers round after round, repeats included, until the play is finished. */
 async function playAll(cookie: string, playId: string, pick: (r: Round) => unknown = rightAnswer) {
-  const rs = await rounds(playId);
-  let last: Record<string, unknown> = {};
-  for (const [i, r] of rs.entries()) last = await made(answer(cookie, playId, i, pick(r)));
-  return last as { finished: Record<string, unknown> } & Record<string, unknown>;
+  const answered = (
+    await asPlatform<{ rows: { results: unknown[] }[] }>((tx) =>
+      tx.execute(sql`select results from game_plays where id = ${playId}`),
+    )
+  ).rows[0]?.results;
+  for (let i = 0; ; i++) {
+    if (answered?.[i]) continue;
+    const r = (await rounds(playId))[i];
+    if (!r) throw new Error('the play did not finish');
+    const last = await made<Record<string, unknown>>(answer(cookie, playId, i, pick(r)));
+    if (last.finished)
+      return last as { finished: Record<string, unknown> } & Record<string, unknown>;
+  }
 }
+const keepGoing = (cookie: string, topicId: string) =>
+  made<{ id?: string; done?: true }>(h.call('POST', `/games/play/topics/${topicId}/next`, cookie));
+const gameOf = async (playId: string) =>
+  (
+    await asPlatform<{ rows: { game: string; level_id: string | null }[] }>((tx) =>
+      tx.execute(sql`select game, level_id from game_plays where id = ${playId}`),
+    )
+  ).rows[0];
 const map = (cookie: string, topicId: string) =>
   made<Map>(h.call('GET', `/games/play/topics/${topicId}`, cookie));
 
@@ -308,15 +326,44 @@ describe('students play level by level, then the quiz', () => {
     ]);
   });
 
-  it('a low score does not clear a level, so the next one stays locked', async () => {
+  it('a wrong answer comes back until it is right; stars count only the first try', async () => {
     const opp = words.levels[0]?.id;
     const { id } = await made<{ id: string }>(
       h.call('POST', `/games/play/levels/${opp}/start`, W.s2.cookie, { game: 'truefalse' }),
     );
-    const done = await playAll(W.s2.cookie, id, wrongAnswer);
+    const rs = await rounds(id);
+    const n = rs.length;
+    // Every first try wrong: each comes back once, shuffled, flagged as a repeat, no answer shown.
+    for (const [i, r] of rs.entries()) {
+      const res = await made<Record<string, unknown>>(answer(W.s2.cookie, id, i, wrongAnswer(r)));
+      expect(res.finished).toBeUndefined();
+      expect(res.more).toMatchObject({ type: 'truefalse', retry: true, answered: false });
+      expect(JSON.stringify(res.more)).not.toMatch(/correct|solution/);
+    }
+    const all = await rounds(id);
+    expect(all).toHaveLength(2 * n);
+    const view = await made<{ rounds: { retry?: boolean }[]; completed: boolean }>(
+      h.call('GET', `/games/play/plays/${id}`, W.s2.cookie),
+    );
+    expect(view.completed).toBe(false);
+    expect(view.rounds.filter((r) => r.retry)).toHaveLength(n);
+    // Right the second time: the game ends, but the score is the first tries: 0%.
+    const done = await playAll(W.s2.cookie, id);
     expect(done.finished).toMatchObject({ percent: 0, stars: 0, cleared: false, next: null });
+    expect(await rounds(id)).toHaveLength(2 * n);
     const m = await map(W.s2.cookie, words.id);
     expect(m.levels.map((l) => l.locked)).toEqual([false, true]);
+  });
+
+  it('a game that is never answered right still ends after 30 repeats', async () => {
+    const opp = words.levels[0]?.id;
+    const { id } = await made<{ id: string }>(
+      h.call('POST', `/games/play/levels/${opp}/start`, W.s2.cookie, { game: 'quiz' }),
+    );
+    const n = (await rounds(id)).length;
+    const done = await playAll(W.s2.cookie, id, wrongAnswer);
+    expect(done.finished).toMatchObject({ percent: 0, cleared: false });
+    expect(await rounds(id)).toHaveLength(n + 30);
   });
 
   it('opens the quiz once every level is cleared; below 75% sends the student back to weak levels', async () => {
@@ -420,6 +467,42 @@ describe('students play level by level, then the quiz', () => {
     expect(s2).toMatchObject({ cleared: 0, mastered: false, quizAttempts: 0 });
     expect(
       (await h.call('GET', `/games/topics/${words.id}/progress`, W.otherTeacher.cookie)).statusCode,
+    ).toBe(404);
+  });
+
+  it('keep going leads through every level, the quiz and the weak levels until mastered', async () => {
+    const [opp, animals] = [words.levels[0]?.id, words.levels[1]?.id];
+    // Level 1 again, with a different game from the last one played there (Quiz Show).
+    const a = await keepGoing(W.s2.cookie, words.id);
+    expect(await keepGoing(W.s2.cookie, words.id)).toEqual(a); // carries on with the open play
+    expect(await gameOf(a.id as string)).toMatchObject({ level_id: opp });
+    expect((await gameOf(a.id as string))?.game).not.toBe('quiz');
+    expect((await playAll(W.s2.cookie, a.id as string)).finished).toMatchObject({ cleared: true });
+
+    const b = await keepGoing(W.s2.cookie, words.id);
+    expect(await gameOf(b.id as string)).toMatchObject({ level_id: animals, game: 'sort' });
+    await playAll(W.s2.cookie, b.id as string);
+
+    // Every level cleared: the quiz. Failing Animals sends keep going back there.
+    const q = await keepGoing(W.s2.cookie, words.id);
+    expect(await gameOf(q.id as string)).toMatchObject({ level_id: null, game: 'quiz_final' });
+    let missedOne = false;
+    const failed = await playAll(W.s2.cookie, q.id as string, (r) => {
+      const wrong = r.levelId === animals || !missedOne;
+      if (r.levelId !== animals) missedOne = true;
+      return wrong ? wrongAnswer(r) : rightAnswer(r);
+    });
+    expect(failed.finished).toMatchObject({ passed: false });
+    const c = await keepGoing(W.s2.cookie, words.id);
+    expect(await gameOf(c.id as string)).toMatchObject({ level_id: animals });
+    await playAll(W.s2.cookie, c.id as string);
+
+    const q2 = await keepGoing(W.s2.cookie, words.id);
+    expect((await playAll(W.s2.cookie, q2.id as string)).finished).toMatchObject({ passed: true });
+    expect(await keepGoing(W.s2.cookie, words.id)).toEqual({ done: true });
+    // Only for students in the course.
+    expect(
+      (await h.call('POST', `/games/play/topics/${words.id}/next`, WB.s1.cookie)).statusCode,
     ).toBe(404);
   });
 });

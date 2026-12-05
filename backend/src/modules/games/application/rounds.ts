@@ -29,6 +29,8 @@ const MIN_ROUNDS: Record<GameId, number> = {
 /** Pass mark for clearing a level and for the topic quiz. */
 export const PASS = 75;
 const ROUNDS = 10;
+/** A game ends once every round is right; this many repeats at most, so it cannot grow forever. */
+export const MAX_RETRIES = 30;
 
 export interface Stored {
   id: string;
@@ -38,6 +40,8 @@ export interface Stored {
 type Opt = { id: string; text: string };
 interface Base {
   levelId: string;
+  /** A repeat of a round answered wrong: practice, so it does not count towards the score. */
+  retry?: true;
 }
 export type Round =
   | (Base & {
@@ -398,6 +402,46 @@ export function buildRounds(game: GameId, level: Stored[], topic: Stored[], seed
       break;
   }
   return out.length >= MIN_ROUNDS[game] ? out : [];
+}
+
+/** Something to shuffle that comes out in a different order when it can. */
+function reshuffle<T>(xs: readonly T[], next: Rand, same: (ys: T[]) => boolean): T[] {
+  let out = shuffle(xs, next);
+  for (let i = 0; i < 5 && same(out); i++) out = shuffle(xs, next);
+  return out;
+}
+
+/**
+ * The same round again, shuffled, for when it was answered wrong. Memory Cards has none: it only
+ * ends when every pair is found.
+ */
+export function retryOf(r: Round, seed: number): Round | null {
+  const next = rng(seed);
+  const order = (a: { id: string }[]) => a.map((x) => x.id).join();
+  switch (r.type) {
+    case 'memory':
+      return null;
+    case 'truefalse':
+      return { ...r, retry: true };
+    case 'choice':
+      return {
+        ...r,
+        retry: true,
+        options: reshuffle(r.options, next, (o) => order(o) === order(r.options)),
+      };
+    case 'match':
+      return { ...r, retry: true, left: shuffle(r.left, next), right: shuffle(r.right, next) };
+    case 'sort':
+      return { ...r, retry: true, things: shuffle(r.things, next) };
+    case 'order':
+      return {
+        ...r,
+        retry: true,
+        steps: reshuffle(r.steps, next, (o) => order(o) === r.solution.join()),
+      };
+    case 'word':
+      return { ...r, retry: true, tiles: reshuffle(r.tiles, next, (t) => t.join('') === r.word) };
+  }
 }
 
 /** The games a level supports with its current items. */
