@@ -15,8 +15,14 @@ import { AssistantController } from './modules/assistant/assistant.controller.js
 import { AssistantService } from './modules/assistant/assistant.service.js';
 import { AttendanceService } from './modules/attendance/application/attendance.service.js';
 import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
+import { FaceCheckInService } from './modules/attendance/application/face-check-in.service.js';
+import { PhoneAlertsService } from './modules/attendance/application/phone-alerts.service.js';
 import { AttendanceController } from './modules/attendance/http/attendance.controller.js';
 import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
+import {
+  PhoneSightingInterceptor,
+  PhonesController,
+} from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
@@ -91,6 +97,9 @@ import type { Env } from './platform/config/env.js';
 import { ENV } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
+import { FACE_ENGINE } from './platform/faces/engine.js';
+import { FakeFaceEngine } from './platform/faces/fake-engine.js';
+import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 import { createStore, FILE_STORE } from './platform/storage/storage.js';
@@ -118,6 +127,7 @@ export class AppModule {
         CalendarController,
         PromotionsController,
         DailyAttendanceController,
+        PhonesController,
         MembersController,
         DashboardController,
         FinanceController,
@@ -174,12 +184,21 @@ export class AppModule {
         LiteracyService,
         GamesService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
+        {
+          provide: FACE_ENGINE,
+          useFactory: () =>
+            env.FACE_ENGINE === 'fake'
+              ? new FakeFaceEngine()
+              : new OnnxFaceEngine(env.FACE_MODELS_DIR),
+        },
         FeesService,
         AcademicsService,
         TimetableService,
         CalendarService,
         PromotionsService,
         DailyAttendanceService,
+        FaceCheckInService,
+        PhoneAlertsService,
         MembersService,
         DashboardService,
         FinanceService,
@@ -202,6 +221,7 @@ export class AppModule {
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
         ...MCP_PROVIDERS,
       ],

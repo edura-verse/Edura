@@ -7,7 +7,7 @@ name: android-release
 on:
   push:
     branches: [main]
-    paths: ['frontend/android/**']
+    paths: ["frontend/android/**"]
   workflow_dispatch:
     inputs:
       version:
@@ -113,7 +113,7 @@ jobs:
           "$bt/aapt2" dump badging "$apk" > badging.txt
           grep -q "versionCode='$CODE'" badging.txt || { echo "::error::wrong versionCode"; exit 1; }
           if grep -q "application-debuggable" badging.txt; then echo "::error::debuggable release"; exit 1; fi
-          "$bt/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort > perms.txt
+          "$bt/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort > perms.txt
           diff -u frontend/android/expected-permissions.txt perms.txt || { echo "::error::permissions changed: review and update expected-permissions.txt"; exit 1; }
           mv "$apk" "edura-$VERSION.apk"
           { echo "SHA=$(sha256sum "edura-$VERSION.apk" | cut -d' ' -f1)"; echo "SIZE=$(stat -c%s "edura-$VERSION.apk")"; } >> "$GITHUB_ENV"

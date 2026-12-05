@@ -28,7 +28,8 @@ public class EduraShell extends Plugin {
         // Only governs content:// page loads, not the file chooser. Device check: if attaching a photo
         // fails, set this to true and say so here (plan Task 2 step 11).
         s.setAllowContentAccess(false);
-        s.setGeolocationEnabled(false); // Capacitor turns it on; Edura never asks for location
+        // Geolocation stays on (Capacitor's default): staff check-in and the students' presence ping use it.
+        // The site's Permissions-Policy keeps it to Edura's own pages; Android asks the user at first use.
         getBridge().setWebViewClient(new EduraWebViewClient(getBridge()));
         // Capacitor opens its own plugin channel and two JavaScript interfaces to the live site (CapacitorHttp
         // would give a page script native HTTP to any host, past the site's CSP). Edura's pages use none of

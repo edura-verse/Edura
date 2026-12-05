@@ -12,6 +12,7 @@ import { RateLimits } from './platform/http/rate-limits.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SLOW_MS = 1000;
+const FRAME_ROUTES = new Set(['/v1/staff-attendance/check-in', '/v1/staff-attendance/face']);
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -38,6 +39,10 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
     { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 },
     (_req, body, done) => done(null, body),
   );
+  // Face enrolment and check-in send three JPEG frames as base64 JSON (about 300 KiB).
+  fastify.addHook('onRoute', (route) => {
+    if (FRAME_ROUTES.has(route.url)) route.bodyLimit = 2 * 1024 * 1024;
+  });
   const limits = app.get(RateLimits);
   // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
   // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).

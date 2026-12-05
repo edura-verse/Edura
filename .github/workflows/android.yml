@@ -3,7 +3,12 @@ name: android
 # (debug-signed, never self-updates; uninstall the previous test APK first: each run has a new debug key).
 on:
   pull_request:
-    paths: ['frontend/android/**', '.github/workflows/android.yml', '.github/workflows/android-release.yml']
+    paths:
+      [
+        "frontend/android/**",
+        ".github/workflows/android.yml",
+        ".github/workflows/android-release.yml",
+      ]
   workflow_dispatch:
     inputs:
       server_url:

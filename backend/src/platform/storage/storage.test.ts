@@ -61,7 +61,9 @@ describe('R2 store', () => {
     await store.put(key, Buffer.from('hello'), 'image/png');
     expect((await store.get(key))?.toString()).toBe('hello');
     expect(await store.get(`${randomUUID()}/${randomUUID()}`)).toBeNull(); // an object that was never stored
-    expect(mock.seen.map((x) => x.method)).toEqual(['PUT', 'GET', 'GET']);
+    await store.delete(key);
+    expect(await store.get(key)).toBeNull();
+    expect(mock.seen.map((x) => x.method)).toEqual(['PUT', 'GET', 'GET', 'DELETE', 'GET']);
     expect(mock.seen[0]?.path).toBe(`/edura-files/${key}`);
     await mock.close();
   });
@@ -91,6 +93,9 @@ describe('local store and driver choice', () => {
     await store.put(key, Buffer.from('abc'));
     expect((await store.get(key))?.toString()).toBe('abc');
     expect(await store.get(`${randomUUID()}/${randomUUID()}`)).toBeNull(); // an object that was never stored
+    await store.delete(key);
+    await store.delete(key); // already gone: not an error
+    expect(await store.get(key)).toBeNull();
     for (const bad of ['../../etc/passwd', `${randomUUID()}/../x`, 'plain']) {
       await expect(store.put(bad, Buffer.from('x'))).rejects.toThrow('invalid storage key');
     }

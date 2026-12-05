@@ -85,3 +85,12 @@ export async function classRecipients(
   ).rows.map((r) => r.u);
   return [...(withStudents ? st : []), ...(withGuardians ? await guardiansOf(tx, st) : [])];
 }
+
+/** Active members whose roles carry this permission (e.g. who hears about failed check-ins). */
+export async function holdersOf(tx: Tx, permission: string): Promise<string[]> {
+  const r = await tx.execute<{ u: string }>(sql`
+    select distinct m.user_id as u from memberships m join membership_roles mr on mr.membership_id = m.id
+    join role_permissions rp on rp.role_id = mr.role_id and rp.institution_id = mr.institution_id
+    where m.status = 'active' and rp.permission_key = ${permission}`);
+  return r.rows.map((x) => x.u);
+}

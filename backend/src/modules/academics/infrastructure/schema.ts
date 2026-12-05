@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   smallint,
@@ -433,10 +434,17 @@ export const staffAttendance = pgTable(
     checkIn: timestamp('check_in', { withTimezone: true }),
     checkOut: timestamp('check_out', { withTimezone: true }),
     recordedBy: uuid('recorded_by').notNull(),
+    // Face check-in (spec 2026-12-05): minutes past arrive-by, how it was recorded, the selfie
+    // (kept 90 days) and what the server saw (wifi, distance_m, accuracy_m, face_score, ip_city_km).
+    minutesLate: integer('minutes_late').notNull().default(0),
+    method: text('method').notNull().default('manual'),
+    photoKey: text('photo_key'),
+    evidence: jsonb('evidence'),
   },
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.userId, t.onDate] }),
+    check('staff_attendance_method', sql`${t.method} in ('face', 'manual')`),
     memberFk(t, t.userId),
     check('staff_attendance_status', sql`${t.status} in ('present', 'absent', 'late', 'leave')`),
     check(

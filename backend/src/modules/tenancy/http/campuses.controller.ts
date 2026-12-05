@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import {
   Body,
   Controller,
@@ -8,10 +9,14 @@ import {
   Param,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { networkKey } from '../../attendance/domain/presence.js';
 import { PeopleService } from '../../people/application/people.service.js';
 import { CAMPUS_ADMIN, CampusesService } from '../application/campuses.service.js';
 
@@ -35,6 +40,30 @@ const appointBody = z.union([
   z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(254) }),
 ]);
 const id = z.string().uuid();
+const clock = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'a time like 08:00')
+  .nullable();
+const network = z
+  .string()
+  .trim()
+  .refine((v) => isIP(v.replace(/::\/64$/, '::')) !== 0, 'an IP address')
+  .transform((v) => (v.endsWith('::/64') ? v : networkKey(v)));
+const locationBody = z
+  .object({
+    lat: z.number().min(-90).max(90).nullable(),
+    lng: z.number().min(-180).max(180).nullable(),
+    radiusM: z.number().int().min(50).max(1000),
+    wifiIps: z.array(network).max(20),
+    requireWifi: z.boolean(),
+    staffArriveBy: clock,
+    lateGraceMin: z.number().int().min(0).max(240),
+    schoolStarts: clock,
+    schoolEnds: clock,
+  })
+  .partial()
+  .refine((b) => (b.lat === undefined) === (b.lng === undefined), 'give lat and lng together')
+  .refine((b) => (b.lat === null) === (b.lng === null), 'give lat and lng together');
 
 /** Spec §4.4: `/admin/campuses`. Owner only by default (`campuses:manage`). */
 @Controller('campuses')
@@ -48,6 +77,31 @@ export class CampusesController {
   @Get()
   list(@Auth() a: AuthContext) {
     return this.campuses.list(actorOf(a));
+  }
+
+  /** Spec 2026-12-05: each campus's boundary, school networks and hours (settings:manage). */
+  @RequirePermission('settings:manage')
+  @Get('locations')
+  locations(@Auth() a: AuthContext) {
+    return this.campuses.locations(actorOf(a));
+  }
+
+  @RequirePermission('settings:manage')
+  @Patch(':id/location')
+  @HttpCode(204)
+  async setLocation(@Auth() a: AuthContext, @Param('id') cid: string, @Body() raw: unknown) {
+    await this.campuses.setLocation(actorOf(a), id.parse(cid), locationBody.parse(raw));
+  }
+
+  /** "Add this network": stores the address the request comes from (IPv6 as its /64). */
+  @RequirePermission('settings:manage')
+  @Post(':id/networks')
+  @HttpCode(200)
+  async addNetwork(@Auth() a: AuthContext, @Param('id') cid: string, @Req() req: FastifyRequest) {
+    if (isIP(req.ip) === 0) throw new AppError('BAD_REQUEST');
+    const key = networkKey(req.ip);
+    await this.campuses.addNetwork(actorOf(a), id.parse(cid), key);
+    return { network: key };
   }
 
   /** Staff who could be appointed vice administrator. */

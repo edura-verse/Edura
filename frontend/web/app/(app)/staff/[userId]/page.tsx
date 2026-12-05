@@ -36,6 +36,12 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
   const x = (staff ?? []).find((r) => r.userId === userId);
   if (!x) notFound();
   const manage = can(s, 'people:manage');
+  // Face check-in data: only the Owner (faces:manage) sees and changes it.
+  const face = can(s, 'faces:manage')
+    ? await apiGet<{ enrolled: boolean; enrolledAt: string | null; rescanAllowed: boolean }>(
+        `/staff-attendance/faces/${userId}`,
+      )
+    : null;
   const campusIds = x.campusIds ?? [];
   const everywhere = campusIds.includes(null);
   const where = everywhere
@@ -213,6 +219,42 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
               },
             ]}
           />
+        </Card>
+      )}
+      {face && (
+        <Card title="Face check-in">
+          {face.enrolled ? (
+            <>
+              <p>
+                Face set up on{' '}
+                {new Date(face.enrolledAt ?? '').toLocaleDateString('en-GB', {
+                  timeZone: 'Asia/Karachi',
+                })}
+                . It is locked: {x.name} cannot change it unless you allow one re-scan.
+                {face.rescanAllowed && ' A re-scan is allowed and waiting for them.'}
+              </p>
+              <div className="row">
+                {!face.rescanAllowed && (
+                  <ActionButton
+                    label="Allow one face re-scan"
+                    endpoint={`/staff-attendance/faces/${x.userId}/rescan`}
+                  />
+                )}
+                <ActionButton
+                  label="Delete face data"
+                  method="DELETE"
+                  endpoint={`/staff-attendance/faces/${x.userId}`}
+                  confirm={`Delete ${x.name}'s face template and photo? They will set it up again at their next check-in.`}
+                  tone="danger"
+                />
+              </div>
+            </>
+          ) : (
+            <p className="muted">
+              {x.name} has not set up face check-in. Edura asks them when face check-in is on for
+              their campus.
+            </p>
+          )}
         </Card>
       )}
     </div>

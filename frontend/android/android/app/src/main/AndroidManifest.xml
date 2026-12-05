@@ -9,8 +9,14 @@
     <!-- The app installs its own updates (plan A2). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- No camera, storage or location permission: photos come from the gallery or file picker, and
-         downloads go through Android's "Save to" picker. -->
+    <!-- Staff face check-in and students' presence ping (attendance, PR #72): asked at first use, only
+         while Edura is open. No background location and no storage permission (downloads use "Save to"). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Not required: phones without a camera or GPS can still install Edura. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:allowBackup="false"
