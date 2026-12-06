@@ -3,7 +3,7 @@ import { fmtDate, groupBy, pkr } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { FeesTable } from './fees-table';
-import { FEE_STATUS, type Voucher } from './shared';
+import { FEE_STATUS, lateRule, type Voucher, voucherLines } from './shared';
 
 export const metadata = { title: 'Fees' };
 
@@ -40,6 +40,16 @@ export default async function FeesPage() {
                     <tr key={v.id}>
                       <td>
                         <strong>{v.title}</strong>
+                        {voucherLines(v).length > 1 && (
+                          <small className="block muted">
+                            {voucherLines(v)
+                              .map(([label, amount]) => `${label} ${pkr(amount)}`)
+                              .join(' · ')}
+                          </small>
+                        )}
+                        {v.lateFee && (
+                          <small className="block muted">Late fee: {lateRule(v.lateFee)}</small>
+                        )}
                       </td>
                       <td>{fmtDate(v.dueOn)}</td>
                       <td>{pkr(v.amountMinor)}</td>
