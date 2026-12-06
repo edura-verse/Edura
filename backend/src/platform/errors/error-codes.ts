@@ -199,6 +199,11 @@ export const ERROR_CATALOG = {
     title: 'Every subject needs marks for every student before the exam can move on',
   },
   RESULTS_NOT_YOUR_SUBJECT: { status: 403, title: 'You do not teach that subject in this class' },
+  PAPER_LOCKED: {
+    status: 409,
+    title: 'The exam paper is submitted; it can be changed only after it is returned',
+  },
+  PAPER_EMPTY: { status: 409, title: 'Add at least one question before submitting the paper' },
 
   // ── Library, requisitions, incidents, plans ──────────────────────────────
   LIBRARY_NO_COPIES: { status: 409, title: 'No copy of that book is available' },
