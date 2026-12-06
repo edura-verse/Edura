@@ -519,6 +519,14 @@ export const FEATURES: Feature[] = [
     about: 'Fun short activities with letters, sounds, words, reading and numbers.',
   },
   {
+    title: 'Play & Learn games',
+    path: 'Academics → Play & Learn',
+    href: '/play',
+    role: 'student',
+    about:
+      "Games your teacher made from the course's lesson notes: Memory Cards, Match It, Quiz Show, True or False, Fill the Gap, Sort the Baskets, Put in Order and Word Builder.",
+  },
+  {
     title: 'Timetable, attendance, results and fees',
     path: 'Academics → Timetables / Attendance; Results → My Results; Finance → Fees',
     href: '/results/my',
