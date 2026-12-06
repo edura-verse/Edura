@@ -4,7 +4,7 @@ import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { ActionLink } from '../../ui';
-import { FEE_STATUS, type Voucher } from '../shared';
+import { FEE_STATUS, lateRule, type Voucher, voucherLines } from '../shared';
 import { PaymentForm } from './payment-form';
 
 export const metadata = { title: 'Voucher' };
@@ -64,6 +64,31 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           <dd>{pkr(v.balanceMinor)}</dd>
         </div>
       </dl>
+
+      <section className="card">
+        <header>
+          <h2>What this voucher is for</h2>
+        </header>
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {voucherLines(v).map(([label, amount]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td>{pkr(amount)}</td>
+                </tr>
+              ))}
+              <tr>
+                <th>Total</th>
+                <th>{pkr(v.amountMinor)}</th>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {v.lateFee && (
+          <p className="muted card-body">Late fee: {lateRule(v.lateFee)}, until paid in full.</p>
+        )}
+      </section>
 
       <section className="card">
         <header>

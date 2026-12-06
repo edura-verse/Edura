@@ -893,6 +893,27 @@ export const MANUAL: Manual[] = [
   {
     id: 'm8.3',
     perm: 'fees:manage',
+    title: 'Extra charges on a voucher',
+    asks: [
+      'Extra charges on a voucher',
+      'Finance → Fees → Create vouchers',
+      "Adds named charges on top of a voucher's amount, such as air conditioning in summer, a trip or lab charges.",
+      'Each charge is listed by name on the voucher, so families see exactly what they are paying for.',
+    ],
+    lines: [
+      'Where: Finance → Fees → Create vouchers',
+      "Adds named charges on top of a voucher's amount, such as air conditioning in summer, a trip or lab charges. Each charge is listed by name on the voucher, so families see exactly what they are paying for.",
+      '1. Open Fees and choose Create vouchers.',
+      '2. Enter the voucher title, the amount and the due date.',
+      '3. Under Extra charges, choose Add a charge, type what it is for (for example Air conditioning) and its amount. Add up to 20 charges.',
+      '4. Choose who is billed and select Create vouchers. The voucher total is the amount plus every charge.',
+      'No surprise totals: every rupee on the voucher has a name, and the family sees the same list as the office.',
+      'Tip: Open a voucher to see What this voucher is for: the amount, each extra charge, any late fee and other adjustments, and the total.',
+    ],
+  },
+  {
+    id: 'm8.4',
+    perm: 'fees:manage',
     title: 'Record a payment and print a receipt',
     asks: [
       'Record a payment and print a receipt',
@@ -909,7 +930,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm8.4',
+    id: 'm8.5',
     perm: 'finance:read',
     title: 'Fee adjustments',
     asks: [
@@ -928,25 +949,29 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm8.5',
-    perm: 'finance:read',
+    id: 'm8.6',
+    perm: 'fees:manage',
     title: 'Late fees',
     asks: [
       'Late fees',
-      'Finance → Fees',
-      'Adds a late fee to every overdue voucher that has not been paid and has not been charged a late fee yet.',
+      'Finance → Fees → Create vouchers',
+      'Charges families who pay after the due date.',
+      'Set the rule when you create vouchers: a one-time amount, or an amount per day, per week or per month late.',
+      'The school decides the amount, for example PKR 20 per day.',
     ],
     lines: [
-      'Where: Finance → Fees',
-      'Adds a late fee to every overdue voucher that has not been paid and has not been charged a late fee yet.',
-      '1. Open Finance → Fees.',
-      '2. Apply the late fee. Edura charges it only to overdue, unpaid vouchers, and only once each.',
-      'Fair and consistent late charges, applied in one click.',
-      'Tip: If two people apply late fees at the same moment, each voucher is still charged only once.',
+      'Where: Finance → Fees → Create vouchers',
+      'Charges families who pay after the due date. Set the rule when you create vouchers: a one-time amount, or an amount per day, per week or per month late. The school decides the amount, for example PKR 20 per day.',
+      '1. Open Fees and choose Create vouchers.',
+      '2. Under Late fee, choose One-time amount, Per day late, Per week late or Per month late, and enter the amount.',
+      '3. Create the vouchers. From the day after the due date, Edura adds the late fee by itself until the voucher is paid in full.',
+      '4. For vouchers made without a rule, open Finance → Fee Adjustments and use Charge late fees to add one fixed late fee to every overdue voucher.',
+      'Fair, consistent late charges with no daily work: the voucher always shows what is owed today.',
+      'Tip: Counting starts on the first late day: one day late is already 1 day, 1 week or 1 month. A voucher paid in full is never charged again. To forgive a late fee, add a waiver under Fee adjustments.',
     ],
   },
   {
-    id: 'm8.6',
+    id: 'm8.7',
     perm: 'comms:send',
     title: 'Fee reminders',
     asks: [
@@ -964,7 +989,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm8.7',
+    id: 'm8.8',
     perm: 'finance:read',
     title: 'Fee collectors',
     asks: [
@@ -980,7 +1005,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm8.8',
+    id: 'm8.9',
     perm: 'finance:read',
     title: 'Income and expenses',
     asks: [
@@ -999,7 +1024,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm8.9',
+    id: 'm8.10',
     perm: 'finance:read',
     title: 'Financial overview',
     asks: [
@@ -1663,12 +1688,12 @@ export const MANUAL: Manual[] = [
     asks: [
       'Fees and receipts',
       'Finance → Fees',
-      "Each child's fee vouchers, what is paid and what is still owed.",
+      "Each child's fee vouchers, what each one is for, what is paid and what is still owed.",
     ],
     lines: [
       'Where: Finance → Fees',
-      "Each child's fee vouchers, what is paid and what is still owed.",
-      '1. Open Fees to see vouchers, due dates and balances.',
+      "Each child's fee vouchers, what each one is for, what is paid and what is still owed.",
+      "1. Open Fees to see vouchers, due dates and balances. Under each voucher you see its parts (for example tuition, air conditioning and any late fee) and the school's late-fee rule.",
       'No confusion about what is owed. You see the same figures as the school office.',
     ],
   },
@@ -1800,7 +1825,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq93',
+    id: 'faq94',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -1808,7 +1833,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq94',
+    id: 'faq95',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -1816,7 +1841,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq95',
+    id: 'faq96',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -1824,7 +1849,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq96',
+    id: 'faq97',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
@@ -1832,7 +1857,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq97',
+    id: 'faq98',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -1840,7 +1865,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq98',
+    id: 'faq99',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -1848,13 +1873,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq99',
+    id: 'faq100',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq100',
+    id: 'faq101',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -1862,7 +1887,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq101',
+    id: 'faq102',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -1870,13 +1895,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq102',
+    id: 'faq103',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq103',
+    id: 'faq104',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -1884,7 +1909,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq104',
+    id: 'faq105',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -1892,7 +1917,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq105',
+    id: 'faq106',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -1900,7 +1925,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq106',
+    id: 'faq107',
     title: 'Is the Android app safe to install?',
     asks: ['Is the Android app safe to install?'],
     lines: [
@@ -1908,7 +1933,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq107',
+    id: 'faq108',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -1941,63 +1966,63 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-109',
+    id: 'qr-110',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-110',
+    id: 'qr-111',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-111',
+    id: 'qr-112',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-112',
+    id: 'qr-113',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-113',
+    id: 'qr-114',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-114',
+    id: 'qr-115',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
     lines: ['Go to: People → Users & Roles → Suspend', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-115',
+    id: 'qr-116',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-116',
+    id: 'qr-117',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-117',
+    id: 'qr-118',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -2007,182 +2032,182 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-118',
+    id: 'qr-119',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-119',
+    id: 'qr-120',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-120',
+    id: 'qr-121',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-121',
+    id: 'qr-122',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-122',
+    id: 'qr-123',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-123',
+    id: 'qr-124',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
     lines: ['Go to: Academics → Promotions → class → Hold back', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-124',
+    id: 'qr-125',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-125',
+    id: 'qr-126',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-126',
+    id: 'qr-127',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-127',
+    id: 'qr-128',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-128',
+    id: 'qr-129',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-129',
+    id: 'qr-130',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-130',
+    id: 'qr-131',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-131',
+    id: 'qr-132',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-132',
+    id: 'qr-133',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-133',
+    id: 'qr-134',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Fees → Generate vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-134',
+    id: 'qr-135',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Fees → voucher → Record a payment', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-135',
+    id: 'qr-136',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-136',
+    id: 'qr-137',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-137',
+    id: 'qr-138',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-138',
+    id: 'qr-139',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-139',
+    id: 'qr-140',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-140',
+    id: 'qr-141',
     perm: 'requisitions:request',
     title: 'Request supplies',
     asks: ['Request supplies', 'how do I request supplies'],
     lines: ['Go to: /requisitions → New requisition', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-141',
+    id: 'qr-142',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
     lines: ['Go to: Admin → Audit Log', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-142',
+    id: 'qr-143',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-143',
+    id: 'qr-144',
     perm: 'settings:read',
     title: 'Add a school or college to your organization',
     asks: [
@@ -2192,35 +2217,35 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-144',
+    id: 'qr-145',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-145',
+    id: 'qr-146',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-146',
+    id: 'qr-147',
     role: 'family',
     title: 'Message a teacher',
     asks: ['Message a teacher', 'how do I message a teacher'],
     lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
   },
   {
-    id: 'qr-147',
+    id: 'qr-148',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'gk-148',
+    id: 'gk-149',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -2228,7 +2253,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-149',
+    id: 'gk-150',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -2236,7 +2261,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-150',
+    id: 'gk-151',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -2244,7 +2269,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-151',
+    id: 'gk-152',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -2252,13 +2277,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-152',
+    id: 'gk-153',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-153',
+    id: 'gk-154',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -2266,7 +2291,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-154',
+    id: 'gk-155',
     title: 'Android app',
     asks: ['Android app'],
     lines: [
@@ -2274,7 +2299,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-155',
+    id: 'gk-156',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [

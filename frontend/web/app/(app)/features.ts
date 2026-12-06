@@ -267,6 +267,14 @@ export const FEATURES: Feature[] = [
       'Creates one fee voucher per student for a period (for example, the month of March), with a due date.',
   },
   {
+    title: 'Extra charges on a voucher',
+    path: 'Finance → Fees → Create vouchers',
+    href: '/fees/new',
+    perm: 'fees:manage',
+    about:
+      "Adds named charges on top of a voucher's amount, such as air conditioning in summer, a trip or lab charges.",
+  },
+  {
     title: 'Record a payment and print a receipt',
     path: 'Finance → Fees → open a voucher → Record a payment',
     href: '/fees',
@@ -283,11 +291,10 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Late fees',
-    path: 'Finance → Fees',
-    href: '/fees',
-    perm: 'finance:read',
-    about:
-      'Adds a late fee to every overdue voucher that has not been paid and has not been charged a late fee yet.',
+    path: 'Finance → Fees → Create vouchers',
+    href: '/fees/new',
+    perm: 'fees:manage',
+    about: 'Charges families who pay after the due date.',
   },
   {
     title: 'Fee reminders',
@@ -568,7 +575,7 @@ export const FEATURES: Feature[] = [
     path: 'Finance → Fees',
     href: '/fees',
     role: 'guardian',
-    about: "Each child's fee vouchers, what is paid and what is still owed.",
+    about: "Each child's fee vouchers, what each one is for, what is paid and what is still owed.",
   },
   {
     title: 'Homework, timetable and courses',

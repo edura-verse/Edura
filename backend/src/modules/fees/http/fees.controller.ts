@@ -15,6 +15,15 @@ const createBody = z
     dueOn: isoDate,
     studentUserIds: z.array(id).min(1).max(1000).optional(),
     allActive: z.boolean().optional(),
+    // Extra charges itemised on the voucher, e.g. { label: 'Air conditioning', amountPkr: 1500 }.
+    charges: z
+      .array(z.object({ label: z.string().trim().min(2).max(60), amountPkr: rupees }))
+      .max(20)
+      .optional(),
+    // Late fee: amountPkr once, or per day / week / month late.
+    lateFee: z
+      .object({ mode: z.enum(['once', 'day', 'week', 'month']), amountPkr: rupees })
+      .optional(),
   })
   .refine((b) => Boolean(b.allActive) !== Boolean(b.studentUserIds), {
     message: 'choose students, or all active students',
@@ -49,6 +58,8 @@ export class FeesController {
       dueOn: b.dueOn,
       studentUserIds: b.studentUserIds,
       allActive: b.allActive,
+      charges: b.charges?.map((c) => ({ label: c.label, amountMinor: c.amountPkr * 100 })),
+      lateFee: b.lateFee && { mode: b.lateFee.mode, amountMinor: b.lateFee.amountPkr * 100 },
     });
   }
 

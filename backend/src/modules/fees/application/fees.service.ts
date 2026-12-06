@@ -6,6 +6,7 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import type { Actor } from '../../people/application/people.service.js';
 import { feePayments, feeVouchers } from '../infrastructure/schema.js';
+import { accrueLateFees, type LateFeeMode, MAX_MINOR } from './late-fees.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
 
@@ -14,6 +15,8 @@ export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
 const VOUCHERS = sql`
   select b.id, b.title, b.net_minor as amount_minor, b.gross_minor, b.adjustments_minor, b.due_on::text as due_on,
     b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
+    v.charges, v.late_fee_mode, v.late_fee_minor,
+    (select coalesce(sum(j.amount_minor), 0)::int from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee') as late_minor,
     case
       when b.paid_minor >= b.net_minor then 'paid'
       when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
@@ -21,6 +24,7 @@ const VOUCHERS = sql`
       else 'unpaid'
     end as status
   from fee_voucher_balances b
+  join fee_vouchers v on v.id = b.id
   join users su on su.id = b.student_user_id`;
 
 type VoucherRow = {
@@ -34,7 +38,12 @@ type VoucherRow = {
   student_name: string;
   paid: number;
   status: FeeStatus;
+  charges: Charge[];
+  late_fee_mode: LateFeeMode | null;
+  late_fee_minor: number | null;
+  late_minor: number;
 };
+type Charge = { label: string; amountMinor: number };
 const shape = (x: VoucherRow) => ({
   id: x.id,
   title: x.title,
@@ -47,6 +56,11 @@ const shape = (x: VoucherRow) => ({
   studentUserId: x.student_user_id,
   studentName: x.student_name,
   status: x.status,
+  // The voucher's own amount, before the itemised extra charges.
+  baseMinor: x.gross_minor - x.charges.reduce((n, c) => n + c.amountMinor, 0),
+  charges: x.charges,
+  lateFee: x.late_fee_mode ? { mode: x.late_fee_mode, amountMinor: x.late_fee_minor } : null,
+  lateFeeChargedMinor: x.late_minor,
 });
 
 @Injectable()
@@ -58,11 +72,12 @@ export class FeesService {
   }
 
   list(a: Actor) {
-    return this.tenant(a, async (tx) =>
-      (
+    return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx);
+      return (
         await tx.execute<VoucherRow>(sql`${VOUCHERS} order by b.due_on desc, su.display_name`)
-      ).rows.map(shape),
-    );
+      ).rows.map(shape);
+    });
   }
 
   /** One voucher per student. Only active students can be billed. */
@@ -74,8 +89,16 @@ export class FeesService {
       dueOn: string;
       studentUserIds?: string[];
       allActive?: boolean;
+      charges?: Charge[];
+      lateFee?: { mode: LateFeeMode; amountMinor: number };
     },
   ) {
+    const charges = input.charges ?? [];
+    const total = input.amountMinor + charges.reduce((n, c) => n + c.amountMinor, 0);
+    if (total > MAX_MINOR)
+      throw new AppError('VALIDATION_FAILED', [
+        { path: 'charges', message: 'the voucher would be above PKR 21,474,836.47' },
+      ]);
     return this.tenant(a, async (tx) => {
       const active = (
         await tx.execute<{ user_id: string }>(sql`
@@ -91,8 +114,11 @@ export class FeesService {
           institutionId: a.institutionId,
           studentUserId,
           title: input.title,
-          amountMinor: input.amountMinor,
+          amountMinor: total,
           dueOn: input.dueOn,
+          charges,
+          lateFeeMode: input.lateFee?.mode ?? null,
+          lateFeeMinor: input.lateFee?.amountMinor ?? null,
           createdBy: a.userId,
         })),
       );
@@ -100,7 +126,7 @@ export class FeesService {
         institutionId: a.institutionId,
         actorUserId: a.userId,
         action: 'fees.vouchers_created',
-        meta: { count: ids.length, title: input.title, amountMinor: input.amountMinor },
+        meta: { count: ids.length, title: input.title, amountMinor: total, lateFee: input.lateFee },
       });
       return { created: ids.length };
     });
@@ -108,6 +134,7 @@ export class FeesService {
 
   get(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx, sql`and v.id = ${id}`);
       const [v] = (await tx.execute<VoucherRow>(sql`${VOUCHERS} where b.id = ${id}`)).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
       const p = await tx.execute<{
@@ -182,16 +209,16 @@ export class FeesService {
 
   forStudents(a: Actor, studentIds: string[]) {
     if (!studentIds.length) return Promise.resolve([]);
-    return this.tenant(a, async (tx) =>
-      (
-        await tx.execute<VoucherRow>(sql`
-          ${VOUCHERS}
-          where b.student_user_id in (${sql.join(
-            studentIds.map((i) => sql`${i}`),
-            sql`, `,
-          )})
-          order by b.due_on desc`)
-      ).rows.map(shape),
+    const ids = sql.join(
+      studentIds.map((i) => sql`${i}`),
+      sql`, `,
     );
+    return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx, sql`and v.student_user_id in (${ids})`);
+      return (
+        await tx.execute<VoucherRow>(sql`
+          ${VOUCHERS} where b.student_user_id in (${ids}) order by b.due_on desc`)
+      ).rows.map(shape);
+    });
   }
 }
