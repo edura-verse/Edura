@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   'results:approve',
   'results:publish',
   'results:manage',
+  // Assign exam paper setters, return papers to them for changes, approve them. Owner and administrators.
+  'papers:review',
   'finance:read',
   'finance:manage',
   'comms:send',

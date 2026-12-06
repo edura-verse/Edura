@@ -160,6 +160,8 @@ Every error is `application/problem+json` (RFC 9457):
 | `RESULTS_INVALID_TRANSITION` | 409 | That change is not allowed from the exam’s current status |
 | `RESULTS_INCOMPLETE` | 409 | Every subject needs marks for every student before the exam can move on |
 | `RESULTS_NOT_YOUR_SUBJECT` | 403 | You do not teach that subject in this class |
+| `PAPER_LOCKED` | 409 | The exam paper is submitted; it can be changed only after it is returned |
+| `PAPER_EMPTY` | 409 | Add at least one question before submitting the paper |
 | `LIBRARY_NO_COPIES` | 409 | No copy of that book is available |
 | `LIBRARY_ALREADY_RETURNED` | 409 | That loan has already been returned |
 | `LIBRARY_COPIES_IN_USE` | 409 | More copies are on loan than the new total |

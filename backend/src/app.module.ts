@@ -81,8 +81,10 @@ import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
 import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
+import { PapersService } from './modules/results/application/papers.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
+import { PapersController } from './modules/results/http/papers.controller.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
 import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
@@ -132,6 +134,7 @@ export class AppModule {
         DashboardController,
         FinanceController,
         ResultsController,
+        PapersController,
         HomeworkController,
         LibraryController,
         CommunicationsController,
@@ -203,6 +206,7 @@ export class AppModule {
         DashboardService,
         FinanceService,
         ResultsService,
+        PapersService,
         RemarksService,
         HomeworkService,
         LibraryService,

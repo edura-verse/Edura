@@ -340,6 +340,21 @@ export const FEATURES: Feature[] = [
     about: 'An exam belongs to a class, session and term.',
   },
   {
+    title: 'Write an exam paper',
+    path: 'Results → Exam Papers',
+    href: '/results/papers',
+    perm: 'results:read',
+    about: 'Teachers write the exam paper inside Edura instead of uploading a file.',
+  },
+  {
+    title: 'Assign and review exam papers',
+    path: 'Results → Results → open the exam; Results → Exam Papers',
+    href: '/results/papers',
+    perm: 'papers:review',
+    about:
+      "Choose which teacher writes each subject's paper, then approve the paper or send it back for changes.",
+  },
+  {
     title: 'Review, approve and publish',
     path: 'Results → Results → open the exam',
     href: '/results/exams',
