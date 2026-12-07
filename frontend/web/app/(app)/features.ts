@@ -276,10 +276,10 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Record a payment and print a receipt',
-    path: 'Finance → Fees → open a voucher → Record a payment',
-    href: '/fees',
+    path: 'Finance → Collect Fee',
+    href: '/finance/collect',
     perm: 'fees:manage',
-    about: 'Records money received against a voucher and gives a printable receipt.',
+    about: 'Every voucher has its own number, printed on all three copies.',
   },
   {
     title: 'Fee adjustments',
@@ -324,6 +324,22 @@ export const FEATURES: Feature[] = [
     href: '/finance/overview',
     perm: 'finance:read',
     about: 'Fees collected, fees still owed and money spent, on one screen.',
+  },
+  {
+    title: 'Student fee record',
+    path: 'Finance → Student Fee Record',
+    href: '/finance/students',
+    perm: 'fees:read',
+    about:
+      "One student's whole fee history: every voucher, what was paid and when, discounts and late fees, and what is still due.",
+  },
+  {
+    title: 'Fee voucher PDF',
+    path: 'Finance → Fees → open a voucher → Download PDF',
+    href: '/fees',
+    perm: 'fees:read',
+    about:
+      'A printable A4 fee voucher with three copies on one page: Student copy, Office copy and Bank copy.',
   },
   {
     title: 'Report settings and grading scale',
@@ -539,7 +555,7 @@ export const FEATURES: Feature[] = [
     href: '/results/my',
     role: 'student',
     about:
-      'Your own timetable, attendance record, published results and report cards, and your fee vouchers and balance.',
+      'Your own timetable, attendance record, published results and report cards, and your fee vouchers and balance (download any voucher as a PDF from Fees).',
   },
   {
     title: 'Discussions and messages',
