@@ -24,7 +24,7 @@ GATE = {
  "6.6": P("members:read"), "6.7": P("roles:read"), "6.8": P("people:read"), "6.9": P("people:manage"), "6.10": P("people:read"), "6.12": P("faces:manage"),
  "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"), "7.10": P("attendance:mark"),
  "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("fees:manage"), "8.5": P("finance:read"), "8.6": P("fees:manage"),
- "8.7": P("comms:send"), "8.8": P("finance:read"), "8.9": P("finance:read"), "8.10": P("finance:read"),
+ "8.7": P("comms:send"), "8.8": P("finance:read"), "8.9": P("finance:read"), "8.10": P("finance:read"), "8.11": P("fees:read"), "8.12": P("fees:read"),
  "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
  **{f"10.{i}": P("assessments:read") for i in range(6, 14)},

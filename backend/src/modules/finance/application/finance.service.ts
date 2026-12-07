@@ -5,6 +5,7 @@ import { Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
+import { notifyVouchersIssued } from '../../fees/application/fees.service.js';
 import { accrueLateFees, MAX_MINOR } from '../../fees/application/late-fees.js';
 import { feeAdjustments, feeStructures, ledgerEntries } from '../infrastructure/schema.js';
 
@@ -128,8 +129,15 @@ export class FinanceService extends TenantService {
         insert into fee_vouchers (institution_id, student_user_id, title, amount_minor, due_on, created_by, structure_id, period)
         select ${a.institutionId}, s, ${`${f.name} ${input.period}`}, ${f.amountMinor}, ${input.dueOn}::date, ${a.userId}, ${f.id}, ${input.period}
         from unnest(array[${inList(ids)}]::uuid[]) as s
-        on conflict (institution_id, structure_id, student_user_id, period) where structure_id is not null do nothing`);
+        on conflict (institution_id, structure_id, student_user_id, period) where structure_id is not null do nothing
+        returning student_user_id`);
       const created = r.rowCount ?? 0;
+      await notifyVouchersIssued(
+        tx,
+        a.institutionId,
+        (r.rows as { student_user_id: string }[]).map((x) => x.student_user_id),
+        { title: `${f.name} ${input.period}`, amountMinor: f.amountMinor, dueOn: input.dueOn },
+      );
       await this.audit(tx, a, 'finance.vouchers_generated', 'fee_structure', f.id, {
         period: input.period,
         created,

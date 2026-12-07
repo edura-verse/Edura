@@ -4,12 +4,20 @@ import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
 import { ActionLink } from '../../ui';
-import { FEE_STATUS, lateRule, type Voucher, voucherLines } from '../shared';
+import {
+  classLabel,
+  FEE_STATUS,
+  type FeeStudent,
+  lateRule,
+  type Voucher,
+  voucherLines,
+} from '../shared';
 import { PaymentForm } from './payment-form';
 
 export const metadata = { title: 'Voucher' };
 
 type Detail = Voucher & {
+  student: FeeStudent | null;
   payments: {
     id: string;
     amountMinor: number;
@@ -47,13 +55,18 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           </p>
           <h1>{v.title}</h1>
           <p>
-            {v.studentName} · due {fmtDate(v.dueOn)} ·{' '}
+            Voucher {v.voucherNo} · {v.studentName}
+            {v.student && classLabel(v.student) ? ` · ${classLabel(v.student)}` : ''}
+            {v.student?.rollNo ? ` · Roll ${v.student.rollNo}` : ''} · due {fmtDate(v.dueOn)} ·{' '}
             <span className={`status ${tone}`}>{label}</span>
           </p>
         </div>
-        {/* Only a voucher with nothing recorded against it; the server checks again. */}
-        {can(session, 'fees:manage') && !v.paidMinor && !v.adjustmentsMinor && (
-          <div>
+        <div className="row">
+          <a className="btn secondary small" href={`/api/fees/vouchers/${v.id}/pdf`} download>
+            Download PDF
+          </a>
+          {/* Only a voucher with nothing recorded against it; the server checks again. */}
+          {can(session, 'fees:manage') && !v.paidMinor && !v.adjustmentsMinor && (
             <ActionButton
               label="Delete voucher"
               endpoint={`/fees/vouchers/${v.id}`}
@@ -62,8 +75,8 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
               confirm={`Delete this voucher for ${v.studentName}? This cannot be undone.`}
               redirectTo="/fees"
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <dl className="stats">
         <div className="stat">

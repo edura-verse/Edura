@@ -113,9 +113,23 @@ export class AcademicsService extends TenantService {
         brandColor: row?.brandColor ?? null,
         passingPercent: row?.passingPercent ?? 40,
         workingDays: row?.workingDays ?? [1, 2, 3, 4, 5, 6],
+        hasLogo: Boolean(row?.logo),
+        bankName: row?.bankName ?? null,
+        bankAccountTitle: row?.bankAccountTitle ?? null,
+        bankAccountNo: row?.bankAccountNo ?? null,
+        bankIban: row?.bankIban ?? null,
         configured: Boolean(row),
       };
     });
+  }
+
+  async logo(a: Actor) {
+    const [row] = await this.tenant(a, (tx) =>
+      tx
+        .select({ bytes: institutionSettings.logo, type: institutionSettings.logoType })
+        .from(institutionSettings),
+    );
+    return row?.bytes && row.type ? { bytes: row.bytes, type: row.type } : null;
   }
 
   updateSettings(a: Actor, input: Partial<typeof institutionSettings.$inferInsert>) {

@@ -133,6 +133,43 @@ describe('voucher extra charges and late-fee rules', () => {
     }
   }, 60_000);
 
+  it('bulk delete removes the untouched vouchers and keeps the rest', async () => {
+    const due = await daysAgo(-10);
+    const [a, b, paid] = [
+      await voucher({ dueOn: due }),
+      await voucher({ dueOn: due }),
+      await voucher({ dueOn: due }),
+    ];
+    await h.ok(
+      h.call('POST', `/fees/vouchers/${paid}/payments`, h.adminA, {
+        amountPkr: 100,
+        receivedOn: await daysAgo(0),
+        method: 'cash',
+      }),
+      201,
+    );
+    const t = await h.teacher(h.adminA);
+    expect((await h.call('POST', '/fees/vouchers/delete', t.cookie, { ids: [a] })).statusCode).toBe(
+      403,
+    );
+    expect((await h.call('POST', '/fees/vouchers/delete', h.adminA, { ids: [] })).statusCode).toBe(
+      400,
+    );
+    // Another school's admin finds nothing to delete.
+    expect(await h.ok(h.call('POST', '/fees/vouchers/delete', h.adminB, { ids: [a] }))).toEqual({
+      deleted: 0,
+      kept: 0,
+    });
+    const r = await h.ok(
+      h.call('POST', '/fees/vouchers/delete', h.adminA, { ids: [a, b, paid, a] }),
+    );
+    expect(r).toEqual({ deleted: 2, kept: 1 });
+    const left = (await h.ok<V[]>(h.call('GET', '/fees/vouchers', h.adminA))).map((v) => v.id);
+    expect(left).toContain(paid);
+    expect(left).not.toContain(a);
+    expect(left).not.toContain(b);
+  }, 60_000);
+
   it('counts late days, weeks and months from the first late day', async () => {
     const cases: [string, string, string, number][] = [
       ['day', '2026-01-10', '2026-01-11', 1],

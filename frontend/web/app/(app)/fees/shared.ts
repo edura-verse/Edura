@@ -6,6 +6,8 @@ export interface LateFee {
 }
 export interface Voucher {
   id: string;
+  voucherNo: number;
+  issuedOn: string;
   title: string;
   amountMinor: number;
   grossMinor?: number;
@@ -35,6 +37,19 @@ export function voucherLines(v: Voucher): [string, number][] {
     ...(other ? [['Scholarships, discounts and adjustments', other] as [string, number]] : []),
   ];
 }
+/** A student as fee screens show them: class, roll number, admission number and first guardian. */
+export interface FeeStudent {
+  userId: string;
+  name: string;
+  className: string | null;
+  sectionName: string | null;
+  rollNo: string | null;
+  admissionNo: string | null;
+  guardian: string | null;
+}
+export const classLabel = (s: Pick<FeeStudent, 'className' | 'sectionName'>) =>
+  [s.className, s.sectionName].filter(Boolean).join(' · ') || null;
+
 export const FEE_STATUS: Record<string, [string, string]> = {
   paid: ['Paid', 'ok'],
   partial: ['Part paid', 'warn'],

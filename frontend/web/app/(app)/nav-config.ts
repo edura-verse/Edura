@@ -152,6 +152,8 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Fees', href: '/fees', perm: 'fees:read', family: true },
       { label: 'Create Vouchers', href: '/fees/new', perm: 'fees:manage' },
+      { label: 'Collect Fee', href: '/finance/collect', perm: 'fees:manage' },
+      { label: 'Student Fee Record', href: '/finance/students', perm: 'fees:read' },
       {
         label: 'Fee Structures',
         href: '/finance/structures',

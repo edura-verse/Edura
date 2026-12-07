@@ -26,6 +26,9 @@ export const feeVouchers = pgTable(
       .references(() => institutions.id),
     campusId: campusCol(),
     id: uuid('id').notNull().default(sql`uuidv7()`),
+    // The number a family reads out at the counter. Unique across Edura (vouchers are campus-scoped,
+    // so a per-school "max + 1" could not see every campus); never reused or edited.
+    voucherNo: integer('voucher_no').notNull().generatedAlwaysAsIdentity({ startWith: 100001 }),
     studentUserId: uuid('student_user_id').notNull(),
     title: text('title').notNull(),
     amountMinor: integer('amount_minor').notNull(),
@@ -49,6 +52,7 @@ export const feeVouchers = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('fee_vouchers_tenant_id_key').on(t.institutionId, t.id),
+    unique('fee_vouchers_voucher_no_key').on(t.voucherNo),
     check('fee_vouchers_amount_positive', sql`${t.amountMinor} > 0`),
     check('fee_vouchers_charges_array', sql`jsonb_typeof(${t.charges}) = 'array'`),
     check(
