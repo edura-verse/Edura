@@ -260,7 +260,7 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Generate fee vouchers',
-    path: 'Finance → Fees → Generate vouchers',
+    path: 'Finance → Create Vouchers',
     href: '/fees/new',
     perm: 'fees:manage',
     about:
@@ -268,7 +268,7 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Extra charges on a voucher',
-    path: 'Finance → Fees → Create vouchers',
+    path: 'Finance → Create Vouchers',
     href: '/fees/new',
     perm: 'fees:manage',
     about:
@@ -291,7 +291,7 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Late fees',
-    path: 'Finance → Fees → Create vouchers',
+    path: 'Finance → Create Vouchers',
     href: '/fees/new',
     perm: 'fees:manage',
     about: 'Charges families who pay after the due date.',

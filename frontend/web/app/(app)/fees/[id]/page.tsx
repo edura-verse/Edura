@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
-import { DataForm } from '../../kit';
+import { ActionButton, DataForm } from '../../kit';
 import { ActionLink } from '../../ui';
 import { FEE_STATUS, lateRule, type Voucher, voucherLines } from '../shared';
 import { PaymentForm } from './payment-form';
@@ -40,15 +40,30 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
     [];
   return (
     <div className="stack">
-      <div className="page-head">
-        <p>
-          <Link href="/fees">← All vouchers</Link>
-        </p>
-        <h1>{v.title}</h1>
-        <p>
-          {v.studentName} · due {fmtDate(v.dueOn)} ·{' '}
-          <span className={`status ${tone}`}>{label}</span>
-        </p>
+      <div className="page-head-row">
+        <div className="page-head">
+          <p>
+            <Link href="/fees">← All vouchers</Link>
+          </p>
+          <h1>{v.title}</h1>
+          <p>
+            {v.studentName} · due {fmtDate(v.dueOn)} ·{' '}
+            <span className={`status ${tone}`}>{label}</span>
+          </p>
+        </div>
+        {/* Only a voucher with nothing recorded against it; the server checks again. */}
+        {can(session, 'fees:manage') && !v.paidMinor && !v.adjustmentsMinor && (
+          <div>
+            <ActionButton
+              label="Delete voucher"
+              endpoint={`/fees/vouchers/${v.id}`}
+              method="DELETE"
+              tone="danger"
+              confirm={`Delete this voucher for ${v.studentName}? This cannot be undone.`}
+              redirectTo="/fees"
+            />
+          </div>
+        )}
       </div>
       <dl className="stats">
         <div className="stat">

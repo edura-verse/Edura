@@ -294,6 +294,7 @@ export function ActionButton({
   body,
   confirm,
   tone,
+  redirectTo,
 }: {
   label: string;
   endpoint: string;
@@ -301,6 +302,8 @@ export function ActionButton({
   body?: unknown;
   confirm?: string;
   tone?: 'danger';
+  /** Where to go on success, for an action that removes the page's own record. */
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -317,8 +320,9 @@ export function ActionButton({
           setErr(null);
           const res = await send(method, endpoint, body ?? (method === 'POST' ? {} : undefined));
           setBusy(false);
-          if (res.ok) router.refresh();
-          else setErr(messageFor(res.data.code));
+          if (!res.ok) setErr(messageFor(res.data.code));
+          else if (redirectTo) router.replace(redirectTo);
+          else router.refresh();
         }}
       >
         {busy ? '…' : label}
