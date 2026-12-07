@@ -43,6 +43,8 @@ const COMMON: Record<string, string> = {
   LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
   LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
+  VOUCHER_HAS_RECORDS:
+    'A payment or adjustment is recorded on this voucher, so it cannot be deleted. To cancel what is still owed, add a waiver in Fee Adjustments.',
   FEE_ADJUSTMENT_EXCEEDS:
     'That adjustment would take the fee below zero or below what is already paid.',
   RESULTS_LOCKED: 'These results are no longer in draft, so marks cannot be changed.',

@@ -162,6 +162,35 @@ export class FeesService {
     });
   }
 
+  /**
+   * Deletes a voucher made by mistake. Only while nothing is recorded against it: payments and
+   * adjustments are permanent, so a voucher with either is settled with a waiver instead.
+   */
+  remove(a: Actor, id: string) {
+    return this.tenant(a, async (tx) => {
+      // Same lock as payments and adjustments, so neither can land on a voucher being deleted.
+      const [v] = (
+        await tx.execute<{ title: string; student_user_id: string; amount_minor: number }>(
+          sql`select title, student_user_id, amount_minor from fee_vouchers where id = ${id} for update`,
+        )
+      ).rows;
+      if (!v) throw new AppError('RESOURCE_NOT_FOUND');
+      const used = await tx.execute(sql`
+        select 1 from fee_payments where voucher_id = ${id}
+        union all select 1 from fee_adjustments where voucher_id = ${id} limit 1`);
+      if (used.rows.length) throw new AppError('VOUCHER_HAS_RECORDS');
+      await tx.execute(sql`delete from fee_vouchers where id = ${id}`);
+      await recordAudit(tx, {
+        institutionId: a.institutionId,
+        actorUserId: a.userId,
+        action: 'fees.voucher_deleted',
+        entityType: 'fee_voucher',
+        entityId: id,
+        meta: { title: v.title, studentUserId: v.student_user_id, amountMinor: v.amount_minor },
+      });
+    });
+  }
+
   /** Records money received. Append-only: a mistake is corrected by the school, never edited away. */
   pay(
     a: Actor,

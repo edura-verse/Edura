@@ -104,6 +104,35 @@ describe('voucher extra charges and late-fee rules', () => {
     expect(paid.balanceMinor).toBe(0);
   }, 60_000);
 
+  it('deletes a voucher only while nothing is recorded against it', async () => {
+    const id = await voucher({ dueOn: await daysAgo(-10) });
+    const t = await h.teacher(h.adminA);
+    expect((await h.call('DELETE', `/fees/vouchers/${id}`, t.cookie)).statusCode).toBe(403);
+    expect((await h.call('DELETE', `/fees/vouchers/${id}`, h.adminB)).statusCode).toBe(404);
+    expect((await h.call('DELETE', `/fees/vouchers/${id}`, h.adminA)).statusCode).toBe(204);
+    expect((await h.call('GET', `/fees/vouchers/${id}`, h.adminA)).statusCode).toBe(404);
+
+    const paid = await voucher({ dueOn: await daysAgo(-10) });
+    await h.ok(
+      h.call('POST', `/fees/vouchers/${paid}/payments`, h.adminA, {
+        amountPkr: 100,
+        receivedOn: await daysAgo(0),
+        method: 'cash',
+      }),
+      201,
+    );
+    const late = await voucher({
+      dueOn: await daysAgo(2),
+      lateFee: { mode: 'once', amountPkr: 50 },
+    });
+    await h.ok(h.call('GET', `/fees/vouchers/${late}`, h.adminA)); // accrues the late fee
+    for (const kept of [paid, late]) {
+      const r = await h.call('DELETE', `/fees/vouchers/${kept}`, h.adminA);
+      expect(r.statusCode).toBe(409);
+      expect(r.json().code).toBe('VOUCHER_HAS_RECORDS');
+    }
+  }, 60_000);
+
   it('counts late days, weeks and months from the first late day', async () => {
     const cases: [string, string, string, number][] = [
       ['day', '2026-01-10', '2026-01-11', 1],

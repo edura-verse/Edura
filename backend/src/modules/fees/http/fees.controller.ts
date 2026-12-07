@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -67,6 +67,13 @@ export class FeesController {
   @Get('vouchers/:id')
   get(@Auth() a: AuthContext, @Param('id') vid: string) {
     return this.fees.get(actor(a), id.parse(vid));
+  }
+
+  @RequirePermission('fees:manage')
+  @Delete('vouchers/:id')
+  @HttpCode(204)
+  async remove(@Auth() a: AuthContext, @Param('id') vid: string) {
+    await this.fees.remove(actor(a), id.parse(vid));
   }
 
   @RequirePermission('fees:manage')

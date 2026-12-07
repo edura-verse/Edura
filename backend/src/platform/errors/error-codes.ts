@@ -76,6 +76,10 @@ export const ERROR_CATALOG = {
   ASSESSMENT_PUBLISHED: { status: 409, title: 'Published results can no longer be changed' },
   RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
   FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
+  VOUCHER_HAS_RECORDS: {
+    status: 409,
+    title: 'Payments or adjustments are recorded on this voucher, so it cannot be deleted',
+  },
 
   STORAGE_NOT_CONFIGURED: { status: 503, title: 'File storage is not set up yet' },
 
