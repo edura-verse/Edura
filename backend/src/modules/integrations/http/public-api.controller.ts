@@ -10,6 +10,7 @@ import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { currentPlan } from '../../billing/application/billing.service.js';
 import { VOUCHER_STATUS } from '../../fees/application/fees.service.js';
 import { API_KEY_PREFIX, hashKey } from '../application/api-keys.js';
+import { managesIntegrationsOrgWide } from '../application/integrations.service.js';
 
 const page = z.object({
   after: z.string().uuid().optional(),
@@ -63,18 +64,10 @@ export class PublicApiController {
       { tenantId: k.o_institution_id, actorUserId: k.o_created_by, campus: ALL_CAMPUSES },
       async (tx) => {
         // Checked on every call: a school that leaves Enterprise loses the API at once.
-        // A key lives only as long as its creator may manage integrations here: removing or
-        // demoting the person who made it switches it off.
-        const [ok] = (
-          await tx.execute(sql`
-            select 1 from memberships m
-            join users u on u.id = m.user_id and u.status = 'active'
-            join membership_roles mr on mr.membership_id = m.id
-            join role_permissions rp on rp.role_id = mr.role_id and rp.institution_id = mr.institution_id
-            where m.user_id = ${k.o_created_by} and m.status = 'active' and rp.permission_key = 'integrations:manage'
-            limit 1`)
-        ).rows;
-        if (!ok) throw new AppError('AUTH_UNAUTHENTICATED');
+        // A key lives only as long as its creator may manage integrations organization-wide:
+        // removing, demoting or campus-scoping the person who made it switches it off.
+        if (!(await managesIntegrationsOrgWide(tx, k.o_created_by)))
+          throw new AppError('AUTH_UNAUTHENTICATED');
         const plan = await currentPlan(tx, k.o_institution_id);
         if (!plan.features.includes('integrations'))
           throw new AppError('PLAN_FEATURE_NOT_INCLUDED', { feature: 'integrations' });

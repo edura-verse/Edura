@@ -20,6 +20,27 @@ const lock = (tx: Tx, institutionId: string) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${`integrations:${institutionId}`}, 0))`,
   );
 
+/**
+ * Holds integrations:manage through an organization-wide role (no campus on the assignment), as an
+ * active user and member. A key reads, and a webhook reports, every campus, so a campus-scoped grant
+ * is not enough to create one or to keep a key working (spec: Owner and Institute Administrator).
+ */
+export async function managesIntegrationsOrgWide(tx: Tx, userId: string): Promise<boolean> {
+  const r = await tx.execute(sql`
+    select 1 from memberships m
+    join users u on u.id = m.user_id and u.status = 'active'
+    join membership_roles mr on mr.membership_id = m.id and mr.campus_id is null
+    join role_permissions rp on rp.role_id = mr.role_id and rp.institution_id = mr.institution_id
+    where m.user_id = ${userId} and m.status = 'active' and rp.permission_key = 'integrations:manage'
+    limit 1`);
+  return r.rows.length > 0;
+}
+
+const assertOrgWide = async (tx: Tx, a: Actor) => {
+  if (!(await managesIntegrationsOrgWide(tx, a.userId)))
+    throw new AppError('AUTHZ_PERMISSION_DENIED', { reason: 'organization_wide_role_required' });
+};
+
 /** API keys and webhooks, managed by the owner and institute admins (Enterprise). */
 @Injectable()
 export class IntegrationsService extends TenantService {
@@ -55,6 +76,7 @@ export class IntegrationsService extends TenantService {
   /** The key itself is returned here once and never again. */
   createKey(a: Actor, label: string) {
     return this.tenant(a, async (tx) => {
+      await assertOrgWide(tx, a);
       await lock(tx, a.institutionId);
       const [n] = (
         await tx.execute<{ n: number }>(
@@ -101,6 +123,7 @@ export class IntegrationsService extends TenantService {
   async createWebhook(a: Actor, input: { url: string; events: WebhookEvent[] }) {
     await assertPublicUrl(input.url);
     return this.tenant(a, async (tx) => {
+      await assertOrgWide(tx, a);
       await lock(tx, a.institutionId);
       const [n] = (
         await tx.execute<{ n: number }>(sql`select count(*)::int as n from webhook_endpoints`)
@@ -115,7 +138,7 @@ export class IntegrationsService extends TenantService {
       ).rows;
       const id = row?.id as string;
       await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, {
-        url: originOf(input.url),
+        origin: originOf(input.url),
       });
       return { id, secret };
     });
@@ -129,6 +152,7 @@ export class IntegrationsService extends TenantService {
   ) {
     if (input.url !== undefined) await assertPublicUrl(input.url);
     return this.tenant(a, async (tx) => {
+      await assertOrgWide(tx, a);
       const [row] = (
         await tx.execute<{ url: string }>(sql`
           update webhook_endpoints set
@@ -140,7 +164,7 @@ export class IntegrationsService extends TenantService {
       ).rows;
       if (!row) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, {
-        url: originOf(row.url),
+        origin: originOf(row.url),
       });
     });
   }
@@ -154,7 +178,7 @@ export class IntegrationsService extends TenantService {
       ).rows;
       if (!row) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'integrations.webhook_deleted', 'webhook', id, {
-        url: originOf(row.url),
+        origin: originOf(row.url),
       });
     });
   }

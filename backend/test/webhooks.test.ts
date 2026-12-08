@@ -177,12 +177,12 @@ describe('webhooks end to end', () => {
     // the audit log keeps the origin only, never the path
     const audits = (
       await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
-        tx.execute<{ meta: { url: string } }>(
+        tx.execute<{ meta: { origin: string } }>(
           sql`select meta from audit_log where action = 'integrations.webhook_saved' and entity_id = ${id}`,
         ),
       )
     ).rows;
-    expect(audits.map((a) => a.meta.url)).toEqual(['https://93.184.216.34']);
+    expect(audits.map((a) => a.meta.origin)).toEqual(['https://93.184.216.34']);
     // a change must name something to change
     expect((await h.call('PATCH', `/integrations/webhooks/${id}`, h.adminA, {})).statusCode).toBe(
       400,

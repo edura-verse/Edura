@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashKey, newApiKey } from '../src/modules/integrations/application/api-keys.js';
-import { seedTenant } from './fixtures.js';
+import { addCampus, addMember, PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
 
 let h: Awaited<ReturnType<typeof harness>>;
@@ -110,6 +110,35 @@ describe('public API', () => {
         sql`delete from role_permissions where institution_id = ${t.institutionId} and permission_key = 'integrations:manage'`,
       ),
     );
+    expect((await get('/students', key)).statusCode).toBe(401);
+  }, 60_000);
+
+  it('needs an organization-wide role: a campus-scoped grant cannot make or keep a key', async () => {
+    const t = await seedTenant(h.db, 'scoped');
+    const south = await addCampus(h.db, t, 'South Campus');
+    const m = await addMember(h.db, t, 'integrator', ['integrations:manage']);
+    const cookie = async () => (await h.login({ email: m.email, password: PASSWORD })).cookie;
+    // Organization-wide: the key works.
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/integrations/keys', await cookie(), { label: 'ERP' }),
+      201,
+    );
+    expect((await get('/students', key)).statusCode).toBe(200);
+    // The same grant narrowed to one campus.
+    await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx.execute(
+        sql`update membership_roles set campus_id = ${south}::uuid where membership_id = ${m.membershipId}::uuid`,
+      ),
+    );
+    const scoped = await cookie();
+    const made = await h.call('POST', '/integrations/keys', scoped, { label: 'again' });
+    expect(made.statusCode).toBe(403);
+    expect(made.json().code).toBe('AUTHZ_PERMISSION_DENIED');
+    const hook = await h.call('POST', '/integrations/webhooks', scoped, {
+      url: 'https://93.184.216.50/x',
+      events: ['student.created'],
+    });
+    expect(hook.json().code).toBe('AUTHZ_PERMISSION_DENIED');
     expect((await get('/students', key)).statusCode).toBe(401);
   }, 60_000);
 

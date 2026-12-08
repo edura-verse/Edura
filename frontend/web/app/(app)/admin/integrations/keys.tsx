@@ -18,6 +18,8 @@ export interface ApiKey {
 export const OWN_ERRORS = {
   INTEGRATION_LIMIT:
     'You already have the most allowed: 10 active API keys and 5 webhooks. Revoke or delete one first.',
+  AUTHZ_PERMISSION_DENIED:
+    'Only someone who manages integrations for the whole organization (the Owner or an Institute Administrator) can do this.',
   RESOURCE_CONFLICT: 'This webhook is paused. Resume it first, then send a test.',
   WEBHOOK_URL_NOT_ALLOWED:
     'That address is not allowed. Use an https:// address on the public internet (no port, no private or local address).',
