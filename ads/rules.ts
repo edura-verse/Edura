@@ -1,8 +1,12 @@
 // Sponsored full-screen ads (owner 2026-11-30). Shown when a menu feature is clicked, before it
-// opens. Basic: at most one every 3 minutes; Standard: every 7.5 minutes (60% fewer); Enterprise and
-// schools still in their free trial: none.
+// opens. Free and Basic: at most one every 3 minutes; Standard: every 7.5 minutes (60% fewer);
+// Enterprise and schools still in their free trial: none.
 
-const GAP_MS: Record<string, number> = { basic: 3 * 60_000, standard: 7.5 * 60_000 };
+const GAP_MS: Record<string, number> = {
+  free: 3 * 60_000,
+  basic: 3 * 60_000,
+  standard: 7.5 * 60_000,
+};
 
 /** Pages an ad must never stand in front of: taking a quiz, paying fees, the plan page. */
 const NO_AD = ['/quizzes', '/fees', '/admin/subscription'];

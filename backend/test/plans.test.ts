@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PortalService } from '../src/modules/portal/application/portal.service.js';
 import { perStudentMinor, todayPk } from '../src/modules/quotes/application/pricing.js';
 import { SecretBox } from '../src/platform/crypto/secretbox.js';
-import { TEST_ENCRYPTION_KEY } from './fixtures.js';
+import { PASSWORD, seedTenant, TEST_ENCRYPTION_KEY } from './fixtures.js';
 import { harness, uniq } from './harness.js';
 
 // Pricing plans (owner decisions 2026-11-23, 2026-11-26): Basic / Standard / Enterprise, campus
@@ -281,5 +281,75 @@ describe('pricing plans', () => {
     expect(kid2.statusCode).toBe(201);
     const down = await plan('basic', { students: 100, teachers: 10 }, cookie);
     expect([down.statusCode, code(down)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
+  });
+});
+
+describe('free plan', () => {
+  it('signs up on Free with no trial and no end date', async () => {
+    const { r, cookie } = await signUp('free', few);
+    expect(r.statusCode).toBe(201);
+    const me = (await h.call('GET', '/auth/me', cookie)).json() as {
+      institutionId: string;
+      plan: { key: string; trial: boolean };
+    };
+    // Not a trial, so the web app shows its ads (as on Basic) and no trial band.
+    expect(me.plan).toMatchObject({ key: 'free', trial: false });
+    const [s] = await asPlatform<
+      { status: string; trial_ends_on: string | null; req: string | null }[]
+    >(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select status, trial_ends_on::text, requested_plan_id::text as req from subscriptions
+              where institution_id = ${me.institutionId}`,
+          )
+        ).rows,
+    );
+    expect(s).toEqual({ status: 'active', trial_ends_on: null, req: null });
+  });
+
+  it('refuses sign-up on Free with more than 50 students or 5 teachers', async () => {
+    const students = await signUp('free', { students: 51, teachers: 2 });
+    expect([students.r.statusCode, code(students.r)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
+    const teachers = await signUp('free', { students: 10, teachers: 6 });
+    expect([teachers.r.statusCode, code(teachers.r)]).toEqual([409, 'PLAN_TEACHER_LIMIT']);
+  });
+
+  it('refuses the 51st student, then a move up is a request and a move down is instant', async () => {
+    const t = await seedTenant(h.db, 'freecap', { plan: 'free' });
+    const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
+    await fill(t.institutionId, 'student', 50);
+    const u = `kid.${uniq()}`;
+    const kid = await h.call('POST', '/people/students', cookie, {
+      name: `Kid ${u}`,
+      username: u,
+      guardian: { name: 'Parent Name', email: `${u}@example.test`, phone: '0300 1234567' },
+    });
+    expect([kid.statusCode, code(kid)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
+
+    // Free -> Basic waits for Edura; the school stays on Free until then, and approval keeps it active.
+    expect((await plan('basic', few, cookie)).json()).toMatchObject({ requested: 'basic' });
+    await portal.approvePlan(staff, t.institutionId, { planKey: 'basic', paymentReference: 'R' });
+    const up = await h.ok<{ plan: { key: string }; status: string }>(
+      h.call('GET', '/billing', cookie),
+    );
+    expect([up.plan.key, up.status]).toEqual(['basic', 'active']);
+  });
+
+  it('moving from a Basic trial down to Free ends the trial', async () => {
+    const t = await seedTenant(h.db, 'tofree', { plan: 'basic' });
+    const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
+    const before = await h.ok<{ status: string; trialEndsOn: string | null }>(
+      h.call('GET', '/billing', cookie),
+    );
+    expect(before.status).toBe('trial');
+    expect((await plan('free', few, cookie)).json()).toMatchObject({ plan: 'free' });
+    const after = await h.ok<{
+      plan: { key: string; trial: boolean };
+      status: string;
+      trialEndsOn: null;
+    }>(h.call('GET', '/billing', cookie));
+    expect(after.plan).toMatchObject({ key: 'free', trial: false });
+    expect([after.status, after.trialEndsOn]).toEqual(['active', null]);
   });
 });
