@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
 import { Card, campusLabel, PageHead } from '../../ui';
 
@@ -257,6 +258,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
           )}
         </Card>
       )}
+      {can(s, 'audit:read') && <HistoryPanel type="user" id={userId} />}
     </div>
   );
 }
