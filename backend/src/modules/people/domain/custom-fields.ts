@@ -67,8 +67,8 @@ function one(f: CustomField, v: unknown): Value {
 }
 
 /**
- * Merges `input` over `before`, checking only the keys in `input` (old values that are no longer
- * valid stay untouched). Pass ALL the audience's fields, archived ones included, so archived keys
+ * Merges `input` over `before`, checking only the keys in `input` that changed (old values that are
+ * no longer valid stay untouched). Pass ALL the audience's fields, archived ones included, so archived keys
  * are refused on write but kept on read. A blank value deletes the key.
  */
 export function cleanCustom(
@@ -80,11 +80,15 @@ export function cleanCustom(
   const byKey = new Map(fields.map((f) => [f.key, f]));
   const out: Record<string, Value> = { ...(before as Record<string, Value>) };
   for (const [key, v] of Object.entries(input)) {
+    // Blank (empty or spaces only) deletes the key.
+    const blank = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+    // A form sends every field back: a value that did not change is kept even if the field's
+    // choices have since moved on.
+    if (!blank && key in before && String(before[key]) === String(v)) continue;
     const f = byKey.get(key);
     if (!f || f.archivedAt) throw bad(key, 'unknown field');
-    const val = v === null || v === undefined || v === '' ? '' : one(f, v);
-    if (val === '') delete out[key];
-    else out[key] = val;
+    if (blank) delete out[key];
+    else out[key] = one(f, v);
   }
   if (opts.enforceRequired)
     for (const f of fields)

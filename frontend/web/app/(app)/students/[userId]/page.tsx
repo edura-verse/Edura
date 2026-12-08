@@ -190,7 +190,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
                   type: 'tel',
                   defaultValue: x.emergencyPhone ?? '',
                 },
-                ...customFormFields(defs ?? [], x.custom),
+                ...customFormFields(defs ?? [], x.custom, { edit: true }),
               ]}
             />
           </Card>

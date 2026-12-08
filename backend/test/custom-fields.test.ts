@@ -64,6 +64,26 @@ describe('cleanCustom (pure)', () => {
       ),
     ).toEqual({ blood_group: 'AB-', old: 'kept', cnic_seen: false });
   });
+  it('keeps a value sent back unchanged even when it is no longer valid', () => {
+    expect(
+      cleanCustom(
+        fields,
+        { blood_group: 'AB-' },
+        { blood_group: 'AB-', siblings: 3 },
+        { enforceRequired: false },
+      ),
+    ).toEqual({ blood_group: 'AB-', siblings: 3 });
+    // ...but a changed one is checked.
+    expect(() =>
+      cleanCustom(fields, { blood_group: 'AB-' }, { blood_group: 'Z' }, { enforceRequired: false }),
+    ).toThrow();
+  });
+  it('treats spaces only as blank, never as 0', () => {
+    expect(
+      cleanCustom(fields, { siblings: 2 }, { siblings: '   ' }, { enforceRequired: false }),
+    ).toEqual({});
+    expect(cleanCustom(fields, {}, { siblings: '  ' }, { enforceRequired: false })).toEqual({});
+  });
   it('makes keys from labels', () => {
     expect(keyFromLabel('Blood Group')).toBe('blood_group');
     expect(keyFromLabel('2nd Phone')).toBe('f_2nd_phone');
@@ -224,5 +244,89 @@ describe('custom fields over HTTP', () => {
       h.call('GET', '/people/students', h.adminA),
     );
     expect(rows.find((r) => r.username === username)?.custom).toEqual({ [f.key]: 'Blue' });
+  }, 60_000);
+
+  it('keeps an old choice when its list moves on, and still checks anything that changes', async () => {
+    const { id, key } = await h.ok<{ id: string; key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, {
+        audience: 'student',
+        label: 'Shift',
+        type: 'choice',
+        options: ['Morning', 'Evening', 'Night'],
+      }),
+      201,
+    );
+    const k = await h.student(h.adminA);
+    const url = `/people/students/${k.userId}/profile`;
+    await h.ok(h.call('PATCH', url, h.adminA, { custom: { [key]: 'Night' } }), 204);
+    await h.ok(
+      h.call('PATCH', `/custom-fields/${id}`, h.adminA, { options: ['Morning', 'Evening'] }),
+      204,
+    );
+    // The edit form sends every field back: the old value is unchanged, so it stays.
+    await h.ok(
+      h.call('PATCH', url, h.adminA, { address: 'New road', custom: { [key]: 'Night' } }),
+      204,
+    );
+    const rows = await h.ok<{ userId: string; address: string; custom: Record<string, unknown> }[]>(
+      h.call('GET', '/people/students', h.adminA),
+    );
+    const row = rows.find((r) => r.userId === k.userId);
+    expect(row?.custom).toEqual({ [key]: 'Night' });
+    expect(row?.address).toBe('New road');
+    // Another value that is not on the list is still refused.
+    expect((await h.call('PATCH', url, h.adminA, { custom: { [key]: 'Dawn' } })).statusCode).toBe(
+      400,
+    );
+  }, 60_000);
+
+  it('refuses malformed values', async () => {
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, {
+        audience: 'student',
+        label: 'Notes',
+        type: 'text',
+      }),
+      201,
+    );
+    const k = await h.student(h.adminA);
+    for (const bad of [[1], { a: 1 }, 'x'.repeat(501)])
+      expect(
+        (
+          await h.call('PATCH', `/people/students/${k.userId}/profile`, h.adminA, {
+            custom: { [key]: bad },
+          })
+        ).statusCode,
+      ).toBe(400);
+  }, 60_000);
+
+  it("keeps one school out of another school's student values, and students out of editing them", async () => {
+    const label = { audience: 'student', label: 'Bus no', type: 'text' };
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, label),
+      201,
+    );
+    // School B defines the same field, so its own validation passes and only the school boundary stops it.
+    await h.ok(h.call('POST', '/custom-fields', h.adminB, label), 201);
+    const k = await h.student(h.adminA);
+    const url = `/people/students/${k.userId}/profile`;
+    await h.ok(h.call('PATCH', url, h.adminA, { custom: { [key]: '12' } }), 204);
+
+    const seenByB = await h.ok<{ userId: string }[]>(h.call('GET', '/people/students', h.adminB));
+    expect(seenByB.some((r) => r.userId === k.userId)).toBe(false);
+    expect((await h.call('PATCH', url, h.adminB, { custom: { [key]: 'stolen' } })).statusCode).toBe(
+      404,
+    );
+    const rows = await h.ok<{ userId: string; custom: Record<string, unknown> }[]>(
+      h.call('GET', '/people/students', h.adminA),
+    );
+    expect(rows.find((r) => r.userId === k.userId)?.custom).toEqual({ [key]: '12' });
+
+    const kid = await h.signIn({ school: h.A.slug, username: k.username }, k.tempPassword);
+    const guardian = await h.signIn({ email: k.guardianEmail }, k.guardianTemp as string);
+    for (const cookie of [kid, guardian])
+      expect((await h.call('PATCH', url, cookie, { custom: { [key]: 'mine' } })).statusCode).toBe(
+        403,
+      );
   }, 60_000);
 });

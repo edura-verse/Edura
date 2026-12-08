@@ -29,6 +29,23 @@ describe('custom fields on forms', () => {
     ]);
   });
 
+  it('keeps a saved choice the list no longer offers, selectable', () => {
+    const e = defs.slice(4);
+    const f = customFormFields(e, { e: 'z' });
+    expect(f[0]?.defaultValue).toBe('z');
+    expect(f[0]?.options).toEqual([
+      { value: 'x', label: 'x' },
+      { value: 'y', label: 'y' },
+      { value: 'z', label: 'z (no longer offered)' },
+    ]);
+    expect(customFormFields(e, { e: 'x' })[0]?.options).toHaveLength(2);
+  });
+
+  it('does not make fields required on an edit form', () => {
+    expect(customFormFields(defs, {}, { edit: true }).some((x) => x.required)).toBe(false);
+    expect(customFormFields(defs)[0]?.required).toBe(true);
+  });
+
   it('shows the values a person has, and nothing when there are none', () => {
     const { container, rerender } = render(<CustomValues defs={defs} values={{}} />);
     expect(container.textContent).toBe('');

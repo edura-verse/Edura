@@ -16,22 +16,30 @@ const YES_NO = [
   { value: 'false', label: 'No' },
 ];
 
-/** Form fields for the school's own fields, named `custom.<key>` (DataForm sends them as `custom`). */
-export function customFormFields(defs: Def[], values: Record<string, unknown> = {}): Field[] {
+/**
+ * Form fields for the school's own fields, named `custom.<key>` (DataForm sends them as `custom`).
+ * `edit`: a form for someone already on file. The server never insists on a field that was added
+ * after they were, so it is not marked required here either (it would block saving their phone).
+ */
+export function customFormFields(
+  defs: Def[],
+  values: Record<string, unknown> = {},
+  { edit = false } = {},
+): Field[] {
   return defs.map((d) => {
     const v = values[d.key];
-    const base = { name: `custom.${d.key}`, label: d.label, required: d.required };
+    const base = { name: `custom.${d.key}`, label: d.label, required: d.required && !edit };
     const text = v === undefined || v === null ? '' : String(v);
     switch (d.type) {
       case 'boolean':
         return { ...base, type: 'select', options: YES_NO, defaultValue: text };
-      case 'choice':
-        return {
-          ...base,
-          type: 'select',
-          options: d.options.map((o) => ({ value: o, label: o })),
-          defaultValue: text,
-        };
+      case 'choice': {
+        const options = d.options.map((o) => ({ value: o, label: o }));
+        // A saved value the list no longer has stays selectable, so saving the form keeps it.
+        if (text && !d.options.includes(text))
+          options.push({ value: text, label: `${text} (no longer offered)` });
+        return { ...base, type: 'select', options, defaultValue: text };
+      }
       case 'number':
         return { ...base, type: 'number', step: 'any', defaultValue: text };
       case 'date':

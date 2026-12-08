@@ -145,7 +145,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                 required: x.role !== 'owner',
                 defaultValue: x.salaryMinor === null ? '' : x.salaryMinor / 100,
               },
-              ...customFormFields(defs ?? [], x.custom),
+              ...customFormFields(defs ?? [], x.custom, { edit: true }),
             ]}
           />
           {x.role !== 'owner' && (
