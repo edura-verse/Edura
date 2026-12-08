@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { ActionButton, DataForm } from '../../kit';
 import { AwardForm } from '../../learning/award-form';
 import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
@@ -26,6 +27,7 @@ interface S {
   rollNo: string | null;
   quote: { id: string; label: string } | null;
   guardians: { name: string; email: string | null; phone: string }[];
+  custom: Record<string, unknown>;
 }
 
 interface Enrolment {
@@ -60,7 +62,11 @@ const ACCOUNT: Record<string, [string, 'ok' | 'warn']> = {
 export default async function StudentPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const s = await requirePermission('people:read');
-  const all = (await apiGet<S[]>('/people/students')) ?? [];
+  const [students, defs] = await Promise.all([
+    apiGet<S[]>('/people/students'),
+    apiGet<Def[]>('/custom-fields?audience=student'),
+  ]);
+  const all = students ?? [];
   const x = all.find((r) => r.userId === userId);
   if (!x) notFound();
   const manage = can(s, 'people:manage');
@@ -184,11 +190,13 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
                   type: 'tel',
                   defaultValue: x.emergencyPhone ?? '',
                 },
+                ...customFormFields(defs ?? [], x.custom, { edit: true }),
               ]}
             />
           </Card>
         )}
       </div>
+      {!manage && <CustomValues defs={defs ?? []} values={x.custom} />}
       <div className="grid-2">
         {family && (
           <Card title="Family">

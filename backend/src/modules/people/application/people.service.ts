@@ -19,6 +19,7 @@ import { credentials, sessions, users } from '../../identity/infrastructure/sche
 import { deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
+import { cleanCustom, loadFields } from '../domain/custom-fields.js';
 import {
   guardianLinks,
   guardians,
@@ -36,6 +37,8 @@ export interface NewStudent {
   guardian: { name: string; email: string; phone: string };
   /** Class and roll no. for the class's academic year; applied when the student is activated. */
   placement?: { classId: string; rollNo: string };
+  /** Values of the school's custom fields (checked against its definitions). */
+  custom?: Record<string, unknown>;
 }
 
 /** Employment details, asked when a staff member is added and editable afterwards. */
@@ -67,6 +70,22 @@ export class PeopleService {
     return out;
   }
 
+  /** `input` merged over what is stored, checked against the school's field definitions. */
+  private async mergeCustom(
+    tx: Tx,
+    audience: 'student' | 'staff',
+    before: unknown,
+    input: unknown,
+  ) {
+    return cleanCustom(
+      await loadFields(tx, audience, true),
+      (before ?? {}) as Record<string, unknown>,
+      input as Record<string, unknown>,
+      // Required is enforced by the web forms, so imports and the API never break on it.
+      { enforceRequired: false },
+    );
+  }
+
   listStaff(a: Actor, opts: { archived?: boolean } = {}) {
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       const r = await tx.execute<{
@@ -85,6 +104,7 @@ export class PeopleService {
         archived_at: string | null;
         salary_minor: number | null;
         specialization: string | null;
+        custom: Record<string, unknown>;
         subjects: { id: string; name: string }[];
         campus_ids: (string | null)[];
         is_teacher: boolean;
@@ -94,7 +114,7 @@ export class PeopleService {
           -- several campuses or several roles in one.
           select distinct on (m.id) m.id as membership_id, m.user_id, u.display_name as name, u.email, m.status, r.key as role,
             p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text,
-            p.salary_minor, p.specialization,
+            p.salary_minor, p.specialization, coalesce(p.custom, '{}'::jsonb) as custom,
             (select coalesce(json_agg(json_build_object('id', s.id, 'name', s.name) order by s.name), '[]')
                from staff_subjects ss join subjects s on s.id = ss.subject_id
                where ss.institution_id = m.institution_id and ss.user_id = m.user_id) as subjects,
@@ -132,6 +152,7 @@ export class PeopleService {
         archivedAt: x.archived_at,
         salaryMinor: x.salary_minor,
         specialization: x.specialization,
+        custom: x.custom,
         subjects: x.subjects,
         campusIds: x.campus_ids,
         isTeacher: x.is_teacher,
@@ -166,9 +187,17 @@ export class PeopleService {
   ) {
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       if (!Object.keys(input).length) return;
+      const patch = { ...input };
+      if (input.custom !== undefined) {
+        const [cur] = await tx
+          .select({ custom: students.custom })
+          .from(students)
+          .where(eq(students.userId, userId));
+        patch.custom = await this.mergeCustom(tx, 'student', cur?.custom, input.custom);
+      }
       const r = await tx
         .update(students)
-        .set(this.seal(a, userId, input, ['phone', 'address', 'emergencyName', 'emergencyPhone']))
+        .set(this.seal(a, userId, patch, ['phone', 'address', 'emergencyName', 'emergencyPhone']))
         .where(eq(students.userId, userId))
         .returning({ userId: students.userId });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
@@ -266,6 +295,13 @@ export class PeopleService {
   /** Upserts the profile (phone sealed) and, when given, replaces the subjects they teach. */
   private async saveStaffDetails(tx: Tx, a: Actor, userId: string, input: StaffDetails) {
     const { subjectIds, ...rest } = input;
+    if (rest.custom !== undefined) {
+      const [cur] = await tx
+        .select({ custom: staffProfiles.custom })
+        .from(staffProfiles)
+        .where(eq(staffProfiles.userId, userId));
+      rest.custom = await this.mergeCustom(tx, 'staff', cur?.custom, rest.custom);
+    }
     const profile = this.seal(a, userId, rest, ['phone']);
     if (Object.keys(profile).length)
       await tx
@@ -380,6 +416,7 @@ export class PeopleService {
         emergency_name: string | null;
         emergency_phone: string | null;
         archived_at: string | null;
+        custom: Record<string, unknown>;
         class_name: string | null;
         section_name: string | null;
         roll_no: string | null;
@@ -391,7 +428,7 @@ export class PeopleService {
           (select json_build_object('id', q.id, 'number', q.number) from quote_lines ql
              join quotes q on q.id = ql.quote_id
              where ql.institution_id = s.institution_id and ql.student_user_id = s.user_id) as quote,
-          s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text,
+          s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text, s.custom,
           coalesce(
             (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
                where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
@@ -431,6 +468,7 @@ export class PeopleService {
         emergencyName: this.box.openPii(x.emergency_name, a.institutionId, x.user_id),
         emergencyPhone: this.box.openPii(x.emergency_phone, a.institutionId, x.user_id),
         archivedAt: x.archived_at,
+        custom: x.custom,
         className: x.class_name,
         sectionName: x.section_name,
         rollNo: x.roll_no,
@@ -571,6 +609,7 @@ export class PeopleService {
         placementSessionId: placement?.sessionId ?? null,
         placementClassId: placement?.classId ?? null,
         placementRollNo: placement?.rollNo ?? null,
+        custom: input.custom ? await this.mergeCustom(tx, 'student', {}, input.custom) : {},
       });
       await tx.insert(guardianLinks).values({
         institutionId: a.institutionId,

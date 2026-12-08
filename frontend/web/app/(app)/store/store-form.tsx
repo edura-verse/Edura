@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
 import { Stepper } from '@/components/watermelon/stepper';
 import { pkr } from '../../../lib/format';
-import { CampusChoice } from '../kit';
+import { customFormFields, type Def } from '../custom-values';
+import { CampusChoice, FieldInput } from '../kit';
 import { CredentialsCard, PrintButton } from '../people-ui';
 
 const MAX = 200;
@@ -43,6 +44,7 @@ export function StoreForm({
   schoolCode,
   price,
   classes,
+  customFields,
   quote,
   waiting,
 }: {
@@ -55,6 +57,8 @@ export function StoreForm({
     month: string;
   };
   classes: { id: string; name: string }[];
+  /** The school's own student fields, asked on every enrolment form. */
+  customFields: Def[];
   /** Adding to an existing quote instead of posting a new one. */
   quote: { id: string; label: string } | null;
   /** Students added before the Student Store, on no quote: tick to add them as they are. */
@@ -84,14 +88,22 @@ export function StoreForm({
     setError(null);
     const f = new FormData(e.currentTarget);
     const v = (k: number, field: string) => String(f.get(`${k}.${field}`) ?? '').trim();
-    const students = keys.map((k) => ({
-      name: v(k, 'name'),
-      username: v(k, 'username'),
-      guardian: { name: v(k, 'gname'), email: v(k, 'gemail'), phone: v(k, 'gphone') },
-      ...(v(k, 'classId')
-        ? { placement: { classId: v(k, 'classId'), rollNo: v(k, 'rollNo') } }
-        : {}),
-    }));
+    const students = keys.map((k) => {
+      const custom = Object.fromEntries(
+        customFields.flatMap((d) =>
+          v(k, `custom.${d.key}`) ? [[d.key, v(k, `custom.${d.key}`)]] : [],
+        ),
+      );
+      return {
+        name: v(k, 'name'),
+        username: v(k, 'username'),
+        guardian: { name: v(k, 'gname'), email: v(k, 'gemail'), phone: v(k, 'gphone') },
+        ...(v(k, 'classId')
+          ? { placement: { classId: v(k, 'classId'), rollNo: v(k, 'rollNo') } }
+          : {}),
+        ...(Object.keys(custom).length ? { custom } : {}),
+      };
+    });
     const campusId = String(f.get('campusId') ?? '') || undefined;
     try {
       const res = await fetch(quote ? `/api/quotes/${quote.id}/students` : '/api/quotes', {
@@ -352,6 +364,9 @@ export function StoreForm({
               Guardian's phone
               <input name={`${k}.gphone`} type="tel" required placeholder="0300 1234567" />
             </label>
+            {customFormFields(customFields).map((fd) => (
+              <FieldInput key={fd.name} fd={{ ...fd, name: `${k}.${fd.name}` }} />
+            ))}
           </div>
           {error?.row === i && (
             <p role="alert" className="alert">

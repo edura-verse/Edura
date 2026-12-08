@@ -71,6 +71,7 @@ import { PathwaysController } from './modules/pathways/http/pathways.controller.
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
+import { CustomFieldsController } from './modules/people/http/custom-fields.controller.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
 import { PeopleToolsController } from './modules/people/http/people-tools.controller.js';
@@ -149,6 +150,7 @@ export class AppModule {
         PathwaysController,
         LearningController,
         PeopleToolsController,
+        CustomFieldsController,
         DiscussionsController,
         MessagesController,
         LiteracyController,
