@@ -53,7 +53,7 @@ export interface Tenant {
 export async function seedTenant(
   db: Db,
   label: string,
-  opts: { keepMfa?: boolean; plan?: 'basic' | 'standard' | 'enterprise' } = {},
+  opts: { keepMfa?: boolean; plan?: 'free' | 'basic' | 'standard' | 'enterprise' } = {},
 ): Promise<Tenant> {
   const slug = `${label}-${rand()}`;
   const ownerEmail = `owner-${slug}@example.test`;

@@ -6,8 +6,9 @@ import { SecretBox } from '../src/platform/crypto/secretbox.js';
 import { TEST_ENCRYPTION_KEY } from './fixtures.js';
 import { harness, uniq } from './harness.js';
 
-// Pricing plans (owner decisions 2026-11-23 and 2026-11-26): Basic / Standard / Enterprise, campus
-// limits 1 / 2 / unlimited, students 180 / 450 / unlimited, teachers 15 / 35 / 150. Upgrades are
+// Pricing plans (owner decisions 2026-11-23, 2026-11-26): Basic / Standard / Enterprise, campus
+// limits 1 / 2 / unlimited, students 180 / 450 / unlimited, teachers 15 / 35 / 150, plus the Free
+// plan of 2026-12-08 (1 campus, 50 students, 5 teachers, PKR 0). Upgrades are
 // requests Edura approves in the portal; downgrades are immediate. Paid features refused by the API.
 type H = Awaited<ReturnType<typeof harness>>;
 let h: H;
@@ -68,7 +69,7 @@ afterAll(async () => {
 });
 
 describe('pricing plans', () => {
-  it('lists the three plans publicly, cheapest first, with prices and campus limits', async () => {
+  it('lists the four plans publicly, cheapest first, with prices and campus limits', async () => {
     const r = await h.app.inject({ method: 'GET', url: '/v1/billing/plans' });
     expect(r.statusCode).toBe(200);
     expect(
@@ -81,6 +82,7 @@ describe('pricing plans', () => {
         p.maxTeachers,
       ]),
     ).toEqual([
+      ['free', 0, 0, 1, 50, 5],
       ['basic', 2000, 3000, 1, 180, 15],
       ['standard', 2000, 4000, 2, 450, 35],
       ['enterprise', 2500, 5000, null, null, 150],
