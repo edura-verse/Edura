@@ -136,6 +136,7 @@ export const NAV: NavGroup[] = [
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
+      { label: 'Letter Templates', href: '/people/letter-templates', perm: 'letters:manage' },
     ],
   },
   {

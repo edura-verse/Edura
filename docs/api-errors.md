@@ -62,6 +62,7 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------- |
 | `PEOPLE_USERNAME_TAKEN` | 409 | That username is already used in this institution |
 | `PEOPLE_EMAIL_IN_USE` | 409 | That email address already belongs to another account |
+| `LETTER_TEMPLATE_INVALID` | 400 | The letter template uses an unknown placeholder |
 
 ## Courses, attendance, assessments and fees
 

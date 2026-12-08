@@ -59,6 +59,8 @@ import { PublicApiController } from './modules/integrations/http/public-api.cont
 import { AnalyticsService } from './modules/learning/application/analytics.service.js';
 import { LearningService } from './modules/learning/application/learning.service.js';
 import { LearningController } from './modules/learning/http/learning.controller.js';
+import { LettersService } from './modules/letters/application/letters.service.js';
+import { LettersController } from './modules/letters/http/letters.controller.js';
 import { LibraryService } from './modules/library/application/library.service.js';
 import { LibraryController } from './modules/library/http/library.controller.js';
 import { LiteracyService } from './modules/literacy/application/literacy.service.js';
@@ -161,6 +163,7 @@ export class AppModule {
         GamesController,
         IntegrationsController,
         PublicApiController,
+        LettersController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -191,6 +194,7 @@ export class AppModule {
         MessageEvents,
         LiteracyService,
         GamesService,
+        LettersService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         {
           provide: FACE_ENGINE,

@@ -4,6 +4,7 @@ import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { ActionButton, DataForm } from '../../kit';
 import { AwardForm } from '../../learning/award-form';
+import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
 import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
 import { PendingStudent } from '../pending-actions';
 import { type Family, FamilyPanel } from './family-panel';
@@ -76,6 +77,13 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
   const family = await apiGet<Family>(`/student-tools/students/${userId}/family`);
   const notes = manage
     ? ((await apiGet<Note[]>(`/student-tools/students/${userId}/notes`)) ?? [])
+    : null;
+  const issuer = can(s, 'letters:issue');
+  const letters = issuer
+    ? {
+        list: (await apiGet<LetterRow[]>(`/letters?userId=${userId}`)) ?? [],
+        templates: (await apiGet<LetterTemplate[]>('/letters/templates')) ?? [],
+      }
     : null;
   const [accountLabel, accountTone] = ACCOUNT[x.status] ?? [x.status, 'warn' as const];
   return (
@@ -209,6 +217,16 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           </Card>
         )}
       </div>
+      {letters && (
+        <Card title="Letters">
+          <LettersPanel
+            userId={userId}
+            audience="student"
+            letters={letters.list}
+            templates={letters.templates}
+          />
+        </Card>
+      )}
       {x.status === 'active' && can(s, 'assessments:manage') && <AwardForm studentId={userId} />}
       {can(s, 'academics:read') && (
         <section className="stack-sm">
