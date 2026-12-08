@@ -9,7 +9,7 @@ import '../features/auth/session.dart';
 /// client IP that the backend's rate limits use. Set per build with
 /// `--dart-define=SITE_URL=https://...`; the default is the local website as the Android emulator sees it.
 const siteUrl = String.fromEnvironment('SITE_URL', defaultValue: 'http://10.0.2.2:3000');
-const appVersion = '0.4.0';
+const appVersion = '0.5.0';
 
 /// Keeps the session cookie the backend sets and sends it back on every request: the same opaque,
 /// revocable token a browser holds in its HttpOnly cookie, never a password. Stored with

@@ -426,3 +426,43 @@ Map<String, Answer Function(RequestOptions)> guardianRoutes() => {
     },
   ]),
 };
+
+/// `GET /fees/vouchers` (and, for families, `/me/fees`): shaped like FeesService.list.
+const vouchers = [
+  {
+    'id': 'v1',
+    'voucherNo': 1041,
+    'issuedOn': '2026-12-01',
+    'title': 'December fee',
+    'amountMinor': 520000,
+    'grossMinor': 550000,
+    'adjustmentsMinor': -30000,
+    'paidMinor': 200000,
+    'balanceMinor': '320000',
+    'dueOn': '2026-12-10',
+    'studentName': 'Ayesha Khan',
+    'status': 'partial',
+    'baseMinor': 450000,
+    'charges': [
+      {'label': 'Transport', 'amountMinor': 100000},
+    ],
+    'lateFee': {'mode': 'day', 'amountMinor': 5000},
+    'lateFeeChargedMinor': 0,
+  },
+  {
+    'id': 'v2',
+    'voucherNo': 1042,
+    'issuedOn': '2026-11-01',
+    'title': 'November fee',
+    'amountMinor': 450000,
+    'paidMinor': 0,
+    'balanceMinor': 450000,
+    'dueOn': '2026-11-10',
+    'studentName': 'Bilal Ahmed',
+    'status': 'overdue',
+    'baseMinor': 450000,
+    'charges': <Object>[],
+    'lateFee': null,
+    'lateFeeChargedMinor': 0,
+  },
+];

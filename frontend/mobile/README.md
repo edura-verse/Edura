@@ -3,7 +3,8 @@
 Real sign-in through the website's five doors (with the one-time code when needed), a Home for each role
 on live data (the school office dashboard, and the teacher, student and guardian dashboards from
 `frontend/web/app/(app)/dashboard/roles.tsx`), daily class attendance (staff mark and finalise a
-class's register for today or an earlier day; students and guardians see their own totals), notifications, your account, a bottom bar (Home,
+class's register for today or an earlier day; students and guardians see their own totals), fee vouchers read-only (staff: totals, search, status filter and
+each voucher's breakdown and payments; families: their own vouchers), notifications, your account, a bottom bar (Home,
 Notifications, Menu, Account) and the website's full menu, filtered by your permissions. Screens not in
 the app yet are grey in the menu.
 

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:edura_mobile/core/api.dart';
 import 'package:edura_mobile/core/format.dart';
@@ -404,6 +406,96 @@ void main() {
     expect(find.text('None yet'), findsOneWidget);
     expect(find.text('Nothing outstanding'), findsOneWidget); // his voucher is paid
     expect(find.text('Latest results'), findsNothing);
+  });
+
+  testWidgets('office: fee totals, filter and search, then one voucher with its payments', (tester) async {
+    final api = await start(tester, {
+      'GET /auth/me': (_) => ok(adminMe()),
+      'GET /dashboard': (_) => ok(dashboard),
+      'GET /audit': (_) => ok(<Object>[]),
+      'GET /communications/notifications': (_) => ok(<Object>[]),
+      'GET /fees/vouchers': (_) => ok(vouchers),
+      'GET /fees/vouchers/v1': (_) => ok({
+        ...vouchers.first,
+        'student': {'className': 'Grade 7', 'sectionName': 'B', 'rollNo': '12'},
+        'payments': [
+          {
+            'id': 'p1',
+            'amountMinor': 200000,
+            'receivedOn': '2026-12-03',
+            'method': 'bank_transfer',
+            'reference': 'HBL-77',
+            'recordedBy': 'Sara Ahmed',
+          },
+        ],
+      }),
+    }, secure: storedCookie);
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('Finance'));
+    await tapVisible(tester, find.descendant(of: find.byType(Drawer), matching: find.text('Fees')));
+
+    expect(find.text('PKR 9,700'), findsOneWidget); // billed 5,200 + 4,500
+    expect(find.text('PKR 2,000'), findsOneWidget);
+    expect(find.text('PKR 7,700'), findsOneWidget);
+    expect(find.text('1 overdue'), findsOneWidget);
+    // The search box has its own scrollable: scroll the page (the outer one).
+    await tester.scrollUntilVisible(find.text('Bilal Ahmed'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Ayesha Khan'), findsOneWidget);
+
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Overdue'));
+    expect(find.text('Ayesha Khan'), findsNothing);
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'All'));
+    await tester.enterText(find.byType(TextField), '1041');
+    await tester.pumpAndSettle();
+    expect(find.text('Bilal Ahmed'), findsNothing);
+    await tapVisible(tester, find.text('Ayesha Khan'));
+
+    expect(api.calls.last, 'GET /fees/vouchers/v1');
+    expect(find.text('Voucher 1041 · Ayesha Khan · Grade 7 · B · Roll 12 · Due 10 Dec 2026'), findsOneWidget);
+    expect(find.text('Was PKR 5,500'), findsOneWidget);
+    expect(find.text('PKR 3,200'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Total'), 300);
+    expect(find.text('Transport'), findsOneWidget);
+    expect(find.text('Scholarships, discounts and adjustments'), findsOneWidget);
+    expect(find.text('-PKR 300'), findsOneWidget);
+    expect(find.text('Late fee: PKR 50 per day late, until paid in full.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('3 Dec 2026 · Bank transfer'), 300);
+    expect(find.text('Ref HBL-77 · Recorded by Sara Ahmed'), findsOneWidget);
+  });
+
+  testWidgets('guardian: Fees lists each child’s vouchers with what is still due', (tester) async {
+    final api = await start(tester, {
+      ...guardianRoutes(),
+      'GET /me/fees': (_) => ok(vouchers),
+    }, secure: storedCookie);
+    final router = GoRouter.of(tester.element(find.byType(NavigationBar)));
+    router.go('/fees');
+    await tester.pumpAndSettle();
+    expect(api.calls, isNot(contains('GET /fees/vouchers'))); // no fees:read: only their own
+    expect(find.text('December fee'), findsOneWidget);
+    expect(find.text('Part paid'), findsOneWidget);
+    expect(find.text('Amount PKR 5,200 · Still due PKR 3,200'), findsOneWidget);
+    expect(
+      find.text(
+        'December fee PKR 4,500 · Transport PKR 1,000 · Scholarships, discounts and adjustments -PKR 300',
+      ),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.text('Bilal Ahmed'), 300);
+    expect(find.text('Overdue'), findsOneWidget);
+  });
+
+  test('every icon the code names is in the icon set', () {
+    final used = <String>{};
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      for (final m in RegExp(r"EduIcon\(\s*'([a-z]+)'").allMatches(f.readAsStringSync())) {
+        used.add(m.group(1)!);
+      }
+    }
+    final icons = File('lib/app/icons.dart').readAsStringSync();
+    expect(used.where((name) => !icons.contains("  '$name': ")), isEmpty);
+    expect(used, contains('search'));
   });
 
   testWidgets('wrong door and forgot password are explained', (tester) async {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/icons.dart';
 import '../app/theme.dart';
+import 'api.dart';
 
 /// "edura" in the website's logo style (.logo: 700, -0.03em, forest green).
 class EduLogo extends StatelessWidget {
@@ -331,4 +333,45 @@ void notInAppYet(BuildContext context, String what) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text('$what is not in the app yet. Use the Edura website for now.')));
+}
+
+/// Title, loading / error / content, pull to refresh. [reload] re-asks the server.
+class LoadedPage<T> extends StatelessWidget {
+  const LoadedPage({
+    super.key,
+    required this.value,
+    required this.reload,
+    required this.title,
+    required this.sub,
+    required this.content,
+  });
+  final AsyncValue<T> value;
+  final VoidCallback reload;
+  final String title;
+  final String? sub;
+  final List<Widget> Function(T) content;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return switch (value) {
+      AsyncData(:final value) => RefreshIndicator(
+        onRefresh: () async => reload(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          children: [
+            Text(title, style: t.headlineSmall),
+            if (sub != null) ...[
+              const SizedBox(height: 4),
+              Text(sub!, style: t.bodyMedium?.copyWith(color: Edu.muted)),
+            ],
+            const SizedBox(height: 16),
+            for (final (i, w) in content(value).indexed) ...[if (i > 0) const SizedBox(height: 16), w],
+          ],
+        ),
+      ),
+      AsyncError(:final error) => ErrorView(message: friendlyError(error), onRetry: reload),
+      _ => const LoadingView(),
+    };
+  }
 }

@@ -75,7 +75,7 @@ class AttendanceScreen extends ConsumerWidget {
     if (s == null) return const SizedBox();
     if (!s.can('attendance:read')) return const _Mine();
     final admin = s.can('academics:manage');
-    return _Page(
+    return LoadedPage(
       value: ref.watch(registerClassesProvider),
       reload: () => ref.invalidate(registerClassesProvider),
       title: 'Attendance',
@@ -111,7 +111,7 @@ class _Mine extends ConsumerWidget {
   const _Mine();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _Page(
+  Widget build(BuildContext context, WidgetRef ref) => LoadedPage(
     value: ref.watch(myAttendanceProvider),
     reload: () => ref.invalidate(myAttendanceProvider),
     title: 'Attendance',
@@ -152,7 +152,7 @@ class RegisterScreen extends ConsumerWidget {
     final label =
         ref.watch(registerClassesProvider).value?.where((c) => c.id == classId).firstOrNull?.label ??
         'Class register';
-    return _Page(
+    return LoadedPage(
       value: ref.watch(sheetProvider((classId, day))),
       reload: () => ref.invalidate(sheetProvider((classId, day))),
       title: label,
@@ -351,45 +351,5 @@ class _SheetState extends ConsumerState<_Sheet> {
         ],
       ],
     );
-  }
-}
-
-/// Title, loading / error / content, pull to refresh. [reload] re-asks the server.
-class _Page<T> extends StatelessWidget {
-  const _Page({
-    required this.value,
-    required this.reload,
-    required this.title,
-    required this.sub,
-    required this.content,
-  });
-  final AsyncValue<T> value;
-  final VoidCallback reload;
-  final String title;
-  final String? sub;
-  final List<Widget> Function(T) content;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return switch (value) {
-      AsyncData(:final value) => RefreshIndicator(
-        onRefresh: () async => reload(),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-          children: [
-            Text(title, style: t.headlineSmall),
-            if (sub != null) ...[
-              const SizedBox(height: 4),
-              Text(sub!, style: t.bodyMedium?.copyWith(color: Edu.muted)),
-            ],
-            const SizedBox(height: 16),
-            for (final (i, w) in content(value).indexed) ...[if (i > 0) const SizedBox(height: 16), w],
-          ],
-        ),
-      ),
-      AsyncError(:final error) => ErrorView(message: friendlyError(error), onRetry: reload),
-      _ => const LoadingView(),
-    };
   }
 }

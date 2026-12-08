@@ -98,7 +98,7 @@ const nav = [
     NavItem('Review Chats', perm: 'settings:manage'),
   ]),
   NavGroup('Finance', 'fees', [
-    NavItem('Fees', perm: 'fees:read', family: true),
+    NavItem('Fees', route: '/fees', perm: 'fees:read', family: true),
     NavItem('Create Vouchers', perm: 'fees:manage'),
     NavItem('Collect Fee', perm: 'fees:manage'),
     NavItem('Student Fee Record', perm: 'fees:read'),

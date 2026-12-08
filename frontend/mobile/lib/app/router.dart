@@ -9,6 +9,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/session.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/fees/fees.dart';
 import '../features/notifications/notifications.dart';
 import '../features/profile/profile_screen.dart';
 
@@ -61,6 +62,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                     date: state.uri.queryParameters['date'],
                   ),
                 ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/fees',
+            pageBuilder: (_, _) => const NoTransitionPage(child: FeesScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: VoucherScreen(state.pathParameters['id']!)),
               ),
             ],
           ),
