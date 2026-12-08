@@ -1,6 +1,7 @@
 import type { Profile } from '../../../lib/learning';
 import { apiGet, forbiddenUnless, requireSession } from '../../../lib/session';
 import { LearningHome } from '../learn/learning-home';
+import { ClassBoard, type MyBoard } from '../results/leaderboard/class-board';
 import { PageHead } from '../ui';
 
 export const metadata = { title: 'My children’s progress' };
@@ -18,6 +19,9 @@ export default async function FamilyPage() {
   const session = await requireSession();
   forbiddenUnless(session.roles.includes('guardian'));
   const kids = (await apiGet<Child[]>('/learning/children')) ?? [];
+  const boards = await Promise.all(
+    kids.map((k) => apiGet<MyBoard>(`/results/leaderboard/mine?studentId=${k.student.id}`)),
+  );
   return (
     <div className="stack">
       <PageHead
@@ -27,10 +31,11 @@ export default async function FamilyPage() {
       {kids.length === 0 && (
         <p className="empty-state card">No children are linked to your account yet.</p>
       )}
-      {kids.map((k) => (
+      {kids.map((k, i) => (
         <section key={k.student.id} className="stack">
           <h2>{k.student.name}</h2>
           <LearningHome p={k} own={false} />
+          <ClassBoard b={boards[i] ?? null} child={k.student.name} />
           <div className="card">
             <header className="card-head">
               <h2>Recent quiz results</h2>

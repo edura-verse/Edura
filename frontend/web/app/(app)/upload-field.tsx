@@ -6,6 +6,8 @@ import { type FileRef, Media } from './media';
 
 const ACCEPT = {
   image: 'image/png,image/jpeg,image/gif,image/webp',
+  /** PNG or JPEG only: what certificate PDFs can draw. */
+  picture: 'image/png,image/jpeg',
   audio: 'audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a',
   pdf: 'application/pdf',
   any: 'image/*,audio/*,application/pdf',
