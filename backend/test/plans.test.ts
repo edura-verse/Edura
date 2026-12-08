@@ -315,19 +315,65 @@ describe('free plan', () => {
     expect([teachers.r.statusCode, code(teachers.r)]).toEqual([409, 'PLAN_TEACHER_LIMIT']);
   });
 
-  it('refuses the 51st student, then a move up is a request and a move down is instant', async () => {
+  /** A school on Free, its owner's cookie, and the headroom helpers the cap tests share. */
+  async function freeSchool() {
     const t = await seedTenant(h.db, 'freecap', { plan: 'free' });
     const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
-    await fill(t.institutionId, 'student', 50);
-    const u = `kid.${uniq()}`;
-    const kid = await h.call('POST', '/people/students', cookie, {
-      name: `Kid ${u}`,
-      username: u,
-      guardian: { name: 'Parent Name', email: `${u}@example.test`, phone: '0300 1234567' },
-    });
-    expect([kid.statusCode, code(kid)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
+    const add = () => {
+      const u = `kid.${uniq()}`;
+      return h.call('POST', '/people/students', cookie, {
+        name: `Kid ${u}`,
+        username: u,
+        guardian: { name: 'Parent Name', email: `${u}@example.test`, phone: '0300 1234567' },
+      });
+    };
+    return { t, cookie, add };
+  }
 
-    // Free -> Basic waits for Edura; the school stays on Free until then, and approval keeps it active.
+  it('takes the 50th student by add and refuses the 51st', async () => {
+    const { t, cookie, add } = await freeSchool();
+    await fill(t.institutionId, 'student', 49);
+    expect((await add()).statusCode).toBe(201);
+    const over = await add();
+    expect([over.statusCode, code(over)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
+    expect(
+      ((await h.call('GET', '/auth/me', cookie)).json() as { plan: { key: string } }).plan.key,
+    ).toBe('free');
+  });
+
+  it('refuses restoring a student once the school holds 50', async () => {
+    const { t, cookie } = await freeSchool();
+    await fill(t.institutionId, 'student', 48);
+    const kid = await h.student(cookie);
+    expect((await h.call('POST', `/people/student/${kid.userId}/archive`, cookie)).statusCode).toBe(
+      200,
+    );
+    await fill(t.institutionId, 'student', 2); // back to 50 without the archived student
+    const r = await h.call('POST', `/people/student/${kid.userId}/restore`, cookie);
+    expect([r.statusCode, code(r)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
+  });
+
+  it('an import takes up to the 50th student and refuses the rest of the rows', async () => {
+    const { t, cookie } = await freeSchool();
+    await fill(t.institutionId, 'student', 49);
+    const row = (username: string) => ({
+      name: `Imported ${username}`,
+      username,
+      guardian: { name: 'Parent Name', email: `${username}@example.test`, phone: '0300 1234567' },
+    });
+    const r = await h.ok<{ created: unknown[]; errors: { row: number; message: string }[] }>(
+      h.call('POST', '/student-tools/import/students', cookie, {
+        campusId: t.campusId,
+        dryRun: false,
+        rows: [row(`imp.${uniq()}`), row(`imp.${uniq()}`)],
+      }),
+    );
+    expect(r.created).toHaveLength(1);
+    expect(r.errors.map((e) => e.message)).toEqual(['PLAN_STUDENT_LIMIT']);
+  });
+
+  it('Free to Basic is a request that Edura approves; the school stays active', async () => {
+    const { t, cookie } = await freeSchool();
     expect((await plan('basic', few, cookie)).json()).toMatchObject({ requested: 'basic' });
     await portal.approvePlan(staff, t.institutionId, { planKey: 'basic', paymentReference: 'R' });
     const up = await h.ok<{ plan: { key: string }; status: string }>(
@@ -351,5 +397,18 @@ describe('free plan', () => {
     }>(h.call('GET', '/billing', cookie));
     expect(after.plan).toMatchObject({ key: 'free', trial: false });
     expect([after.status, after.trialEndsOn]).toEqual(['active', null]);
+  });
+
+  it('moving down to Free leaves a past_due school past_due', async () => {
+    const t = await seedTenant(h.db, 'pastdue', { plan: 'standard' });
+    const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
+    await asPlatform((tx) =>
+      tx.execute(
+        sql`update subscriptions set status = 'past_due' where institution_id = ${t.institutionId}`,
+      ),
+    );
+    expect((await plan('free', few, cookie)).json()).toMatchObject({ plan: 'free' });
+    const after = await h.ok<{ status: string }>(h.call('GET', '/billing', cookie));
+    expect(after.status).toBe('past_due');
   });
 });

@@ -337,10 +337,10 @@ export class BillingService extends TenantService {
         throw new AppError('PLAN_INSTITUTE_LIMIT');
       assertCampusRoom(to.maxCampuses, await activeCampuses(tx));
       assertFits(to, await headcount(tx));
-      // Free has no trial: moving down to it ends any trial.
+      // Free has no trial: moving down to it ends any trial (past_due or cancelled stay as they are).
       await tx.execute(
         sql`update subscriptions set plan_id = (select id from plans where key = ${planKey}), requested_plan_id = null, requested_headcount = null
-          ${planKey === FREE_PLAN ? sql`, status = 'active', trial_ends_on = null` : sql``}`,
+          ${planKey === FREE_PLAN ? sql`, status = case when status = 'trial' then 'active' else status end, trial_ends_on = null` : sql``}`,
       );
       const detail = { from: from.key, to: planKey, headcount: count };
       await event(tx, a.institutionId, a.userId, 'plan_changed', detail);
