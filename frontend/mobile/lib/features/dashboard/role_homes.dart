@@ -426,7 +426,7 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
         place: 'Guardian',
         title: '$name’s school day',
         sub: 'Stay close to the little things that matter.',
-        action: ('chat', 'Message a teacher', () => notInAppYet(context, 'Messages')),
+        action: ('chat', 'Message a teacher', () => context.go('/messages/new')),
       ),
       if (d.children.length > 1)
         Wrap(

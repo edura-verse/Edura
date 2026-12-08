@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/api.dart';
+import '../../core/nav.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
@@ -16,6 +18,7 @@ class Notice {
     required this.body,
     required this.read,
     required this.at,
+    this.link,
   });
   factory Notice.fromJson(Map<String, dynamic> j) => Notice(
     id: j['id'] as String,
@@ -23,8 +26,10 @@ class Notice {
     body: j['body'] as String? ?? '',
     read: j['read'] == true,
     at: j['at'] as String? ?? '',
+    link: j['link'] as String?,
   );
   final String id, title, body, at;
+  final String? link; // a website path; opened in the app when the app has that screen
   final bool read;
 }
 
@@ -48,6 +53,16 @@ class NotificationsScreen extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     }
+  }
+
+  /// Marks it read and opens its screen when the app has one; nothing to do: not tappable.
+  VoidCallback? _tap(WidgetRef ref, BuildContext context, Notice x) {
+    final route = x.link == null ? null : appRoute(x.link!);
+    if (x.read && route == null) return null;
+    return () {
+      if (!x.read) _markRead(ref, context, x.id);
+      if (route != null) context.go(route);
+    };
   }
 
   @override
@@ -87,10 +102,7 @@ class NotificationsScreen extends ConsumerWidget {
                   children: [
                     for (var i = 0; i < value.length; i++) ...[
                       if (i > 0) const Divider(),
-                      _NoticeTile(
-                        value[i],
-                        onTap: value[i].read ? null : () => _markRead(ref, context, value[i].id),
-                      ),
+                      _NoticeTile(value[i], onTap: _tap(ref, context, value[i])),
                     ],
                   ],
                 ),

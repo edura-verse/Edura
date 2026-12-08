@@ -1,5 +1,22 @@
 import '../features/auth/session.dart';
 
+/// The app's own screen for a website link (from Rahbar or a notification), or null when that page
+/// is only on the website.
+String? appRoute(String href) {
+  final path = Uri.tryParse(href)?.path ?? '';
+  const same = {'/dashboard', '/fees', '/messages', '/messages/new'};
+  if (same.contains(path)) return path;
+  final mapped = const {
+    '/academics/attendance': '/attendance',
+    '/finance/collect': '/collect-fee',
+    '/communications/inbox': '/notifications',
+    '/account': '/profile',
+  }[path];
+  if (mapped != null) return mapped;
+  final id = RegExp(r'^/(fees|messages)/([0-9a-f-]{36})$').firstMatch(path);
+  return id == null ? null : path;
+}
+
 /// The menu, copied from the website's sidebar (frontend/web/app/(app)/nav-config.ts): same groups,
 /// names, order and visibility rules. Keep the two in step. [route] is set when the screen is in
 /// the app; the rest open on the website for now. Hiding an item is only tidiness: the backend
@@ -92,7 +109,7 @@ const nav = [
     NavItem('Archived Accounts', perm: 'people:manage'),
   ]),
   NavGroup('Communication', 'chat', [
-    NavItem('Messages', everyone: true),
+    NavItem('Messages', route: '/messages', everyone: true),
     NavItem('Communications', perm: 'comms:send'),
     NavItem('Notifications', route: '/notifications', everyone: true),
     NavItem('Review Chats', perm: 'settings:manage'),
@@ -100,7 +117,7 @@ const nav = [
   NavGroup('Finance', 'fees', [
     NavItem('Fees', route: '/fees', perm: 'fees:read', family: true),
     NavItem('Create Vouchers', perm: 'fees:manage'),
-    NavItem('Collect Fee', perm: 'fees:manage'),
+    NavItem('Collect Fee', route: '/collect-fee', perm: 'fees:manage'),
     NavItem('Student Fee Record', perm: 'fees:read'),
     NavItem('Fee Structures', feature: 'finance', perm: 'finance:read'),
     NavItem('Fee Adjustments', feature: 'finance', perm: 'finance:read'),

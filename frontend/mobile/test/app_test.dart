@@ -3,9 +3,12 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:edura_mobile/core/api.dart';
 import 'package:edura_mobile/core/format.dart';
+import 'package:edura_mobile/core/nav.dart';
+import 'package:edura_mobile/features/fees/fees.dart';
 import 'package:edura_mobile/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -29,6 +32,7 @@ Future<FakeApi> start(
   WidgetTester tester,
   Map<String, Answer Function(RequestOptions)> routes, {
   Map<String, String> secure = const {},
+  List<Override> overrides = const [],
 }) async {
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues(Map.of(secure));
@@ -37,7 +41,7 @@ Future<FakeApi> start(
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final api = FakeApi(routes);
-  final container = ProviderContainer();
+  final container = ProviderContainer(overrides: overrides);
   addTearDown(container.dispose);
   container.read(dioProvider).httpClientAdapter = api;
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const EduraApp()));
@@ -496,6 +500,254 @@ void main() {
     final icons = File('lib/app/icons.dart').readAsStringSync();
     expect(used.where((name) => !icons.contains("  '$name': ")), isEmpty);
     expect(used, contains('search'));
+  });
+
+  test('website links open the app’s own screen when it has one', () {
+    expect(appRoute('/academics/attendance'), '/attendance');
+    expect(appRoute('/finance/collect?no=12'), '/collect-fee');
+    expect(appRoute('/communications/inbox'), '/notifications');
+    expect(appRoute('/fees'), '/fees');
+    expect(
+      appRoute('/fees/0b7d3c1e-1111-4222-8333-444455556666'),
+      '/fees/0b7d3c1e-1111-4222-8333-444455556666',
+    );
+    expect(appRoute('/fees/new'), isNull); // creating vouchers is website-only
+    expect(appRoute('/messages/review'), isNull);
+    expect(appRoute('/results/gradebook'), isNull);
+  });
+
+  testWidgets('office: collect a fee at the counter by voucher number', (tester) async {
+    final voucher = {
+      ...vouchers.first,
+      'student': {'className': 'Grade 7', 'sectionName': 'B', 'rollNo': '12'},
+      'payments': <Object>[],
+    };
+    final api = await start(tester, {
+      'GET /auth/me': (_) => ok(adminMe()),
+      'GET /dashboard': (_) => ok(dashboard),
+      'GET /audit': (_) => ok(<Object>[]),
+      'GET /communications/notifications': (_) => ok(<Object>[]),
+      'GET /fees/vouchers/by-number/999': (_) => problem(404, 'RESOURCE_NOT_FOUND'),
+      'GET /fees/vouchers/by-number/1041': (_) => ok(voucher),
+      'POST /fees/vouchers/v1/payments': (_) => problem(422, 'FEE_OVERPAYMENT'),
+    }, secure: storedCookie);
+    await tester.scrollUntilVisible(find.text('Collect fee'), 300);
+    await tapVisible(tester, find.text('Collect fee'));
+    expect(
+      find.text('Type the number printed on the family’s voucher, then record what they paid.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField).first, '999');
+    await tapVisible(tester, find.text('Find'));
+    expect(find.text('No voucher with number 999. Check the number on the family’s copy.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '1041');
+    await tapVisible(tester, find.text('Find'));
+    expect(find.text('Voucher 1041 · December fee'), findsOneWidget);
+    expect(find.text('Ayesha Khan · Grade 7 · B · Roll 12 · Due 10 Dec 2026'), findsOneWidget);
+    final amount = find.widgetWithText(TextField, 'Amount received (PKR)');
+    await tester.scrollUntilVisible(amount, 300, scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<TextField>(amount).controller!.text, '3200'); // what is still due
+
+    // More than is due: stopped on the phone, nothing sent.
+    await tester.enterText(amount, '5000');
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Record payment'));
+    expect(find.text('That is more than the PKR 3,200 still due.'), findsOneWidget);
+    expect(api.calls.where((c) => c.startsWith('POST')), isEmpty);
+
+    await tester.enterText(amount, '2000');
+    await tester.enterText(find.widgetWithText(TextField, 'Reference (optional)'), 'R-55');
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Record payment'));
+    expect(find.text('Record PKR 2,000?'), findsOneWidget);
+    await tapVisible(
+      tester,
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Record payment')),
+    );
+    final post = api.requests.lastWhere((r) => r.method == 'POST');
+    expect(post.data, {
+      'amountPkr': 2000,
+      'receivedOn': isoDay(nowPk()),
+      'method': 'cash',
+      'reference': 'R-55',
+    });
+    expect(find.text('That is more than the PKR 3,200 still due.'), findsOneWidget); // the server said so
+
+    api.routes['POST /fees/vouchers/v1/payments'] = (_) => const Answer(201, {'id': 'p9'});
+    api.routes['GET /fees/vouchers/by-number/1041'] = (_) => ok({
+      ...voucher,
+      'paidMinor': 520000,
+      'balanceMinor': 0,
+      'status': 'paid',
+      'payments': [
+        {'id': 'p9', 'amountMinor': 320000, 'receivedOn': '2026-12-08', 'method': 'cash'},
+      ],
+    });
+    await tester.enterText(amount, '3200');
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Record payment'));
+    await tapVisible(
+      tester,
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Record payment')),
+    );
+    expect(find.text('PKR 3,200 recorded.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('This voucher is paid in full.'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Payments on this voucher'), findsOneWidget);
+  });
+
+  testWidgets('voucher PDFs: staff and families get the server’s file opened on the phone', (tester) async {
+    final opened = <(String, int)>[];
+    final api = await start(
+      tester,
+      {
+        ...guardianRoutes(),
+        'GET /me/fees': (_) => ok(vouchers),
+        'GET /me/fees/v1/pdf': (_) => ok('%PDF-1.7'),
+      },
+      secure: storedCookie,
+      overrides: [
+        pdfOpenerProvider.overrideWithValue((bytes, name) async {
+          opened.add((name, bytes.length));
+          return null;
+        }),
+      ],
+    );
+    GoRouter.of(tester.element(find.byType(NavigationBar))).go('/fees');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Download PDF').first);
+    expect(api.calls.last, 'GET /me/fees/v1/pdf');
+    expect(opened.single.$1, 'voucher-1041.pdf');
+    expect(opened.single.$2, greaterThan(0));
+  });
+
+  testWidgets('messages: conversations, one conversation, a reply, and a new conversation', (tester) async {
+    final api = await start(tester, {
+      ...guardianRoutes(),
+      'GET /messages/threads': (_) => ok([
+        {
+          'id': 't1',
+          'with': {'id': 'u9', 'name': 'Sana Malik'},
+          'last': 'See you at the meeting',
+          'lastAt': '2026-12-08 09:00:00+05',
+          'unread': 2,
+        },
+      ]),
+      'GET /messages/threads/t1': (_) => ok({
+        'with': {'id': 'u9', 'name': 'Sana Malik'},
+        'canSend': true,
+        'messages': [
+          {
+            'id': 'm1',
+            'mine': true,
+            'body': 'Is the meeting on Friday?',
+            'at': '2026-12-08 08:50:00+05',
+            'file': null,
+            'status': 'read',
+          },
+          {
+            'id': 'm2',
+            'mine': false,
+            'body': 'See you at the meeting',
+            'at': '2026-12-08 09:00:00+05',
+            'file': {'id': 'f1', 'kind': 'doc', 'name': 'agenda.pdf', 'size': 2000, 'duration': null},
+          },
+        ],
+      }),
+      'POST /messages/threads/t1/messages': (_) => const Answer(204),
+      'GET /messages/recipients': (o) => ok([
+        if (!'${o.queryParameters['q'] ?? ''}'.contains('z'))
+          {'id': 'u9', 'name': 'Sana Malik', 'kind': 'teacher'},
+        {'id': 'u8', 'name': 'Zainab Ali', 'kind': 'class_teacher'},
+      ]),
+      'POST /messages/threads': (_) => const Answer(201, {'id': 't1'}),
+    }, secure: storedCookie);
+    await tapVisible(tester, find.text('Message a teacher'));
+    expect(find.text('New message'), findsWidgets);
+    await tester.enterText(find.byType(TextField), 'z');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.requests.last.queryParameters, {'q': 'z'});
+    expect(find.text('Sana Malik'), findsNothing);
+    await tapVisible(tester, find.text('Zainab Ali'));
+    expect(find.text('To Zainab Ali'), findsOneWidget);
+    expect(find.text('Class teacher'), findsOneWidget);
+    await tapVisible(tester, find.text('Send'));
+    expect(find.text('Write a message first.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Hello, a question about homework');
+    await tapVisible(tester, find.text('Send'));
+    expect(api.requests.lastWhere((r) => r.method == 'POST').data, {
+      'toUserId': 'u8',
+      'body': 'Hello, a question about homework',
+    });
+
+    // Lands in the conversation: bubbles, ticks on mine, a file by name; no Rahbar over the box.
+    expect(find.text('Is the meeting on Friday?'), findsOneWidget);
+    expect(find.textContaining('· Read'), findsOneWidget);
+    expect(find.text('Attachment: agenda.pdf (open it on the Edura website)'), findsOneWidget);
+    expect(find.text('Rahbar'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Thank you');
+    await tapVisible(tester, find.byTooltip('Send'));
+    expect(api.requests.lastWhere((r) => r.method == 'POST').data, {'body': 'Thank you'});
+
+    await tapVisible(tester, find.byTooltip('All conversations'));
+    expect(find.text('See you at the meeting'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // unread
+  });
+
+  testWidgets('Rahbar: asks, shows the answer, and its link opens the app’s screen', (tester) async {
+    final api = await start(tester, {
+      ...guardianRoutes(),
+      'GET /me/fees': (_) => ok(vouchers),
+      'POST /assistant/ask': (o) => ok({
+        'kind': 'answer',
+        'lang': 'en',
+        'title': 'Fees still due: PKR 3,200',
+        'lines': ['December fee, due 10 Dec 2026'],
+        'link': {'href': '/fees', 'label': 'Open fees'},
+        'suggestions': ['Attendance this month'],
+      }),
+    }, secure: storedCookie);
+    await tapVisible(tester, find.text('Rahbar'));
+    expect(
+      find.text('Hi, I am Rahbar. Ask me how to do something in Edura, or about your data.'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('What can you do?'));
+    expect(api.requests.last.data, {'text': 'What can you do?'});
+    expect(find.text('Fees still due: PKR 3,200'), findsOneWidget);
+    expect(find.text('•  December fee, due 10 Dec 2026'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Attendance this month'), findsOneWidget);
+
+    api.routes.remove('POST /assistant/ask'); // offline
+    await tester.enterText(find.byType(TextField), 'and attendance?');
+    await tapVisible(tester, find.text('Ask'));
+    expect(find.text('Could not reach Edura. Check your connection and try again.'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Open fees'));
+    expect(
+      find.text(
+        'Fee vouchers and what is still due. Pay at the school or the bank and quote the voucher number; the school records the payment here.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a notification with a link opens its screen and is marked read', (tester) async {
+    final api = await start(tester, {
+      ...guardianRoutes(),
+      'GET /communications/notifications': (_) => ok([
+        {...notifications.first, 'link': '/fees'},
+      ]),
+      'POST /communications/notifications/n1/read': (_) => const Answer(204),
+      'GET /me/fees': (_) => ok(vouchers),
+    }, secure: storedCookie);
+    await tapVisible(tester, tab('Notifications'));
+    await tapVisible(tester, find.text('December vouchers are ready'));
+    expect(api.calls, contains('POST /communications/notifications/n1/read'));
+    expect(find.text('December fee'), findsOneWidget);
   });
 
   testWidgets('wrong door and forgot password are explained', (tester) async {

@@ -4,7 +4,8 @@ Real sign-in through the website's five doors (with the one-time code when neede
 on live data (the school office dashboard, and the teacher, student and guardian dashboards from
 `frontend/web/app/(app)/dashboard/roles.tsx`), daily class attendance (staff mark and finalise a
 class's register for today or an earlier day; students and guardians see their own totals), fee vouchers read-only (staff: totals, search, status filter and
-each voucher's breakdown and payments; families: their own vouchers), notifications, your account, a bottom bar (Home,
+each voucher's breakdown and payments; families: their own vouchers) with voucher PDFs, Collect fee at the
+counter, Messages (text conversations), Rahbar the assistant, notifications (a link opens its screen), your account, a bottom bar (Home,
 Notifications, Menu, Account) and the website's full menu, filtered by your permissions. Screens not in
 the app yet are grey in the menu.
 
@@ -35,4 +36,6 @@ Files:
 - Design tokens: `lib/app/theme.dart`, copied from `frontend/web/app/globals.css`. Change the website first.
 - Icons: `lib/app/icons.dart`, the same paths as `frontend/web/app/icons.tsx`.
 - Menu: `lib/core/nav.dart`, the same groups and visibility rules as `frontend/web/app/(app)/nav-config.ts`.
+- PDFs are saved in the app's own cache and opened with the phone's PDF viewer (open_filex). The media
+  permissions open_filex declares are removed in `android/app/src/main/AndroidManifest.xml`: the app needs none.
 - The backend decides every permission and tenant. Never put a secret or an access rule in this app.

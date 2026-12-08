@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/icons.dart';
+import '../../app/theme.dart';
+import '../../core/api.dart';
+import '../../core/nav.dart';
+import '../../core/widgets.dart';
+import '../auth/session.dart';
+
+/// Rahbar, Edura's assistant, as the website's chat (frontend/web/app/(app)/assistant.tsx): ask how
+/// to do something or about your data; `POST /assistant/ask` answers per role from the session.
+
+typedef RahbarReply = ({
+  String kind,
+  String lang,
+  String title,
+  List<String> lines,
+  Map? link,
+  List<String> suggestions,
+});
+
+/// One line of the chat: my question, Rahbar's reply, or why no reply came.
+typedef RahbarMsg = ({String from, String? text, RahbarReply? reply});
+
+const _start = (
+  kind: 'unsure',
+  lang: 'en',
+  title: 'Hi, I am Rahbar. Ask me how to do something in Edura, or about your data.',
+  lines: ['English, Roman Urdu and اردو all work.'],
+  link: null,
+  suggestions: ['What can you do?', 'How do I change my password?'],
+);
+
+/// The conversation, kept while the app runs and cleared when someone else signs in.
+class RahbarChat extends Notifier<List<RahbarMsg>> {
+  /// Waiting for a reply: my question is the last line.
+  bool get busy => state.isNotEmpty && state.last.from == 'me';
+
+  @override
+  List<RahbarMsg> build() {
+    ref.watch(sessionProvider.select((s) => s.value?.userId));
+    return [(from: 'bot', text: null, reply: _start)];
+  }
+
+  Future<void> ask(String question) async {
+    final text = question.trim();
+    if (text.isEmpty || busy) return;
+    state = [...state, (from: 'me', text: text, reply: null)];
+    try {
+      final r = await ref
+          .read(dioProvider)
+          .post<Map<String, dynamic>>('/assistant/ask', data: {'text': text});
+      final j = r.data!;
+      state = [
+        ...state,
+        (
+          from: 'bot',
+          text: null,
+          reply: (
+            kind: '${j['kind']}',
+            lang: '${j['lang'] ?? 'en'}',
+            title: '${j['title'] ?? ''}',
+            lines: [for (final l in j['lines'] as List? ?? const []) '$l'],
+            link: j['link'] as Map?,
+            suggestions: [for (final s in j['suggestions'] as List? ?? const []) '$s'],
+          ),
+        ),
+      ];
+    } catch (e) {
+      state = [...state, (from: 'error', text: friendlyError(e), reply: null)];
+    }
+  }
+}
+
+final rahbarProvider = NotifierProvider<RahbarChat, List<RahbarMsg>>(RahbarChat.new);
+
+/// Opens Rahbar over the current screen.
+Future<void> showRahbar(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Edu.surface,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+  builder: (_) => const _RahbarSheet(),
+);
+
+class _RahbarSheet extends ConsumerStatefulWidget {
+  const _RahbarSheet();
+
+  @override
+  ConsumerState<_RahbarSheet> createState() => _RahbarSheetState();
+}
+
+class _RahbarSheetState extends ConsumerState<_RahbarSheet> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _ask(String q) {
+    _text.clear();
+    ref.read(rahbarProvider.notifier).ask(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chat = ref.watch(rahbarProvider);
+    final busy = ref.read(rahbarProvider.notifier).busy;
+    final items = chat.reversed.toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.85,
+        child: Column(
+          children: [
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Edu.primary,
+                child: EduIcon('help', size: 20, color: Colors.white),
+              ),
+              title: const Text('Rahbar', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Your Edura guide'),
+              trailing: IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.pop(context),
+                icon: const EduIcon('close', size: 20),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length + (busy ? 1 : 0),
+                itemBuilder: (_, i) {
+                  if (busy && i == 0) {
+                    return const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Text('Rahbar is thinking…', style: TextStyle(color: Edu.muted)),
+                      ),
+                    );
+                  }
+                  final m = items[busy ? i - 1 : i];
+                  return switch (m.from) {
+                    'me' => _Line(m.text!, mine: true),
+                    'error' => _Line(m.text!, error: true),
+                    _ => _Reply(m.reply!, onAsk: _ask),
+                  };
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      maxLength: 500,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: _ask,
+                      decoration: const InputDecoration(hintText: 'Ask a question…', counterText: ''),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(onPressed: busy ? null : () => _ask(_text.text), child: const Text('Ask')),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line(this.text, {this.mine = false, this.error = false});
+  final String text;
+  final bool mine, error;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+    child: Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
+      decoration: BoxDecoration(
+        color: error ? Edu.dangerBg : (mine ? Edu.primarySoft : Edu.surface2),
+        borderRadius: BorderRadius.circular(Edu.radiusLg),
+      ),
+      child: Text(text, style: TextStyle(color: error ? Edu.danger : Edu.text)),
+    ),
+  );
+}
+
+class _Reply extends StatelessWidget {
+  const _Reply(this.r, {required this.onAsk});
+  final RahbarReply r;
+  final ValueChanged<String> onAsk;
+
+  @override
+  Widget build(BuildContext context) {
+    final link = r.link;
+    final href = '${link?['href'] ?? ''}';
+    final label = '${link?['label'] ?? ''}';
+    return Directionality(
+      textDirection: r.lang == 'ur' ? TextDirection.rtl : TextDirection.ltr,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.all(12),
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.85),
+          decoration: BoxDecoration(
+            color: r.kind == 'denied' ? Edu.warnBg : Edu.surface2,
+            borderRadius: BorderRadius.circular(Edu.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              for (final l in r.lines) Padding(padding: const EdgeInsets.only(top: 4), child: Text('•  $l')),
+              if (link != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
+                  onPressed: () {
+                    final route = appRoute(href);
+                    if (route == null) {
+                      notInAppYet(context, label.isEmpty ? 'That screen' : label);
+                      return;
+                    }
+                    Navigator.pop(context);
+                    GoRouter.of(context).go(route);
+                  },
+                  child: Text(label),
+                ),
+              ],
+              if (r.suggestions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final s in r.suggestions) ActionChip(label: Text(s), onPressed: () => onAsk(s)),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

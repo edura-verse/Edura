@@ -1,6 +1,12 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
@@ -11,7 +17,8 @@ import '../auth/session.dart';
 
 /// Fee vouchers, read-only, as the website's Fees page (frontend/web/app/(app)/fees): staff with
 /// fees:read see every voucher with totals and each voucher's payments; students and guardians see
-/// their own. Creating vouchers, collecting payments, adjustments and PDFs stay on the website.
+/// their own; anyone can open a voucher's PDF; fees:manage collects payments at the counter (Collect
+/// fee). Creating and deleting vouchers and adjustments stay on the website.
 
 typedef Json = Map<String, dynamic>;
 
@@ -47,6 +54,39 @@ List<(String, num)> voucherLines(Json v) {
     if (late != 0) ('Late fee', late),
     if (other != 0) ('Scholarships, discounts and adjustments', other),
   ];
+}
+
+/// Saves a PDF in the app's own cache and opens it in the phone's PDF viewer. Answers what went
+/// wrong, or null. Replaced in tests.
+final pdfOpenerProvider = Provider<Future<String?> Function(List<int> bytes, String name)>(
+  (ref) => (bytes, name) async {
+    final file = File('${(await getTemporaryDirectory()).path}/$name');
+    await file.writeAsBytes(bytes, flush: true);
+    final r = await OpenFilex.open(file.path, type: 'application/pdf');
+    return switch (r.type) {
+      ResultType.done => null,
+      ResultType.noAppToOpen => 'No app on this phone can open PDFs. Install a PDF viewer and try again.',
+      _ => 'The PDF could not be opened.',
+    };
+  },
+);
+
+/// Downloads a voucher PDF (the same file the website downloads) and opens it.
+Future<void> openVoucherPdf(BuildContext context, WidgetRef ref, String path, Object? voucherNo) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String text) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+  say('Getting the PDF…');
+  try {
+    final r = await ref
+        .read(dioProvider)
+        .get<List<int>>(path, options: Options(responseType: ResponseType.bytes));
+    final problem = await ref.read(pdfOpenerProvider)(r.data!, 'voucher-$voucherNo.pdf');
+    problem == null ? messenger.hideCurrentSnackBar() : say(problem);
+  } catch (e) {
+    say(friendlyError(e));
+  }
 }
 
 final vouchersProvider = FutureProvider.autoDispose<List<Json>>((ref) async {
@@ -180,12 +220,12 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
 }
 
 /// A student's or guardian's voucher: everything on one card (there is no detail page for families).
-class _FamilyVoucher extends StatelessWidget {
+class _FamilyVoucher extends ConsumerWidget {
   const _FamilyVoucher(this.v);
   final Json v;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final small = Theme.of(context).textTheme.bodySmall;
     final lines = voucherLines(v);
     return Padding(
@@ -210,13 +250,19 @@ class _FamilyVoucher extends StatelessWidget {
             'Amount ${pkr(v['amountMinor'])} · Still due ${pkr(v['balanceMinor'])}',
             style: const TextStyle(fontWeight: FontWeight.w500),
           ),
+          TextButton.icon(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+            onPressed: () => openVoucherPdf(context, ref, '/me/fees/${v['id']}/pdf', v['voucherNo']),
+            icon: const EduIcon('print', size: 16, color: Edu.primary),
+            label: const Text('Download PDF'),
+          ),
         ],
       ),
     );
   }
 }
 
-const _method = {
+const _methods = {
   'cash': 'Cash',
   'bank_transfer': 'Bank transfer',
   'mobile_wallet': 'Mobile wallet',
@@ -252,7 +298,22 @@ class VoucherScreen extends ConsumerWidget {
             ].join(' · '),
             style: const TextStyle(color: Edu.muted),
           ),
-          Align(alignment: Alignment.centerLeft, child: _pill(v['status'])),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              _pill(v['status']),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
+                onPressed: () =>
+                    openVoucherPdf(context, ref, '/fees/vouchers/${v['id']}/pdf', v['voucherNo']),
+                icon: const EduIcon('print', size: 16, color: Edu.primary),
+                label: const Text('Download PDF'),
+              ),
+            ],
+          ),
           CardGrid([
             StatCard(
               label: 'Amount',
@@ -291,7 +352,7 @@ class VoucherScreen extends ConsumerWidget {
                       for (final p in payments)
                         InfoRow(
                           title:
-                              '${fmtDate(p['receivedOn'] as String?)} · ${_method[p['method']] ?? p['method']}',
+                              '${fmtDate(p['receivedOn'] as String?)} · ${_methods[p['method']] ?? p['method']}',
                           subtitle: [
                             if (p['reference'] != null) 'Ref ${p['reference']}',
                             'Recorded by ${p['recordedBy']}',
@@ -305,4 +366,292 @@ class VoucherScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// The counter, as the website's Collect fee (frontend/web/app/(app)/finance/collect): type the number
+/// on the family's voucher, check it, record what they paid. A record cannot be edited later, so the
+/// app asks once more before saving.
+class CollectFeeScreen extends ConsumerStatefulWidget {
+  const CollectFeeScreen({super.key});
+
+  @override
+  ConsumerState<CollectFeeScreen> createState() => _CollectFeeState();
+}
+
+class _CollectFeeState extends ConsumerState<CollectFeeScreen> {
+  final _no = TextEditingController();
+  final _amount = TextEditingController();
+  final _reference = TextEditingController();
+  String _method = 'cash';
+  String _date = isoDay(nowPk());
+  Json? _v;
+  String? _error; // finding the voucher
+  String? _payError; // recording the payment
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _no.dispose();
+    _amount.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _find() async {
+    final no = _no.text.trim();
+    if (!RegExp(r'^\d{1,10}$').hasMatch(no)) {
+      setState(() => _error = 'Type the voucher number: digits only.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _payError = null;
+    });
+    final v = await softGet(ref.read(dioProvider), '/fees/vouchers/by-number/$no').catchError((Object e) {
+      setState(() => _error = friendlyError(e));
+      return null;
+    });
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _v = v is Map ? Map<String, dynamic>.from(v) : null;
+      if (_v == null) {
+        _error ??= 'No voucher with number $no. Check the number on the family’s copy.';
+      } else {
+        final due = n(_v!['balanceMinor']);
+        _amount.text = (due / 100).floor().toString();
+        _date = isoDay(nowPk());
+      }
+    });
+  }
+
+  Future<void> _pay() async {
+    final v = _v!;
+    final due = n(v['balanceMinor']);
+    final rupees = int.tryParse(_amount.text.trim());
+    if (rupees == null || rupees < 1) {
+      setState(() => _payError = 'Enter the amount received, in whole rupees.');
+      return;
+    }
+    if (rupees * 100 > due) {
+      setState(() => _payError = 'That is more than the ${pkr(due)} still due.');
+      return;
+    }
+    if (!await confirm(
+      context,
+      title: 'Record ${pkr(rupees * 100)}?',
+      message:
+          'From ${v['studentName']} for voucher ${v['voucherNo']}, ${_method == 'cash' ? 'in cash' : 'by ${_methods[_method]!.toLowerCase()}'}, received ${fmtDate(_date)}. Payment records cannot be edited later.',
+      action: 'Record payment',
+    )) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _payError = null;
+    });
+    try {
+      await ref
+          .read(dioProvider)
+          .post<void>(
+            '/fees/vouchers/${v['id']}/payments',
+            data: {
+              'amountPkr': rupees,
+              'receivedOn': _date,
+              'method': _method,
+              if (_reference.text.trim().isNotEmpty) 'reference': _reference.text.trim(),
+            },
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${pkr(rupees * 100)} recorded.')));
+      _reference.clear();
+      ref.invalidate(vouchersProvider);
+      await _find(); // the voucher as it stands now
+    } on DioException catch (e) {
+      if (mounted) {
+        setState(
+          () => _payError = errorCode(e) == 'FEE_OVERPAYMENT'
+              ? 'That is more than the ${pkr(due)} still due.'
+              : friendlyError(e),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final v = _v;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+      children: [
+        Text('Collect fee', style: t.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          'Type the number printed on the family’s voucher, then record what they paid.',
+          style: t.bodyMedium?.copyWith(color: Edu.muted),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _no,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _find(),
+                decoration: const InputDecoration(labelText: 'Voucher number', hintText: 'e.g. 100245'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(onPressed: _busy ? null : _find, child: const Text('Find')),
+          ],
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: const TextStyle(color: Edu.danger)),
+        ],
+        if (v != null) ...[
+          const SizedBox(height: 16),
+          SectionCard(
+            title: 'Voucher ${v['voucherNo']} · ${v['title']}',
+            subtitle: _who(v),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(alignment: Alignment.centerLeft, child: _pill(v['status'])),
+                DividedColumn(
+                  children: [
+                    for (final (label, amount) in voucherLines(v))
+                      InfoRow(title: label, trailing: Text(pkr(amount))),
+                    InfoRow(title: 'Received so far', trailing: Text(pkr(v['paidMinor']))),
+                    InfoRow(
+                      title: 'Still due',
+                      trailing: Text(
+                        pkr(v['balanceMinor']),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => context.go('/fees/${v['id']}'),
+                    child: const Text('Open voucher'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (n(v['balanceMinor']) > 0)
+            SectionCard(
+              title: 'Record a payment',
+              subtitle: 'Record money you have received from the family. Records cannot be edited later, so check the amount.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _amount,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(labelText: 'Amount received (PKR)'),
+                  ),
+                  const SizedBox(height: 12),
+                  InputDecorator(
+                    decoration: const InputDecoration(labelText: 'Date received'),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(fmtDate(_date))),
+                        TextButton(
+                          onPressed: () async {
+                            final today = DateTime.parse(isoDay(nowPk()));
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: DateTime.parse(_date),
+                              firstDate: today.subtract(const Duration(days: 366)),
+                              lastDate: today,
+                            );
+                            if (picked != null) setState(() => _date = isoDay(picked));
+                          },
+                          child: const Text('Change'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _method,
+                    decoration: const InputDecoration(labelText: 'Method'),
+                    items: [
+                      for (final MapEntry(:key, :value) in _methods.entries)
+                        DropdownMenuItem(value: key, child: Text(value)),
+                    ],
+                    onChanged: (m) => setState(() => _method = m ?? 'cash'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _reference,
+                    maxLength: 80,
+                    decoration: const InputDecoration(
+                      labelText: 'Reference (optional)',
+                      helperText: 'Receipt or transaction number',
+                    ),
+                  ),
+                  if (_payError != null) ...[
+                    Text(_payError!, style: const TextStyle(color: Edu.danger)),
+                    const SizedBox(height: 8),
+                  ],
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: _busy ? null : _pay,
+                    child: Text(_busy ? 'Saving…' : 'Record payment'),
+                  ),
+                ],
+              ),
+            )
+          else
+            const Callout('check', 'This voucher is paid in full.'),
+          if (_rows(v['payments']).isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SectionCard(
+              title: 'Payments on this voucher',
+              child: DividedColumn(
+                children: [
+                  for (final p in _rows(v['payments']))
+                    InfoRow(
+                      title: fmtDate(p['receivedOn'] as String?),
+                      subtitle: _methods[p['method']] ?? '${p['method'] ?? ''}',
+                      trailing: StatusPill(pkr(p['amountMinor']), tone: Tone.ok),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+String _who(Json v) {
+  final st = v['student'] as Map?;
+  final cls = [st?['className'], st?['sectionName']].whereType<String>().join(' · ');
+  return [
+    '${v['studentName']}',
+    if (cls.isNotEmpty) cls,
+    if (st?['rollNo'] != null) 'Roll ${st!['rollNo']}',
+    'Due ${fmtDate(v['dueOn'] as String?)}',
+  ].join(' · ');
 }

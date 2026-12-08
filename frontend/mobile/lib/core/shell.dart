@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/icons.dart';
 import '../app/theme.dart';
+import '../features/assistant/rahbar.dart';
 import '../features/auth/session.dart';
 import '../features/notifications/notifications.dart';
 import 'nav.dart';
@@ -58,24 +59,27 @@ class AppShell extends ConsumerWidget {
       body: child,
       bottomNavigationBar: _BottomBar(location),
       // Rahbar: flat green with a soft green shadow (Material's default shadow reads as a dark outline).
-      floatingActionButton: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Edu.radiusLg),
-          boxShadow: const [BoxShadow(color: Color(0x33285C49), blurRadius: 18, offset: Offset(0, 6))],
-        ),
-        child: FloatingActionButton.extended(
-          onPressed: () => notInAppYet(context, 'Rahbar'),
-          backgroundColor: Edu.primary,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          focusElevation: 0,
-          hoverElevation: 0,
-          highlightElevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Edu.radiusLg)),
-          icon: const EduIcon('help', color: Colors.white),
-          label: const Text('Rahbar', style: TextStyle(fontWeight: FontWeight.w600)),
-        ),
-      ),
+      // Hidden in a conversation, where it would cover the message box.
+      floatingActionButton: location.startsWith('/messages/')
+          ? null
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Edu.radiusLg),
+                boxShadow: const [BoxShadow(color: Color(0x33285C49), blurRadius: 18, offset: Offset(0, 6))],
+              ),
+              child: FloatingActionButton.extended(
+                onPressed: () => showRahbar(context),
+                backgroundColor: Edu.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                focusElevation: 0,
+                hoverElevation: 0,
+                highlightElevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Edu.radiusLg)),
+                icon: const EduIcon('help', color: Colors.white),
+                label: const Text('Rahbar', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ),
     );
   }
 }
