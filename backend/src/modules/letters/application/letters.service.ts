@@ -40,6 +40,15 @@ type Person = {
   own: Record<string, string>;
 };
 
+/** A template is for students or for staff; the person it is filled for must be of that kind. */
+function forWhom(t: { audience: Audience }, p: { kind: Audience }) {
+  if (t.audience !== p.kind)
+    throw invalid(
+      'templateKey',
+      `that letter is for ${t.audience === 'staff' ? 'staff' : 'students'}`,
+    );
+}
+
 @Injectable()
 export class LettersService extends TenantService {
   constructor(@Inject(Db) db: Db) {
@@ -312,6 +321,7 @@ export class LettersService extends TenantService {
       const t = (await this.allTemplates(tx)).find((x) => x.key === input.templateKey);
       if (!t) throw new AppError('RESOURCE_NOT_FOUND');
       const p = await this.person(tx, a, input.userId);
+      forWhom(t, p);
       return {
         title: t.title,
         body: fill(t.body, await this.values(tx, a, p, input.userId, input.inputs)),

@@ -1,5 +1,4 @@
 import { inflateSync } from 'node:zlib';
-import jpeg from 'jpeg-js';
 import PDFDocument from 'pdfkit';
 
 /** The school's letterhead. */
@@ -27,9 +26,26 @@ const RULE = '#c9d1d6';
 const M = 56;
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+// PNG colour type -> channels, and the bit depths the PNG spec allows for it.
+const COLOUR: Record<number, { channels: number; depths: number[] }> = {
+  0: { channels: 1, depths: [1, 2, 4, 8, 16] },
+  2: { channels: 3, depths: [8, 16] },
+  3: { channels: 1, depths: [1, 2, 4, 8] },
+  4: { channels: 2, depths: [8, 16] },
+  6: { channels: 4, depths: [8, 16] },
+};
+// Adam7: [first column, first row, column step, row step] of each of the seven passes.
+const ADAM7 = [
+  [0, 0, 8, 8],
+  [4, 0, 8, 8],
+  [0, 4, 4, 8],
+  [2, 0, 4, 4],
+  [0, 2, 2, 4],
+  [1, 0, 2, 2],
+  [0, 1, 1, 2],
+] as const;
 
-/** A PNG whose header makes sense and whose pixel data unpacks to exactly the size it promises. */
+/** A PNG whose header is valid and whose pixel data unpacks to exactly the size the header promises. */
 function pngReadable(b: Buffer): boolean {
   let ihdr: Buffer | null = null;
   const idat: Buffer[] = [];
@@ -44,11 +60,24 @@ function pngReadable(b: Buffer): boolean {
     at += 12 + len;
   }
   if (!ihdr || ihdr.length < 13 || !idat.length) return false;
-  const [w, h] = [ihdr.readUInt32BE(0), ihdr.readUInt32BE(4)];
-  const channels = CHANNELS[ihdr.readUInt8(9)];
-  // ponytail: interlaced PNGs are left out (pdfkit does not read them); a logo is small, so cap the pixels.
-  if (!channels || ihdr.readUInt8(12) !== 0 || !w || !h || w * h > 4_000_000) return false;
-  const size = h * (1 + Math.ceil((w * channels * ihdr.readUInt8(8)) / 8));
+  const [w, h, depth, interlace] = [
+    ihdr.readUInt32BE(0),
+    ihdr.readUInt32BE(4),
+    ihdr.readUInt8(8),
+    ihdr.readUInt8(12),
+  ];
+  const colour = COLOUR[ihdr.readUInt8(9)];
+  // The depth is checked before it sizes anything: a made-up one could ask for gigabytes.
+  // A logo is small, so the pixels are capped too.
+  if (!colour?.depths.includes(depth) || interlace > 1 || !w || !h || w * h > 4_000_000)
+    return false;
+  // What the unpacked data must be: each row (of each Adam7 pass, when interlaced) is a filter
+  // byte plus its pixels.
+  let size = 0;
+  for (const [x0, y0, dx, dy] of interlace ? ADAM7 : [[0, 0, 1, 1] as const]) {
+    const [pw, ph] = [Math.ceil((w - x0) / dx), Math.ceil((h - y0) / dy)];
+    if (pw > 0 && ph > 0) size += ph * (1 + Math.ceil((pw * colour.channels * depth) / 8));
+  }
   try {
     return inflateSync(Buffer.concat(idat), { maxOutputLength: size }).length === size;
   } catch {
@@ -58,17 +87,14 @@ function pngReadable(b: Buffer): boolean {
 
 /**
  * The logo if pdfkit can print it, else null. pdfkit unpacks PNG pixels in the background and, when
- * that fails, neither finishes nor reports an error, so a broken logo is found out here instead.
+ * that fails, neither finishes nor reports an error, so a broken PNG is found out here instead.
+ * A JPEG is embedded as it is and pdfkit throws at once on a bad one, which the retry in
+ * renderLetters covers.
  */
 export function usableLogo(logo: Buffer | null): Buffer | null {
   if (!logo) return null;
   if (logo.subarray(0, 8).equals(PNG_SIGNATURE)) return pngReadable(logo) ? logo : null;
-  try {
-    jpeg.decode(logo, { maxResolutionInMP: 16, maxMemoryUsageInMB: 128 });
-    return logo;
-  } catch {
-    return null;
-  }
+  return logo[0] === 0xff && logo[1] === 0xd8 ? logo : null;
 }
 
 const within = <T>(ms: number, p: Promise<T>) =>

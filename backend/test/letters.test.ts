@@ -1,9 +1,9 @@
-import { crc32 } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
 import { sql } from 'drizzle-orm';
 import jpeg from 'jpeg-js';
 import PDFDocument from 'pdfkit';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { renderLetters } from '../src/modules/letters/application/letter-pdf.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { renderLetters, usableLogo } from '../src/modules/letters/application/letter-pdf.js';
 import {
   asksOf,
   BUILT_INS,
@@ -55,6 +55,50 @@ const CORRUPT_PNG = (() => {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 })();
+const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+const PASSES = [
+  [0, 0, 8, 8],
+  [4, 0, 8, 8],
+  [0, 4, 4, 8],
+  [2, 0, 4, 4],
+  [0, 2, 2, 4],
+  [1, 0, 2, 2],
+  [0, 1, 1, 2],
+];
+/** A valid PNG of grey pixels, written the way the PNG spec lays rows out (Adam7 passes when interlaced). */
+function makePng(
+  w: number,
+  h: number,
+  o: { color?: number; depth?: number; interlace?: number } = {},
+) {
+  const [color, depth, interlace] = [o.color ?? 6, o.depth ?? 8, o.interlace ?? 0];
+  const rows: Buffer[] = [];
+  for (const [x0, y0, dx, dy] of interlace ? PASSES : [[0, 0, 1, 1]]) {
+    const [pw, ph] = [
+      Math.ceil((w - (x0 as number)) / (dx as number)),
+      Math.ceil((h - (y0 as number)) / (dy as number)),
+    ];
+    for (let r = 0; pw > 0 && r < ph; r++) {
+      const row = Buffer.alloc(1 + Math.ceil((pw * (CHANNELS[color] as number) * depth) / 8), 0x7f);
+      row[0] = 0; // no filter
+      rows.push(row);
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.writeUInt8(depth, 8);
+  ihdr.writeUInt8(color, 9);
+  ihdr.writeUInt8(interlace, 12);
+  return Buffer.concat([
+    SIGNATURE,
+    chunk('IHDR', ihdr),
+    ...(color === 3 ? [chunk('PLTE', Buffer.alloc(3 * 2 ** Math.min(depth, 8), 0x40))] : []),
+    chunk('IDAT', deflateSync(Buffer.concat(rows))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 const school = {
   name: 'Alpha School',
   address: null,
@@ -111,6 +155,8 @@ describe('letter templates (pure)', () => {
 });
 
 describe('letter PDF (pure)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('stamps REVOKED on every page of a revoked letter, and only on those', async () => {
     const long = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}. ${'text '.repeat(40)}`).join(
       '\n\n',
@@ -135,18 +181,60 @@ describe('letter PDF (pure)', () => {
     expect(t).toContain('Dear {{name}}, {{custom.x}}.');
   });
 
-  it('keeps a good logo and drops one pdfkit would hang on (corrupt pixel data)', async () => {
-    const JPG = Buffer.from(
+  it('keeps good logos: PNG (plain, interlaced, 16-bit grey, palette) and JPEG, large ones too', async () => {
+    const small = Buffer.from(
       jpeg.encode({ data: Buffer.alloc(4 * 16 * 16, 200), width: 16, height: 16 }, 80).data,
     );
-    for (const logo of [PNG, JPG]) {
-      const good = await renderLetters({ ...school, logo }, [doc()]);
-      expect(good.toString('latin1')).toContain('/Subtype /Image');
+    const big = Buffer.alloc(4 * 1200 * 1200);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 37 + (i >> 9)) & 255;
+    const large = Buffer.from(jpeg.encode({ data: big, width: 1200, height: 1200 }, 90).data);
+    expect(large.length).toBeGreaterThan(100_000);
+    for (const logo of [
+      PNG,
+      makePng(300, 200),
+      makePng(37, 23, { interlace: 1 }), // pdfkit reads Adam7
+      makePng(5, 3, { interlace: 1 }), // some passes are empty
+      makePng(40, 40, { color: 0, depth: 16 }),
+      makePng(40, 40, { color: 3, depth: 4 }),
+      small,
+      large,
+    ]) {
+      expect(usableLogo(logo)).toBe(logo);
+      const pdf = await renderLetters({ ...school, logo }, [doc()]);
+      expect(pdf.toString('latin1')).toContain('/Subtype /Image');
     }
+  }, 60_000);
+
+  it('drops a PNG whose header lies, before it can ask for memory', () => {
+    const header = (w: number, h: number, depth: number, color: number, interlace = 0) => {
+      const png = makePng(1, 1);
+      const at = png.indexOf('IHDR') + 4;
+      png.writeUInt32BE(w, at);
+      png.writeUInt32BE(h, at + 4);
+      png.writeUInt8(depth, at + 8);
+      png.writeUInt8(color, at + 9);
+      png.writeUInt8(interlace, at + 12);
+      return png;
+    };
+    expect(usableLogo(header(1, 1, 8, 6))).not.toBeNull(); // the helper itself is sound
+    for (const bad of [
+      header(2000, 2000, 255, 6), // made-up depth on a big RGBA header: ~486 MB of "expected" pixels
+      header(10, 10, 16, 3), // depth not allowed for the colour type
+      header(10, 10, 4, 2),
+      header(10, 10, 1, 4),
+      header(10, 10, 8, 5), // no such colour type
+      header(10, 10, 8, 6, 2), // no such interlace method
+      header(3000, 3000, 8, 6), // more pixels than a logo needs
+      header(0, 10, 8, 6),
+    ])
+      expect(usableLogo(bad)).toBeNull();
+  });
+
+  it('prints without a logo that is corrupt, and still returns the letter', async () => {
     for (const logo of [
       CORRUPT_PNG,
       Buffer.from('not an image'),
-      Buffer.from([0xff, 0xd8, 0xff, 0x00]),
+      Buffer.from([0xff, 0xd8, 0xff, 0x00]), // JPEG start, nothing after: pdfkit throws, the retry drops it
     ]) {
       const pdf = await renderLetters({ ...school, logo }, [doc()]);
       expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
@@ -169,11 +257,7 @@ describe('letter PDF (pure)', () => {
     end.mockImplementation(function (this: PDFKit.PDFDocument) {
       return this;
     });
-    try {
-      await expect(renderLetters(school, [doc()], 200)).rejects.toThrow(/timed out/);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    await expect(renderLetters(school, [doc()], 200)).rejects.toThrow(/timed out/);
   }, 30_000);
 });
 
@@ -463,6 +547,21 @@ describe('letters over HTTP', () => {
       expect(r.statusCode).toBe(400);
       expect(r.json().code).toBe('VALIDATION_FAILED');
     }
+    // the preview says the same about a staff letter for a student, and a student letter for staff
+    const wrong = await h.call('POST', '/letters/preview', h.adminA, {
+      templateKey: 'experience',
+      userId: k.userId,
+      inputs: {},
+    });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.json().code).toBe('VALIDATION_FAILED');
+    const staffId = (await h.teacher(h.adminA)).userId;
+    const wrongWay = await h.call('POST', '/letters/preview', h.adminA, {
+      templateKey: 'character',
+      userId: staffId,
+      inputs: {},
+    });
+    expect(wrongWay.statusCode).toBe(400);
     // limits: title 120 / text 6000 are fine, one more is not
     expect((await issue({ title: 'T'.repeat(121) })).statusCode).toBe(400);
     expect((await issue({ body: 'B'.repeat(6001) })).statusCode).toBe(400);
