@@ -25,6 +25,8 @@ import {
 } from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
+import { CertificatesService } from './modules/certificates/application/certificates.service.js';
+import { CertificatesController } from './modules/certificates/http/certificates.controller.js';
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
 import { CommunicationsController } from './modules/communications/http/communications.controller.js';
 import { ContentService } from './modules/content/application/content.service.js';
@@ -81,8 +83,10 @@ import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
 import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
+import { LeaderboardService } from './modules/results/application/leaderboard.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
+import { LeaderboardController } from './modules/results/http/leaderboard.controller.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
 import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
@@ -147,6 +151,8 @@ export class AppModule {
         FilesController,
         ContentController,
         PathwaysController,
+        CertificatesController,
+        LeaderboardController,
         LearningController,
         PeopleToolsController,
         DiscussionsController,
@@ -175,6 +181,8 @@ export class AppModule {
         FilesService,
         ContentService,
         PathwaysService,
+        CertificatesService,
+        LeaderboardService,
         LearningService,
         AnalyticsService,
         PeopleToolsService,
