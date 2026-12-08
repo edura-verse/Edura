@@ -52,7 +52,7 @@ const nav = [
     NavItem('Calendar', everyone: true),
     NavItem('Timetables', perm: 'academics:read', family: true),
     NavItem('Promotions', perm: 'academics:manage'),
-    NavItem('Attendance', perm: 'attendance:read', family: true),
+    NavItem('Attendance', route: '/attendance', perm: 'attendance:read', family: true),
     NavItem('Subject Attendance', perm: 'attendance:read'),
     NavItem('Phones in School', feature: 'phone_alerts', perm: 'attendance:mark'),
     NavItem('Homework', perm: 'homework:manage', family: true),

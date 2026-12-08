@@ -135,7 +135,7 @@ class _SchoolOffice extends StatelessWidget {
                 )
               : DividedColumn(
                   children: [
-                    for (final (name, students) in toMark.take(5))
+                    for (final (id, name, students) in toMark.take(5))
                       // The button sits under the class, as in the Figma screen.
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -146,7 +146,7 @@ class _SchoolOffice extends StatelessWidget {
                             if (s.can('attendance:mark'))
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
-                                onPressed: () => notInAppYet(context, 'Taking attendance'),
+                                onPressed: () => context.go('/attendance/$id'),
                                 child: const Text('Take attendance'),
                               ),
                           ],
@@ -327,22 +327,25 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = [
-      if (s.can('attendance:mark')) ('attendance', 'Take attendance'),
-      if (s.can('fees:manage')) ('fees', 'Collect fee'),
-      if (s.can('comms:send')) ('megaphone', 'Send a notice'),
-      ('chat', 'Messages'),
+      if (s.can('attendance:mark')) ('attendance', 'Take attendance', '/attendance'),
+      if (s.can('fees:manage')) ('fees', 'Collect fee', null),
+      if (s.can('comms:send')) ('megaphone', 'Send a notice', null),
+      ('chat', 'Messages', null),
     ];
     return SectionCard(
       title: 'Quick actions',
-      child: CardGrid(gap: 10, [for (final (icon, label) in actions) _QuickAction(icon, label)]),
+      child: CardGrid(gap: 10, [
+        for (final (icon, label, route) in actions) _QuickAction(icon, label, route),
+      ]),
     );
   }
 }
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction(this.icon, this.label);
+  const _QuickAction(this.icon, this.label, this.route);
   final String icon;
   final String label;
+  final String? route; // null: not in the app yet
 
   @override
   Widget build(BuildContext context) => Material(
@@ -350,7 +353,7 @@ class _QuickAction extends StatelessWidget {
     borderRadius: BorderRadius.circular(Edu.radius),
     child: InkWell(
       borderRadius: BorderRadius.circular(Edu.radius),
-      onTap: () => notInAppYet(context, label),
+      onTap: () => route == null ? notInAppYet(context, label) : context.go(route!),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         child: Row(

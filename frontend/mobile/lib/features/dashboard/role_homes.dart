@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
@@ -166,7 +167,7 @@ class TeacherHomeScreen extends ConsumerWidget {
           if (d.unread > 0) (title: 'Messages', note: '${d.unread} unread', pill: 'Unread', tone: Tone.info),
         ],
         action: d.toMark.isNotEmpty && s.can('attendance:mark')
-            ? ('check', 'Take attendance', () => notInAppYet(context, 'Taking attendance'))
+            ? ('check', 'Take attendance', () => context.go('/attendance'))
             : null,
       ),
     ];

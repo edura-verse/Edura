@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/shell.dart';
+import '../features/attendance/attendance.dart';
 import '../features/auth/action_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/session.dart';
@@ -46,6 +47,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/notifications',
             pageBuilder: (_, _) => const NoTransitionPage(child: NotificationsScreen()),
+          ),
+          GoRoute(
+            path: '/attendance',
+            pageBuilder: (_, _) => const NoTransitionPage(child: AttendanceScreen()),
+            routes: [
+              GoRoute(
+                path: ':classId',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: RegisterScreen(
+                    classId: state.pathParameters['classId']!,
+                    date: state.uri.queryParameters['date'],
+                  ),
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/profile',

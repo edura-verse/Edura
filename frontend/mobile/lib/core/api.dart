@@ -9,7 +9,7 @@ import '../features/auth/session.dart';
 /// client IP that the backend's rate limits use. Set per build with
 /// `--dart-define=SITE_URL=https://...`; the default is the local website as the Android emulator sees it.
 const siteUrl = String.fromEnvironment('SITE_URL', defaultValue: 'http://10.0.2.2:3000');
-const appVersion = '0.3.0';
+const appVersion = '0.4.0';
 
 /// Keeps the session cookie the backend sets and sends it back on every request: the same opaque,
 /// revocable token a browser holds in its HttpOnly cookie, never a password. Stored with
@@ -132,5 +132,9 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'AUTH_MFA_VERIFICATION_REQUIRED' =>
     'Your role needs two-step verification. Turn it on on the Edura website, then sign in again.',
   'AUTHZ_PERMISSION_DENIED' => 'You do not have permission to see this.',
+  'RESOURCE_NOT_FOUND' => 'That item was not found. It may have been removed.',
+  'ATTENDANCE_FINALIZED' => 'This day is finalised. Ask an administrator to correct it.',
+  'ATTENDANCE_DATE_IN_FUTURE' => 'Attendance cannot be marked for a future date.',
+  'STUDENT_NOT_IN_CLASS' => 'That student is not in this class.',
   _ => 'Something went wrong. Please try again.',
 };

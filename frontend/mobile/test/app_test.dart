@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_api.dart';
@@ -263,8 +264,93 @@ void main() {
     expect(find.text('2 students · today’s register'), findsOneWidget);
     expect(find.text('3 submissions to review · Grade 7'), findsOneWidget);
     expect(find.text('2 unread'), findsOneWidget);
+  });
+
+  testWidgets('teacher: takes a class register, saves it, and finalises it after confirming', (tester) async {
+    final api = await start(tester, teacherRoutes(), secure: storedCookie);
+    await tester.scrollUntilVisible(find.text('Take attendance'), 300);
     await tapVisible(tester, find.text('Take attendance'));
-    expect(find.textContaining('not in the app yet'), findsOneWidget);
+
+    // Her classes only: class teacher of Grade 7, a course in Grade 5; not Grade 9.
+    expect(find.text('Take daily attendance for the classes you teach.'), findsOneWidget);
+    expect(find.text('Grade 7 · B'), findsOneWidget);
+    expect(find.text('Grade 5 · A'), findsOneWidget);
+    expect(find.text('Grade 9 · C'), findsNothing);
+    await tapVisible(tester, find.text('Grade 7 · B'));
+
+    final today = isoDay(nowPk());
+    expect(api.requests.last.queryParameters, {'classId': 'k1', 'date': today});
+    expect(find.text('Ayesha Khan'), findsOneWidget);
+    expect(find.text('Roll 1'), findsOneWidget);
+    expect(find.text('No roll number'), findsOneWidget);
+    expect(find.text('1 of 2 marked'), findsOneWidget);
+
+    // One student marked by hand, then saved.
+    await tapVisible(tester, find.text('Absent').first);
+    expect(find.text('2 of 2 marked'), findsOneWidget);
+    await tapVisible(tester, find.text('Save'));
+    final put = api.requests.lastWhere((r) => r.method == 'PUT');
+    expect(put.path, '/class-attendance');
+    expect(put.data, {
+      'classId': 'k1',
+      'date': today,
+      'finalize': false,
+      'marks': [
+        {'studentUserId': 's1', 'status': 'absent'},
+        {'studentUserId': 's2', 'status': 'late'},
+      ],
+    });
+    expect(find.text('Saved.'), findsOneWidget);
+    expect(api.calls.where((c) => c == 'GET /class-attendance/sheet').length, greaterThan(2)); // reloaded
+
+    // Mark all present, then finalise: asks first, and Cancel sends nothing.
+    await tapVisible(tester, find.text('Mark all present'));
+    await tapVisible(tester, find.text('Save and finalise'));
+    expect(find.text('Save and finalise?'), findsOneWidget);
+    await tapVisible(tester, find.text('Cancel'));
+    expect(api.requests.where((r) => r.method == 'PUT').length, 1);
+    await tapVisible(tester, find.text('Save and finalise'));
+    await tapVisible(tester, find.text('Finalise'));
+    final fin = api.requests.lastWhere((r) => r.method == 'PUT').data as Map;
+    expect(fin['finalize'], true);
+    expect((fin['marks'] as List).map((m) => (m as Map)['status']).toSet(), {'present'});
+    expect(find.text('Saved and finalised.'), findsOneWidget);
+  });
+
+  testWidgets('teacher: the server’s refusal is shown in words, and a finalised day is locked', (
+    tester,
+  ) async {
+    final routes = teacherRoutes()..['PUT /class-attendance'] = (_) => problem(409, 'ATTENDANCE_FINALIZED');
+    final api = await start(tester, routes, secure: storedCookie);
+    final router = GoRouter.of(tester.element(find.byType(NavigationBar)));
+    router.go('/attendance/k1');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Save'));
+    expect(find.text('This day is finalised. Ask an administrator to correct it.'), findsOneWidget);
+
+    api.routes['GET /class-attendance/sheet'] = (_) => ok({
+      'finalized': true,
+      'students': [
+        {'studentUserId': 's1', 'name': 'Ayesha Khan', 'rollNo': '1', 'status': 'present'},
+      ],
+    });
+    router.go('/attendance/k1?date=2026-12-01');
+    await tester.pumpAndSettle();
+    expect(api.requests.last.queryParameters['date'], '2026-12-01');
+    expect(find.text('Tuesday, 1 Dec 2026'), findsOneWidget);
+    expect(find.text('Finalised'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('Mark all present'), findsNothing);
+  });
+
+  testWidgets('guardian: Attendance in the menu shows each child’s totals', (tester) async {
+    await start(tester, guardianRoutes(), secure: storedCookie);
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('Academics'));
+    await tapVisible(tester, find.descendant(of: find.byType(Drawer), matching: find.text('Attendance')));
+    expect(find.text('Daily class attendance.'), findsOneWidget);
+    expect(find.text('Present 40 · Late 2 · Absent 1 · Leave 0'), findsOneWidget);
+    expect(find.text('60%'), findsOneWidget);
   });
 
   testWidgets('student: learning points, next step and things to finish', (tester) async {
@@ -314,7 +400,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Bilal Khan'), -300);
     await tapVisible(tester, find.text('Bilal Khan'));
     await tester.scrollUntilVisible(find.text('Bilal’s school day'), -300);
-    expect(find.text('Not marked'), findsOneWidget);
+    expect(find.text('60%'), findsOneWidget);
     expect(find.text('None yet'), findsOneWidget);
     expect(find.text('Nothing outstanding'), findsOneWidget); // his voucher is paid
     expect(find.text('Latest results'), findsNothing);

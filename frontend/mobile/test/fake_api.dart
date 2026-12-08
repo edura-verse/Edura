@@ -168,7 +168,13 @@ Map<String, Answer Function(RequestOptions)> teacherRoutes() => {
     roleMe(
       'teacher',
       userId: 't1',
-      permissions: ['academics:read', 'attendance:read', 'attendance:mark', 'homework:manage'],
+      permissions: [
+        'academics:read',
+        'attendance:read',
+        'attendance:mark',
+        'courses:read',
+        'homework:manage',
+      ],
     ),
   ),
   'GET /communications/notifications': (_) => ok(<Object>[]),
@@ -206,18 +212,25 @@ Map<String, Answer Function(RequestOptions)> teacherRoutes() => {
     {'id': 'p2', 'periodNo': 2, 'name': '2', 'startsAt': '23:59:00', 'endsAt': '23:59:30', 'isBreak': false},
   ]),
   'GET /academics/classes': (_) => ok([
-    {'id': 'k1', 'name': 'Grade 7', 'sectionName': 'B', 'classTeacherUserId': 't1'},
-    {'id': 'k2', 'name': 'Grade 5', 'sectionName': 'A', 'classTeacherUserId': null},
+    {'id': 'k1', 'name': 'Grade 7', 'sectionName': 'B', 'classTeacherUserId': 't1', 'students': 2},
+    {'id': 'k2', 'name': 'Grade 5', 'sectionName': 'A', 'classTeacherUserId': null, 'students': 1},
+    {'id': 'k3', 'name': 'Grade 9', 'sectionName': 'C', 'classTeacherUserId': 'other', 'students': 30},
   ]),
+  // Grade 5 is hers through a course; Grade 9 is someone else's.
+  'GET /courses': (_) => ok([
+    {'id': 'c1', 'name': 'Science 5', 'classId': 'k2', 'teacherUserId': 't1'},
+    {'id': 'c2', 'name': 'Physics 9', 'classId': 'k3', 'teacherUserId': 'other'},
+  ]),
+  'PUT /class-attendance': (_) => const Answer(200, {'ok': true}),
   'GET /class-attendance/sheet': (o) => ok({
     'finalized': false,
     'students': o.queryParameters['classId'] == 'k1'
         ? [
-            {'status': null},
-            {'status': 'present'},
+            {'studentUserId': 's1', 'name': 'Ayesha Khan', 'rollNo': '1', 'status': null},
+            {'studentUserId': 's2', 'name': 'Bilal Ahmed', 'rollNo': null, 'status': 'late'},
           ]
         : [
-            {'status': 'present'},
+            {'studentUserId': 's3', 'name': 'Zara Ali', 'rollNo': '4', 'status': 'present'},
           ],
   }),
   'GET /homework': (_) => ok([
@@ -329,7 +342,24 @@ Map<String, Answer Function(RequestOptions)> guardianRoutes() => {
     {'userId': 's2', 'name': 'Bilal Khan'},
   ]),
   'GET /me/class-attendance': (_) => ok([
-    {'studentUserId': 's1', 'present': 40, 'late': 2, 'percent': 95},
+    {
+      'studentUserId': 's1',
+      'studentName': 'Ayesha Khan',
+      'present': 40,
+      'absent': 1,
+      'late': 2,
+      'leave': 0,
+      'percent': 95,
+    },
+    {
+      'studentUserId': 's2',
+      'studentName': 'Bilal Khan',
+      'present': 10,
+      'absent': 5,
+      'late': 0,
+      'leave': 1,
+      'percent': 60,
+    },
   ]),
   'GET /me/exam-results': (_) => ok([
     {

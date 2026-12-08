@@ -30,9 +30,10 @@ class DashboardData {
   num get outstandingMinor => n(_stats['outstandingMinor']);
 
   /// Classes with students and no attendance mark yet today.
-  List<(String name, int students)> get toMark => [
+  List<(String id, String name, int students)> get toMark => [
     for (final c in _list('studentsByClass'))
-      if (c['markedToday'] != true && n(c['count']) > 0) (c['name'] as String? ?? '', n(c['count']).toInt()),
+      if (c['markedToday'] != true && n(c['count']) > 0)
+        ('${c['id']}', c['name'] as String? ?? '', n(c['count']).toInt()),
   ];
   bool get hasClasses => _list('studentsByClass').isNotEmpty;
 
