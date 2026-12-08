@@ -81,6 +81,8 @@ export class FinanceService extends TenantService {
         .values({ institutionId: a.institutionId, ...input })
         .returning({ id: feeStructures.id });
       await this.audit(tx, a, 'finance.structure_created', 'fee_structure', row?.id, {
+        name: input.name,
+        kind: input.kind,
         amountMinor: input.amountMinor,
       });
       return { id: row?.id as string };
@@ -93,9 +95,12 @@ export class FinanceService extends TenantService {
         .update(feeStructures)
         .set({ active })
         .where(eq(feeStructures.id, id))
-        .returning({ id: feeStructures.id });
+        .returning({ id: feeStructures.id, name: feeStructures.name });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'finance.structure_toggled', 'fee_structure', id, { active });
+      await this.audit(tx, a, 'finance.structure_active_set', 'fee_structure', id, {
+        name: r[0]?.name,
+        active,
+      });
     });
   }
 
@@ -139,8 +144,9 @@ export class FinanceService extends TenantService {
         { title: `${f.name} ${input.period}`, amountMinor: f.amountMinor, dueOn: input.dueOn },
       );
       await this.audit(tx, a, 'finance.vouchers_generated', 'fee_structure', f.id, {
+        name: f.name,
         period: input.period,
-        created,
+        count: created,
       });
       return { created, skipped: ids.length - created };
     });
@@ -156,8 +162,14 @@ export class FinanceService extends TenantService {
     return this.tenant(a, async (tx) => {
       await tx.execute(sql`select 1 from fee_vouchers where id = ${voucherId} for update`);
       const [v] = (
-        await tx.execute<{ net: number; paid: number }>(
-          sql`select net_minor as net, paid_minor as paid from fee_voucher_balances where id = ${voucherId}`,
+        await tx.execute<{
+          net: number;
+          paid: number;
+          voucher_no: number;
+          student_user_id: string;
+        }>(
+          sql`select b.net_minor as net, b.paid_minor as paid, b.student_user_id, v.voucher_no
+              from fee_voucher_balances b join fee_vouchers v on v.id = b.id where b.id = ${voucherId}`,
         )
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
@@ -180,9 +192,15 @@ export class FinanceService extends TenantService {
           authorizedBy: a.userId,
         })
         .returning({ id: feeAdjustments.id });
-      await this.audit(tx, a, 'finance.adjustment', 'fee_voucher', voucherId, {
+      await this.audit(tx, a, 'finance.adjustment_added', 'fee_voucher', voucherId, {
+        voucherNo: v.voucher_no,
+        studentUserId: v.student_user_id,
         kind: input.kind,
-        amountMinor: delta,
+        reason: input.reason,
+        changes: {
+          [`${input.kind}Minor`]: [0, input.amountMinor],
+          totalMinor: [v.net, v.net + delta],
+        },
       });
       return { id: row?.id as string, netMinor: v.net + delta };
     });
@@ -241,7 +259,8 @@ export class FinanceService extends TenantService {
           and not exists (select 1 from fee_vouchers v where v.id = b.id and v.late_fee_mode is not null)`);
       await this.audit(tx, a, 'finance.late_fees_applied', undefined, undefined, {
         amountMinor,
-        charged: r.rowCount ?? 0,
+        count: r.rowCount ?? 0,
+        reason,
       });
       return { charged: r.rowCount ?? 0 };
     });
@@ -303,7 +322,9 @@ export class FinanceService extends TenantService {
         .returning({ id: ledgerEntries.id });
       await this.audit(tx, a, 'finance.ledger_added', 'ledger_entry', row?.id, {
         kind: input.kind,
+        category: input.category,
         amountMinor: input.amountMinor,
+        onDate: input.onDate,
       });
       return { id: row?.id as string };
     });

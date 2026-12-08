@@ -120,7 +120,7 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'finance.late_fees_applied': (m) =>
     `applied a late fee of ${money(m, 'amountMinor')} to ${s(m, 'count') || 'overdue'} vouchers`,
   'finance.ledger_added': (m) =>
-    `added a ${s(m, 'kind') || 'ledger'} entry of ${money(m, 'amountMinor')}`,
+    `added ${m.kind === 'income' ? 'an income' : m.kind === 'expense' ? 'an expense' : 'a ledger'} entry of ${money(m, 'amountMinor')}${s(m, 'category') ? ` for ${s(m, 'category')}` : ''}`,
   'finance.ledger_voided': (m) =>
     `voided a ledger entry${s(m, 'reason') ? ` (${s(m, 'reason')})` : ''}`,
   'finance.structure_active_set': (m) =>

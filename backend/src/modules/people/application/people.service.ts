@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
+import { changes } from '../../../platform/audit/describe.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
@@ -45,6 +46,14 @@ export type StaffDetails = Partial<
 
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 
+/** Student contact fields stored sealed: shown as "changed" in the audit log, never with their value. */
+const SEALED_STUDENT: ('phone' | 'address' | 'emergencyName' | 'emergencyPhone')[] = [
+  'phone',
+  'address',
+  'emergencyName',
+  'emergencyPhone',
+];
+
 @Injectable()
 export class PeopleService {
   constructor(
@@ -65,6 +74,22 @@ export class PeopleService {
       if (k in out)
         out[k] = this.box.sealPii(out[k] as string | null, a.institutionId, userId) as T[keyof T];
     return out;
+  }
+
+  /** A stored row with its sealed fields opened, so the audit log can tell what really changed. */
+  private opened(a: Actor, userId: string, row: object | undefined, keys: string[]) {
+    const out: Record<string, unknown> = { ...row };
+    for (const k of keys)
+      out[k] = this.box.openPii(out[k] as string | null | undefined, a.institutionId, userId);
+    return out;
+  }
+
+  private async nameOf(tx: Tx, userId: string) {
+    const [u] = await tx
+      .select({ name: users.displayName })
+      .from(users)
+      .where(eq(users.id, userId));
+    return u?.name ?? '';
   }
 
   listStaff(a: Actor, opts: { archived?: boolean } = {}) {
@@ -147,14 +172,35 @@ export class PeopleService {
         .from(memberships)
         .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
+      const { subjectIds, ...fields } = input;
+      const subjectNames = async () =>
+        (
+          await tx.execute<{ name: string }>(
+            sql`select s.name from staff_subjects ss join subjects s on s.id = ss.subject_id where ss.user_id = ${userId} order by s.name`,
+          )
+        ).rows
+          .map((x) => x.name)
+          .join(', ');
+      const [was] = await tx.select().from(staffProfiles).where(eq(staffProfiles.userId, userId));
+      const subjectsWas = subjectIds ? await subjectNames() : '';
       await this.saveStaffDetails(tx, a, userId, input);
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'people.staff_profile_updated',
-        entityType: 'user',
-        entityId: userId,
-      });
+      const diff = {
+        ...changes(this.opened(a, userId, was, ['phone']), fields, {
+          secret: ['phone', 'salaryMinor'],
+        }),
+        ...(subjectIds
+          ? changes({ subjects: subjectsWas }, { subjects: await subjectNames() })
+          : {}),
+      };
+      if (Object.keys(diff).length)
+        await recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'people.staff_profile_updated',
+          entityType: 'user',
+          entityId: userId,
+          meta: { name: await this.nameOf(tx, userId), changes: diff },
+        });
     });
   }
 
@@ -166,19 +212,25 @@ export class PeopleService {
   ) {
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       if (!Object.keys(input).length) return;
+      const [was] = await tx.select().from(students).where(eq(students.userId, userId));
       const r = await tx
         .update(students)
-        .set(this.seal(a, userId, input, ['phone', 'address', 'emergencyName', 'emergencyPhone']))
+        .set(this.seal(a, userId, input, SEALED_STUDENT))
         .where(eq(students.userId, userId))
         .returning({ userId: students.userId });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'people.student_profile_updated',
-        entityType: 'user',
-        entityId: userId,
+      const diff = changes(this.opened(a, userId, was, SEALED_STUDENT), input, {
+        secret: SEALED_STUDENT,
       });
+      if (Object.keys(diff).length)
+        await recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'people.student_profile_updated',
+          entityType: 'user',
+          entityId: userId,
+          meta: { name: await this.nameOf(tx, userId), changes: diff },
+        });
     });
   }
 

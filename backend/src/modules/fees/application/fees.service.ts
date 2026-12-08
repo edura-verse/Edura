@@ -338,7 +338,15 @@ export class FeesService {
         action: 'fees.payment_recorded',
         entityType: 'fee_voucher',
         entityId: id,
-        meta: { amountMinor: input.amountMinor, method: input.method },
+        meta: {
+          amountMinor: input.amountMinor,
+          method: input.method,
+          voucherNo: (
+            await tx.execute<{ no: number }>(
+              sql`select voucher_no as no from fee_vouchers where id = ${id}`,
+            )
+          ).rows[0]?.no,
+        },
       });
       return { id: row?.id, balanceMinor: v.amount_minor - paid - input.amountMinor };
     });
