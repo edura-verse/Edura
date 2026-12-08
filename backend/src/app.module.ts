@@ -52,6 +52,9 @@ import { AccessCache, SessionService } from './modules/identity/application/sess
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { IncidentsService } from './modules/incidents/application/incidents.service.js';
 import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
+import { IntegrationsService } from './modules/integrations/application/integrations.service.js';
+import { IntegrationsController } from './modules/integrations/http/integrations.controller.js';
+import { PublicApiController } from './modules/integrations/http/public-api.controller.js';
 import { AnalyticsService } from './modules/learning/application/analytics.service.js';
 import { LearningService } from './modules/learning/application/learning.service.js';
 import { LearningController } from './modules/learning/http/learning.controller.js';
@@ -153,6 +156,8 @@ export class AppModule {
         MessagesController,
         LiteracyController,
         GamesController,
+        IntegrationsController,
+        PublicApiController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -223,6 +228,7 @@ export class AppModule {
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
         { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
+        IntegrationsService,
         ...MCP_PROVIDERS,
       ],
       exports: [Db, TenancyService, SessionService],
