@@ -202,6 +202,12 @@ export const NAV: NavGroup[] = [
       },
       { label: 'Audit Log', href: '/admin/audit', perm: 'audit:read' },
       {
+        label: 'Integrations',
+        href: '/admin/integrations',
+        feature: 'integrations',
+        perm: 'integrations:manage',
+      },
+      {
         label: 'Requisitions',
         href: '/requisitions',
         feature: 'requisitions',

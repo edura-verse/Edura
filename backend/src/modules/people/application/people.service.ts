@@ -16,6 +16,7 @@ import {
   hashPasswordBulk,
 } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import { deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
@@ -208,6 +209,7 @@ export class PeopleService {
         entityType: 'user',
         entityId: userId,
       });
+      await emitEvent(tx, a.institutionId, 'student.updated', { id: userId });
     });
   }
 
@@ -268,6 +270,10 @@ export class PeopleService {
           entityId: userId,
           meta: { kind },
         });
+        if (kind === 'student')
+          await emitEvent(tx, a.institutionId, archived ? 'student.archived' : 'student.updated', {
+            id: userId,
+          });
         return { id: m.id, archived, facePhoto };
       })
       .then(async ({ facePhoto, ...r }) => {
@@ -622,6 +628,10 @@ export class PeopleService {
         action: 'people.student_added',
         entityType: 'membership',
         entityId: membershipId,
+      });
+      await emitEvent(tx, a.institutionId, 'student.created', {
+        id: studentUserId,
+        name: input.name,
       });
       return {
         membershipId,
