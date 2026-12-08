@@ -115,6 +115,7 @@ export class CustomFieldsController {
       if (b.options && f.type !== 'choice') throw invalid('options', 'only a choice has options');
       if (b.options && b.options.length < 2)
         throw invalid('options', 'a choice needs at least two options');
+      if (!Object.keys(b).length) return;
       await tx.update(customFields).set(b).where(eq(customFields.id, f.id));
       await this.audit(tx, a, f.id, b.label ?? f.label);
     });

@@ -130,6 +130,7 @@ describe('custom fields over HTTP', () => {
       }),
       204,
     );
+    await h.ok(h.call('PATCH', `/custom-fields/${id}`, h.adminA, {}), 204);
     const t = await h.teacher(h.adminA);
     await h.ok(
       h.call('PATCH', `/people/staff/${t.userId}/profile`, h.adminA, {
