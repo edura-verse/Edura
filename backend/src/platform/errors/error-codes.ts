@@ -62,6 +62,10 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That email address already belongs to another account',
   },
+  LETTER_TEMPLATE_INVALID: {
+    status: 400,
+    title: 'The letter template uses an unknown placeholder',
+  },
 
   // ── Courses, attendance, assessments, fees ───────────────────────────────
   STUDENT_NOT_ACTIVE: {
