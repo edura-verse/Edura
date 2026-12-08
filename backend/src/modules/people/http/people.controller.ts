@@ -72,6 +72,7 @@ export const studentForm = z.object({
       rollNo: z.string().trim().min(1).max(20),
     })
     .optional(),
+  custom,
 });
 const studentBody = z.object({
   name,

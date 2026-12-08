@@ -20,8 +20,24 @@ const create = z
     label: z.string().trim().min(1).max(60),
     type: z.enum(['text', 'number', 'date', 'boolean', 'choice']),
     options: z.array(option).max(30).default([]),
+    // The setup form sends the options as one per line.
+    optionsText: z
+      .string()
+      .max(3000)
+      .transform((t) =>
+        t
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(option).max(30))
+      .optional(),
     required: z.boolean().default(false),
   })
+  .transform(({ optionsText, ...b }) => ({
+    ...b,
+    options: optionsText?.length ? optionsText : b.options,
+  }))
   .refine((b) => b.type !== 'choice' || b.options.length >= 2, {
     path: ['options'],
     message: 'a choice needs at least two options',

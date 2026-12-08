@@ -187,4 +187,41 @@ describe('custom fields over HTTP', () => {
     const over = { audience: 'staff', label: 'One too many', type: 'text' };
     expect((await h.call('POST', '/custom-fields', h.adminB, over)).statusCode).toBe(409);
   }, 120_000);
+
+  it('takes options as one per line, and a student can be added with values', async () => {
+    const f = await h.ok<{ key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, {
+        audience: 'student',
+        label: 'House',
+        type: 'choice',
+        optionsText: 'Red\n Blue \n\nGreen',
+      }),
+      201,
+    );
+    const list = await h.ok<{ key: string; options: string[] }[]>(
+      h.call('GET', '/custom-fields?audience=student', h.adminA),
+    );
+    expect(list.find((x) => x.key === f.key)?.options).toEqual(['Red', 'Blue', 'Green']);
+    const one = await h.call('POST', '/custom-fields', h.adminA, {
+      audience: 'student',
+      label: 'Lonely',
+      type: 'choice',
+      optionsText: 'Only',
+    });
+    expect(one.statusCode).toBe(400);
+    const username = `kid.${Date.now()}`;
+    await h.ok(
+      h.call('POST', '/people/students', h.adminA, {
+        name: 'House Kid',
+        username,
+        guardian: { name: 'Parent Name', email: `${username}@example.test`, phone: '0300 1234567' },
+        custom: { [f.key]: 'Blue' },
+      }),
+      201,
+    );
+    const rows = await h.ok<{ username: string; custom: Record<string, unknown> }[]>(
+      h.call('GET', '/people/students', h.adminA),
+    );
+    expect(rows.find((r) => r.username === username)?.custom).toEqual({ [f.key]: 'Blue' });
+  }, 60_000);
 });
