@@ -255,6 +255,77 @@ Future<bool> confirm(
   return ok ?? false;
 }
 
+/// "School  /  Teacher" above a screen title, as the website's breadcrumbs.
+class Crumbs extends StatelessWidget {
+  const Crumbs(this.school, this.where, {super.key});
+  final String school, where;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      const EduIcon('book', size: 16, color: Edu.muted),
+      const SizedBox(width: 8),
+      Flexible(child: Text('$school  /  $where', style: Theme.of(context).textTheme.bodySmall)),
+    ],
+  );
+}
+
+/// A tinted line that needs attention (the website's .notice).
+class Callout extends StatelessWidget {
+  const Callout(this.icon, this.text, {super.key});
+  final String icon, text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Edu.warnBg,
+      border: Border.all(color: Edu.warnBorder),
+      borderRadius: BorderRadius.circular(Edu.radius),
+    ),
+    child: Row(
+      children: [
+        EduIcon(icon, size: 18, color: Edu.warn),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text, style: const TextStyle(color: Edu.warn)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Two equal-height columns, as the Figma mobile screens lay out their cards. An odd last card
+/// takes the full width.
+class CardGrid extends StatelessWidget {
+  const CardGrid(this.children, {super.key, this.gap = 12});
+  final List<Widget> children;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i += 2) ...[
+        if (i > 0) SizedBox(height: gap),
+        if (i + 1 == children.length)
+          children[i]
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: children[i]),
+                SizedBox(width: gap),
+                Expanded(child: children[i + 1]),
+              ],
+            ),
+          ),
+      ],
+    ],
+  );
+}
+
 /// For buttons whose screen is not in the app yet.
 void notInAppYet(BuildContext context, String what) {
   ScaffoldMessenger.of(context)

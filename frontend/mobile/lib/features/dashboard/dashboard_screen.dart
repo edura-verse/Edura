@@ -10,9 +10,11 @@ import '../../core/widgets.dart';
 import '../auth/session.dart';
 import '../notifications/notifications.dart';
 import 'dashboard_data.dart';
+import 'role_homes.dart';
 
 /// Home. People who may see the school overview (people:read) get the school office dashboard,
-/// laid out after the Figma mobile screen; everyone else gets a short home of their own.
+/// laid out after the Figma mobile screen; teachers, guardians and students get their own, in the
+/// website's order (frontend/web/app/(app)/dashboard/page.tsx); anyone else a short home.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -20,7 +22,12 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionProvider).value;
     if (s == null) return const SizedBox();
-    if (!s.can('people:read')) return _PersonalHome(s);
+    if (!s.can('people:read')) {
+      if (s.roles.contains('teacher')) return TeacherHomeScreen(s);
+      if (s.roles.contains('guardian')) return GuardianHomeScreen(s);
+      if (s.roles.contains('student')) return StudentHomeScreen(s);
+      return _PersonalHome(s);
+    }
     return switch (ref.watch(dashboardProvider)) {
       AsyncData(value: final d?) => RefreshIndicator(
         onRefresh: () =>
@@ -50,7 +57,7 @@ class _SchoolOffice extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 96), // room for the Rahbar button
       children: [
-        _Crumbs(d.institution, 'School office'),
+        Crumbs(d.institution, 'School office'),
         const SizedBox(height: 12),
         Text('A calmer school day', style: t.displaySmall),
         const SizedBox(height: 6),
@@ -71,10 +78,10 @@ class _SchoolOffice extends StatelessWidget {
         ],
         if (d.pendingStudents > 0) ...[
           const SizedBox(height: 16),
-          _Notice('students', '${plural(d.pendingStudents, 'student')} waiting for payment approval.'),
+          Callout('students', '${plural(d.pendingStudents, 'student')} waiting for payment approval.'),
         ],
         const SizedBox(height: 24),
-        _Grid([
+        CardGrid([
           StatCard(
             label: 'Active students',
             value: '${d.activeStudents}',
@@ -236,8 +243,8 @@ class _SchoolOffice extends StatelessWidget {
   }
 }
 
-/// Home for teachers, students, guardians and staff without the school overview. Their own
-/// dashboards come to the app next; until then, notifications and a way to the rest.
+/// Home for staff without the school overview or a role dashboard (the website shows them their
+/// menu as tiles): notifications and a way to the menu.
 class _PersonalHome extends ConsumerWidget {
   const _PersonalHome(this.s);
   final Session s;
@@ -250,7 +257,7 @@ class _PersonalHome extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
         children: [
-          _Crumbs(s.institution, s.portal),
+          Crumbs(s.institution, s.portal),
           const SizedBox(height: 12),
           Text('Welcome, ${s.firstName}', style: t.displaySmall),
           const SizedBox(height: 6),
@@ -259,8 +266,8 @@ class _PersonalHome extends ConsumerWidget {
           const _NotificationsPreview(),
           const SizedBox(height: 16),
           SectionCard(
-            title: 'Your ${s.portal.toLowerCase()} dashboard is coming',
-            subtitle: 'Until then, Menu shows everything you can open on the Edura website.',
+            title: 'Everything you can open',
+            subtitle: 'The menu lists every screen your role can use.',
             child: Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
@@ -312,44 +319,6 @@ class _NotificationsPreview extends ConsumerWidget {
   }
 }
 
-class _Crumbs extends StatelessWidget {
-  const _Crumbs(this.school, this.where);
-  final String school, where;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const EduIcon('book', size: 16, color: Edu.muted),
-      const SizedBox(width: 8),
-      Flexible(child: Text('$school  /  $where', style: Theme.of(context).textTheme.bodySmall)),
-    ],
-  );
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice(this.icon, this.text);
-  final String icon, text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Edu.warnBg,
-      border: Border.all(color: Edu.warnBorder),
-      borderRadius: BorderRadius.circular(Edu.radius),
-    ),
-    child: Row(
-      children: [
-        EduIcon(icon, size: 18, color: Edu.warn),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(text, style: const TextStyle(color: Edu.warn)),
-        ),
-      ],
-    ),
-  );
-}
-
 /// Shortcuts the person's permissions allow (the screens behind them come in later phases).
 class _QuickActions extends StatelessWidget {
   const _QuickActions(this.s);
@@ -365,35 +334,9 @@ class _QuickActions extends StatelessWidget {
     ];
     return SectionCard(
       title: 'Quick actions',
-      child: _Grid(gap: 10, [for (final (icon, label) in actions) _QuickAction(icon, label)]),
+      child: CardGrid(gap: 10, [for (final (icon, label) in actions) _QuickAction(icon, label)]),
     );
   }
-}
-
-/// Two equal-height columns, as the Figma mobile screens lay out their cards.
-class _Grid extends StatelessWidget {
-  const _Grid(this.children, {this.gap = 12});
-  final List<Widget> children;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < children.length; i += 2) ...[
-        if (i > 0) SizedBox(height: gap),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: children[i]),
-              SizedBox(width: gap),
-              Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
-            ],
-          ),
-        ),
-      ],
-    ],
-  );
 }
 
 class _QuickAction extends StatelessWidget {

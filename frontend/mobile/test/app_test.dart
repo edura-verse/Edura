@@ -66,6 +66,13 @@ void main() {
     expect(actionLabel('auth.session_started'), 'Auth session started'); // same as the website
     expect(plural(1, 'class', 'classes'), '1 class');
     expect(plural(3, 'student'), '3 students');
+    expect(isoDay(DateTime(2026, 3, 7)), '2026-03-07');
+    expect(hhmm(DateTime(2026, 3, 7, 8, 5)), '08:05');
+    expect([greeting(9), greeting(12), greeting(17)], ['Good morning', 'Good afternoon', 'Good evening']);
+    expect(groupDigits(1250), '1,250');
+    // Pakistan is UTC+5 all year: 21:30 UTC is already the next school day there.
+    final pk = DateTime.now().toUtc().add(const Duration(hours: 5));
+    expect(isoDay(nowPk()), isoDay(pk));
   });
 
   test('the session cookie is kept encrypted, rotated and dropped on sign-out', () async {
@@ -192,13 +199,10 @@ void main() {
   });
 
   testWidgets('a saved session opens straight to a student home with the student menu', (tester) async {
-    final api = await start(tester, {
-      'GET /auth/me': (_) => ok(studentMe),
-      'GET /communications/notifications': (_) => ok(<Object>[]),
-    }, secure: storedCookie);
+    final api = await start(tester, studentRoutes(), secure: storedCookie);
 
     expect(api.requests.first.headers['cookie'], 'edura_session=tok123');
-    expect(find.text('Welcome, Ayesha'), findsOneWidget);
+    expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
     expect(api.calls, isNot(contains('GET /dashboard'))); // no people:read, so not even asked
 
     await tapVisible(tester, tab('Menu'));
@@ -223,10 +227,97 @@ void main() {
   testWidgets('offline at launch: says so, and Try again recovers', (tester) async {
     final api = await start(tester, {}, secure: storedCookie);
     expect(find.text('Could not reach Edura. Check your connection and try again.'), findsOneWidget);
-    api.routes['GET /auth/me'] = (_) => ok(studentMe);
-    api.routes['GET /communications/notifications'] = (_) => ok(<Object>[]);
+    api.routes.addAll(studentRoutes());
     await tapVisible(tester, find.text('Try again'));
-    expect(find.text('Welcome, Ayesha'), findsOneWidget);
+    expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+  });
+
+  testWidgets('teacher: today’s lessons in time order, registers to mark, work to review', (tester) async {
+    final api = await start(tester, teacherRoutes(), secure: storedCookie);
+    expect(find.textContaining(', Sana'), findsOneWidget);
+    expect(api.requests.firstWhere((r) => r.path == '/timetable/view').queryParameters, {
+      'teacherUserId': 't1',
+    });
+    expect(
+      api.requests
+          .where((r) => r.path == '/class-attendance/sheet')
+          .map((r) => r.queryParameters['date'])
+          .toSet(),
+      {isoDay(nowPk())},
+    );
+
+    expect(find.text('Next lesson at 23:59'), findsOneWidget);
+    expect(find.text('1 class'), findsOneWidget); // Grade 5 is fully marked
+    expect(find.text('Grade 7 · B'), findsNWidgets(2)); // the register to mark, and the lesson (no room)
+    expect(find.text('3'), findsOneWidget); // 5 submitted, 2 marked
+    expect(find.text('1 homework task'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Science'), 300);
+    final maths = tester.getTopLeft(find.text('Mathematics')).dy;
+    expect(maths, lessThan(tester.getTopLeft(find.text('Science')).dy)); // 00:00 before 23:59
+    expect(find.text('English'), findsNothing); // another day
+    expect(find.text('Grade 5 · A · Lab'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Take attendance'), 300);
+    expect(find.text('Grade 7 · B attendance'), findsOneWidget);
+    expect(find.text('2 students · today’s register'), findsOneWidget);
+    expect(find.text('3 submissions to review · Grade 7'), findsOneWidget);
+    expect(find.text('2 unread'), findsOneWidget);
+    await tapVisible(tester, find.text('Take attendance'));
+    expect(find.textContaining('not in the app yet'), findsOneWidget);
+  });
+
+  testWidgets('student: learning points, next step and things to finish', (tester) async {
+    await start(tester, studentRoutes(), secure: storedCookie);
+    expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+    expect(find.text('1,250'), findsOneWidget);
+    expect(find.text('40 earned this week'), findsOneWidget);
+    expect(find.text('3 days'), findsOneWidget);
+    expect(find.text('Latest: First steps'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Adding fractions'), 300);
+    expect(find.textContaining('Lesson 4 of 10'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Times tables'), 300);
+    expect(find.text('Sana Malik · Room 4'), findsOneWidget);
+    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.text('Quiz · Mathematics · Due 12 Dec 2026'), findsOneWidget);
+    expect(find.text('Old quiz'), findsNothing); // already attempted
+    expect(find.text('Plant cells'), findsNothing); // already marked
+    await tester.scrollUntilVisible(find.textContaining('3 school days in a row'), 300);
+  });
+
+  testWidgets('student without the learning engine: lessons and work instead of points', (tester) async {
+    await start(tester, studentRoutes(learning: false), secure: storedCookie);
+    expect(find.text('Lessons today'), findsOneWidget);
+    expect(find.text('Starting with Mathematics'), findsOneWidget);
+    expect(find.text('Things to finish'), findsOneWidget);
+    expect(find.text('Your next small step'), findsNothing);
+    expect(find.text('Learning points'), findsNothing);
+  });
+
+  testWidgets('guardian: one child at a time, with attendance, results, fees and school news', (
+    tester,
+  ) async {
+    await start(tester, guardianRoutes(), secure: storedCookie);
+    expect(find.text('Ayesha’s school day'), findsOneWidget);
+    expect(find.text('95%'), findsOneWidget);
+    expect(find.text('81%'), findsOneWidget);
+    expect(find.text('Mid-term · Grade A'), findsOneWidget);
+    expect(find.text('PKR 5,000'), findsOneWidget); // 4,500 + 500, both owed
+    expect(find.text('Due 10 Dec 2026'), findsOneWidget); // the earliest
+    await tester.scrollUntilVisible(find.text('Not submitted'), 300);
+    await tester.scrollUntilVisible(find.text('45 of 50'), 300);
+    expect(find.text('90%'), findsOneWidget);
+    expect(find.text('Absent'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Winter break'), 300);
+    expect(find.text('Holiday'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Bilal Khan'), -300);
+    await tapVisible(tester, find.text('Bilal Khan'));
+    await tester.scrollUntilVisible(find.text('Bilal’s school day'), -300);
+    expect(find.text('Not marked'), findsOneWidget);
+    expect(find.text('None yet'), findsOneWidget);
+    expect(find.text('Nothing outstanding'), findsOneWidget); // his voucher is paid
+    expect(find.text('Latest results'), findsNothing);
   });
 
   testWidgets('wrong door and forgot password are explained', (tester) async {

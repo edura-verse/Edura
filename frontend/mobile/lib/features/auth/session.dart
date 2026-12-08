@@ -8,6 +8,7 @@ import '../../core/api.dart';
 /// the backend checks every request on its own.
 class Session {
   const Session({
+    required this.userId,
     required this.name,
     required this.institution,
     required this.roles,
@@ -20,6 +21,7 @@ class Session {
   });
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
+    userId: j['userId'] as String? ?? '',
     name: j['displayName'] as String? ?? '',
     institution: j['institutionName'] as String? ?? '',
     roles: List<String>.from(j['roles'] as List? ?? const []),
@@ -31,6 +33,7 @@ class Session {
     mustChangePassword: j['mustChangePassword'] == true,
   );
 
+  final String userId;
   final String name;
   final String institution;
   final List<String> roles;

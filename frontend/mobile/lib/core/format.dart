@@ -3,7 +3,9 @@
 /// A number the API may send as a JSON number or, for Postgres bigint, as a string.
 num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
 
-String _group(int whole) => whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+/// "1250" -> "1,250".
+String groupDigits(int whole) =>
+    whole.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 /// Money arrives in paisa (minor units): 84250000 -> "PKR 842,500", 1250 -> "PKR 12.5".
 String pkr(Object? minor) {
@@ -11,7 +13,7 @@ String pkr(Object? minor) {
   final whole = m.abs() ~/ 100;
   final paisa = m.abs() % 100;
   final frac = paisa == 0 ? '' : '.${paisa.toString().padLeft(2, '0').replaceAll(RegExp(r'0$'), '')}';
-  return '${m < 0 ? '-' : ''}PKR ${_group(whole)}$frac';
+  return '${m < 0 ? '-' : ''}PKR ${groupDigits(whole)}$frac';
 }
 
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -33,6 +35,21 @@ const _monthsLong = [
 
 /// "Wednesday, 2 Dec 2026".
 String longDate(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+
+/// Now in Pakistan, the school day the website works in (UTC+5 all year, no daylight saving). Its
+/// weekday, hour and date fields are Pakistan's, whatever the phone's own time zone.
+DateTime nowPk() => DateTime.now().toUtc().add(const Duration(hours: 5));
+
+String _two(int v) => v.toString().padLeft(2, '0');
+
+/// "2026-12-08".
+String isoDay(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+
+/// "08:05".
+String hhmm(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
+
+/// The website's greeting for an hour of the day.
+String greeting(int hour) => hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
 
 /// "2026-12-02" -> "2 Dec 2026". Date-only strings are shown as written, never shifted by time zone.
 String fmtDate(String? iso) {

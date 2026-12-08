@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:edura_mobile/core/format.dart';
 
 /// Stands in for the website's /api in tests. Each route answers (status, body, set-cookie);
 /// every request is recorded so tests can check what the app sent.
@@ -72,6 +73,7 @@ Map<String, Object?> adminMe({bool mfaRequired = false, bool mfaVerified = false
 
 /// `GET /auth/me` for a student: no school overview.
 const studentMe = {
+  'userId': 's1',
   'displayName': 'Ayesha Khan',
   'institutionName': 'Greenfield School',
   'permissions': <String>[],
@@ -140,3 +142,257 @@ const notifications = [
     'at': '2026-12-08 09:15:00.123+05',
   },
 ];
+
+/// `GET /auth/me` for another role without the school overview.
+Map<String, Object?> roleMe(
+  String role, {
+  String userId = 'u1',
+  String name = 'Sana Malik',
+  List<String> permissions = const [],
+}) => {
+  ...studentMe,
+  'userId': userId,
+  'displayName': name,
+  'roles': [role],
+  'permissions': permissions,
+  'campus': {'id': 'c1', 'name': 'Main campus'},
+};
+
+/// Today in Pakistan, as the app's role homes see it (1 = Monday).
+int get todayPk => nowPk().weekday;
+
+/// What a teacher's home reads: two lessons today (shown in time order), one on another day, one
+/// register still open, homework with work to review and unread messages.
+Map<String, Answer Function(RequestOptions)> teacherRoutes() => {
+  'GET /auth/me': (_) => ok(
+    roleMe(
+      'teacher',
+      userId: 't1',
+      permissions: ['academics:read', 'attendance:read', 'attendance:mark', 'homework:manage'],
+    ),
+  ),
+  'GET /communications/notifications': (_) => ok(<Object>[]),
+  'GET /timetable/view': (_) => ok([
+    {
+      'classId': 'k2',
+      'className': 'Grade 5',
+      'day': todayPk,
+      'periodId': 'p2',
+      'subject': 'Science',
+      'teacherUserId': 't1',
+      'room': 'Lab',
+    },
+    {
+      'classId': 'k1',
+      'className': 'Grade 7',
+      'day': todayPk,
+      'periodId': 'p1',
+      'subject': 'Mathematics',
+      'teacherUserId': 't1',
+      'room': null,
+    },
+    {
+      'classId': 'k1',
+      'className': 'Grade 7',
+      'day': todayPk % 7 + 1,
+      'periodId': 'p1',
+      'subject': 'English',
+      'teacherUserId': 't1',
+      'room': null,
+    },
+  ]),
+  'GET /timetable/periods': (_) => ok([
+    {'id': 'p1', 'periodNo': 1, 'name': '1', 'startsAt': '00:00:00', 'endsAt': '00:40:00', 'isBreak': false},
+    {'id': 'p2', 'periodNo': 2, 'name': '2', 'startsAt': '23:59:00', 'endsAt': '23:59:30', 'isBreak': false},
+  ]),
+  'GET /academics/classes': (_) => ok([
+    {'id': 'k1', 'name': 'Grade 7', 'sectionName': 'B', 'classTeacherUserId': 't1'},
+    {'id': 'k2', 'name': 'Grade 5', 'sectionName': 'A', 'classTeacherUserId': null},
+  ]),
+  'GET /class-attendance/sheet': (o) => ok({
+    'finalized': false,
+    'students': o.queryParameters['classId'] == 'k1'
+        ? [
+            {'status': null},
+            {'status': 'present'},
+          ]
+        : [
+            {'status': 'present'},
+          ],
+  }),
+  'GET /homework': (_) => ok([
+    {
+      'id': 'h1',
+      'title': 'Fractions worksheet',
+      'className': 'Grade 7',
+      'subject': 'Mathematics',
+      'submitted': 5,
+      'graded': 2,
+    },
+    {
+      'id': 'h2',
+      'title': 'Plant cells',
+      'className': 'Grade 5',
+      'subject': 'Science',
+      'submitted': 4,
+      'graded': 4,
+    },
+  ]),
+  'GET /messages/unread': (_) => ok({'count': 2}),
+};
+
+/// What a student's home reads, with the school's learning switched on.
+Map<String, Answer Function(RequestOptions)> studentRoutes({bool learning = true}) => {
+  'GET /auth/me': (_) => ok(studentMe),
+  'GET /communications/notifications': (_) => ok(<Object>[]),
+  'GET /learning/me': (_) => learning
+      ? ok({
+          'points': {'total': 1250, 'thisWeek': 40},
+          'streak': {'days': 3},
+          'badges': {
+            'earned': [
+              {'name': 'First steps', 'description': '', 'awardedAt': '2026-12-01'},
+            ],
+            'next': <Object>[],
+          },
+          'courses': [
+            {'id': 'c1', 'name': 'Mathematics', 'total': 10, 'done': 3, 'percent': 30},
+          ],
+          'recommended': [
+            {'id': 'l4', 'title': 'Adding fractions', 'course': 'Mathematics', 'skill': null},
+          ],
+        })
+      : problem(403, 'AUTHZ_PERMISSION_DENIED'),
+  'GET /homework/mine': (_) => ok([
+    {
+      'id': 'h1',
+      'title': 'Fractions worksheet',
+      'dueOn': '2026-12-10',
+      'subject': 'Mathematics',
+      'className': 'Grade 7',
+      'studentUserId': 's1',
+      'status': 'overdue',
+    },
+    {
+      'id': 'h2',
+      'title': 'Plant cells',
+      'dueOn': '2026-12-01',
+      'subject': 'Science',
+      'className': 'Grade 7',
+      'studentUserId': 's1',
+      'status': 'graded',
+    },
+  ]),
+  'GET /quizzes/mine': (_) => ok([
+    {
+      'id': 'q1',
+      'title': 'Times tables',
+      'course': 'Mathematics',
+      'status': 'live',
+      'closesAt': '2026-12-12T10:00:00Z',
+      'attemptsUsed': 0,
+    },
+    {
+      'id': 'q2',
+      'title': 'Old quiz',
+      'course': 'Mathematics',
+      'status': 'live',
+      'closesAt': null,
+      'attemptsUsed': 1,
+    },
+  ]),
+  'GET /me/timetable': (_) => ok([
+    {
+      'studentUserId': 's1',
+      'studentName': 'Ayesha Khan',
+      'entries': [
+        {
+          'classId': 'k1',
+          'className': 'Grade 7',
+          'day': todayPk,
+          'periodId': 'p1',
+          'subject': 'Mathematics',
+          'teacher': 'Sana Malik',
+          'room': 'Room 4',
+        },
+      ],
+    },
+  ]),
+};
+
+/// What a guardian of two children reads.
+Map<String, Answer Function(RequestOptions)> guardianRoutes() => {
+  'GET /auth/me': (_) => ok(roleMe('guardian', userId: 'g1', name: 'Imran Khan')),
+  'GET /communications/notifications': (_) => ok(<Object>[]),
+  'GET /me/students': (_) => ok([
+    {'userId': 's1', 'name': 'Ayesha Khan'},
+    {'userId': 's2', 'name': 'Bilal Khan'},
+  ]),
+  'GET /me/class-attendance': (_) => ok([
+    {'studentUserId': 's1', 'present': 40, 'late': 2, 'percent': 95},
+  ]),
+  'GET /me/exam-results': (_) => ok([
+    {
+      'studentUserId': 's1',
+      'exam': {'name': 'Mid-term', 'className': 'Grade 7', 'sessionName': '2026–27', 'status': 'published'},
+      'subjects': [
+        {'id': 'm', 'name': 'Mathematics', 'maxMarks': 50, 'passMarks': 20},
+        {'id': 'e', 'name': 'English', 'maxMarks': 50, 'passMarks': 20},
+      ],
+      'result': {
+        'percent': 81,
+        'grade': 'A',
+        'marks': {
+          'm': {'marks': 45, 'absent': false},
+          'e': {'marks': null, 'absent': true},
+        },
+      },
+    },
+  ]),
+  'GET /me/fees': (_) => ok([
+    {
+      'id': 'v1',
+      'title': 'December fee',
+      'balanceMinor': '450000',
+      'dueOn': '2026-12-15',
+      'studentUserId': 's1',
+      'status': 'unpaid',
+    },
+    {
+      'id': 'v2',
+      'title': 'Exam fee',
+      'balanceMinor': 50000,
+      'dueOn': '2026-12-10',
+      'studentUserId': 's1',
+      'status': 'unpaid',
+    },
+    {
+      'id': 'v3',
+      'title': 'November fee',
+      'balanceMinor': 0,
+      'dueOn': '2026-11-15',
+      'studentUserId': 's2',
+      'status': 'paid',
+    },
+  ]),
+  'GET /homework/mine': (_) => ok([
+    {
+      'id': 'h1',
+      'title': 'Fractions worksheet',
+      'dueOn': '2026-12-10',
+      'subject': 'Mathematics',
+      'className': 'Grade 7',
+      'studentUserId': 's1',
+      'status': 'pending',
+    },
+  ]),
+  'GET /calendar': (_) => ok([
+    {
+      'id': 'e1',
+      'title': 'Winter break',
+      'category': 'holiday',
+      'startsOn': '2026-12-22',
+      'description': null,
+    },
+  ]),
+};
