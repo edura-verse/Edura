@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
 import { Card, campusLabel, PageHead } from '../../ui';
 
 export const metadata = { title: 'Staff member' };
@@ -41,6 +42,12 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
     ? await apiGet<{ enrolled: boolean; enrolledAt: string | null; rescanAllowed: boolean }>(
         `/staff-attendance/faces/${userId}`,
       )
+    : null;
+  const letters = can(s, 'letters:issue')
+    ? {
+        list: (await apiGet<LetterRow[]>(`/letters?userId=${userId}`)) ?? [],
+        templates: (await apiGet<LetterTemplate[]>('/letters/templates')) ?? [],
+      }
     : null;
   const campusIds = x.campusIds ?? [];
   const everywhere = campusIds.includes(null);
@@ -218,6 +225,16 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                   : campusIds.filter((c): c is string => Boolean(c)),
               },
             ]}
+          />
+        </Card>
+      )}
+      {letters && (
+        <Card title="Letters">
+          <LettersPanel
+            userId={userId}
+            audience="staff"
+            letters={letters.list}
+            templates={letters.templates}
           />
         </Card>
       )}
