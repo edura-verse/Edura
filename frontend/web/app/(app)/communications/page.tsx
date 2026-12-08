@@ -1,6 +1,7 @@
 import { fmtDate } from '../../../lib/format';
 import { apiClasses, apiGet, can, hasFeature, requirePermission } from '../../../lib/session';
 import { ActionButton, DataForm } from '../kit';
+import { ReadAloud } from '../read-aloud';
 import { Card, opts, PageHead, Pill, Table } from '../ui';
 
 export const metadata = { title: 'Communications' };
@@ -117,6 +118,7 @@ export default async function Communications() {
               </span>
             ),
           },
+          { h: 'Listen', r: (h) => <ReadAloud text={`${h.title}. ${h.body}`} /> },
           { h: 'To', r: (h) => (h.className ? `${h.className}` : h.audience.join(', ')) },
           { h: 'Reached', r: (h) => h.recipients },
           {

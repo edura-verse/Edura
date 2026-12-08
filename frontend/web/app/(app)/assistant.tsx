@@ -6,6 +6,7 @@ import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
 import s from './rahbar.module.css';
 import { type Mood, RahbarBot } from './rahbar-bot';
+import { ReadAloud } from './read-aloud';
 
 interface Reply {
   kind: 'answer' | 'guide' | 'denied' | 'unsure';
@@ -157,6 +158,7 @@ export function Assistant() {
                   lang={m.reply.lang === 'ur' ? 'ur' : 'en'}
                 >
                   <strong>{m.reply.title}</strong>
+                  <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
                   {m.reply.lines.length > 0 && (
                     <ul>
                       {m.reply.lines.map((l, j) => (
