@@ -1,5 +1,5 @@
 {
-  "id": "3a4919a4-4b83-4899-b64c-de7d0e1386a4",
+  "id": "aece8fb1-336e-40c5-a997-34797b865bbe",
   "prevId": "fd5c3a5a-730a-4a9c-9ebc-d77ef3eee169",
   "version": "7",
   "dialect": "postgresql",
@@ -8839,14 +8839,16 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "webhook_deliveries_endpoint_id_webhook_endpoints_id_fk": {
-          "name": "webhook_deliveries_endpoint_id_webhook_endpoints_id_fk",
+        "webhook_deliveries_institution_id_endpoint_id_webhook_endpoints_institution_id_id_fk": {
+          "name": "webhook_deliveries_institution_id_endpoint_id_webhook_endpoints_institution_id_id_fk",
           "tableFrom": "webhook_deliveries",
           "tableTo": "webhook_endpoints",
           "columnsFrom": [
+            "institution_id",
             "endpoint_id"
           ],
           "columnsTo": [
+            "institution_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -8939,7 +8941,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "webhook_endpoints_tenant_id_key": {
+          "name": "webhook_endpoints_tenant_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "institution_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

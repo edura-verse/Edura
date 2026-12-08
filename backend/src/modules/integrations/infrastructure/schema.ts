@@ -7,9 +7,10 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, idCol, tenantCol } from '../../../platform/db/columns.js';
+import { createdAt, idCol, tenantCol, tenantFk } from '../../../platform/db/columns.js';
 
 /** Read-only API keys (spec §6). Only the sha256 of the key is stored. Organization level. */
 export const apiKeys = pgTable('api_keys', {
@@ -25,18 +26,22 @@ export const apiKeys = pgTable('api_keys', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 });
 
-export const webhookEndpoints = pgTable('webhook_endpoints', {
-  institutionId: tenantCol(),
-  id: idCol().primaryKey(),
-  url: text('url').notNull(),
-  events: text('events').array().notNull(),
-  /** Signing secret, sealed with SecretBox (never stored in plain text). */
-  secretSealed: text('secret_sealed').notNull(),
-  active: boolean('active').notNull().default(true),
-  failuresInRow: integer('failures_in_row').notNull().default(0),
-  createdBy: uuid('created_by').notNull(),
-  createdAt: createdAt(),
-});
+export const webhookEndpoints = pgTable(
+  'webhook_endpoints',
+  {
+    institutionId: tenantCol(),
+    id: idCol().primaryKey(),
+    url: text('url').notNull(),
+    events: text('events').array().notNull(),
+    /** Signing secret, sealed with SecretBox (never stored in plain text). */
+    secretSealed: text('secret_sealed').notNull(),
+    active: boolean('active').notNull().default(true),
+    failuresInRow: integer('failures_in_row').notNull().default(0),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('webhook_endpoints_tenant_id_key').on(t.institutionId, t.id)],
+);
 
 /** Outbox: written in the same transaction as the change, sent by the worker. */
 export const webhookDeliveries = pgTable(
@@ -44,9 +49,7 @@ export const webhookDeliveries = pgTable(
   {
     institutionId: tenantCol(),
     id: idCol().primaryKey(),
-    endpointId: uuid('endpoint_id')
-      .notNull()
-      .references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
+    endpointId: uuid('endpoint_id').notNull(),
     event: text('event').notNull(),
     payload: jsonb('payload').notNull(),
     status: text('status').notNull().default('pending'), // pending | sent | failed | skipped
@@ -56,5 +59,8 @@ export const webhookDeliveries = pgTable(
     lastError: text('last_error'),
     createdAt: createdAt(),
   },
-  (t) => [index('webhook_deliveries_due_idx').on(t.status, t.nextAttemptAt)],
+  (t) => [
+    tenantFk(t, t.endpointId, webhookEndpoints).onDelete('cascade'),
+    index('webhook_deliveries_due_idx').on(t.status, t.nextAttemptAt),
+  ],
 );

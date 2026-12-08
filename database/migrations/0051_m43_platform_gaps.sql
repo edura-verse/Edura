@@ -34,7 +34,8 @@ CREATE TABLE "webhook_endpoints" (
 	"active" boolean DEFAULT true NOT NULL,
 	"failures_in_row" integer DEFAULT 0 NOT NULL,
 	"created_by" uuid NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "webhook_endpoints_tenant_id_key" UNIQUE("institution_id","id")
 );
 --> statement-breakpoint
 CREATE TABLE "letter_counters" (
@@ -90,7 +91,7 @@ ALTER TABLE "staff_profiles" ADD COLUMN "custom" jsonb DEFAULT '{}'::jsonb NOT N
 ALTER TABLE "students" ADD COLUMN "custom" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "public"."institutions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "public"."institutions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_endpoint_id_webhook_endpoints_id_fk" FOREIGN KEY ("endpoint_id") REFERENCES "public"."webhook_endpoints"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_institution_id_endpoint_id_webhook_endpoints_institution_id_id_fk" FOREIGN KEY ("institution_id","endpoint_id") REFERENCES "public"."webhook_endpoints"("institution_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_endpoints" ADD CONSTRAINT "webhook_endpoints_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "public"."institutions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "letter_counters" ADD CONSTRAINT "letter_counters_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "public"."institutions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "letter_templates" ADD CONSTRAINT "letter_templates_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "public"."institutions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -123,7 +124,8 @@ INSERT INTO plans (key, name, position, features, limits) VALUES
 INSERT INTO pricing_rules (plan_id, effective_from, enrollment_fee_minor, monthly_fee_minor, monthly_min_minor, monthly_max_minor)
   SELECT id, date '2026-01-01', 0, 0, 0, 0 FROM plans WHERE key = 'free';
 --> statement-breakpoint
-UPDATE plans SET features = array_append(features, 'integrations') WHERE key = 'enterprise';
+UPDATE plans SET features = array_append(features, 'integrations')
+  WHERE key = 'enterprise' AND NOT ('integrations' = ANY (features));
 --> statement-breakpoint
 -- New permissions for the roles that should have them (per organization, RLS forced on roles).
 DO $do$
@@ -150,27 +152,38 @@ BEGIN
 END
 $do$;
 --> statement-breakpoint
--- The two functions below are SECURITY DEFINER and owned by app_migrator, which FORCE row-level
--- security still binds (see 0003): with no tenant set they would see no rows. These policies let the
--- function owner, and only that role, read what they need across tenants. app_runtime stays bound.
-CREATE POLICY definer_lookup ON api_keys FOR SELECT TO app_migrator USING (true);
+-- An API key arrives before the tenant is known: resolve it by hash. The function is SECURITY
+-- DEFINER and owned by app_migrator, which FORCE row-level security still binds (0001), so with no
+-- tenant set it would see nothing. These two policies open exactly one row to that owner and nothing
+-- else: the key whose hash the function itself has just put in app.api_key_hash for this transaction.
+-- With the setting unset or cleared they match no row. app_runtime and app_platform stay bound.
+CREATE POLICY definer_resolve ON api_keys FOR SELECT TO app_migrator
+  USING (key_hash = nullif(current_setting('app.api_key_hash', true), ''));
 --> statement-breakpoint
-CREATE POLICY definer_touch ON api_keys FOR UPDATE TO app_migrator USING (true) WITH CHECK (true);
+CREATE POLICY definer_touch ON api_keys FOR UPDATE TO app_migrator
+  USING (key_hash = nullif(current_setting('app.api_key_hash', true), ''))
+  WITH CHECK (key_hash = nullif(current_setting('app.api_key_hash', true), ''));
 --> statement-breakpoint
-CREATE POLICY definer_lookup ON webhook_endpoints FOR SELECT TO app_migrator USING (true);
---> statement-breakpoint
-CREATE POLICY definer_lookup ON webhook_deliveries FOR SELECT TO app_migrator USING (true);
---> statement-breakpoint
--- An API key arrives before the tenant is known: resolve it by hash (the only cross-tenant read).
 CREATE FUNCTION api_key_resolve(p_hash text)
 RETURNS TABLE (o_institution_id uuid, o_key_id uuid, o_created_by uuid)
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $fn$
+DECLARE
+  v_inst uuid;
+  v_key uuid;
+  v_by uuid;
+BEGIN
+  PERFORM set_config('app.api_key_hash', p_hash, true);
   UPDATE api_keys SET last_used_at = now()
-  WHERE key_hash = p_hash AND revoked_at IS NULL
-  RETURNING institution_id, id, created_by;
+    WHERE key_hash = p_hash AND revoked_at IS NULL
+    RETURNING institution_id, id, created_by INTO v_inst, v_key, v_by;
+  PERFORM set_config('app.api_key_hash', '', true);
+  IF v_key IS NOT NULL THEN
+    RETURN QUERY SELECT v_inst, v_key, v_by;
+  END IF;
+END
 $fn$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION api_key_resolve(text) FROM PUBLIC;
@@ -178,17 +191,43 @@ REVOKE ALL ON FUNCTION api_key_resolve(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api_key_resolve(text) TO app_runtime;
 --> statement-breakpoint
 -- The webhook worker asks which organizations have deliveries due, then works inside each tenant.
+-- Same shape as org_headcount (0041): visit each institution with its tenant set, collect, then put
+-- the caller's tenant back. Oldest waiting first; only deliveries of active endpoints count.
+-- One indexed probe per institution: fine for hundreds of schools; past that, keep a due-queue table.
 CREATE FUNCTION webhook_due_institutions()
 RETURNS TABLE (o_institution_id uuid, o_actor uuid)
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $fn$
-  -- o_actor: an endpoint creator, used as the actor of the worker's tenant transaction.
-  SELECT d.institution_id, (array_agg(e.created_by))[1]
-  FROM webhook_deliveries d JOIN webhook_endpoints e ON e.id = d.endpoint_id
-  WHERE d.status = 'pending' AND d.next_attempt_at <= now()
-  GROUP BY d.institution_id LIMIT 100;
+DECLARE
+  v_tenant text := current_setting('app.tenant_id', true);
+  i record;
+  v_due timestamptz;
+  v_actor uuid;
+  l_ids uuid[] := '{}';
+  l_actors uuid[] := '{}';
+  l_dues timestamptz[] := '{}';
+BEGIN
+  FOR i IN SELECT id FROM institutions LOOP
+    PERFORM set_config('app.tenant_id', i.id::text, true);
+    -- v_actor: the creator of the endpoint with the oldest due delivery, the worker's actor for that tenant.
+    SELECT min(d.next_attempt_at), (array_agg(e.created_by ORDER BY d.next_attempt_at))[1]
+      INTO v_due, v_actor
+      FROM webhook_deliveries d
+      JOIN webhook_endpoints e ON e.institution_id = d.institution_id AND e.id = d.endpoint_id
+      WHERE d.institution_id = i.id AND d.status = 'pending' AND d.next_attempt_at <= now() AND e.active;
+    IF v_due IS NOT NULL THEN
+      l_ids := l_ids || i.id;
+      l_actors := l_actors || v_actor;
+      l_dues := l_dues || v_due;
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.tenant_id', coalesce(v_tenant, ''), true);
+  RETURN QUERY
+    SELECT t.id, t.actor FROM unnest(l_ids, l_actors, l_dues) AS t(id, actor, due)
+    ORDER BY t.due, t.id LIMIT 100;
+END
 $fn$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION webhook_due_institutions() FROM PUBLIC;
