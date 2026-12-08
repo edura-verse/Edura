@@ -315,7 +315,12 @@ class _NewMessageState extends ConsumerState<NewMessageScreen> {
       final r = await ref
           .read(dioProvider)
           .get<Object?>('/messages/recipients', queryParameters: {if (_q.isNotEmpty) 'q': _q});
-      if (mounted) setState(() => _people = _rows(r.data));
+      if (mounted) {
+        setState(() {
+          _people = _rows(r.data);
+          _error = null;
+        });
+      }
     } on DioException catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     }
@@ -358,7 +363,9 @@ class _NewMessageState extends ConsumerState<NewMessageScreen> {
             decoration: const InputDecoration(
               hintText: 'Search people',
               prefixIcon: Padding(padding: EdgeInsets.all(12), child: EduIcon('search', size: 18)),
+              counterText: '',
             ),
+            maxLength: 60, // the backend's limit for a search
             onChanged: (v) {
               _q = v.trim();
               _debounce?.cancel();

@@ -17,6 +17,18 @@ class DashboardData {
 
   String get institution => (j['institution'] as Map?)?['name'] as String? ?? '';
   String? get sessionName => j['session'] as String?;
+
+  /// "Session 2026-27 · Term 1", worded as the website's dashboard: a year already named "Session …"
+  /// is not prefixed again, and a term named like its year is not repeated.
+  String? get period {
+    final year = sessionName, term = j['term'] as String?;
+    if (year == null) return null;
+    return [
+      year.toLowerCase().startsWith('session') ? year : 'Session $year',
+      if (term != null && term.toLowerCase() != year.toLowerCase()) term,
+    ].join(' · ');
+  }
+
   String get today => j['today'] as String? ?? '';
   int get activeStudents => n(_stats['activeStudents']).toInt();
   int get pendingStudents => n(_stats['pendingStudents']).toInt();

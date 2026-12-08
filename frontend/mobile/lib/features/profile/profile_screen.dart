@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
@@ -39,6 +40,69 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (ok) await notifier.signOut(); // the router returns to sign-in
   }
+
+  /// "Working in": a school or campus row, tappable when there is a choice (the website's top-bar
+  /// pickers). Choosing reloads the app for that place, from Home.
+  Widget _place(
+    String title,
+    String current,
+    List<({String? value, String label, bool on})>? options,
+    Future<void> Function(String? value) choose,
+  ) {
+    if (options == null) return InfoRow(title: title, subtitle: current);
+    return InkWell(
+      onTap: _busy
+          ? null
+          : () async {
+              final picked = await showModalBottomSheet<({String? value})>(
+                context: context,
+                showDragHandle: true,
+                builder: (context) => SafeArea(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: Text('Working in', style: Theme.of(context).textTheme.titleMedium),
+                      ),
+                      for (final o in options)
+                        ListTile(
+                          title: Text(o.label),
+                          trailing: o.on ? const EduIcon('check', color: Edu.primary) : null,
+                          onTap: () => Navigator.pop(context, (value: o.value)),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+              if (picked == null || !mounted) return;
+              if (options.any((o) => o.on && o.value == picked.value)) return;
+              setState(() => _busy = true);
+              try {
+                await choose(picked.value);
+                if (mounted) context.go('/dashboard');
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+                }
+              } finally {
+                if (mounted) setState(() => _busy = false);
+              }
+            },
+      child: InfoRow(
+        title: title,
+        subtitle: current,
+        trailing: _busy
+            ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Text(
+                'Change',
+                style: TextStyle(color: Edu.primary, fontWeight: FontWeight.w500),
+              ),
+      ),
+    );
+  }
+
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -97,8 +161,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   if (a['email'] != null) InfoRow(title: 'Email', subtitle: a['email'] as String),
                   if (a['username'] != null) InfoRow(title: 'Username', subtitle: a['username'] as String),
-                  InfoRow(title: 'School', subtitle: s.institution),
-                  if (s.campus.isNotEmpty) InfoRow(title: 'Campus', subtitle: s.campus),
+                  _place(
+                    'School',
+                    s.institution.isEmpty ? 'Choose a school' : s.institution,
+                    !s.canSwitchSchool
+                        ? null
+                        : [
+                            for (final i in s.institutes)
+                              (value: i.id, label: i.name, on: i.id == s.institutionId),
+                          ],
+                    (id) => ref.read(sessionProvider.notifier).switchTo(institutionId: id),
+                  ),
+                  if (s.campus.isNotEmpty || s.canSwitchCampus)
+                    _place(
+                      'Campus',
+                      s.campus.isEmpty ? 'Choose a campus' : s.campus,
+                      !s.canSwitchCampus
+                          ? null
+                          : [
+                              if (s.canOrgLevel) (value: null, label: 'All campuses', on: s.orgLevel),
+                              for (final c in s.campuses)
+                                (value: c.id, label: c.name, on: c.id == s.campusId),
+                            ],
+                      (id) => ref.read(sessionProvider.notifier).switchTo(campusId: id),
+                    ),
                   if (a['memberSince'] != null)
                     InfoRow(
                       title: 'Member since',

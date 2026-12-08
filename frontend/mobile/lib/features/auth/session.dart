@@ -18,6 +18,12 @@ class Session {
     required this.mfaRequired,
     required this.mfaVerified,
     required this.mustChangePassword,
+    this.institutionId,
+    this.campusId,
+    this.orgLevel = false,
+    this.canOrgLevel = false,
+    this.campuses = const [],
+    this.institutes = const [],
   });
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
@@ -31,7 +37,18 @@ class Session {
     mfaRequired: j['mfaRequired'] == true,
     mfaVerified: j['mfaVerified'] == true,
     mustChangePassword: j['mustChangePassword'] == true,
+    institutionId: j['institutionId'] as String?,
+    campusId: (j['campus'] as Map?)?['id'] as String?,
+    orgLevel: j['orgLevel'] == true,
+    canOrgLevel: j['canOrgLevel'] == true,
+    campuses: _places(j['campuses']),
+    institutes: _places(j['institutes']),
   );
+
+  static List<Place> _places(Object? list) => [
+    for (final p in list is List ? list : const [])
+      if (p is Map) (id: p['id'] as String? ?? '', name: p['name'] as String? ?? ''),
+  ];
 
   final String userId;
   final String name;
@@ -43,6 +60,16 @@ class Session {
   final bool mfaRequired;
   final bool mfaVerified;
   final bool mustChangePassword;
+  final String? institutionId; // null: in 2+ schools and none chosen yet
+  final String? campusId;
+  final bool orgLevel;
+  final bool canOrgLevel; // may work across all campuses at once
+  final List<Place> campuses;
+  final List<Place> institutes; // the schools this person belongs to
+
+  /// The website's top-bar pickers (campus-switch.tsx) show only when there is a choice.
+  bool get canSwitchCampus => canOrgLevel || campuses.length > 1;
+  bool get canSwitchSchool => institutes.length > 1;
 
   bool can(String permission) => permissions.contains(permission);
   bool get needsMfa => mfaRequired && !mfaVerified;
@@ -58,6 +85,8 @@ class Session {
     return 'Student';
   }
 }
+
+typedef Place = ({String id, String name});
 
 /// Local settings (remembered sign-in door and email). Loaded while the splash screen shows.
 final prefsProvider = FutureProvider<SharedPreferences>((ref) => SharedPreferences.getInstance());
@@ -117,6 +146,16 @@ class SessionNotifier extends AsyncNotifier<Session?> {
     }
     await ref.read(sessionCookieProvider).clear();
     state = const AsyncData(null);
+  }
+
+  /// Works in another school (`POST /auth/switch`) or campus (`POST /auth/scope`; null = all
+  /// campuses), as the website's top-bar pickers. The backend checks the choice and rotates the
+  /// session cookie; every screen then reloads for the new place.
+  Future<void> switchTo({String? institutionId, String? campusId}) async {
+    await (institutionId != null
+        ? _dio.post<void>('/auth/switch', data: {'institutionId': institutionId})
+        : _dio.post<void>('/auth/scope', data: {'campusId': campusId}));
+    state = AsyncData(await _me());
   }
 
   /// The backend refused the session (see dioProvider).

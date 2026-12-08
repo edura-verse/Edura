@@ -168,6 +168,8 @@ class TeacherHomeScreen extends ConsumerWidget {
         ],
         action: d.toMark.isNotEmpty && s.can('attendance:mark')
             ? ('check', 'Take attendance', () => context.go('/attendance'))
+            : d.unread > 0
+            ? ('chat', 'Open messages', () => context.go('/messages'))
             : null,
       ),
     ];
@@ -231,7 +233,7 @@ class StudentHomeScreen extends ConsumerWidget {
         if (h['status'] == 'pending' || h['status'] == 'overdue')
           (
             title: _s(h['title']),
-            note: 'Homework · ${h['subject']} · Due ${fmtDate(h['dueOn'] as String?)}',
+            note: _join(['Homework', h['subject'], 'Due ${fmtDate(h['dueOn'] as String?)}']),
             pill: _homeworkPill[h['status']]!.$1,
             tone: _homeworkPill[h['status']]!.$2,
           ),
@@ -462,7 +464,7 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
           for (final h in hw.take(5))
             (
               title: _s(h['title']),
-              note: '${h['subject']} · Due ${fmtDate(h['dueOn'] as String?)}',
+              note: _join([h['subject'], 'Due ${fmtDate(h['dueOn'] as String?)}']),
               pill: _guardianHomework[h['status']]?.$1,
               tone: _guardianHomework[h['status']]?.$2 ?? Tone.neutral,
             ),
@@ -481,6 +483,7 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
       _Items(
         title: 'From the school',
         empty: 'Nothing new from the school.',
+        action: ('chat', 'Open messages', () => context.go('/messages')),
         items: [
           for (final e in d.events.take(4))
             (

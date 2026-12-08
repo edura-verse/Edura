@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -112,11 +114,21 @@ Future<Object?> softGet(Dio dio, String path, [Map<String, Object?>? query]) asy
 /// The backend's error `code` (application/problem+json), or NETWORK when no answer came.
 String errorCode(Object e) {
   if (e is DioException) {
-    final body = e.response?.data;
+    var body = e.response?.data;
+    // A download (voucher PDF) asks for bytes, so its problem+json error arrives as bytes too.
+    if (body is List<int>) body = _json(body);
     if (body is Map && body['code'] is String) return body['code'] as String;
     return e.response == null ? 'NETWORK' : 'HTTP_${e.response!.statusCode}';
   }
   return 'UNKNOWN';
+}
+
+Object? _json(List<int> bytes) {
+  try {
+    return jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    return null;
+  }
 }
 
 /// What to tell a person, in the website's words where it has them (frontend/web/app/login/login-form.tsx).
@@ -136,5 +148,12 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'ATTENDANCE_FINALIZED' => 'This day is finalised. Ask an administrator to correct it.',
   'ATTENDANCE_DATE_IN_FUTURE' => 'Attendance cannot be marked for a future date.',
   'STUDENT_NOT_IN_CLASS' => 'That student is not in this class.',
+  'CAMPUS_NOT_SELECTED' => 'Choose a campus first: Account → Working in, then try again.',
+  'TENANT_NOT_SELECTED' => 'Choose a school first: Account → Working in, then try again.',
+  'PLAN_FEATURE_NOT_INCLUDED' => 'Your school’s plan does not include this feature.',
+  'AUTH_PASSWORD_CHANGE_REQUIRED' =>
+    'Change your temporary password on the Edura website first, then try again.',
+  'VALIDATION_FAILED' => 'Please check the details you entered.',
+  'ORIGIN_NOT_ALLOWED' => 'Edura refused this request. Update the app and try again.',
   _ => 'Something went wrong. Please try again.',
 };

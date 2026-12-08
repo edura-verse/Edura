@@ -62,7 +62,7 @@ class _SchoolOffice extends StatelessWidget {
         Text('A calmer school day', style: t.displaySmall),
         const SizedBox(height: 6),
         Text(
-          '${longDate(DateTime.now())} · Here’s how your school is doing today.',
+          '${longDate(nowPk())} · Here’s how your school is doing today.',
           style: t.bodyMedium?.copyWith(color: Edu.muted),
         ),
         if (s.can('people:manage')) ...[
@@ -234,10 +234,7 @@ class _SchoolOffice extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 20),
-        Text(
-          [d.institution, if (d.sessionName != null) 'Session ${d.sessionName}'].join(' · '),
-          style: t.bodySmall,
-        ),
+        Text([d.institution, ?d.period].join(' · '), style: t.bodySmall),
       ],
     );
   }
@@ -261,7 +258,7 @@ class _PersonalHome extends ConsumerWidget {
           const SizedBox(height: 12),
           Text('Welcome, ${s.firstName}', style: t.displaySmall),
           const SizedBox(height: 6),
-          Text(longDate(DateTime.now()), style: t.bodyMedium?.copyWith(color: Edu.muted)),
+          Text(longDate(nowPk()), style: t.bodyMedium?.copyWith(color: Edu.muted)),
           const SizedBox(height: 24),
           const _NotificationsPreview(),
           const SizedBox(height: 16),

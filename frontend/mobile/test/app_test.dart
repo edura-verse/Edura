@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:edura_mobile/core/api.dart';
 import 'package:edura_mobile/core/format.dart';
 import 'package:edura_mobile/core/nav.dart';
+import 'package:edura_mobile/features/dashboard/dashboard_data.dart';
 import 'package:edura_mobile/features/fees/fees.dart';
 import 'package:edura_mobile/main.dart';
 import 'package:flutter/material.dart';
@@ -759,5 +761,63 @@ void main() {
     expect(find.textContaining('signs in through a different door'), findsOneWidget);
     await tapVisible(tester, find.text('Forgot password?'));
     expect(find.textContaining('Ask your school administrator'), findsOneWidget);
+  });
+
+  test('problem bodies of downloads, and the dashboard’s school year, read like the website', () {
+    final o = RequestOptions(path: '/me/fees/v1/pdf');
+    DioException err(Object? data) => DioException.badResponse(
+      statusCode: 404,
+      requestOptions: o,
+      response: Response(requestOptions: o, statusCode: 404, data: data),
+    );
+    // A PDF request reads bytes, so its error arrives as bytes too.
+    expect(errorCode(err(utf8.encode('{"code":"RESOURCE_NOT_FOUND"}'))), 'RESOURCE_NOT_FOUND');
+    expect(errorCode(err(<int>[37, 80, 68, 70])), 'HTTP_404');
+    expect(friendlyError(err({'code': 'CAMPUS_NOT_SELECTED'})), contains('Working in'));
+    String? period(Map<String, dynamic> j) => DashboardData(j, const []).period;
+    expect(period({'session': '2026-27', 'term': 'Term 1'}), 'Session 2026-27 · Term 1');
+    expect(period({'session': 'Session 2026-27', 'term': 'session 2026-27'}), 'Session 2026-27');
+    expect(period({'session': null}), isNull);
+  });
+
+  testWidgets('owner across campuses: Account → Working in switches campus and reloads Home', (tester) async {
+    String? campusId;
+    final api = await start(tester, {
+      'GET /auth/me': (_) => ok({
+        ...adminMe(),
+        'roles': ['owner'],
+        'campus': campusId == null ? null : {'id': campusId, 'name': 'City campus'},
+        'orgLevel': campusId == null,
+        'canOrgLevel': true,
+        'campuses': [
+          {'id': 'c1', 'name': 'Main campus'},
+          {'id': 'c2', 'name': 'City campus'},
+        ],
+        'institutes': [
+          {'id': 'i1', 'slug': 'greenfield', 'name': 'Greenfield School'},
+        ],
+      }),
+      'GET /dashboard': (_) => ok(dashboard),
+      'GET /audit': (_) => ok(<Object>[]),
+      'GET /communications/notifications': (_) => ok(<Object>[]),
+      'GET /auth/account': (_) => ok({'email': 'owner@greenfield.edu.pk', 'roles': <Object>[]}),
+      'POST /auth/scope': (o) {
+        campusId = (o.data as Map)['campusId'] as String?;
+        return ok(null, cookie: 'edura_session=tok456; Max-Age=86400; Path=/; HttpOnly');
+      },
+    }, secure: storedCookie);
+
+    await tapVisible(tester, tab('Account'));
+    expect(find.text('All campuses'), findsOneWidget);
+    expect(find.text('Greenfield School'), findsOneWidget); // one school: nothing to choose
+    await tapVisible(tester, find.text('All campuses'));
+    expect(find.text('Working in'), findsOneWidget);
+    await tapVisible(tester, find.text('City campus'));
+    expect(api.requests.lastWhere((r) => r.method == 'POST').data, {'campusId': 'c2'});
+    expect(await stored(), 'edura_session=tok456'); // the rotated session
+    expect(api.requests.last.path, isNot('/auth/scope'));
+    expect(find.text('A calmer school day'), findsOneWidget); // back on Home
+    await tapVisible(tester, tab('Account'));
+    expect(find.text('City campus'), findsOneWidget);
   });
 }

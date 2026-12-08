@@ -148,7 +148,9 @@ class RegisterScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final day = date ?? isoDay(nowPk());
+    final today = isoDay(nowPk());
+    final asked = DateTime.tryParse(date ?? '');
+    final day = asked == null || isoDay(asked).compareTo(today) > 0 ? today : isoDay(asked);
     final label =
         ref.watch(registerClassesProvider).value?.where((c) => c.id == classId).firstOrNull?.label ??
         'Class register';
@@ -165,12 +167,14 @@ class RegisterScreen extends ConsumerWidget {
             ),
             TextButton(
               onPressed: () async {
-                final today = DateTime.parse(isoDay(nowPk()));
+                final last = DateTime.parse(today);
+                final shown = DateTime.parse(day);
+                final first = last.subtract(const Duration(days: 366));
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: DateTime.parse(day),
-                  firstDate: today.subtract(const Duration(days: 366)),
-                  lastDate: today, // the backend refuses future dates
+                  initialDate: shown.isBefore(first) ? first : shown,
+                  firstDate: shown.isBefore(first) ? shown : first,
+                  lastDate: last, // the backend refuses future dates
                 );
                 if (picked != null && context.mounted) {
                   context.go('/attendance/$classId?date=${isoDay(picked)}');
@@ -309,6 +313,8 @@ class _SheetState extends ConsumerState<_Sheet> {
                               ButtonSegment(value: value, label: Text(text, maxLines: 1, softWrap: false)),
                           ],
                           selected: {?_marks['${r['studentUserId']}']},
+                          // Only an unmarked student shows no choice: a mark cannot be taken back
+                          // off (the backend keeps it), only changed, as the website's radios.
                           emptySelectionAllowed: true,
                           showSelectedIcon: false,
                           style: SegmentedButton.styleFrom(
@@ -320,7 +326,9 @@ class _SheetState extends ConsumerState<_Sheet> {
                           ),
                           onSelectionChanged: locked || _busy
                               ? null
-                              : (v) => setState(() => _marks['${r['studentUserId']}'] = v.firstOrNull),
+                              : (v) {
+                                  if (v.isNotEmpty) setState(() => _marks['${r['studentUserId']}'] = v.first);
+                                },
                         ),
                       ),
                     ],

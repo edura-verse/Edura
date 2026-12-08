@@ -287,7 +287,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               validator: (v) {
                 final s = (v ?? '').trim();
                 if (s.isEmpty) return _student ? 'Enter your username.' : 'Enter your email.';
-                if (!_student && !s.contains('@')) return 'Enter an email address.';
+                final email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$'); // the backend refuses "a@b"
+                if (!_student && !email.hasMatch(s)) return 'Enter an email address.';
                 return null;
               },
             ),
