@@ -2224,6 +2224,14 @@ select:focus-visible {
   background: var(--danger-bg);
   color: var(--danger);
 }
+.assistant .msg .icon-btn {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+}
+.icon-btn[aria-pressed="true"] {
+  color: var(--primary);
+}
 .assistant .msg ul {
   margin: 6px 0 0;
   padding-inline-start: 16px;
