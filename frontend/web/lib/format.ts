@@ -14,6 +14,17 @@ export const fmtDate = (iso: string | null): string => {
   });
 };
 
+/** An ISO timestamp as "8 Dec 2026, 09:56", in Pakistan time. */
+export const fmtDateTime = (iso: string): string =>
+  new Date(iso).toLocaleString('en-GB', {
+    timeZone: 'Asia/Karachi',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 /** Today in Pakistan, as YYYY-MM-DD (the school day the app works in). */
 export const todayPk = (): string =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });

@@ -1,3 +1,4 @@
+import { fmtDateTime } from '../../lib/format';
 import { apiGet } from '../../lib/session';
 import s from './history-panel.module.css';
 import { Card } from './ui';
@@ -16,23 +17,17 @@ export async function HistoryPanel({
   type: 'user' | 'fee_voucher' | 'exam' | 'letter';
   id: string;
 }) {
-  const rows = (await apiGet<Row[]>(`/audit/record/${type}/${id}`)) ?? [];
+  // apiGet answers null when the request failed, which is not the same as "nothing happened yet".
+  const rows = await apiGet<Row[]>(`/audit/record/${type}/${id}`);
   return (
     <Card title="History">
-      {rows.length ? (
+      {rows === null ? (
+        <p className="muted">Could not load history. Try again in a moment.</p>
+      ) : rows.length ? (
         <ol className={s.list}>
           {rows.map((r) => (
             <li key={r.id}>
-              <time dateTime={r.at}>
-                {new Date(r.at).toLocaleString('en-GB', {
-                  timeZone: 'Asia/Karachi',
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </time>
+              <time dateTime={r.at}>{fmtDateTime(r.at)}</time>
               <span>{r.text}</span>
             </li>
           ))}

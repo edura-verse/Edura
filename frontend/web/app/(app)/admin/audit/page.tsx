@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { fmtDateTime } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PageHead, Table } from '../../ui';
 
@@ -17,16 +18,6 @@ interface Log {
   actors: { id: string; name: string }[];
 }
 type SP = { area?: string; actor?: string; from?: string; to?: string; before?: string };
-
-const when = (at: string) =>
-  new Date(at).toLocaleString('en-GB', {
-    timeZone: 'Asia/Karachi',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 export default async function Audit({ searchParams }: { searchParams: Promise<SP> }) {
   await requirePermission('audit:read');
@@ -87,7 +78,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<SP
         id={(r) => r.id}
         empty="Nothing matches these filters."
         cols={[
-          { h: 'When', r: (r) => when(r.at) },
+          { h: 'When', r: (r) => fmtDateTime(r.at) },
           { h: 'What happened', r: (r) => r.text },
           { h: 'Campus', r: (r) => r.campus?.name ?? 'Whole organization' },
         ]}
