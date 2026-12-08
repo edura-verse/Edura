@@ -226,8 +226,12 @@ class _SchoolOffice extends StatelessWidget {
                     children: [
                       for (final a in d.activity)
                         InfoRow(
-                          title: actionLabel(a['action'] as String? ?? ''),
-                          subtitle: '${a['actor'] ?? 'Edura'} · ${ago(a['at'] as String? ?? '')}',
+                          // `text` is the readable sentence (it names who did it); older servers
+                          // send only the action.
+                          title: a['text'] as String? ?? actionLabel(a['action'] as String? ?? ''),
+                          subtitle: a['text'] != null
+                              ? ago(a['at'] as String? ?? '')
+                              : '${a['actor'] ?? 'Edura'} · ${ago(a['at'] as String? ?? '')}',
                         ),
                     ],
                   ),

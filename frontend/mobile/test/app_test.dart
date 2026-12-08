@@ -148,6 +148,13 @@ void main() {
           'actor': 'Sara Ahmed',
           'action': 'finance.voucher.create',
         },
+        {
+          'id': 'a2',
+          'at': '2026-12-08 07:00:00+05',
+          'actor': 'Sara Ahmed',
+          'action': 'fees.late_fee_applied',
+          'text': 'Sara Ahmed applied a late fee of PKR 200 to 3 vouchers',
+        },
       ]),
       'GET /communications/notifications': (_) => ok(notifications),
       'POST /communications/notifications/read': (_) => const Answer(204),
@@ -194,6 +201,9 @@ void main() {
     expect(find.text('Class 5-A'), findsNothing); // already marked today
     await tester.scrollUntilVisible(find.text('Voucher created'), 300);
     expect(find.text('Sara Ahmed · ${ago('2026-12-08 08:00:00+05')}'), findsOneWidget);
+    // A server that sends the readable sentence: it is the title, the time alone below it.
+    expect(find.text('Sara Ahmed applied a late fee of PKR 200 to 3 vouchers'), findsOneWidget);
+    expect(find.text(ago('2026-12-08 07:00:00+05')), findsOneWidget);
 
     // Bottom bar: unread badge, then Notifications.
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('1')), findsOneWidget);
