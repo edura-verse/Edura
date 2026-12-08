@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
-import { AppError } from '../../../platform/errors/app-error.js';
+import { AppError, invalid } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
 import { accrueLateFees } from '../../fees/application/late-fees.js';
 import { money } from '../../fees/application/voucher-pdf.js';
@@ -34,7 +34,7 @@ const slug = (title: string) =>
 
 type Person = {
   kind: Audience;
-  campusId: string | null;
+  campusId: string;
   name: string;
   custom: Record<string, unknown>;
   own: Record<string, string>;
@@ -163,7 +163,8 @@ export class LettersService extends TenantService {
   /**
    * The student or staff member a letter is for, only when the actor can see them (campus RLS for a
    * student; the member scope for staff). The letter belongs to the student's campus; for staff, to
-   * the actor's campus, or at organization level to the person's first campus role (else none).
+   * the actor's campus, or at organization level to the person's first campus role (else the
+   * institution's first active campus, so a letter always has a campus).
    */
   private async person(tx: Tx, a: Actor, userId: string): Promise<Person> {
     const [st] = (
@@ -235,7 +236,14 @@ export class LettersService extends TenantService {
             await tx.execute<{ campus_id: string }>(sql`
               select mr.campus_id from membership_roles mr join memberships m on m.id = mr.membership_id
               where m.user_id = ${userId} and mr.campus_id is not null order by mr.campus_id limit 1`)
-          ).rows[0]?.campus_id ?? null);
+          ).rows[0]?.campus_id ??
+          // Only organization-wide roles: the letter still needs a campus to be seen from.
+          (
+            await tx.execute<{ id: string }>(
+              sql`select id from campuses where status = 'active' order by created_at, id limit 1`,
+            )
+          ).rows[0]?.id);
+    if (!campusId) throw new AppError('CAMPUS_NOT_SELECTED');
     return {
       kind: 'staff',
       campusId,
@@ -331,6 +339,13 @@ export class LettersService extends TenantService {
   issue(a: Actor, input: { templateKey: string; userId: string; title: string; body: string }) {
     return this.tenant(a, async (tx) => {
       const p = await this.person(tx, a, input.userId);
+      const t = (await this.allTemplates(tx)).find((x) => x.key === input.templateKey);
+      if (!t) throw invalid('templateKey', 'unknown letter template');
+      if (t.audience !== p.kind)
+        throw invalid(
+          'templateKey',
+          `that letter is for ${t.audience === 'staff' ? 'staff' : 'students'}`,
+        );
       const serial = await this.nextSerial(tx, a);
       const [row] = await tx
         .insert(letters)
@@ -341,6 +356,8 @@ export class LettersService extends TenantService {
           userId: input.userId,
           templateKey: input.templateKey,
           title: input.title,
+          // {{serial}} is the one token filled here, because its value exists only now (the preview
+          // leaves it in). The rest of the issuer's text is stored as written, never read as placeholders.
           body: input.body.replace(/\{\{\s*serial\s*\}\}/g, serial),
           serial,
           issuedBy: a.userId,
@@ -416,10 +433,11 @@ export class LettersService extends TenantService {
 
   /**
    * The letter as a PDF. An issuer sees any letter in their scope (a revoked one is stamped); the
-   * person it is for, or their guardian, only a letter that has not been revoked.
+   * person it is for, or their guardian, only a letter that has not been revoked. The data is read
+   * inside the tenant transaction and the PDF drawn after it, so drawing never holds a connection.
    */
-  pdf(a: Actor, id: string, issuer: boolean) {
-    return this.tenant(a, async (tx) => {
+  async pdf(a: Actor, id: string, issuer: boolean) {
+    const { l, set } = await this.tenant(a, async (tx) => {
       const [l] = (
         await tx.execute<{
           title: string;
@@ -451,26 +469,27 @@ export class LettersService extends TenantService {
           from institutions i left join institution_settings st on st.institution_id = i.id
           where i.id = ${a.institutionId}`)
       ).rows;
-      const file = await renderLetters(
-        {
-          name: set?.name ?? 'School',
-          address: set?.address ?? null,
-          phone: set?.phone ?? null,
-          email: set?.email ?? null,
-          brandColor: set?.brand_color ?? null,
-          logo: set?.logo ?? null,
-        },
-        [
-          {
-            title: l.title,
-            body: l.body,
-            serial: l.serial,
-            issuedOn: longDate(l.issued_on),
-            revoked: l.revoked,
-          },
-        ],
-      );
-      return { file, name: `${l.serial}.pdf` };
+      return { l, set };
     });
+    const file = await renderLetters(
+      {
+        name: set?.name ?? 'School',
+        address: set?.address ?? null,
+        phone: set?.phone ?? null,
+        email: set?.email ?? null,
+        brandColor: set?.brand_color ?? null,
+        logo: set?.logo ?? null,
+      },
+      [
+        {
+          title: l.title,
+          body: l.body,
+          serial: l.serial,
+          issuedOn: longDate(l.issued_on),
+          revoked: l.revoked,
+        },
+      ],
+    );
+    return { file, name: `${l.serial}.pdf` };
   }
 }

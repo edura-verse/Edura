@@ -1,3 +1,5 @@
+import { inflateSync } from 'node:zlib';
+import jpeg from 'jpeg-js';
 import PDFDocument from 'pdfkit';
 
 /** The school's letterhead. */
@@ -24,12 +26,72 @@ const MUTED = '#5f6b76';
 const RULE = '#c9d1d6';
 const M = 56;
 
-/** A4 portrait, one page per letter: letterhead, date and serial, title, body, signature line. */
-export function renderLetters(school: LetterSchool, letters: LetterDoc[]): Promise<Buffer> {
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+/** A PNG whose header makes sense and whose pixel data unpacks to exactly the size it promises. */
+function pngReadable(b: Buffer): boolean {
+  let ihdr: Buffer | null = null;
+  const idat: Buffer[] = [];
+  for (let at = 8; at + 12 <= b.length; ) {
+    const len = b.readUInt32BE(at);
+    const type = b.toString('latin1', at + 4, at + 8);
+    const data = b.subarray(at + 8, at + 8 + len);
+    if (data.length < len) return false;
+    if (type === 'IHDR') ihdr = data;
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    at += 12 + len;
+  }
+  if (!ihdr || ihdr.length < 13 || !idat.length) return false;
+  const [w, h] = [ihdr.readUInt32BE(0), ihdr.readUInt32BE(4)];
+  const channels = CHANNELS[ihdr.readUInt8(9)];
+  // ponytail: interlaced PNGs are left out (pdfkit does not read them); a logo is small, so cap the pixels.
+  if (!channels || ihdr.readUInt8(12) !== 0 || !w || !h || w * h > 4_000_000) return false;
+  const size = h * (1 + Math.ceil((w * channels * ihdr.readUInt8(8)) / 8));
+  try {
+    return inflateSync(Buffer.concat(idat), { maxOutputLength: size }).length === size;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The logo if pdfkit can print it, else null. pdfkit unpacks PNG pixels in the background and, when
+ * that fails, neither finishes nor reports an error, so a broken logo is found out here instead.
+ */
+export function usableLogo(logo: Buffer | null): Buffer | null {
+  if (!logo) return null;
+  if (logo.subarray(0, 8).equals(PNG_SIGNATURE)) return pngReadable(logo) ? logo : null;
+  try {
+    jpeg.decode(logo, { maxResolutionInMP: 16, maxMemoryUsageInMB: 128 });
+    return logo;
+  } catch {
+    return null;
+  }
+}
+
+const within = <T>(ms: number, p: Promise<T>) =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('letter PDF timed out')), ms);
+    p.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+
+/** A light-red diagonal REVOKED across the middle of the page the document is on. */
+function stamp(doc: PDFKit.PDFDocument) {
+  const [cx, cy] = [doc.page.width / 2, doc.page.height / 2];
+  doc.save().rotate(-35, { origin: [cx, cy] });
+  doc.fillColor('#d64545').opacity(0.2).font('Helvetica-Bold').fontSize(60);
+  doc.text('REVOKED', 0, cy - 30, { width: doc.page.width, align: 'center', lineBreak: false });
+  doc.restore();
+}
+
+function build(school: LetterSchool, letters: LetterDoc[]): Promise<Buffer> {
   const doc = new PDFDocument({
     size: 'A4',
     margin: M,
     autoFirstPage: false,
+    bufferPages: true, // so a revoked letter can be stamped on every page it runs to
     info: {
       Title: letters.length === 1 ? (letters[0]?.title ?? 'Letter') : 'Letters',
       Producer: 'Edura',
@@ -45,19 +107,14 @@ export function renderLetters(school: LetterSchool, letters: LetterDoc[]): Promi
   const brand = /^#[0-9a-f]{6}$/i.test(school.brandColor ?? '')
     ? (school.brandColor as string)
     : '#1e4d3b';
-  let logo = school.logo;
   for (const l of letters) {
+    const first = doc.bufferedPageRange().count;
     doc.addPage();
     const W = doc.page.width - 2 * M;
-    // The logo is drawn first, so a picture pdfkit cannot read costs only the logo, never the letter.
     let tx = M;
-    if (logo) {
-      try {
-        doc.image(logo, M, M, { fit: [60, 60], valign: 'center' });
-        tx = M + 72;
-      } catch {
-        logo = null;
-      }
+    if (school.logo) {
+      doc.image(school.logo, M, M, { fit: [60, 60], valign: 'center' });
+      tx = M + 72;
     }
     doc.fillColor(brand).font('Helvetica-Bold').fontSize(18);
     doc.text(school.name, tx, M + 4, { width: W - (tx - M), lineBreak: false, ellipsis: true });
@@ -107,16 +164,34 @@ export function renderLetters(school: LetterSchool, letters: LetterDoc[]): Promi
     });
 
     if (l.revoked) {
-      const cx = doc.page.width / 2;
-      const cy = doc.page.height / 2;
-      doc.save().rotate(-35, { origin: [cx, cy] });
-      doc.fillColor('#d64545').opacity(0.2).font('Helvetica-Bold').fontSize(60);
-      doc.text('REVOKED', 0, cy - 30, { width: doc.page.width, align: 'center', lineBreak: false });
-      doc.restore();
+      const { start, count } = doc.bufferedPageRange();
+      for (let i = first; i < start + count; i++) {
+        doc.switchToPage(i);
+        stamp(doc);
+      }
     }
   }
   doc.end();
   return done;
+}
+
+/**
+ * A4 portrait, one page per letter: letterhead, date and serial, title, body, signature line.
+ * Never hangs the caller: a render that has not finished in `timeoutMs` is dropped and, if a logo
+ * was on it, tried once more without.
+ */
+export async function renderLetters(
+  school: LetterSchool,
+  letters: LetterDoc[],
+  timeoutMs = 10_000,
+): Promise<Buffer> {
+  const logo = usableLogo(school.logo);
+  try {
+    return await within(timeoutMs, build({ ...school, logo }, letters));
+  } catch (e) {
+    if (!logo) throw e;
+    return within(timeoutMs, build({ ...school, logo: null }, letters));
+  }
 }
 
 export const renderLetter = (school: LetterSchool, l: LetterDoc) => renderLetters(school, [l]);

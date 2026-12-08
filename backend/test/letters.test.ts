@@ -1,15 +1,76 @@
+import { crc32 } from 'node:zlib';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import jpeg from 'jpeg-js';
+import PDFDocument from 'pdfkit';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { renderLetters } from '../src/modules/letters/application/letter-pdf.js';
 import {
   asksOf,
   BUILT_INS,
   fill,
   unknownPlaceholders,
 } from '../src/modules/letters/domain/templates.js';
+import { openPdf, pageText } from '../src/platform/pdf/open.js';
 import { addCampus, addMember, PASSWORD } from './fixtures.js';
 import { harness } from './harness.js';
 
 const pages = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+/** The text of every page of a PDF. */
+async function textOf(pdf: Buffer): Promise<string[]> {
+  const doc = await openPdf(new Uint8Array(pdf));
+  const out: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const items = await pageText(await doc.getPage(i), { items: 0 });
+    out.push(items.map((x) => ('str' in x ? x.str : '')).join(' '));
+  }
+  await doc.loadingTask.destroy();
+  return out;
+}
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+const chunk = (type: string, data: Buffer) => {
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(data.length);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), data])));
+  return Buffer.concat([head, Buffer.from(type), data, crc]);
+};
+/** A PNG with a good header (64x64, 8-bit RGBA) whose pixel data is not a zlib stream. */
+const CORRUPT_PNG = (() => {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(64, 0);
+  ihdr.writeUInt32BE(64, 4);
+  ihdr.writeUInt8(8, 8);
+  ihdr.writeUInt8(6, 9);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk(
+      'IDAT',
+      Buffer.from('this is not a zlib stream at all, it only looks like a PNG'.repeat(4)),
+    ),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+})();
+const school = {
+  name: 'Alpha School',
+  address: null,
+  phone: null,
+  email: null,
+  brandColor: null,
+  logo: null as Buffer | null,
+};
+const doc = (p: Partial<Parameters<typeof renderLetters>[1][number]> = {}) => ({
+  title: 'Character Certificate',
+  body: 'Good.',
+  serial: 'LTR-2026-0001',
+  issuedOn: '8 December 2026',
+  revoked: false,
+  ...p,
+});
 
 describe('letter templates (pure)', () => {
   it('has the five built-ins and every built-in uses only known placeholders', () => {
@@ -47,6 +108,73 @@ describe('letter templates (pure)', () => {
       'conduct',
     ]);
   });
+});
+
+describe('letter PDF (pure)', () => {
+  it('stamps REVOKED on every page of a revoked letter, and only on those', async () => {
+    const long = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}. ${'text '.repeat(40)}`).join(
+      '\n\n',
+    );
+    const text = await textOf(
+      await renderLetters(school, [
+        doc({ body: long, revoked: true }),
+        doc({ serial: 'LTR-2026-0002' }),
+      ]),
+    );
+    expect(text.length).toBeGreaterThan(3);
+    const stamped = text.map((t) => t.includes('REVOKED'));
+    expect(stamped.slice(0, -1).every(Boolean)).toBe(true); // every page of the first letter
+    expect(stamped.at(-1)).toBe(false); // the second letter is not stamped
+    expect(text.at(-1)).toContain('LTR-2026-0002');
+  }, 30_000);
+
+  it('prints a placeholder-looking text exactly as written', async () => {
+    const [t] = await textOf(
+      await renderLetters(school, [doc({ body: 'Dear {{name}}, {{custom.x}}.' })]),
+    );
+    expect(t).toContain('Dear {{name}}, {{custom.x}}.');
+  });
+
+  it('keeps a good logo and drops one pdfkit would hang on (corrupt pixel data)', async () => {
+    const JPG = Buffer.from(
+      jpeg.encode({ data: Buffer.alloc(4 * 16 * 16, 200), width: 16, height: 16 }, 80).data,
+    );
+    for (const logo of [PNG, JPG]) {
+      const good = await renderLetters({ ...school, logo }, [doc()]);
+      expect(good.toString('latin1')).toContain('/Subtype /Image');
+    }
+    for (const logo of [
+      CORRUPT_PNG,
+      Buffer.from('not an image'),
+      Buffer.from([0xff, 0xd8, 0xff, 0x00]),
+    ]) {
+      const pdf = await renderLetters({ ...school, logo }, [doc()]);
+      expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+      expect(pdf.toString('latin1')).not.toContain('/Subtype /Image');
+    }
+  }, 30_000);
+
+  it('gives up on a render that never finishes and prints again without the logo', async () => {
+    // The first render never ends (as pdfkit does with some broken images); the second is real.
+    const end = vi.spyOn(PDFDocument.prototype, 'end').mockImplementationOnce(function (
+      this: PDFKit.PDFDocument,
+    ) {
+      return this;
+    });
+    const pdf = await renderLetters({ ...school, logo: PNG }, [doc()], 300);
+    expect(end).toHaveBeenCalledTimes(2);
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+    expect(pdf.toString('latin1')).not.toContain('/Subtype /Image');
+    // With no logo to blame, the timeout is the answer.
+    end.mockImplementation(function (this: PDFKit.PDFDocument) {
+      return this;
+    });
+    try {
+      await expect(renderLetters(school, [doc()], 200)).rejects.toThrow(/timed out/);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  }, 30_000);
 });
 
 describe('letters over HTTP', () => {
@@ -319,6 +447,121 @@ describe('letters over HTTP', () => {
     expect((await h.call('POST', '/letters', t.cookie, {})).statusCode).toBe(403);
   }, 60_000);
 
+  it('refuses what cannot be issued, stores the issuer text as written and fills only the serial', async () => {
+    const k = await h.student(h.adminA);
+    const issue = (over: Record<string, unknown>) =>
+      h.call('POST', '/letters', h.adminA, {
+        templateKey: 'character',
+        userId: k.userId,
+        title: 'Character Certificate',
+        body: 'Good.',
+        ...over,
+      });
+    // unknown template, or one meant for staff, for a student
+    for (const templateKey of ['nope', 'experience']) {
+      const r = await issue({ templateKey });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().code).toBe('VALIDATION_FAILED');
+    }
+    // limits: title 120 / text 6000 are fine, one more is not
+    expect((await issue({ title: 'T'.repeat(121) })).statusCode).toBe(400);
+    expect((await issue({ body: 'B'.repeat(6001) })).statusCode).toBe(400);
+    const edge = await h.ok<{ id: string }>(
+      Promise.resolve(issue({ title: 'T'.repeat(120), body: 'B'.repeat(6000) })),
+      201,
+    );
+    expect(edge.id).toBeTruthy();
+    // {{serial}} is the one placeholder filled when issuing (its number exists only now); the rest of
+    // the text, even a {{name}}, stays as the issuer wrote it.
+    const lit = await h.ok<{ id: string; serial: string }>(
+      Promise.resolve(issue({ body: 'Dear {{name}}. No {{ serial }}. {{custom.x}} {{nonsense}}' })),
+      201,
+    );
+    const stored = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx.execute<{ body: string }>(sql`select body from letters where id = ${lit.id}`),
+    );
+    expect(stored.rows[0]?.body).toBe(`Dear {{name}}. No ${lit.serial}. {{custom.x}} {{nonsense}}`);
+    const pdf = await h.call('GET', `/letters/${lit.id}/pdf`, h.adminA);
+    expect((await textOf(pdf.rawPayload))[0]).toContain(
+      `Dear {{name}}. No ${lit.serial}. {{custom.x}} {{nonsense}}`,
+    );
+  }, 90_000);
+
+  it('a student reads only their own letters; a guardian of another school gets nothing', async () => {
+    const [mine, other] = [await h.student(h.adminA), await h.student(h.adminA)];
+    const letterFor = (k: { userId: string }) =>
+      h.ok<{ id: string }>(
+        h.call('POST', '/letters', h.adminA, {
+          templateKey: 'character',
+          userId: k.userId,
+          title: 'Character Certificate',
+          body: 'Good.',
+        }),
+        201,
+      );
+    const [lm, lo] = [await letterFor(mine), await letterFor(other)];
+    const kid = await h.signIn({ school: h.A.slug, username: mine.username }, mine.tempPassword);
+    const pdf = await h.call('GET', `/letters/${lm.id}/pdf`, kid);
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.rawPayload.subarray(0, 4).toString()).toBe('%PDF');
+    expect((await h.call('GET', `/letters/${lo.id}/pdf`, kid)).statusCode).toBe(404);
+    const own = await h.ok<{ id: string }[]>(
+      h.call('GET', `/letters/mine?studentId=${mine.userId}`, kid),
+    );
+    expect(own.map((x) => x.id)).toEqual([lm.id]);
+    expect((await h.call('GET', `/letters/mine?studentId=${other.userId}`, kid)).statusCode).toBe(
+      404,
+    );
+    expect((await h.call('GET', `/letters?userId=${mine.userId}`, kid)).statusCode).toBe(403);
+
+    const foreign = await h.student(h.adminB);
+    const g = await h.signIn({ email: foreign.guardianEmail }, foreign.guardianTemp as string);
+    expect((await h.call('GET', `/letters/mine?studentId=${mine.userId}`, g)).statusCode).toBe(404);
+    expect((await h.call('GET', `/letters/${lm.id}/pdf`, g)).statusCode).toBe(404);
+    // their own child's list is simply empty
+    expect(
+      await h.ok<unknown[]>(h.call('GET', `/letters/mine?studentId=${foreign.userId}`, g)),
+    ).toEqual([]);
+  }, 90_000);
+
+  it('a logo whose pixel data is corrupt never stops a letter', async () => {
+    const put = (payload: Buffer) =>
+      h.app.inject({
+        method: 'PUT',
+        url: '/v1/settings/logo',
+        headers: {
+          cookie: h.adminA,
+          origin: 'http://localhost:3000',
+          'content-type': 'application/octet-stream',
+        },
+        payload,
+      });
+    const k = await h.student(h.adminA);
+    const l = await h.ok<{ id: string }>(
+      h.call('POST', '/letters', h.adminA, {
+        templateKey: 'character',
+        userId: k.userId,
+        title: 'Character Certificate',
+        body: 'Good.',
+      }),
+      201,
+    );
+    try {
+      expect((await put(PNG)).statusCode).toBe(204);
+      const withLogo = await h.call('GET', `/letters/${l.id}/pdf`, h.adminA);
+      expect(withLogo.statusCode).toBe(200);
+      expect(withLogo.rawPayload.toString('latin1')).toContain('/Subtype /Image');
+      // The upload only checks the file's first bytes, so a broken one is accepted and stored.
+      expect((await put(CORRUPT_PNG)).statusCode).toBe(204);
+      const broken = await h.call('GET', `/letters/${l.id}/pdf`, h.adminA);
+      expect(broken.statusCode).toBe(200);
+      expect(broken.rawPayload.subarray(0, 4).toString()).toBe('%PDF');
+      expect(broken.rawPayload.toString('latin1')).not.toContain('/Subtype /Image');
+    } finally {
+      await h.call('DELETE', '/settings/logo', h.adminA);
+    }
+  }, 60_000);
+
   it('a letter belongs to its student campus: campus issuers see and download what they issued', async () => {
     const { A, db } = h;
     const P = { actor: 'test-suite', action: 'test.fixture', reason: 'fixture' };
@@ -437,5 +680,17 @@ describe('letters over HTTP', () => {
       201,
     );
     expect(await campusOf(inMain.id)).toBe(A.campusId);
+    // Staff with only an organization-wide role have no campus of their own: the first active campus is used.
+    const wide = await addMember(db, A, 'org-wide-staff', ['people:read']);
+    const wideLetter = await h.ok<{ id: string }>(
+      h.call('POST', '/letters', orgCookie, {
+        templateKey: 'experience',
+        userId: wide.userId,
+        title: 'Experience Letter',
+        body: 'Worked here as well.',
+      }),
+      201,
+    );
+    expect(await campusOf(wideLetter.id)).toBe(A.campusId);
   }, 120_000);
 });
