@@ -68,6 +68,12 @@ class StudentProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionProvider).value;
     if (s == null) return const SizedBox();
+    // Checked before anything is fetched; the backend refuses the same request anyway.
+    if (!s.can('people:read')) {
+      return const Center(
+        child: EmptyView(icon: 'lock', title: 'No access', message: 'You do not have access to this page.'),
+      );
+    }
     final v = ref.watch(studentProvider(userId));
     final row = v.value?.$1;
     return LoadedPage(

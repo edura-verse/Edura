@@ -58,20 +58,29 @@ Future<String?> stored() => const FlutterSecureStorage().read(key: 'session.cook
 /// Stands in for the phone's voice: records what it was asked to read.
 class FakeSpeaker implements TtsSpeaker {
   final spoken = <String>[];
+  final events = <String>[]; // 'speak' and 'stop', in order
   int stops = 0;
+  final _dones = <String, VoidCallback>{};
   VoidCallback? _done;
 
   @override
   Future<void> speak(String text, VoidCallback onDone) async {
     spoken.add(text);
-    _done = onDone;
+    events.add('speak');
+    _done = _dones[text] = onDone;
   }
 
   @override
-  Future<void> stop() async => stops++;
+  Future<void> stop() async {
+    stops++;
+    events.add('stop');
+  }
 
   /// The voice reached the end of the text.
   void finish() => _done?.call();
+
+  /// A (late) end-of-speech report for one particular text.
+  void finishOf(String text) => _dones[text]?.call();
 }
 
 void main() {
@@ -800,6 +809,97 @@ void main() {
       speaker.finish(); // the voice reaches the end by itself
       await tester.pumpAndSettle();
       expect(find.byTooltip('Stop reading'), findsNothing);
+    });
+
+    testWidgets('Rahbar: reading a second answer stops the first and resets its button', (tester) async {
+      final speaker = FakeSpeaker();
+      var asked = 0;
+      await start(
+        tester,
+        {
+          ...guardianRoutes(),
+          'POST /assistant/ask': (_) => ok({
+            'kind': 'answer',
+            'lang': 'en',
+            'title': ++asked == 1 ? 'Answer one' : 'Answer two',
+            'lines': <String>[],
+            'link': null,
+            'suggestions': <String>[],
+          }),
+        },
+        secure: storedCookie,
+        overrides: [ttsSpeakerProvider.overrideWithValue(speaker)],
+      );
+      await tapVisible(tester, find.text('Rahbar'));
+      await tapVisible(tester, find.text('What can you do?'));
+      await tester.enterText(find.byType(TextField), 'and again?');
+      await tapVisible(tester, find.text('Ask'));
+      Finder inAnswer(String title, String tooltip) =>
+          find.descendant(of: find.widgetWithText(Row, title), matching: find.byTooltip(tooltip));
+
+      await tapVisible(tester, inAnswer('Answer two', 'Read aloud'));
+      expect(inAnswer('Answer two', 'Stop reading'), findsOneWidget);
+
+      // The second answer takes the voice: the first button resets, the voice is stopped first.
+      await tapVisible(tester, inAnswer('Answer one', 'Read aloud'));
+      expect(speaker.events, ['speak', 'stop', 'speak']);
+      expect(speaker.spoken, ['Answer two', 'Answer one']);
+      expect(inAnswer('Answer one', 'Stop reading'), findsOneWidget);
+      expect(inAnswer('Answer two', 'Read aloud'), findsOneWidget);
+      expect(find.byTooltip('Stop reading'), findsOneWidget);
+
+      // The reset button's late "done" (its text was cut off) must not reset the one now reading.
+      speaker.finishOf('Answer two');
+      await tester.pumpAndSettle();
+      expect(inAnswer('Answer one', 'Stop reading'), findsOneWidget);
+
+      await tapVisible(tester, inAnswer('Answer one', 'Stop reading'));
+      expect(speaker.events, ['speak', 'stop', 'speak', 'stop']);
+      expect(find.byTooltip('Stop reading'), findsNothing);
+    });
+
+    testWidgets('Rahbar: closing the sheet stops the reading', (tester) async {
+      final speaker = FakeSpeaker();
+      await start(
+        tester,
+        {
+          ...guardianRoutes(),
+          'POST /assistant/ask': (_) => ok({
+            'kind': 'answer',
+            'lang': 'en',
+            'title': 'Fees still due: PKR 3,200',
+            'lines': <String>[],
+            'link': null,
+            'suggestions': <String>[],
+          }),
+        },
+        secure: storedCookie,
+        overrides: [ttsSpeakerProvider.overrideWithValue(speaker)],
+      );
+      await tapVisible(tester, find.text('Rahbar'));
+      await tapVisible(tester, find.text('What can you do?'));
+      await tapVisible(tester, find.byTooltip('Read aloud').first);
+      expect(speaker.spoken, ['Fees still due: PKR 3,200']);
+      expect(speaker.stops, 0);
+
+      await tapVisible(tester, find.byTooltip('Close'));
+      expect(find.text('Fees still due: PKR 3,200'), findsNothing); // the sheet is gone
+      expect(speaker.stops, 1);
+    });
+
+    testWidgets('a student’s profile without people:read is a plain refusal and fetches nothing', (
+      tester,
+    ) async {
+      final api = await start(tester, {
+        ...teacherRoutes(),
+        'GET /people/students': (_) => ok([studentRow]),
+        'GET /custom-fields': (_) => ok(customFields),
+      }, secure: storedCookie);
+      router(tester).go('/students/s1');
+      await tester.pumpAndSettle();
+      expect(find.text('You do not have access to this page.'), findsOneWidget);
+      expect(find.text('Ayesha Khan'), findsNothing);
+      expect(api.calls.where((c) => c.contains('/people/students') || c.contains('/custom-fields')), isEmpty);
     });
   });
 
