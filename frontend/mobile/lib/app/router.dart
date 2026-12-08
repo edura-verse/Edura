@@ -2,14 +2,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/shell.dart';
+import '../features/auth/action_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/session.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/notifications/notifications.dart';
 import '../features/profile/profile_screen.dart';
 
-/// Splash until settings load, sign-in until someone is signed in, then the app.
-/// This only decides which screen shows; the backend decides what anyone may see or do.
+/// Splash until settings load and the saved session is checked, sign-in until someone is signed
+/// in, a stop on the website first if the backend needs a password change or two-step
+/// verification, then the app. This only picks the screen: the backend decides what anyone may
+/// see or do.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(prefsProvider, (_, _) => refresh.value++);
@@ -20,15 +25,34 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final at = state.matchedLocation;
-      if (ref.read(prefsProvider).isLoading) return at == '/splash' ? null : '/splash';
-      if (ref.read(sessionProvider) == null) return at == '/login' ? null : '/login';
-      return at == '/login' || at == '/splash' ? '/dashboard' : null;
+      final session = ref.read(sessionProvider);
+      if (ref.read(prefsProvider).isLoading || !session.hasValue) return at == '/splash' ? null : '/splash';
+      final s = session.value;
+      if (s == null) return at == '/login' ? null : '/login';
+      if (s.mustChangePassword || s.needsMfa) return at == '/action' ? null : '/action';
+      return const {'/splash', '/login', '/action'}.contains(at) ? '/dashboard' : null;
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/dashboard', builder: (_, _) => const DashboardScreen()),
-      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+      GoRoute(path: '/action', builder: (_, _) => const ActionScreen()),
+      ShellRoute(
+        builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            path: '/dashboard',
+            pageBuilder: (_, _) => const NoTransitionPage(child: DashboardScreen()),
+          ),
+          GoRoute(
+            path: '/notifications',
+            pageBuilder: (_, _) => const NoTransitionPage(child: NotificationsScreen()),
+          ),
+          GoRoute(
+            path: '/profile',
+            pageBuilder: (_, _) => const NoTransitionPage(child: ProfileScreen()),
+          ),
+        ],
+      ),
     ],
   );
   ref.onDispose(() {

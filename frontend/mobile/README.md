@@ -1,7 +1,8 @@
 # Edura for Android (Flutter)
 
-Phase 1: splash, sign-in, school office dashboard, profile and the full menu, on **demo data**.
-Sign-in is a demo that only works in debug builds; it contacts no server. Real sign-in comes in the auth phase.
+Real sign-in through the website's five doors (with the one-time code when needed), the school office
+dashboard on live data, notifications, your account, a bottom bar (Home, Notifications, Menu, Account)
+and the website's full menu, filtered by your permissions. Screens not in the app yet are grey in the menu.
 
 Flutter SDK: `/opt/flutter/bin` (add it to PATH).
 
@@ -9,11 +10,23 @@ Flutter SDK: `/opt/flutter/bin` (add it to PATH).
 flutter pub get
 flutter analyze
 flutter test
-flutter run                                    # emulator or phone, debug
-flutter run --dart-define=API_URL=https://...  # later, once screens call the backend
+flutter run                                              # debug, talks to the local website at http://10.0.2.2:3000
+flutter run --release --dart-define=SITE_URL=https://... # a real site; release builds refuse plain http
 ```
+
+How it talks to Edura:
+
+- It calls the website's `/api`, which forwards to the backend, exactly as the browser does. The backend's
+  own address stays private and the website stamps the real client IP for rate limits.
+- Sign-in is the website's own `POST /api/auth/login`. The session cookie the backend sets is kept with
+  flutter_secure_storage (encrypted with an Android Keystore key) and sent back on each request. No password
+  or token is ever stored in plain text, and the backend needed no change.
+- A 401 anywhere but sign-in means the session ended: the app forgets it and returns to sign-in.
+- Accounts that must change a temporary password or turn on two-step verification are sent to the website first.
+
+Files:
 
 - Design tokens: `lib/app/theme.dart`, copied from `frontend/web/app/globals.css`. Change the website first.
 - Icons: `lib/app/icons.dart`, the same paths as `frontend/web/app/icons.tsx`.
-- Menu: `lib/core/nav.dart`, the same groups as `frontend/web/app/(app)/nav-config.ts`.
+- Menu: `lib/core/nav.dart`, the same groups and visibility rules as `frontend/web/app/(app)/nav-config.ts`.
 - The backend decides every permission and tenant. Never put a secret or an access rule in this app.

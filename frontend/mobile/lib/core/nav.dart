@@ -1,12 +1,40 @@
+import '../features/auth/session.dart';
+
 /// The menu, copied from the website's sidebar (frontend/web/app/(app)/nav-config.ts): same groups,
-/// names and order, as an administrator sees it. Keep the two in step.
-/// [route] is set when the screen is in the app; the rest open on the website for now.
-/// In the auth phase, items are filtered by the permissions in `GET /v1/auth/me`, as `visible()`
-/// does on the website. Hiding an item is only tidiness: the backend still checks every request.
+/// names, order and visibility rules. Keep the two in step. [route] is set when the screen is in
+/// the app; the rest open on the website for now. Hiding an item is only tidiness: the backend
+/// still checks every request.
 class NavItem {
-  const NavItem(this.label, [this.route]);
+  const NavItem(
+    this.label, {
+    this.route,
+    this.perm,
+    this.feature,
+    this.family = false,
+    this.everyone = false,
+    this.student = false,
+    this.guardian = false,
+  });
   final String label;
   final String? route;
+  final String? perm; // shown to holders of this permission
+  final String? feature; // paid plan feature; hidden when the plan lacks it
+  final bool family; // also students and guardians (their own data)
+  final bool everyone;
+  final bool student;
+  final bool guardian;
+
+  /// `visible()` in nav-config.ts.
+  bool visibleTo(Session s) {
+    final isStudent = s.roles.contains('student');
+    final isGuardian = s.roles.contains('guardian');
+    return (feature == null || s.features.contains(feature)) &&
+        (everyone ||
+            (perm != null && s.can(perm!)) ||
+            (family && (isStudent || isGuardian)) ||
+            (student && isStudent) ||
+            (guardian && isGuardian));
+  }
 }
 
 class NavGroup {
@@ -18,74 +46,81 @@ class NavGroup {
 
 const nav = [
   NavGroup('Academics', 'book', [
-    NavItem('Classes & Year Groups'),
-    NavItem('Subjects'),
-    NavItem('Academic Periods'),
-    NavItem('Calendar'),
-    NavItem('Timetables'),
-    NavItem('Promotions'),
-    NavItem('Attendance'),
-    NavItem('Subject Attendance'),
-    NavItem('Phones in School'),
-    NavItem('Homework'),
-    NavItem('Library'),
-    NavItem('Courses'),
-    NavItem('Pathways'),
-    NavItem('Early Literacy'),
-    NavItem('Play & Learn'),
-    NavItem('Discussions'),
+    NavItem('Classes & Year Groups', perm: 'academics:read'),
+    NavItem('Subjects', perm: 'academics:manage'),
+    NavItem('Academic Periods', perm: 'academics:read'),
+    NavItem('Calendar', everyone: true),
+    NavItem('Timetables', perm: 'academics:read', family: true),
+    NavItem('Promotions', perm: 'academics:manage'),
+    NavItem('Attendance', perm: 'attendance:read', family: true),
+    NavItem('Subject Attendance', perm: 'attendance:read'),
+    NavItem('Phones in School', feature: 'phone_alerts', perm: 'attendance:mark'),
+    NavItem('Homework', perm: 'homework:manage', family: true),
+    NavItem('Library', feature: 'library', perm: 'library:read'),
+    NavItem('Courses', perm: 'courses:read', family: true),
+    NavItem('Pathways', feature: 'learning', perm: 'assessments:read'),
+    NavItem('Early Literacy', feature: 'literacy', perm: 'assessments:read', student: true),
+    NavItem('Play & Learn', feature: 'games', perm: 'games:manage', student: true),
+    NavItem('Discussions', feature: 'learning', perm: 'assessments:read', student: true),
   ]),
   NavGroup('Results', 'chart', [
-    NavItem('Results'),
-    NavItem('Learning Analytics'),
-    NavItem('Gradebook'),
-    NavItem('Teacher Remarks'),
-    NavItem('Aptitude Ratings'),
-    NavItem('Comment Bank'),
-    NavItem('Report Settings'),
-    NavItem('Assignments & Quizzes'),
+    NavItem('Results', perm: 'results:read'),
+    NavItem('My Results', family: true),
+    NavItem('My Learning', feature: 'learning', student: true),
+    NavItem('My Quizzes', feature: 'learning', student: true),
+    NavItem('Revision', feature: 'learning', student: true),
+    NavItem('My Pathways', feature: 'learning', student: true),
+    NavItem('Leaderboard', feature: 'learning', student: true),
+    NavItem('Learning Analytics', feature: 'learning', perm: 'assessments:read'),
+    NavItem('Child Progress', feature: 'learning', guardian: true),
+    NavItem('Gradebook', feature: 'report_cards', perm: 'results:read'),
+    NavItem('Teacher Remarks', feature: 'report_cards', perm: 'results:read'),
+    NavItem('Aptitude Ratings', feature: 'report_cards', perm: 'results:read'),
+    NavItem('Comment Bank', feature: 'report_cards', perm: 'results:read'),
+    NavItem('Report Settings', perm: 'results:read'),
+    NavItem('Assignments & Quizzes', perm: 'assessments:read', family: true),
   ]),
   NavGroup('People', 'students', [
-    NavItem('Students'),
-    NavItem('Alumni'),
-    NavItem('Student Store'),
-    NavItem('Quotes'),
-    NavItem('Staff'),
-    NavItem('Staff Attendance'),
-    NavItem('Users & Roles'),
-    NavItem('Roles & Permissions'),
-    NavItem('Archived Accounts'),
+    NavItem('Students', perm: 'people:read'),
+    NavItem('Alumni', perm: 'people:read'),
+    NavItem('Student Store', perm: 'people:manage'),
+    NavItem('Quotes', perm: 'people:manage'),
+    NavItem('Staff', perm: 'people:read'),
+    NavItem('Staff Attendance', feature: 'staff_attendance', perm: 'people:read'),
+    NavItem('Users & Roles', perm: 'members:read'),
+    NavItem('Roles & Permissions', perm: 'roles:read'),
+    NavItem('Archived Accounts', perm: 'people:manage'),
   ]),
   NavGroup('Communication', 'chat', [
-    NavItem('Messages'),
-    NavItem('Communications'),
-    NavItem('Notifications'),
-    NavItem('Review Chats'),
+    NavItem('Messages', everyone: true),
+    NavItem('Communications', perm: 'comms:send'),
+    NavItem('Notifications', route: '/notifications', everyone: true),
+    NavItem('Review Chats', perm: 'settings:manage'),
   ]),
   NavGroup('Finance', 'fees', [
-    NavItem('Fees'),
-    NavItem('Create Vouchers'),
-    NavItem('Collect Fee'),
-    NavItem('Student Fee Record'),
-    NavItem('Fee Structures'),
-    NavItem('Fee Adjustments'),
-    NavItem('Fee Collectors'),
-    NavItem('Financial Overview'),
-    NavItem('Income & Expenses'),
+    NavItem('Fees', perm: 'fees:read', family: true),
+    NavItem('Create Vouchers', perm: 'fees:manage'),
+    NavItem('Collect Fee', perm: 'fees:manage'),
+    NavItem('Student Fee Record', perm: 'fees:read'),
+    NavItem('Fee Structures', feature: 'finance', perm: 'finance:read'),
+    NavItem('Fee Adjustments', feature: 'finance', perm: 'finance:read'),
+    NavItem('Fee Collectors', feature: 'finance', perm: 'finance:read'),
+    NavItem('Financial Overview', feature: 'finance', perm: 'finance:read'),
+    NavItem('Income & Expenses', feature: 'finance', perm: 'finance:read'),
   ]),
   NavGroup('Admin', 'settings', [
-    NavItem('Settings'),
-    NavItem('Organization'),
-    NavItem('Campuses'),
-    NavItem('Upgrade Plan'),
-    NavItem('Incidents'),
-    NavItem('Audit Log'),
-    NavItem('Requisitions'),
+    NavItem('Settings', perm: 'settings:read'),
+    NavItem('Organization', perm: 'billing:manage'),
+    NavItem('Campuses', perm: 'campuses:manage'),
+    NavItem('Upgrade Plan', perm: 'settings:read'),
+    NavItem('Incidents', feature: 'incidents', perm: 'incidents:report'),
+    NavItem('Audit Log', perm: 'audit:read'),
+    NavItem('Requisitions', feature: 'requisitions', perm: 'requisitions:request'),
   ]),
   NavGroup('My Account', 'user', [
-    NavItem('My Account', '/profile'),
-    NavItem('Change Password'),
-    NavItem('Security'),
-    NavItem('Connected AI Apps'),
+    NavItem('My Account', route: '/profile', everyone: true),
+    NavItem('Change Password', everyone: true),
+    NavItem('Security', everyone: true),
+    NavItem('Connected AI Apps', everyone: true),
   ]),
 ];

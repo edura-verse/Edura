@@ -37,23 +37,6 @@ class EduMark extends StatelessWidget {
   );
 }
 
-/// Says plainly that what is on screen is made up. Shown on every demo screen.
-class DemoBanner extends StatelessWidget {
-  const DemoBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    color: Edu.warnBg,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-    child: const Text(
-      'Demo: sample data, not connected to Edura',
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Edu.warn),
-    ),
-  );
-}
-
 /// A white card with a hairline border, a title and an optional line under it.
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, required this.title, this.subtitle, required this.child});

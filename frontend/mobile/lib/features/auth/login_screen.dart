@@ -1,13 +1,64 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
+import '../../core/api.dart';
 import '../../core/widgets.dart';
 import 'session.dart';
 
-/// Sign-in, laid out like the website's login form. The button uses the DEMO sign-in in
-/// session.dart: no server is contacted.
+/// The sign-in doors, as on the website (frontend/web/app/login/roles.ts). A door is not a
+/// permission: the backend only admits an account through the door that matches its roles.
+class Door {
+  const Door(this.slug, this.label, this.icon, this.blurb, this.hint, this.hue);
+  final String slug, label, icon, blurb, hint;
+  final (Color, Color) hue;
+}
+
+const doors = [
+  Door(
+    'teacher',
+    'Teachers',
+    'teacher',
+    'Classes, attendance, assignments and marks',
+    'Use the email and password your school administrator gave you.',
+    Edu.blue,
+  ),
+  Door(
+    'student',
+    'Students',
+    'cap',
+    'Your courses, results and fees',
+    'Use the school code, username and password your school gave you.',
+    Edu.green,
+  ),
+  Door(
+    'guardian',
+    'Guardians',
+    'students',
+    "Your child's attendance, results and fees",
+    'Use the email and password your child’s school gave you.',
+    Edu.orange,
+  ),
+  Door(
+    'administrator',
+    'Administrators',
+    'building',
+    'Run your school or campus day to day',
+    'Use the email and password the school Owner gave you.',
+    Edu.red,
+  ),
+  Door(
+    'owner',
+    'Super Admin or Owner',
+    'shield',
+    'Own the organization: campuses, administrators and plan',
+    'Use the email and password you registered the organization with.',
+    Edu.teal,
+  ),
+];
+
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -17,32 +68,47 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _login = TextEditingController();
+  final _login = TextEditingController(); // email, or username for students
+  final _school = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
+  Door? _door;
   bool _remember = false;
   bool _hidePassword = true;
+  bool _needsCode = false;
   bool _busy = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    final saved = ref.read(prefsProvider).value?.getString(rememberedEmailKey);
-    if (saved != null) {
-      _login.text = saved;
-      _remember = true;
+    final prefs = ref.read(prefsProvider).value;
+    final door = prefs?.getString(rememberedDoorKey);
+    final saved = prefs?.getString(rememberedLoginKey);
+    if (door != null && saved != null) {
+      _door = doors.where((d) => d.slug == door).firstOrNull;
+      final (school, login) = saved.contains('/')
+          ? (saved.split('/').first, saved.split('/').last)
+          : ('', saved);
+      _school.text = school;
+      _login.text = login;
+      _remember = _door != null;
     }
   }
 
   @override
   void dispose() {
-    _login.dispose();
-    _password.dispose();
+    for (final c in [_login, _school, _password, _code]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  bool get _student => _door?.slug == 'student';
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    final door = _door!;
     setState(() {
       _busy = true;
       _error = null;
@@ -50,10 +116,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .signIn(login: _login.text.trim(), password: _password.text, remember: _remember);
-      // The router sends a signed-in person to the dashboard.
-    } on DemoSignInUnavailable catch (e) {
-      setState(() => _error = e.toString());
+          .signIn(
+            door: door.slug,
+            password: _password.text,
+            email: _student ? null : _login.text.trim(),
+            school: _student ? _school.text.trim().toLowerCase() : null,
+            username: _student ? _login.text.trim() : null,
+            code: _needsCode ? _code.text.trim() : null,
+          );
+      final prefs = ref.read(prefsProvider).value;
+      if (_remember) {
+        await prefs?.setString(rememberedDoorKey, door.slug);
+        await prefs?.setString(
+          rememberedLoginKey,
+          _student ? '${_school.text.trim()}/${_login.text.trim()}' : _login.text.trim(),
+        );
+      } else {
+        await prefs?.remove(rememberedDoorKey);
+        await prefs?.remove(rememberedLoginKey);
+      }
+      // The router takes a signed-in person on from here.
+    } on DioException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (errorCode(e) == 'AUTH_MFA_CODE_REQUIRED') _needsCode = true;
+        _error = friendlyError(e);
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -63,7 +151,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     context: context,
     builder: (context) => AlertDialog(
       title: Text('Forgot your password?', style: Theme.of(context).textTheme.titleMedium),
-      // Same answer as the user guide: there is no self-service reset in Edura.
+      // The user guide's answer: there is no self-service reset in Edura.
       content: const Text(
         'Ask your school administrator to reset it. They will give you a new temporary password.',
       ),
@@ -72,111 +160,205 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: _door == null ? _chooser(context) : _formFor(context, _door!),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _chooser(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const DemoBanner(),
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 380),
-                    child: Form(
-                      key: _form,
-                      child: AutofillGroup(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Align(alignment: Alignment.centerLeft, child: EduLogo()),
-                            const SizedBox(height: 32),
-                            Text('Sign in to Edura', style: t.headlineSmall),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Use the email or username and password your school gave you.',
-                              style: t.bodyMedium?.copyWith(color: Edu.muted),
-                            ),
-                            const SizedBox(height: 24),
-                            _Label('Email or username'),
-                            TextFormField(
-                              controller: _login,
-                              keyboardType: TextInputType.emailAddress,
-                              autofillHints: const [AutofillHints.username, AutofillHints.email],
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(hintText: 'you@school.edu.pk'),
-                              validator: (v) =>
-                                  (v ?? '').trim().isEmpty ? 'Enter your email or username.' : null,
-                            ),
-                            const SizedBox(height: 16),
-                            _Label('Password'),
-                            TextFormField(
-                              controller: _password,
-                              obscureText: _hidePassword,
-                              autofillHints: const [AutofillHints.password],
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _busy ? null : _submit(),
-                              decoration: InputDecoration(
-                                hintText: 'Your password',
-                                suffixIcon: IconButton(
-                                  tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                                  onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                                  icon: EduIcon(_hidePassword ? 'eye' : 'eyeOff', size: 18, color: Edu.muted),
-                                ),
-                              ),
-                              validator: (v) => (v ?? '').isEmpty ? 'Enter your password.' : null,
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(Edu.radius),
-                                    onTap: () => setState(() => _remember = !_remember),
-                                    child: Row(
-                                      children: [
-                                        Checkbox(
-                                          value: _remember,
-                                          onChanged: (v) => setState(() => _remember = v ?? false),
-                                        ),
-                                        const Flexible(child: Text('Remember my email')),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                TextButton(onPressed: _forgotPassword, child: const Text('Forgot password?')),
-                              ],
-                            ),
-                            if (_error != null) ...[
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Edu.dangerBg,
-                                  border: Border.all(color: Edu.dangerBorder),
-                                  borderRadius: BorderRadius.circular(Edu.radius),
-                                ),
-                                child: Semantics(
-                                  liveRegion: true,
-                                  child: Text(_error!, style: const TextStyle(color: Edu.danger)),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            FilledButton(
-                              onPressed: _busy ? null : _submit,
-                              child: Text(_busy ? 'Signing in…' : 'Sign in'),
-                            ),
-                          ],
-                        ),
+    return Column(
+      key: const ValueKey('doors'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Align(alignment: Alignment.centerLeft, child: EduLogo()),
+        const SizedBox(height: 32),
+        Text('Sign in to Edura', style: t.headlineSmall),
+        const SizedBox(height: 6),
+        Text('Who are you signing in as?', style: t.bodyMedium?.copyWith(color: Edu.muted)),
+        const SizedBox(height: 20),
+        for (final d in doors) ...[
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() {
+                _door = d;
+                _error = null;
+                _needsCode = false;
+              }),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: d.hue.$2, borderRadius: BorderRadius.circular(10)),
+                      alignment: Alignment.center,
+                      child: EduIcon(d.icon, color: d.hue.$1),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(d.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(d.blurb, style: t.bodySmall),
+                        ],
                       ),
                     ),
-                  ),
+                    const EduIcon('arrow', size: 18, color: Edu.muted),
+                  ],
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _formFor(BuildContext context, Door door) {
+    final t = Theme.of(context).textTheme;
+    return Form(
+      key: _form,
+      child: AutofillGroup(
+        child: Column(
+          key: ValueKey(door.slug),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: Edu.muted),
+                onPressed: _busy ? null : () => setState(() => _door = null),
+                icon: Transform.flip(flipX: true, child: const EduIcon('arrow', size: 16, color: Edu.muted)),
+                label: const Text('Choose another door'),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: door.hue.$2, borderRadius: BorderRadius.circular(10)),
+                  alignment: Alignment.center,
+                  child: EduIcon(door.icon, color: door.hue.$1),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(door.label, style: t.titleLarge)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(door.hint, style: t.bodyMedium?.copyWith(color: Edu.muted)),
+            const SizedBox(height: 24),
+            if (_student) ...[
+              const _Label('School code'),
+              TextFormField(
+                controller: _school,
+                autofillHints: const [AutofillHints.organizationName],
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(hintText: 'alpha-school'),
+                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your school code.' : null,
+              ),
+              const SizedBox(height: 16),
+            ],
+            _Label(_student ? 'Username' : 'Email'),
+            TextFormField(
+              controller: _login,
+              keyboardType: _student ? TextInputType.text : TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.username],
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(hintText: _student ? null : 'you@school.edu.pk'),
+              validator: (v) {
+                final s = (v ?? '').trim();
+                if (s.isEmpty) return _student ? 'Enter your username.' : 'Enter your email.';
+                if (!_student && !s.contains('@')) return 'Enter an email address.';
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            const _Label('Password'),
+            TextFormField(
+              controller: _password,
+              obscureText: _hidePassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: _needsCode ? TextInputAction.next : TextInputAction.done,
+              onFieldSubmitted: (_) => _busy || _needsCode ? null : _submit(),
+              decoration: InputDecoration(
+                hintText: 'Your password',
+                suffixIcon: IconButton(
+                  tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                  icon: EduIcon(_hidePassword ? 'eye' : 'eyeOff', size: 18, color: Edu.muted),
+                ),
+              ),
+              validator: (v) => (v ?? '').isEmpty ? 'Enter your password.' : null,
+            ),
+            if (_needsCode) ...[
+              const SizedBox(height: 16),
+              const _Label('One-time code'),
+              TextFormField(
+                controller: _code,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                maxLength: 6,
+                decoration: const InputDecoration(counterText: '', hintText: '6 digits'),
+                onFieldSubmitted: (_) => _busy ? null : _submit(),
+                validator: (v) =>
+                    RegExp(r'^\d{6}$').hasMatch((v ?? '').trim()) ? null : 'Enter the 6-digit code.',
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(Edu.radius),
+                    onTap: () => setState(() => _remember = !_remember),
+                    child: Row(
+                      children: [
+                        Checkbox(value: _remember, onChanged: (v) => setState(() => _remember = v ?? false)),
+                        Flexible(child: Text(_student ? 'Remember me' : 'Remember my email')),
+                      ],
+                    ),
+                  ),
+                ),
+                TextButton(onPressed: _forgotPassword, child: const Text('Forgot password?')),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Edu.dangerBg,
+                  border: Border.all(color: Edu.dangerBorder),
+                  borderRadius: BorderRadius.circular(Edu.radius),
+                ),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_error!, style: const TextStyle(color: Edu.danger)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Signing in…' : 'Sign in')),
           ],
         ),
       ),

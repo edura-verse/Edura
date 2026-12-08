@@ -1,106 +1,70 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// What the school office dashboard shows. In the data phase this is filled from the backend's
-/// `GET /v1/dashboard` (needs people:read); the screen does not change.
+import '../../core/api.dart';
+import '../../core/format.dart';
+import '../auth/session.dart';
+
+/// The school office overview: `GET /dashboard` (needs people:read), plus recent activity from
+/// `GET /audit` when the person holds audit:read, as on the website's dashboard page.
 class DashboardData {
-  const DashboardData({
-    required this.activeStudents,
-    required this.joinedThisMonth,
-    required this.teachers,
-    required this.teachersCheckedIn,
-    required this.attendancePresent,
-    required this.attendanceMarked,
-    required this.classes,
-    required this.collectedThisMonth,
-    required this.collectedShareOfMonth,
-    required this.outstanding,
-    required this.overdueVouchers,
-    required this.attendanceTrend,
-    required this.feesByMonth,
-    required this.unmarkedClasses,
-    required this.recentPayments,
-    required this.notifications,
-    required this.activity,
-  });
+  DashboardData(this.j, this.activity);
+  final Map<String, dynamic> j;
+  final List<Map<String, dynamic>> activity;
 
-  final int activeStudents;
-  final int joinedThisMonth;
-  final int teachers;
-  final int teachersCheckedIn;
-  final int attendancePresent;
-  final int attendanceMarked;
-  final int classes;
-  final int collectedThisMonth; // rupees
-  final int collectedShareOfMonth; // percent of this month's vouchers
-  final int outstanding; // rupees
-  final int overdueVouchers;
-  final List<(String day, double percent)> attendanceTrend; // oldest first
-  final List<(String month, int rupees)> feesByMonth; // oldest first
-  final List<(String className, int students, String teacher)> unmarkedClasses;
-  final List<(String who, String time, int rupees)> recentPayments;
-  final List<(String title, String time, bool unread)> notifications;
-  final List<(String what, String who, String time)> activity;
+  Map<String, dynamic> get _stats => j['stats'] as Map<String, dynamic>? ?? const {};
+  List<Map<String, dynamic>> _list(String key) =>
+      List<Map<String, dynamic>>.from(j[key] as List? ?? const []);
 
-  double get attendancePercent => attendanceMarked == 0 ? 0 : attendancePresent * 100 / attendanceMarked;
+  String get institution => (j['institution'] as Map?)?['name'] as String? ?? '';
+  String? get sessionName => j['session'] as String?;
+  String get today => j['today'] as String? ?? '';
+  int get activeStudents => n(_stats['activeStudents']).toInt();
+  int get pendingStudents => n(_stats['pendingStudents']).toInt();
+  int get classes => n(_stats['classes']).toInt();
+  int get staff => n(_stats['staff']).toInt();
+  Map<String, dynamic> get _att => _stats['attendanceToday'] as Map<String, dynamic>? ?? const {};
+  int get marked => n(_att['marked']).toInt();
+  int get present => n(_att['present']).toInt();
+  num? get attendancePercent => _att['percent'] == null ? null : n(_att['percent']);
+  num get collectedMinor => n(_stats['feeCollectedThisMonthMinor']);
+  num get outstandingMinor => n(_stats['outstandingMinor']);
+
+  /// Classes with students and no attendance mark yet today.
+  List<(String name, int students)> get toMark => [
+    for (final c in _list('studentsByClass'))
+      if (c['markedToday'] != true && n(c['count']) > 0) (c['name'] as String? ?? '', n(c['count']).toInt()),
+  ];
+  bool get hasClasses => _list('studentsByClass').isNotEmpty;
+
+  List<(String day, num percent)> get attendanceTrend => [
+    for (final d in _list('attendanceTrend')) (dayMonth(d['date'] as String), n(d['percent'])),
+  ];
+  List<(String month, num minor)> get feesByMonth => [
+    for (final m in _list('feesByMonth')) (m['month'] as String, n(m['collectedMinor'])),
+  ];
+  int vouchers(String status) =>
+      n(_list('feeStatus').where((f) => f['status'] == status).firstOrNull?['vouchers']).toInt();
+  int get totalVouchers => _list('feeStatus').fold(0, (s, f) => s + n(f['vouchers']).toInt());
+  List<(String student, String detail, num minor)> get recentPayments => [
+    for (final p in _list('recentPayments'))
+      (
+        p['student'] as String? ?? '',
+        '${fmtDate(p['receivedOn'] as String?)} · ${p['method'] ?? ''}',
+        n(p['amountMinor']),
+      ),
+  ];
 }
 
-/// DEMO DATA: made up for the layout, never real school records.
-const demoDashboard = DashboardData(
-  activeStudents: 428,
-  joinedThisMonth: 12,
-  teachers: 24,
-  teachersCheckedIn: 22,
-  attendancePresent: 392,
-  attendanceMarked: 416,
-  classes: 14,
-  collectedThisMonth: 842500,
-  collectedShareOfMonth: 71,
-  outstanding: 126000,
-  overdueVouchers: 28,
-  attendanceTrend: [
-    ('13 Nov', 89.5),
-    ('14 Nov', 91.8),
-    ('17 Nov', 90.6),
-    ('18 Nov', 93.4),
-    ('19 Nov', 92.9),
-    ('20 Nov', 94.1),
-    ('21 Nov', 91.2),
-    ('24 Nov', 92.7),
-    ('25 Nov', 95.6),
-    ('26 Nov', 94.2),
-    ('27 Nov', 95.1),
-    ('28 Nov', 93.6),
-    ('1 Dec', 95.8),
-    ('2 Dec', 94.2),
-  ],
-  feesByMonth: [
-    ('Jul', 612000),
-    ('Aug', 701000),
-    ('Sep', 655000),
-    ('Oct', 768000),
-    ('Nov', 803000),
-    ('Dec', 842500),
-  ],
-  unmarkedClasses: [
-    ('Class 7-B', 32, 'Ayesha Malik'),
-    ('Class 5-A', 28, 'Hassan Raza'),
-    ('Class 9-A', 30, 'Sara Ahmed'),
-  ],
-  recentPayments: [
-    ('Ayesha Khan · Class 7-B', '2 Dec · Bank transfer', 4500),
-    ('Muhammad Ali · Class 6-A', '2 Dec · Cash', 4500),
-    ('Fatima Ahmed · Class 8-A', '1 Dec · Bank transfer', 5000),
-  ],
-  notifications: [
-    ('December vouchers are ready to send', '24 minutes ago', true),
-    ('Class 7-B results were reviewed', '48 minutes ago', true),
-    ('Parent-teacher meeting on Saturday', 'Yesterday', false),
-  ],
-  activity: [
-    ('December vouchers generated', 'Hassan Raza', '24 minutes ago'),
-    ('Class 7-B results reviewed', 'Sara Ahmed', '48 minutes ago'),
-    ('Three new students enrolled', 'Ayesha Malik', 'Today, 8:15 am'),
-  ],
-);
-
-final dashboardProvider = FutureProvider<DashboardData>((ref) async => demoDashboard);
+final dashboardProvider = FutureProvider<DashboardData?>((ref) async {
+  final s = ref.watch(sessionProvider).value;
+  if (s == null || !s.can('people:read')) return null; // other roles get their own home
+  final dio = ref.read(dioProvider);
+  final summary = dio.get<Map<String, dynamic>>('/dashboard');
+  // Activity is extra: if it fails, the dashboard still shows.
+  final activity = s.can('audit:read')
+      ? dio
+            .get<List<dynamic>>('/audit', queryParameters: {'limit': 6})
+            .then((r) => r.data ?? const <dynamic>[], onError: (Object _) => const <dynamic>[])
+      : Future.value(const <dynamic>[]);
+  return DashboardData((await summary).data!, List<Map<String, dynamic>>.from(await activity));
+});

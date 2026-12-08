@@ -24,6 +24,13 @@ abstract final class Edu {
   static const info = Color(0xFF3B5F86);
   static const infoBg = Color(0xFFEEF3F8);
 
+  // Module colour pairs [ink, tint] (the website's --c-*), used for the sign-in doors.
+  static const blue = (Color(0xFF1F5FBF), Color(0xFFE9F1FC));
+  static const green = (Color(0xFF1D6F46), Color(0xFFE6F4EC));
+  static const orange = (Color(0xFFB4470F), Color(0xFFFDEEE4));
+  static const red = (Color(0xFFB1263B), Color(0xFFFCEBEE));
+  static const teal = (Color(0xFF0D6B6B), Color(0xFFE2F3F2));
+
   static const radius = 6.0;
   static const radiusLg = 12.0;
 }
@@ -172,6 +179,25 @@ ThemeData eduraTheme() {
         (s) => s.contains(WidgetState.selected) ? Edu.primary : Edu.borderStrong,
       ),
     ),
+    // Bottom bar: white, hairline on top (added by the shell), soft green pill behind the active tab.
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Edu.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 66,
+      indicatorColor: Edu.primarySoft,
+      indicatorShape: const StadiumBorder(),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12,
+          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+          color: s.contains(WidgetState.selected) ? Edu.primary : Edu.muted,
+        ),
+      ),
+    ),
+    badgeTheme: const BadgeThemeData(backgroundColor: Edu.danger, textColor: Colors.white),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: Edu.primary,
       linearTrackColor: Edu.primarySoft,
