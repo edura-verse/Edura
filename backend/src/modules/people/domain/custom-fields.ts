@@ -84,7 +84,7 @@ export function cleanCustom(
     const blank = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
     // A form sends every field back: a value that did not change is kept even if the field's
     // choices have since moved on.
-    if (!blank && key in before && String(before[key]) === String(v)) continue;
+    if (!blank && Object.hasOwn(before, key) && String(before[key]) === String(v)) continue;
     const f = byKey.get(key);
     if (!f || f.archivedAt) throw bad(key, 'unknown field');
     if (blank) delete out[key];
