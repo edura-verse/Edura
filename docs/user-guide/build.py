@@ -333,7 +333,7 @@ chapter("Owner and administrator: running the organization", "For the owner and 
         ["<code>payments</code>", "id, voucher, voucher number, student, amount, date paid and method", "<code>from=</code> and <code>to=</code> on the date paid"],
     ], "tight")),
     F("Integrations: webhooks", "Admin &rarr; Integrations", "Owner and institute administrators (Enterprise plan)",
-      "A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose. You pick the events: <i>student.created</i> (a student is added), <i>student.updated</i>, <i>student.archived</i>, <i>attendance.marked</i> (a class register is saved), <i>fee_voucher.created</i> and <i>payment.recorded</i>.",
+      "A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose. You pick the events: <i>student.created</i> (a student is added), <i>student.updated</i> (a student's details actually change; saving without a change sends nothing), <i>student.archived</i>, <i>attendance.marked</i> (a class register is saved), <i>fee_voucher.created</i> (vouchers are made from a fee structure or the Create vouchers form) and <i>payment.recorded</i>.",
       ["Open <b>Admin &rarr; Integrations</b>. Under <b>Webhooks</b>, type the address, tick the events you want and press <b>Add webhook</b>. The address must start with <i>https://</i>, be on the public internet and use the normal https port (no private or local addresses, no port number).",
        "Copy the signing secret now. Edura shows it only once.",
        "Press <b>Send test</b> to send a test event (called <i>ping</i>) to your address, then <b>Deliveries</b> to see each event with its status (sent, pending or failed), the number of attempts and your server's answer. <b>Send test</b> does not work while a webhook is paused: press <b>Resume</b> first.",
@@ -342,7 +342,7 @@ chapter("Owner and administrator: running the organization", "For the owner and 
        "If your server fails, Edura tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, then marks the message failed. After 20 failed attempts in a row the webhook is <b>paused</b> and the person who added it gets a notification. Fix your server, then press <b>Resume</b>.",
        "<b>Pause</b>, <b>Resume</b> or <b>Delete</b> a webhook from the list."],
       "Your accounts or messaging software hears about new students, payments and attendance at once, without asking Edura again and again.",
-      "You can have up to 5 webhooks. A message is JSON with <i>id</i>, <i>event</i>, <i>at</i> and <i>data</i>; <i>data</i> holds ids, names, dates, counts and amounts, never contact details. The same message can arrive twice, so use its id (also in the <i>Edura-Delivery</i> header) to ignore repeats. A paused webhook sends nothing, not even a test: press <b>Resume</b> first."),
+      "You can have up to 5 webhooks. A message is JSON with <i>id</i>, <i>event</i>, <i>at</i> and <i>data</i>; <i>data</i> holds ids, names, dates, counts and amounts, never contact details (for <i>fee_voucher.created</i>: <i>voucherIds</i>, <i>studentIds</i> and <i>count</i>). The same message can arrive twice, so use its id (also in the <i>Edura-Delivery</i> header) to ignore repeats. A paused webhook sends nothing, not even a test: press <b>Resume</b> first."),
 ])
 
 chapter("People: students, staff and roles", "Adding people, giving them access and keeping records tidy.", [
