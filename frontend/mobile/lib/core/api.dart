@@ -154,6 +154,9 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'AUTH_PASSWORD_CHANGE_REQUIRED' =>
     'Change your temporary password on the Edura website first, then try again.',
   'VALIDATION_FAILED' => 'Please check the details you entered.',
+  'STORAGE_NOT_CONFIGURED' => 'File storage is not set up for this school yet. Ask Edura support.',
+  'PAYLOAD_TOO_LARGE' => 'That file is too large. Pictures can be up to 5 MB.',
+  'UNSUPPORTED_MEDIA_TYPE' => 'Pick a PNG or JPEG picture.',
   'ORIGIN_NOT_ALLOWED' => 'Edura refused this request. Update the app and try again.',
   _ => 'Something went wrong. Please try again.',
 };

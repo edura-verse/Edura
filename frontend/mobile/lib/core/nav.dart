@@ -4,8 +4,24 @@ import '../features/auth/session.dart';
 /// is only on the website.
 String? appRoute(String href) {
   final path = Uri.tryParse(href)?.path ?? '';
-  const same = {'/dashboard', '/fees', '/messages', '/messages/new'};
+  const same = {
+    '/dashboard',
+    '/fees',
+    '/messages',
+    '/messages/new',
+    '/results/certificates',
+    '/results/leaderboard',
+    '/results/certificate-designs',
+    '/results/certificate-designs/new',
+    '/results/my-certificates',
+    '/results/my-class',
+  };
   if (same.contains(path)) return path;
+  // Issue keeps its query: ?classId=&top3= from the leaderboard.
+  if (path == '/results/certificates/new') {
+    final q = Uri.parse(href).query;
+    return q.isEmpty ? path : '$path?$q';
+  }
   final mapped = const {
     '/academics/attendance': '/attendance',
     '/finance/collect': '/collect-fee',
@@ -13,7 +29,7 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|messages)/([0-9a-f-]{36})$').firstMatch(path);
+  final id = RegExp(r'^/(fees|messages|results/certificate-designs)/([0-9a-f-]{36})$').firstMatch(path);
   return id == null ? null : path;
 }
 
@@ -83,6 +99,11 @@ const nav = [
   NavGroup('Results', 'chart', [
     NavItem('Results', perm: 'results:read'),
     NavItem('My Results', family: true),
+    NavItem('Class Leaderboard', route: '/results/leaderboard', perm: 'results:read'),
+    NavItem('My Class Rank', route: '/results/my-class', family: true),
+    NavItem('Certificates', route: '/results/certificates', perm: 'results:enter'),
+    NavItem('My Certificates', route: '/results/my-certificates', family: true),
+    NavItem('Certificate Designs', route: '/results/certificate-designs', perm: 'results:manage'),
     NavItem('My Learning', feature: 'learning', student: true),
     NavItem('My Quizzes', feature: 'learning', student: true),
     NavItem('Revision', feature: 'learning', student: true),

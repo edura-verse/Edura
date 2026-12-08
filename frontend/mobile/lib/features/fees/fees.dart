@@ -72,17 +72,23 @@ final pdfOpenerProvider = Provider<Future<String?> Function(List<int> bytes, Str
 );
 
 /// Downloads a voucher PDF (the same file the website downloads) and opens it.
-Future<void> openVoucherPdf(BuildContext context, WidgetRef ref, String path, Object? voucherNo) async {
+Future<void> openVoucherPdf(BuildContext context, WidgetRef ref, String path, Object? voucherNo) =>
+    openPdf(context, ref, path, 'voucher-$voucherNo.pdf');
+
+/// Downloads a PDF from the API (a POST when [data] is given) and opens it on the phone.
+Future<void> openPdf(BuildContext context, WidgetRef ref, String path, String name, {Object? data}) async {
   final messenger = ScaffoldMessenger.of(context);
   void say(String text) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
   say('Getting the PDF…');
   try {
-    final r = await ref
-        .read(dioProvider)
-        .get<List<int>>(path, options: Options(responseType: ResponseType.bytes));
-    final problem = await ref.read(pdfOpenerProvider)(r.data!, 'voucher-$voucherNo.pdf');
+    final dio = ref.read(dioProvider);
+    final bytes = Options(responseType: ResponseType.bytes);
+    final r = await (data == null
+        ? dio.get<List<int>>(path, options: bytes)
+        : dio.post<List<int>>(path, data: data, options: bytes));
+    final problem = await ref.read(pdfOpenerProvider)(r.data!, name);
     problem == null ? messenger.hideCurrentSnackBar() : say(problem);
   } catch (e) {
     say(friendlyError(e));

@@ -7,6 +7,7 @@ import 'package:edura_mobile/core/format.dart';
 import 'package:edura_mobile/core/nav.dart';
 import 'package:edura_mobile/features/dashboard/dashboard_data.dart';
 import 'package:edura_mobile/features/fees/fees.dart';
+import 'package:edura_mobile/features/results/leaderboard.dart';
 import 'package:edura_mobile/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -516,6 +517,18 @@ void main() {
     expect(appRoute('/fees/new'), isNull); // creating vouchers is website-only
     expect(appRoute('/messages/review'), isNull);
     expect(appRoute('/results/gradebook'), isNull);
+    expect(appRoute('/results/certificates'), '/results/certificates');
+    expect(appRoute('/results/leaderboard'), '/results/leaderboard');
+    expect(appRoute('/results/my-class'), '/results/my-class');
+    expect(appRoute('/results/my-certificates'), '/results/my-certificates');
+    expect(
+      appRoute('/results/certificates/new?classId=k1&top3=s1,s2'),
+      '/results/certificates/new?classId=k1&top3=s1,s2',
+    );
+    expect(
+      appRoute('/results/certificate-designs/0b7d3c1e-1111-4222-8333-444455556666'),
+      '/results/certificate-designs/0b7d3c1e-1111-4222-8333-444455556666',
+    );
   });
 
   testWidgets('office: collect a fee at the counter by voucher number', (tester) async {
@@ -819,5 +832,209 @@ void main() {
     expect(find.text('A calmer school day'), findsOneWidget); // back on Home
     await tapVisible(tester, tab('Account'));
     expect(find.text('City campus'), findsOneWidget);
+  });
+
+  testWidgets('student: My Certificates in the menu lists hers and opens the PDF', (tester) async {
+    final opened = <String>[];
+    final api = await start(
+      tester,
+      {
+        ...studentRoutes(),
+        'GET /certificates/mine': (_) => ok([
+          {
+            'id': 'cert1',
+            'kind': 'merit',
+            'title': 'Certificate of Merit',
+            'issuedOn': '2026-12-05',
+            'serial': 'CRT-2026-AB12CD34',
+          },
+        ]),
+        'GET /certificates/cert1/pdf': (_) => ok('%PDF-1.7'),
+      },
+      secure: storedCookie,
+      overrides: [
+        pdfOpenerProvider.overrideWithValue((bytes, name) async {
+          opened.add(name);
+          return null;
+        }),
+      ],
+    );
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('Results'));
+    expect(find.text('My Class Rank'), findsOneWidget);
+    expect(find.text('Class Leaderboard'), findsNothing);
+    expect(find.text('Certificate Designs'), findsNothing);
+    await tapVisible(tester, find.text('My Certificates'));
+    expect(find.text('My Certificates'), findsOneWidget); // the title; the menu has closed
+    expect(find.text('Merit · 5 Dec 2026'), findsOneWidget);
+    expect(api.requests.last.queryParameters, isEmpty); // her own: no studentId
+    await tapVisible(tester, find.text('Certificate of Merit'));
+    expect(api.calls.last, 'GET /certificates/cert1/pdf');
+    expect(opened.single, 'certificate-CRT-2026-AB12CD34.pdf');
+  });
+
+  testWidgets('student: her class leaderboard, her place, and another term', (tester) async {
+    Map<String, Object?> board(String? termId) => {
+      'class': {'id': 'k1', 'name': 'Grade 7 · B'},
+      'period': {'termId': termId, 'name': termId == null ? '2026–27 (whole year)' : 'Winter term'},
+      'terms': [
+        {'id': 'tm1', 'name': 'Winter term'},
+      ],
+      'top': [
+        {'rank': 1, 'name': 'Bilal Ahmed', 'score': 91.5, 'you': false},
+        {'rank': 2, 'name': 'Ayesha Khan', 'score': 80, 'you': true},
+      ],
+      'you': {'rank': 2, 'score': 80, 'of': 28},
+    };
+    final api = await start(tester, {
+      ...studentRoutes(),
+      'GET /results/leaderboard/mine': (o) => ok(board(o.queryParameters['termId'] == 'year' ? null : 'tm1')),
+    }, secure: storedCookie);
+    GoRouter.of(tester.element(find.byType(NavigationBar))).go('/results/my-class');
+    await tester.pumpAndSettle();
+    expect(find.text('You are #2 of 28'), findsOneWidget);
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    expect(find.text('You'), findsOneWidget); // her row is marked
+    await tapVisible(tester, find.text('Whole year'));
+    expect(api.requests.last.queryParameters['termId'], 'year');
+    expect(find.textContaining('whole year'), findsOneWidget);
+  });
+
+  testWidgets('teacher: class leaderboard, a row’s parts, then certificates for the top 3', (tester) async {
+    Map<String, Object?> parts(num exams, num att) => {
+      'exams': exams,
+      'tests': null,
+      'quizzes': null,
+      'attendance': att,
+      'homework': null,
+      'behaviour': null,
+    };
+    final api = await start(tester, {
+      ...teacherRoutes(),
+      'GET /auth/me': (_) => ok(
+        roleMe('teacher', userId: 't1', permissions: ['academics:read', 'results:read', 'results:enter']),
+      ),
+      'GET /results/leaderboard/classes': (_) => ok([
+        {'id': 'k1', 'name': 'Grade 7 · B'},
+      ]),
+      'GET /results/leaderboard': (_) => ok({
+        'class': {'id': 'k1', 'name': 'Grade 7 · B'},
+        'period': {'termId': 'tm1', 'name': 'Winter term', 'from': '2026-09-01', 'to': '2026-12-20'},
+        'terms': [
+          {'id': 'tm1', 'name': 'Winter term'},
+        ],
+        'weights': {
+          'exams': 30,
+          'tests': 20,
+          'quizzes': 15,
+          'attendance': 15,
+          'homework': 10,
+          'behaviour': 10,
+        },
+        'parts': ['exams', 'attendance'],
+        'rows': [
+          {'rank': 1, 'userId': 's1', 'name': 'Ayesha Khan', 'score': 91.5, 'parts': parts(90, 95)},
+          {'rank': 2, 'userId': 's2', 'name': 'Bilal Ahmed', 'score': 80, 'parts': parts(80, 80)},
+          {'rank': 3, 'userId': 's3', 'name': 'Zara Ali', 'score': 75, 'parts': parts(70, 85)},
+          {'rank': 4, 'userId': 's4', 'name': 'Omar Farooq', 'score': 60, 'parts': parts(60, 60)},
+        ],
+      }),
+      'GET /certificates/templates': (_) => ok([
+        {
+          'key': 'classic-navy',
+          'name': 'Classic · Navy',
+          'layout': 'classic',
+          'palette': 'navy',
+          'orientation': 'landscape',
+        },
+      ]),
+      'GET /certificates/designs': (_) => ok(<Object>[]),
+      'GET /certificates/settings': (_) => ok({'defaultTemplate': 'classic-navy'}),
+      'GET /academics/classes/k1': (_) => ok({
+        'id': 'k1',
+        'students': [
+          for (final (id, name) in [
+            ('s1', 'Ayesha Khan'),
+            ('s2', 'Bilal Ahmed'),
+            ('s3', 'Zara Ali'),
+            ('s4', 'Omar Farooq'),
+          ])
+            {'userId': id, 'name': name, 'rollNo': null, 'status': 'enrolled', 'archived': false},
+        ],
+      }),
+      'POST /certificates': (_) => const Answer(201, {
+        'ids': ['c1', 'c2', 'c3'],
+      }),
+      'GET /certificates': (_) => ok(<Object>[]),
+    }, secure: storedCookie);
+    GoRouter.of(tester.element(find.byType(NavigationBar))).go('/results/leaderboard');
+    await tester.pumpAndSettle();
+    expect(find.text('Omar Farooq'), findsOneWidget);
+    expect(find.text('91.5'), findsOneWidget);
+
+    // A row's breakdown: only the parts in use.
+    await tapVisible(tester, find.text('Bilal Ahmed'));
+    expect(find.text('Weight 30'), findsOneWidget);
+    expect(find.text('Attendance'), findsOneWidget);
+    expect(find.text('Tests'), findsNothing);
+    Navigator.of(tester.element(find.text('Weight 30'))).pop(); // closes the sheet
+    await tester.pumpAndSettle();
+
+    await tapVisible(tester, find.text('Issue certificates to top 3'));
+    expect(find.text('Issue certificates'), findsOneWidget);
+    expect(find.text('Position'), findsOneWidget);
+    expect(find.text('1st Position · No roll number'), findsOneWidget);
+    expect(find.text('3rd Position · No roll number'), findsOneWidget);
+    await tapVisible(tester, find.text('Issue 3 certificates'));
+    final sent = api.requests.lastWhere((r) => r.method == 'POST' && r.path == '/certificates');
+    expect(sent.data, {
+      'kind': 'position',
+      'templateKey': 'classic-navy',
+      'issuedOn': isoDay(nowPk()),
+      'classId': 'k1',
+      'items': [
+        {'studentUserId': 's1', 'title': '1st Position'},
+        {'studentUserId': 's2', 'title': '2nd Position'},
+        {'studentUserId': 's3', 'title': '3rd Position'},
+      ],
+    });
+    expect(find.text('3 certificates issued.'), findsOneWidget);
+    expect(find.text('No certificates issued yet.'), findsOneWidget); // back on the list
+  });
+
+  testWidgets('manager: leaderboard weights refuse all zero, then save', (tester) async {
+    final api = await start(tester, {
+      ...teacherRoutes(),
+      'GET /auth/me': (_) =>
+          ok(roleMe('teacher', userId: 't1', permissions: ['results:read', 'results:manage'])),
+      'GET /results/leaderboard/weights': (_) => ok({for (final (key, _) in leaderboardParts) key: 10}),
+      'PUT /results/leaderboard/weights': (_) => const Answer(204),
+      'GET /results/leaderboard/classes': (_) => ok(<Object>[]),
+    }, secure: storedCookie);
+    GoRouter.of(tester.element(find.byType(NavigationBar))).go('/results/leaderboard/weights');
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(6));
+    for (var i = 0; i < 6; i++) {
+      await tester.ensureVisible(fields.at(i));
+      await tester.enterText(fields.at(i), '0');
+    }
+    await tapVisible(tester, find.text('Save weights'));
+    expect(find.text('Give at least one part a weight.'), findsOneWidget);
+    expect(api.calls, isNot(contains('PUT /results/leaderboard/weights')));
+
+    await tester.ensureVisible(fields.first);
+    await tester.enterText(fields.first, '40');
+    await tapVisible(tester, find.text('Save weights'));
+    final sent = api.requests.lastWhere((r) => r.method == 'PUT');
+    expect(sent.data, {
+      'exams': 40,
+      'tests': 0,
+      'quizzes': 0,
+      'attendance': 0,
+      'homework': 0,
+      'behaviour': 0,
+    });
+    expect(find.text('Weights saved.'), findsOneWidget);
   });
 }

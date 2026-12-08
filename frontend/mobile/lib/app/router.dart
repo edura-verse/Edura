@@ -13,6 +13,9 @@ import '../features/dashboard/dashboard_screen.dart';
 import '../features/fees/fees.dart';
 import '../features/notifications/notifications.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/results/certificates.dart';
+import '../features/results/designs.dart';
+import '../features/results/leaderboard.dart';
 
 /// Splash until settings load and the saved session is checked, sign-in until someone is signed
 /// in, a stop on the website first if the backend needs a password change or two-step
@@ -94,6 +97,59 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 pageBuilder: (_, state) =>
                     NoTransitionPage(key: state.pageKey, child: ThreadScreen(state.pathParameters['id']!)),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/results/leaderboard',
+            pageBuilder: (_, _) => const NoTransitionPage(child: LeaderboardScreen()),
+            routes: [
+              GoRoute(
+                path: 'weights',
+                pageBuilder: (_, _) => const NoTransitionPage(child: WeightsScreen()),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/results/certificates',
+            pageBuilder: (_, _) => const NoTransitionPage(child: CertificatesScreen()),
+            routes: [
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: IssueScreen(
+                    classId: state.uri.queryParameters['classId'],
+                    top3: [...?state.uri.queryParameters['top3']?.split(',').where((id) => id.isNotEmpty)],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/results/my-certificates',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyCertificatesScreen()),
+          ),
+          GoRoute(
+            path: '/results/my-class',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyClassScreen()),
+          ),
+          GoRoute(
+            path: '/results/certificate-designs',
+            pageBuilder: (_, _) => const NoTransitionPage(child: DesignsScreen()),
+            routes: [
+              // Before :id, so "new" is never read as a design id.
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: const DesignEditorScreen()),
+              ),
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: DesignEditorScreen(id: state.pathParameters['id']),
+                ),
               ),
             ],
           ),
