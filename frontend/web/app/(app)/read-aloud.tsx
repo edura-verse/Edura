@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 
 type V = { lang: string; name: string };
@@ -18,11 +18,15 @@ export function pickVoice<T extends V>(voices: T[], text: string): T | null {
 export function ReadAloud({ text }: { text: string }) {
   const [ok, setOk] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const mine = useRef<SpeechSynthesisUtterance | null>(null); // this button's own utterance, if it is speaking
   useEffect(() => {
     const has = typeof window !== 'undefined' && 'speechSynthesis' in window;
     setOk(has);
     if (has) window.speechSynthesis.getVoices(); // Chrome fills the voice list only after this first call
-    return () => window.speechSynthesis?.cancel();
+    return () => {
+      // Only stop speech this button started: Rahbar's buttons unmount when it closes, other buttons keep reading.
+      if (mine.current) window.speechSynthesis?.cancel();
+    };
   }, []);
   if (!ok || !text.trim()) return null;
   return (
@@ -36,6 +40,7 @@ export function ReadAloud({ text }: { text: string }) {
         const s = window.speechSynthesis;
         if (speaking) {
           s.cancel();
+          mine.current = null;
           setSpeaking(false);
           return;
         }
@@ -46,7 +51,13 @@ export function ReadAloud({ text }: { text: string }) {
           u.voice = v as SpeechSynthesisVoice;
           u.lang = v.lang;
         }
-        u.onend = u.onerror = () => setSpeaking(false);
+        // A late event from an utterance this button no longer owns (cancelled, then restarted) is ignored.
+        u.onend = u.onerror = () => {
+          if (mine.current !== u) return;
+          mine.current = null;
+          setSpeaking(false);
+        };
+        mine.current = u;
         s.speak(u);
         setSpeaking(true);
       }}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pickVoice, ReadAloud } from '../app/(app)/read-aloud';
 import { plain } from '../lib/markdown';
@@ -29,6 +29,28 @@ describe('plain', () => {
 });
 
 describe('ReadAloud', () => {
+  const spoken: { text: string; lang: string; onend?: () => void; onerror?: () => void }[] = [];
+  const speech = () => {
+    const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => V };
+    spoken.length = 0;
+    vi.stubGlobal('speechSynthesis', synth);
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        voice: unknown;
+        lang = '';
+        onend?: () => void;
+        onerror?: () => void;
+        constructor(public text: string) {
+          spoken.push(this);
+        }
+      },
+    );
+    return synth;
+  };
+  const read = () => screen.getByRole('button', { name: 'Read aloud' });
+  const stop = () => screen.getByRole('button', { name: 'Stop reading' });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     // @ts-expect-error jsdom has no speech; remove what the test added
@@ -41,21 +63,43 @@ describe('ReadAloud', () => {
   });
 
   it('speaks the text, then stops it on a second press', () => {
-    const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => V };
-    vi.stubGlobal('speechSynthesis', synth);
-    vi.stubGlobal(
-      'SpeechSynthesisUtterance',
-      class {
-        voice: unknown;
-        lang = '';
-        constructor(public text: string) {}
-      },
-    );
+    const synth = speech();
     render(<ReadAloud text="Hello class" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }));
+    fireEvent.click(read());
     expect(synth.speak).toHaveBeenCalledTimes(1);
     expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: 'Hello class', lang: 'en-GB' });
-    fireEvent.click(screen.getByRole('button', { name: 'Stop reading' }));
-    expect(screen.getByRole('button', { name: 'Read aloud' })).toBeTruthy();
+    fireEvent.click(stop());
+    expect(read()).toBeTruthy();
+  });
+
+  it('goes back to Read aloud when the speech ends', () => {
+    speech();
+    render(<ReadAloud text="Hello" />);
+    fireEvent.click(read());
+    act(() => spoken[0].onend?.());
+    expect(read()).toBeTruthy();
+  });
+
+  it('ignores a late event from a cancelled utterance after the button restarted', () => {
+    speech();
+    render(<ReadAloud text="Hello" />);
+    fireEvent.click(read());
+    fireEvent.click(stop());
+    fireEvent.click(read());
+    act(() => spoken[0].onerror?.());
+    expect(stop()).toBeTruthy();
+  });
+
+  it('leaves other speech alone when an idle button unmounts, but stops its own', () => {
+    const synth = speech();
+    const idle = render(<ReadAloud text="Idle" />);
+    idle.unmount();
+    expect(synth.cancel).not.toHaveBeenCalled();
+
+    const busy = render(<ReadAloud text="Busy" />);
+    fireEvent.click(read());
+    synth.cancel.mockClear();
+    busy.unmount();
+    expect(synth.cancel).toHaveBeenCalledTimes(1);
   });
 });
