@@ -1,12 +1,19 @@
+import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
+import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
+import { inList } from '../../../platform/db/in-list.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { newApiKey } from './api-keys.js';
+import { assertPublicUrl } from './ssrf.js';
+import { secretAad } from './webhook-worker.js';
+import { emitEvent, type WebhookEvent } from './webhooks.js';
 
 export const MAX_ACTIVE_KEYS = 10;
+export const MAX_WEBHOOKS = 5;
 
 /** Serialises key and webhook creation per organization, so two requests cannot pass the cap together. */
 const lock = (tx: Tx, institutionId: string) =>
@@ -17,7 +24,10 @@ const lock = (tx: Tx, institutionId: string) =>
 /** API keys and webhooks, managed by the owner and institute admins (Enterprise). */
 @Injectable()
 export class IntegrationsService extends TenantService {
-  constructor(@Inject(Db) db: Db) {
+  constructor(
+    @Inject(Db) db: Db,
+    @Inject(SecretBox) private readonly box: SecretBox,
+  ) {
     super(db);
   }
 
@@ -71,5 +81,98 @@ export class IntegrationsService extends TenantService {
       if (!row) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'integrations.key_revoked', 'api_key', id, { label: row.label });
     });
+  }
+
+  listWebhooks(a: Actor) {
+    return this.tenant(
+      a,
+      async (tx) =>
+        (
+          await tx.execute(sql`
+          select id, url, events, active, failures_in_row as "failuresInRow", created_at as "createdAt"
+          from webhook_endpoints order by created_at`)
+        ).rows,
+    );
+  }
+
+  /** The signing secret is returned here once; Edura keeps it sealed. */
+  async createWebhook(a: Actor, input: { url: string; events: WebhookEvent[] }) {
+    await assertPublicUrl(input.url);
+    return this.tenant(a, async (tx) => {
+      await lock(tx, a.institutionId);
+      const [n] = (
+        await tx.execute<{ n: number }>(sql`select count(*)::int as n from webhook_endpoints`)
+      ).rows;
+      if ((n?.n ?? 0) >= MAX_WEBHOOKS) throw new AppError('INTEGRATION_LIMIT');
+      const secret = `whsec_${randomBytes(24).toString('base64url')}`;
+      const sealed = this.box.encrypt(Buffer.from(secret), secretAad(a.institutionId));
+      const [row] = (
+        await tx.execute<{ id: string }>(sql`
+          insert into webhook_endpoints (institution_id, url, events, secret_sealed, created_by)
+          values (${a.institutionId}, ${input.url}, array[${inList(input.events)}]::text[], ${sealed}, ${a.userId}) returning id`)
+      ).rows;
+      const id = row?.id as string;
+      await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, { url: input.url });
+      return { id, secret };
+    });
+  }
+
+  /** Resuming a paused webhook starts its failure count again. */
+  async updateWebhook(
+    a: Actor,
+    id: string,
+    input: { url?: string; events?: WebhookEvent[]; active?: boolean },
+  ) {
+    if (input.url !== undefined) await assertPublicUrl(input.url);
+    return this.tenant(a, async (tx) => {
+      const [row] = (
+        await tx.execute<{ url: string }>(sql`
+          update webhook_endpoints set
+            url = coalesce(${input.url ?? null}, url),
+            events = ${input.events ? sql`array[${inList(input.events)}]::text[]` : sql`events`},
+            active = coalesce(${input.active ?? null}::boolean, active),
+            failures_in_row = case when ${input.active ?? null}::boolean then 0 else failures_in_row end
+          where id = ${id} returning url`)
+      ).rows;
+      if (!row) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, { url: row.url });
+    });
+  }
+
+  deleteWebhook(a: Actor, id: string) {
+    return this.tenant(a, async (tx) => {
+      const [row] = (
+        await tx.execute<{ url: string }>(
+          sql`delete from webhook_endpoints where id = ${id} returning url`,
+        )
+      ).rows;
+      if (!row) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'integrations.webhook_deleted', 'webhook', id, { url: row.url });
+    });
+  }
+
+  deliveries(a: Actor, id: string) {
+    return this.tenant(a, async (tx) => {
+      await this.endpoint(tx, id);
+      return (
+        await tx.execute(sql`
+          select id, event, status, attempts, last_status_code as "lastStatusCode", last_error as "lastError",
+            created_at as "createdAt"
+          from webhook_deliveries where endpoint_id = ${id} order by created_at desc, id desc limit 50`)
+      ).rows;
+    });
+  }
+
+  /** Queues a `ping` for this webhook only, so the receiver can be tried without changing data. */
+  sendTest(a: Actor, id: string) {
+    return this.tenant(a, async (tx) => {
+      await this.endpoint(tx, id);
+      await emitEvent(tx, a.institutionId, 'ping', { message: 'Test event from Edura' }, id);
+    });
+  }
+
+  private async endpoint(tx: Tx, id: string) {
+    const r = await tx.execute(sql`select 1 from webhook_endpoints where id = ${id}`);
+    if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
   }
 }

@@ -58,6 +58,8 @@ const schema = z.object({
   // Face check-in models (backend/scripts/fetch-face-models.mjs). `fake` is for tests only.
   FACE_MODELS_DIR: z.string().default('models'),
   FACE_ENGINE: z.enum(['onnx', 'fake']).default('onnx'),
+  // The webhook sender (modules/integrations). Tests turn it off and drive it by hand.
+  WEBHOOK_WORKER: z.enum(['on', 'off']).default('on'),
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
   AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),

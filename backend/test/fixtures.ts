@@ -23,6 +23,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     // Suites script many changes per user; the write ceiling itself is tested in security.test.ts.
     RATE_LIMIT_USER_WRITES_PER_MINUTE: '100000',
     FACE_ENGINE: 'fake',
+    WEBHOOK_WORKER: 'off',
     ...overrides,
   });
 }

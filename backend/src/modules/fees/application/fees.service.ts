@@ -5,6 +5,7 @@ import { tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import type { Actor } from '../../people/application/people.service.js';
 import { feePayments, feeVouchers } from '../infrastructure/schema.js';
 import { accrueLateFees, type LateFeeMode, MAX_MINOR } from './late-fees.js';
@@ -202,6 +203,10 @@ export class FeesService {
         action: 'fees.vouchers_created',
         meta: { count: ids.length, title: input.title, amountMinor: total, lateFee: input.lateFee },
       });
+      await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
+        studentIds: ids,
+        count: ids.length,
+      });
       await notifyVouchersIssued(tx, a.institutionId, ids, {
         title: input.title,
         amountMinor: total,
@@ -339,6 +344,11 @@ export class FeesService {
         entityType: 'fee_voucher',
         entityId: id,
         meta: { amountMinor: input.amountMinor, method: input.method },
+      });
+      await emitEvent(tx, a.institutionId, 'payment.recorded', {
+        id: row?.id,
+        voucherId: id,
+        amountMinor: input.amountMinor,
       });
       return { id: row?.id, balanceMinor: v.amount_minor - paid - input.amountMinor };
     });

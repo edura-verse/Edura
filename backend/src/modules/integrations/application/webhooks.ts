@@ -1,0 +1,35 @@
+import { sql } from 'drizzle-orm';
+import type { Tx } from '../../../platform/db/db.js';
+
+export const WEBHOOK_EVENTS = [
+  'student.created',
+  'student.updated',
+  'student.archived',
+  'attendance.marked',
+  'fee_voucher.created',
+  'payment.recorded',
+] as const;
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number] | 'ping';
+
+/**
+ * Outbox: one delivery per active endpoint that wants this event, written in the caller's
+ * transaction so it commits or rolls back with the change. The worker sends it later. One cheap
+ * insert of zero rows when the school has no webhook. `data` must hold ids and names only: never
+ * contact details, notes, CNIC, passwords or face data.
+ */
+export async function emitEvent(
+  tx: Tx,
+  institutionId: string,
+  event: WebhookEvent,
+  data: Record<string, unknown>,
+  endpointId?: string,
+): Promise<void> {
+  await tx.execute(sql`
+    with t as (
+      select id as endpoint_id, uuidv7() as id from webhook_endpoints
+      where ${endpointId ? sql`id = ${endpointId}` : sql`active and ${event} = any(events)`})
+    insert into webhook_deliveries (institution_id, id, endpoint_id, event, payload)
+    select ${institutionId}, t.id, t.endpoint_id, ${event},
+      jsonb_build_object('id', t.id, 'event', ${event}::text, 'at', now(), 'data', ${JSON.stringify(data)}::jsonb)
+    from t`);
+}
