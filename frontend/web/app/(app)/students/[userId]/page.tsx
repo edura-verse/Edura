@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { CustomValues, customFormFields, type Def } from '../../custom-values';
+import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
 import { AwardForm } from '../../learning/award-form';
 import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
@@ -261,6 +262,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           />
         </section>
       )}
+      {can(s, 'audit:read') && <HistoryPanel type="user" id={userId} />}
     </div>
   );
 }

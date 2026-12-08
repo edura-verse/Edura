@@ -121,6 +121,11 @@ describe('custom fields over HTTP', () => {
       h.call('GET', '/people/students', h.adminA),
     );
     expect(rows.find((r) => r.userId === k.userId)?.custom).toEqual({ [key]: 'A+' });
+    // The history says which field changed, one field at a time.
+    const history = await h.ok<{ text: string }[]>(
+      h.call('GET', `/audit/record/user/${k.userId}`, h.adminA),
+    );
+    expect(history.map((x) => x.text).join('\n')).toContain('blood group from blank to A+');
     const bad = await h.call('PATCH', `/people/students/${k.userId}/profile`, h.adminA, {
       custom: { [key]: 'Z' },
     });
@@ -162,6 +167,10 @@ describe('custom fields over HTTP', () => {
       h.call('GET', '/people/staff', h.adminA),
     );
     expect(staff.find((r) => r.userId === t.userId)?.custom).toEqual({ [key]: 'L-7' });
+    const staffHistory = await h.ok<{ text: string }[]>(
+      h.call('GET', `/audit/record/user/${t.userId}`, h.adminA),
+    );
+    expect(staffHistory.map((x) => x.text).join('\n')).toContain('from blank to L-7');
     // Archived: hidden from the usual list, refused on write, still shown on the saved person.
     await h.ok(h.call('POST', `/custom-fields/${id}/archive`, h.adminA), 204);
     const active = await h.ok<{ key: string }[]>(

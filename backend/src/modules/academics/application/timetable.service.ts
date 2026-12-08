@@ -61,8 +61,13 @@ export class TimetableService extends TenantService {
 
   deletePeriod(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
-      await tx.delete(timetablePeriods).where(eq(timetablePeriods.id, id)); // FK blocks it while lessons use it
-      await this.audit(tx, a, 'timetable.period_deleted', 'timetable_period', id);
+      const [gone] = await tx
+        .delete(timetablePeriods)
+        .where(eq(timetablePeriods.id, id))
+        .returning({ name: timetablePeriods.name }); // FK blocks it while lessons use it
+      await this.audit(tx, a, 'timetable.period_deleted', 'timetable_period', id, {
+        name: gone?.name,
+      });
     });
   }
 
