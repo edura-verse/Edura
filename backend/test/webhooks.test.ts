@@ -82,18 +82,39 @@ describe('SSRF guard', () => {
 });
 
 describe('pinned lookup', () => {
+  const run = (addrs: { address: string; family: 4 | 6 }[], opts: object) => {
+    let out: unknown[] = [];
+    pinnedLookup(addrs)('evil.example', opts, (...a: unknown[]) => {
+      out = a;
+    });
+    return out;
+  };
   it('answers only with the checked address, in both callback shapes', () => {
-    const look = pinnedLookup('93.184.216.34', 4);
-    let one: unknown[] = [];
-    let all: unknown[] = [];
-    look('evil.example', {}, (...a: unknown[]) => {
-      one = a;
-    });
-    look('evil.example', { all: true }, (...a: unknown[]) => {
-      all = a;
-    });
-    expect(one).toEqual([null, '93.184.216.34', 4]);
-    expect(all).toEqual([null, [{ address: '93.184.216.34', family: 4 }]]);
+    const one = [{ address: '93.184.216.34', family: 4 as const }];
+    expect(run(one, {})).toEqual([null, '93.184.216.34', 4]);
+    expect(run(one, { all: true })).toEqual([null, [{ address: '93.184.216.34', family: 4 }]]);
+  });
+  it('offers every checked address (each with its own family), so a dead first record does not fail delivery', () => {
+    const two = [
+      { address: '2606:4700::1', family: 6 as const },
+      { address: '93.184.216.34', family: 4 as const },
+    ];
+    expect(run(two, { all: true })).toEqual([null, two]);
+    expect(run(two, {})).toEqual([null, '2606:4700::1', 6]);
+  });
+  it('the guard hands the sender every address it checked', async () => {
+    const r = await assertPublicUrl(
+      'https://hooks.example.com/x',
+      fakeLookup(['2606:4700::1', '93.184.216.34']),
+    );
+    expect(r.addresses).toEqual([
+      { address: '2606:4700::1', family: 6 },
+      { address: '93.184.216.34', family: 4 },
+    ]);
+    expect(r).toMatchObject({ address: '2606:4700::1', family: 6 });
+    expect((await assertPublicUrl('https://93.184.216.34/x')).addresses).toEqual([
+      { address: '93.184.216.34', family: 4 },
+    ]);
   });
 });
 
@@ -281,6 +302,87 @@ describe('webhooks end to end', () => {
     // a paused webhook cannot be sent a test
     const t = await h.call('POST', `/integrations/webhooks/${id}/test`, h.adminA);
     expect(t.json().code).toBe('RESOURCE_CONFLICT');
+  }, 60_000);
+
+  it('queues fee_voucher.created with the voucher ids from a structure and from the form, and student.updated only for a real change', async () => {
+    const { id } = await h.ok<{ id: string }>(
+      h.call('POST', '/integrations/webhooks', h.adminA, {
+        url: 'https://93.184.216.60/hook',
+        events: ['fee_voucher.created', 'student.updated'],
+      }),
+      201,
+    );
+    const queued = async () =>
+      (
+        await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+          tx.execute<{ event: string; data: Record<string, unknown> }>(
+            sql`select event, payload->'data' as data from webhook_deliveries where endpoint_id = ${id} order by id`,
+          ),
+        )
+      ).rows;
+    const voucherIds = async (where: ReturnType<typeof sql>) =>
+      (
+        await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+          tx.execute<{ id: string }>(sql`select id from fee_vouchers where ${where}`),
+        )
+      ).rows.map((r) => r.id);
+    const k = await h.student(h.adminA);
+
+    // Generated from a fee structure: one delivery, naming the vouchers made.
+    const s = await h.ok<{ id: string }>(
+      h.call('POST', '/finance/structures', h.adminA, {
+        name: 'Lab',
+        kind: 'other',
+        amountMinor: 50000,
+        studentUserId: k.userId,
+      }),
+      201,
+    );
+    const gen = () =>
+      h.ok<{ created: number }>(
+        h.call('POST', `/finance/structures/${s.id}/generate`, h.adminA, {
+          period: '2026-12',
+          dueOn: '2026-12-31',
+        }),
+        200,
+      );
+    expect((await gen()).created).toBe(1);
+    const made = await voucherIds(sql`structure_id = ${s.id}`);
+    expect(await queued()).toEqual([
+      {
+        event: 'fee_voucher.created',
+        data: { voucherIds: made, studentIds: [k.userId], count: 1 },
+      },
+    ]);
+    // Running it again creates nothing, so nothing more is sent.
+    expect((await gen()).created).toBe(0);
+    expect(await queued()).toHaveLength(1);
+
+    // The Create vouchers form names its vouchers too.
+    await h.ok(
+      h.call('POST', '/fees/vouchers', h.adminA, {
+        title: 'Trip',
+        amountPkr: 500,
+        dueOn: '2026-12-31',
+        studentUserIds: [k.userId],
+      }),
+      201,
+    );
+    const trip = await voucherIds(sql`title = 'Trip' and student_user_id = ${k.userId}`);
+    expect((await queued()).at(-1)).toEqual({
+      event: 'fee_voucher.created',
+      data: { voucherIds: trip, studentIds: [k.userId], count: 1 },
+    });
+
+    // student.updated: a real change is sent, saving the same values again is not.
+    const url = `/people/students/${k.userId}/profile`;
+    await h.ok(h.call('PATCH', url, h.adminA, { admissionNo: 'WH-1' }), 204);
+    const updates = async () => (await queued()).filter((d) => d.event === 'student.updated');
+    expect(await updates()).toHaveLength(1);
+    await h.ok(h.call('PATCH', url, h.adminA, { admissionNo: 'WH-1' }), 204);
+    expect(await updates()).toHaveLength(1);
+
+    await h.ok(h.call('DELETE', `/integrations/webhooks/${id}`, h.adminA), 204);
   }, 60_000);
 
   it('refuses a private webhook address and more than five webhooks', async () => {

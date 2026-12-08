@@ -99,6 +99,44 @@ describe('audit log API', () => {
     expect(other).toEqual([]);
   }, 60_000);
 
+  it('names a staff attendance entry by the person, and never resolves a name from another school', async () => {
+    const t = await h.teacher(h.adminA);
+    const stranger = await h.student(h.adminB);
+    const actorUserId = h.A.ownerUserId;
+    await writeRows([
+      {
+        actorUserId,
+        action: 'staff_attendance.recorded',
+        entityType: 'staff_attendance',
+        entityId: t.userId,
+      },
+      {
+        actorUserId,
+        action: 'staff_attendance.recorded',
+        entityType: 'staff_attendance',
+        entityId: stranger.userId,
+      },
+      {
+        actorUserId,
+        action: 'people.student_profile_updated',
+        entityType: 'user',
+        entityId: stranger.userId,
+      },
+      {
+        actorUserId,
+        action: 'people.student_profile_updated',
+        entityType: 'student',
+        entityId: stranger.userId,
+      },
+    ]);
+    const { rows } = await h.ok<Log>(h.call('GET', '/audit/log?limit=20', h.adminA));
+    expect(rows.some((r) => r.text.endsWith('recorded staff attendance for Teach Er'))).toBe(true);
+    expect(
+      rows.filter((r) => r.text.endsWith('recorded staff attendance for a staff member')),
+    ).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain(`Kid ${stranger.username}`);
+  }, 60_000);
+
   it('refuses bad filters and people without audit access', async () => {
     expect((await h.call('GET', '/audit/log?area=nope', h.adminA)).statusCode).toBe(400);
     expect((await h.call('GET', '/audit/log?from=2026-13-01', h.adminA)).statusCode).toBe(400);

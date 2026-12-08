@@ -447,6 +447,15 @@ describe('letters over HTTP', () => {
     ).toBe(404);
   }, 90_000);
 
+  const templateActions = async (key: string) =>
+    (
+      await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+        tx.execute<{ action: string }>(
+          sql`select action from audit_log where entity_type = 'letter_template' and entity_id = ${key} order by at, id`,
+        ),
+      )
+    ).rows.map((r) => r.action);
+
   it('refuses a template with an unknown placeholder and lets an edited built-in be restored', async () => {
     const r = await h.call('POST', '/letters/templates', h.adminA, {
       title: 'Sports letter',
@@ -470,6 +479,10 @@ describe('letters over HTTP', () => {
       await h.ok<{ key: string; edited: boolean }[]>(h.call('GET', '/letters/templates', h.adminA))
     ).find((x) => x.key === 'character');
     expect(t?.edited).toBe(false);
+    expect(await templateActions('character')).toEqual([
+      'letters.template_saved',
+      'letters.template_restored',
+    ]);
   }, 60_000);
 
   it('adds, edits and archives a school template', async () => {
@@ -507,6 +520,11 @@ describe('letters over HTTP', () => {
     await h.ok(h.call('DELETE', `/letters/templates/${made.key}`, h.adminA), 204);
     const list = await h.ok<{ key: string }[]>(h.call('GET', '/letters/templates', h.adminA));
     expect(list.map((x) => x.key)).not.toContain(made.key);
+    expect(await templateActions(made.key)).toEqual([
+      'letters.template_saved',
+      'letters.template_saved',
+      'letters.template_archived',
+    ]);
     expect((await h.call('DELETE', `/letters/templates/${made.key}`, h.adminA)).statusCode).toBe(
       404,
     );

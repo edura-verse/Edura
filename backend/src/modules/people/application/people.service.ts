@@ -257,8 +257,8 @@ export class PeopleService {
         ...changes(this.opened(a, userId, was, SEALED_STUDENT), plain, { secret: SEALED_STUDENT }),
         ...(custom !== undefined ? customChanges(was?.custom, custom) : {}),
       };
-      await emitEvent(tx, a.institutionId, 'student.updated', { id: userId });
-      if (Object.keys(diff).length)
+      if (Object.keys(diff).length) {
+        await emitEvent(tx, a.institutionId, 'student.updated', { id: userId });
         await recordAudit(tx, {
           institutionId: a.institutionId,
           actorUserId: a.userId,
@@ -267,6 +267,7 @@ export class PeopleService {
           entityId: userId,
           meta: { name: await this.nameOf(tx, userId), changes: diff },
         });
+      }
     });
   }
 

@@ -95,7 +95,7 @@ export class CustomFieldsController {
           })
           .returning({ id: customFields.id });
         if (!row) throw new Error('custom field insert failed');
-        await this.audit(tx, a, row.id, b.label);
+        await this.audit(tx, a, 'custom_fields.saved', row.id, b.label);
         return { id: row.id, key };
       } catch (e) {
         if (pgConstraint(e) === 'custom_fields_key') throw new AppError('RESOURCE_CONFLICT');
@@ -117,7 +117,7 @@ export class CustomFieldsController {
         throw invalid('options', 'a choice needs at least two options');
       if (!Object.keys(b).length) return;
       await tx.update(customFields).set(b).where(eq(customFields.id, f.id));
-      await this.audit(tx, a, f.id, b.label ?? f.label);
+      await this.audit(tx, a, 'custom_fields.saved', f.id, b.label ?? f.label);
     });
   }
 
@@ -143,7 +143,13 @@ export class CustomFieldsController {
         .update(customFields)
         .set({ archivedAt: archived ? new Date() : null })
         .where(eq(customFields.id, f.id));
-      await this.audit(tx, a, f.id, f.label);
+      await this.audit(
+        tx,
+        a,
+        archived ? 'custom_fields.archived' : 'custom_fields.restored',
+        f.id,
+        f.label,
+      );
     });
   }
 
@@ -161,11 +167,11 @@ export class CustomFieldsController {
     if ((n?.n ?? 0) >= MAX_FIELDS) throw new AppError('RESOURCE_CONFLICT');
   }
 
-  private audit(tx: Tx, a: AuthContext, id: string, label: string) {
+  private audit(tx: Tx, a: AuthContext, action: string, id: string, label: string) {
     return recordAudit(tx, {
       institutionId: a.institutionId as string,
       actorUserId: a.userId,
-      action: 'custom_fields.saved',
+      action,
       entityType: 'custom_field',
       entityId: id,
       meta: { label },

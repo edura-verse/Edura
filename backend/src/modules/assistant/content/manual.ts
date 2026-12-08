@@ -516,11 +516,11 @@ export const MANUAL: Manual[] = [
       'Integrations: webhooks',
       'Admin → Integrations',
       'A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose.',
-      'You pick the events: student.created (a student is added), student.updated, student.archived, attendance.marked (a class register is saved), fee_voucher.created and payment.recorded.',
+      "You pick the events: student.created (a student is added), student.updated (a student's details actually change; saving without a change sends nothing), student.archived, attendance.marked (a class register is saved), fee_voucher.created (vouchers are made from a fee structure or the Create vouchers form) and payment.recorded.",
     ],
     lines: [
       'Where: Admin → Integrations',
-      'A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose. You pick the events: student.created (a student is added), student.updated, student.archived, attendance.marked (a class register is saved), fee_voucher.created and payment.recorded.',
+      "A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose. You pick the events: student.created (a student is added), student.updated (a student's details actually change; saving without a change sends nothing), student.archived, attendance.marked (a class register is saved), fee_voucher.created (vouchers are made from a fee structure or the Create vouchers form) and payment.recorded.",
       '1. Open Admin → Integrations. Under Webhooks, type the address, tick the events you want and press Add webhook. The address must start with https://, be on the public internet and use the normal https port (no private or local addresses, no port number).',
       '2. Copy the signing secret now. Edura shows it only once.',
       "3. Press Send test to send a test event (called ping) to your address, then Deliveries to see each event with its status (sent, pending or failed), the number of attempts and your server's answer. Send test does not work while a webhook is paused: press Resume first.",
@@ -529,7 +529,7 @@ export const MANUAL: Manual[] = [
       '6. If your server fails, Edura tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, then marks the message failed. After 20 failed attempts in a row the webhook is paused and the person who added it gets a notification. Fix your server, then press Resume.',
       '7. Pause, Resume or Delete a webhook from the list.',
       'Your accounts or messaging software hears about new students, payments and attendance at once, without asking Edura again and again.',
-      'Tip: You can have up to 5 webhooks. A message is JSON with id, event, at and data; data holds ids, names, dates, counts and amounts, never contact details. The same message can arrive twice, so use its id (also in the Edura-Delivery header) to ignore repeats. A paused webhook sends nothing, not even a test: press Resume first.',
+      'Tip: You can have up to 5 webhooks. A message is JSON with id, event, at and data; data holds ids, names, dates, counts and amounts, never contact details (for fee_voucher.created: voucherIds, studentIds and count). The same message can arrive twice, so use its id (also in the Edura-Delivery header) to ignore repeats. A paused webhook sends nothing, not even a test: press Resume first.',
     ],
   },
   {

@@ -189,7 +189,8 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'assessment.created': (m) => `created ${the('assessment', m)}`,
   'assessment.published': (m) => `published ${the('assessment', m)}`,
   'assessment.results_saved': (m) => `saved results for ${the('assessment', m)}`,
-  'assistant.asked': (m) => `asked Rahbar ${s(m, 'text') ? `"${s(m, 'text')}"` : 'a question'}`,
+  // Never the question itself: a student's words are not shown to everyone who can read the log.
+  'assistant.asked': () => 'asked Rahbar a question',
   'attendance.corrected': (m) => `corrected the attendance of ${nm(m) || 'a class'}${onDay(m)}`,
   'attendance.marked': (m) =>
     `marked the attendance of ${nm(m) || 'a class'}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}`,
@@ -249,6 +250,8 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'course.students_added': (m) =>
     `added ${countOf(m, 'student') || 'students'} to ${the('course', m)}`,
   'course.updated': (m) => `updated ${the('course', m)}`,
+  'custom_fields.archived': (m) => `archived the custom field ${s(m, 'label')}`,
+  'custom_fields.restored': (m) => `restored the custom field ${s(m, 'label')}`,
   'custom_fields.saved': (m) => `saved the custom field ${s(m, 'label')}`,
   'discussion.channel_created': (m) => `opened ${the('discussion channel', m)}`,
   'discussion.post_removed': () => 'removed a discussion post',
@@ -291,14 +294,17 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'institution.created': () => 'created the school',
   'integrations.key_created': (m) => `created the API key ${s(m, 'label')}`,
   'integrations.key_revoked': (m) => `revoked the API key ${s(m, 'label')}`,
-  'integrations.webhook_deleted': (m) => `deleted the webhook ${s(m, 'url')}`,
-  'integrations.webhook_saved': (m) => `saved the webhook ${s(m, 'url')}`,
+  'integrations.webhook_deleted': (m) => `deleted the webhook ${s(m, 'origin') || s(m, 'url')}`,
+  'integrations.webhook_saved': (m) => `saved the webhook ${s(m, 'origin') || s(m, 'url')}`,
   'learning.badge_created': (m) => `created ${the('badge', m)}`,
   'learning.badge_updated': (m) => `updated ${the('badge', m)}`,
   'learning.points_awarded': (m) =>
     `awarded ${num(m, 'points') === undefined ? 'points' : plural(num(m, 'points') as number, 'point')} to ${nm(m) || 'a student'}`,
   'letters.issued': (m) => `issued ${s(m, 'title')} ${s(m, 'serial')} to ${who(m, 'someone')}`,
   'letters.revoked': (m) => `revoked letter ${s(m, 'serial')}`,
+  'letters.template_archived': (m) => `archived the letter template ${s(m, 'title')}`,
+  'letters.template_restored': (m) =>
+    `restored the letter template ${s(m, 'title')} to its original wording`,
   'letters.template_saved': (m) => `saved the letter template ${s(m, 'title')}`,
   'library.book_added': (m) => `added ${the('book', m)} to the library`,
   'library.copies_set': (m) =>

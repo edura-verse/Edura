@@ -197,11 +197,17 @@ describe('custom fields over HTTP', () => {
     const { rows } = await h.db.withPlatform(
       { actor: 'test', action: 'test', reason: 'fixture' },
       (tx) =>
-        tx.execute<{ meta: { label: string } }>(
-          sql`select meta from audit_log where action = 'custom_fields.saved' and entity_id = ${id} order by at`,
+        tx.execute<{ action: string; meta: { label: string } }>(
+          sql`select action, meta from audit_log where action like 'custom_fields.%' and entity_id = ${id} order by at`,
         ),
     );
-    expect(rows.map((r) => r.meta.label)).toEqual(['Locker no', 'Locker', 'Locker', 'Locker']);
+    // Archiving and restoring are logged as themselves, not as "saved".
+    expect(rows.map((r) => [r.action, r.meta.label])).toEqual([
+      ['custom_fields.saved', 'Locker no'],
+      ['custom_fields.saved', 'Locker'],
+      ['custom_fields.archived', 'Locker'],
+      ['custom_fields.restored', 'Locker'],
+    ]);
   }, 60_000);
 
   it('allows 30 active fields per audience', async () => {
@@ -253,6 +259,35 @@ describe('custom fields over HTTP', () => {
       h.call('GET', '/people/students', h.adminA),
     );
     expect(rows.find((r) => r.username === username)?.custom).toEqual({ [f.key]: 'Blue' });
+  }, 60_000);
+
+  it('names the form and the custom field when a Store quote is refused for a bad value', async () => {
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, {
+        audience: 'student',
+        label: 'Sash colour',
+        type: 'choice',
+        optionsText: 'Red\nBlue',
+      }),
+      201,
+    );
+    const form = (custom: Record<string, string>) => {
+      const username = `sq.${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+      return {
+        name: 'Store Kid',
+        username,
+        guardian: { name: 'Parent Name', email: `${username}@example.test`, phone: '0300 1234567' },
+        custom,
+      };
+    };
+    const r = await h.call('POST', '/quotes', h.adminA, {
+      students: [form({ [key]: 'Red' }), form({ [key]: 'Purple' })],
+    });
+    expect(r.statusCode).toBe(400);
+    expect(r.json()).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      detail: [{ path: `students.1.custom.${key}`, message: 'must be one of: Red, Blue' }],
+    });
   }, 60_000);
 
   it('keeps an old choice when its list moves on, and still checks anything that changes', async () => {

@@ -215,6 +215,32 @@ describe('describeEntry', () => {
       'Ayesha Khan applied a late fee of PKR 200 to 2 vouchers',
     );
   });
+  it('names a webhook by its origin (older rows kept a url), never the question a student asked', () => {
+    expect(
+      describeEntry(e('integrations.webhook_saved', { origin: 'https://hooks.example.com' })),
+    ).toBe('Ayesha Khan saved the webhook https://hooks.example.com');
+    expect(
+      describeEntry(e('integrations.webhook_deleted', { url: 'https://old.example.com' })),
+    ).toBe('Ayesha Khan deleted the webhook https://old.example.com');
+    expect(
+      describeEntry(e('assistant.asked', { text: 'my secret question', kind: 'unsure' })),
+    ).toBe('Ayesha Khan asked Rahbar a question');
+  });
+  it('words archiving and restoring apart from saving', () => {
+    const line = (a: string, m: Record<string, unknown>) => describeEntry(e(a, m));
+    expect(line('letters.template_archived', { title: 'Sports Letter' })).toBe(
+      'Ayesha Khan archived the letter template Sports Letter',
+    );
+    expect(line('letters.template_restored', { title: 'Character Certificate' })).toBe(
+      'Ayesha Khan restored the letter template Character Certificate to its original wording',
+    );
+    expect(line('custom_fields.archived', { label: 'House' })).toBe(
+      'Ayesha Khan archived the custom field House',
+    );
+    expect(line('custom_fields.restored', { label: 'House' })).toBe(
+      'Ayesha Khan restored the custom field House',
+    );
+  });
   it('reads everyday school actions as sentences using names and details', () => {
     const line = (a: string, m: Record<string, unknown>) => describeEntry(e(a, m));
     expect(line('attendance.marked', { name: 'Grade 7 A', date: '2026-12-01', count: 31 })).toBe(

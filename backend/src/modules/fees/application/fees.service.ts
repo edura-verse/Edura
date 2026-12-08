@@ -187,19 +187,22 @@ export class FeesService {
       if (!ids.length) throw new AppError('STUDENT_NOT_ACTIVE');
       const activeSet = new Set(active);
       if (ids.some((i) => !activeSet.has(i))) throw new AppError('STUDENT_NOT_ACTIVE');
-      await tx.insert(feeVouchers).values(
-        ids.map((studentUserId) => ({
-          institutionId: a.institutionId,
-          studentUserId,
-          title: input.title,
-          amountMinor: total,
-          dueOn: input.dueOn,
-          charges,
-          lateFeeMode: input.lateFee?.mode ?? null,
-          lateFeeMinor: input.lateFee?.amountMinor ?? null,
-          createdBy: a.userId,
-        })),
-      );
+      const made = await tx
+        .insert(feeVouchers)
+        .values(
+          ids.map((studentUserId) => ({
+            institutionId: a.institutionId,
+            studentUserId,
+            title: input.title,
+            amountMinor: total,
+            dueOn: input.dueOn,
+            charges,
+            lateFeeMode: input.lateFee?.mode ?? null,
+            lateFeeMinor: input.lateFee?.amountMinor ?? null,
+            createdBy: a.userId,
+          })),
+        )
+        .returning({ id: feeVouchers.id });
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -207,6 +210,7 @@ export class FeesService {
         meta: { count: ids.length, title: input.title, amountMinor: total, lateFee: input.lateFee },
       });
       await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
+        voucherIds: made.map((v) => v.id),
         studentIds: ids,
         count: ids.length,
       });

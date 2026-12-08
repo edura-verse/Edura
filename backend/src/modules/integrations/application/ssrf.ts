@@ -68,6 +68,11 @@ export async function assertPublicUrl(raw: string, lookup: Lookup = dnsLookup as
     ? [{ address: host, family: isIP(host) }]
     : await lookup(host, { all: true, verbatim: true }).catch(() => []);
   if (!addrs.length || addrs.some((a) => isBlocked(a.address))) throw no();
-  const first = addrs[0] as { address: string; family: number };
-  return { host, address: first.address, family: (first.family === 6 ? 6 : 4) as 4 | 6 };
+  // Every answer was checked above, so the sender may try any of them (a dead first record is no failure).
+  const checked = addrs.map((a) => ({
+    address: a.address,
+    family: (a.family === 6 ? 6 : 4) as 4 | 6,
+  }));
+  const first = checked[0] as (typeof checked)[number];
+  return { host, address: first.address, family: first.family, addresses: checked };
 }

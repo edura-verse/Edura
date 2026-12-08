@@ -40,26 +40,28 @@ type Due = {
   secret_sealed: string;
 };
 
-/** One signed POST to the address the SSRF guard just checked. Resolves to the HTTP status. */
+/** One signed POST to an address the SSRF guard just checked. Resolves to the HTTP status. */
 export interface WebhookRequest {
   url: string;
+  /** The first checked address; `addresses` holds every one the sender may try. */
   address: string;
   family: 4 | 6;
+  addresses: { address: string; family: 4 | 6 }[];
   headers: Record<string, string>;
   body: string;
   signal: AbortSignal;
 }
 export type WebhookSender = (r: WebhookRequest) => Promise<number>;
 
-/** A DNS lookup that can only answer with the address already checked (no second resolution). */
+/** A DNS lookup that can only answer with addresses already checked (no second resolution). */
 export const pinnedLookup =
-  (address: string, family: 4 | 6): LookupFunction =>
-  (_host, opts, cb) =>
-    (opts as { all?: boolean }).all
-      ? (cb as (e: null, a: { address: string; family: number }[]) => void)(null, [
-          { address, family },
-        ])
-      : cb(null, address, family);
+  (addrs: { address: string; family: 4 | 6 }[]): LookupFunction =>
+  (_host, opts, cb) => {
+    const first = addrs[0] as (typeof addrs)[number];
+    return (opts as { all?: boolean }).all
+      ? (cb as (e: null, a: { address: string; family: number }[]) => void)(null, addrs)
+      : cb(null, first.address, first.family);
+  };
 
 /**
  * node:https with the checked address pinned: SNI and the Host header keep the name, redirects are
@@ -72,7 +74,7 @@ export const httpsSend: WebhookSender = (r) =>
       {
         method: 'POST',
         headers: { ...r.headers, 'content-length': String(Buffer.byteLength(r.body)) },
-        lookup: pinnedLookup(r.address, r.family),
+        lookup: pinnedLookup(r.addresses),
         agent: false,
         signal: r.signal,
       },
@@ -176,13 +178,14 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
     const signal = AbortSignal.timeout(TIMEOUT_MS);
     try {
       // Refused at send time too: the name is resolved and checked now, and the connection goes to
-      // exactly that address (pinnedLookup), so a DNS answer that changes in between is never used.
+      // one of exactly those addresses (pinnedLookup), so a DNS answer that changes in between is never used.
       const to = await Promise.race([assertPublicUrl(d.url), deadline(signal)]);
       const secret = this.box.decrypt(d.secret_sealed, secretAad(ctx.tenantId)).toString();
       code = await sendImpl({
         url: d.url,
         address: to.address,
         family: to.family,
+        addresses: to.addresses,
         signal,
         headers: {
           'content-type': 'application/json',

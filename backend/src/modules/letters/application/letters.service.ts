@@ -161,9 +161,14 @@ export class LettersService extends TenantService {
             .returning({ title: letterTemplates.title });
       // Restoring a built-in that was never edited is already done.
       if (!r.length && !builtIn) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'letters.template_saved', 'letter_template', key, {
-        title: r[0]?.title ?? BUILT_INS.find((b) => b.key === key)?.title,
-      });
+      await this.audit(
+        tx,
+        a,
+        builtIn ? 'letters.template_restored' : 'letters.template_archived',
+        'letter_template',
+        key,
+        { title: r[0]?.title ?? BUILT_INS.find((b) => b.key === key)?.title },
+      );
     });
   }
 

@@ -90,6 +90,9 @@ const shape = (x: Raw) => ({
 // Names are looked up when a row is read, so entries written without one (and records since
 // renamed) still read well. Code constants only, never input.
 const ID = 'l.entity_id::uuid';
+/** A person's name, only if they belong to this school: `users` has no row security of its own. */
+const PERSON_NAME = (id: string) =>
+  `select u.display_name from users u where u.id = ${id} and exists (select 1 from memberships m where m.user_id = u.id and m.institution_id = l.institution_id)`;
 const NAME_OF: Record<string, string> = {
   academic_session: `select name from academic_sessions where id = ${ID}`,
   assessment: `select title from assessments where id = ${ID}`,
@@ -113,11 +116,12 @@ const NAME_OF: Record<string, string> = {
   role: `select name from roles where id = ${ID}`,
   room: `select name from rooms where id = ${ID}`,
   section: `select name from sections where id = ${ID}`,
-  student: `select display_name from users where id = ${ID}`,
+  staff_attendance: PERSON_NAME(ID),
+  student: PERSON_NAME(ID),
   subject: `select name from subjects where id = ${ID}`,
   term: `select name from terms where id = ${ID}`,
   timetable_period: `select name from timetable_periods where id = ${ID}`,
-  user: `select display_name from users where id = ${ID}`,
+  user: PERSON_NAME(ID),
 };
 const UUID_SQL = "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'";
 /** The person a meta key points at (a teacher, a borrower, a reviewer...), by name. */
@@ -130,7 +134,7 @@ const SELECT = sql`select l.id, l.at::text, u.display_name as actor, l.actor_use
         .map(([type, query]) => `when '${type}' then (${query})`)
         .join('\n      ')}
     end end`)} as entity_name,
-    ${sql.raw(`(select display_name from users where id = case when ${PERSON} ~* ${UUID_SQL} then (${PERSON})::uuid end)`)} as person_name,
+    (${sql.raw(PERSON_NAME(`case when ${PERSON} ~* ${UUID_SQL} then (${PERSON})::uuid end`))}) as person_name,
     ${sql.raw(`(select name from subjects where id = case when l.meta->>'subjectId' ~* ${UUID_SQL} then (l.meta->>'subjectId')::uuid end)`)} as subject_name
   from audit_log l left join users u on u.id = l.actor_user_id left join campuses c on c.id = l.campus_id`;
 
