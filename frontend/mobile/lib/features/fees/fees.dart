@@ -14,6 +14,7 @@ import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
+import '../history/history.dart';
 
 /// Fee vouchers, read-only, as the website's Fees page (frontend/web/app/(app)/fees): staff with
 /// fees:read see every voucher with totals and each voucher's payments; students and guardians see
@@ -284,6 +285,7 @@ class VoucherScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(voucherProvider(id));
+    final history = ref.watch(sessionProvider).value?.can('audit:read') ?? false;
     return LoadedPage(
       value: v,
       reload: () => ref.invalidate(voucherProvider(id)),
@@ -368,6 +370,7 @@ class VoucherScreen extends ConsumerWidget {
                     ],
                   ),
           ),
+          if (history) HistoryList(type: 'fee_voucher', id: id),
         ];
       },
     );
@@ -552,9 +555,19 @@ class _CollectFeeState extends ConsumerState<CollectFeeScreen> {
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => context.go('/fees/${v['id']}'),
-                    child: const Text('Open voucher'),
+                  child: Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () => context.go('/fees/${v['id']}'),
+                        child: const Text('Open voucher'),
+                      ),
+                      if (v['studentUserId'] != null &&
+                          (ref.watch(sessionProvider).value?.can('people:read') ?? false))
+                        TextButton(
+                          onPressed: () => context.push('/students/${v['studentUserId']}'),
+                          child: const Text('Open student'),
+                        ),
+                    ],
                   ),
                 ),
               ],

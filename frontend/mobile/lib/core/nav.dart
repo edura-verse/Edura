@@ -29,7 +29,8 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|messages|results/certificate-designs)/([0-9a-f-]{36})$').firstMatch(path);
+  final id = RegExp(r'^/(fees|messages|students|results/certificate-designs)/([0-9a-f-]{36})$')
+      .firstMatch(path);
   return id == null ? null : path;
 }
 
@@ -103,6 +104,7 @@ const nav = [
     NavItem('My Class Rank', route: '/results/my-class', family: true),
     NavItem('Certificates', route: '/results/certificates', perm: 'results:enter'),
     NavItem('My Certificates', route: '/results/my-certificates', family: true),
+    NavItem('My Letters', route: '/letters', family: true),
     NavItem('Certificate Designs', route: '/results/certificate-designs', perm: 'results:manage'),
     NavItem('My Learning', feature: 'learning', student: true),
     NavItem('My Quizzes', feature: 'learning', student: true),

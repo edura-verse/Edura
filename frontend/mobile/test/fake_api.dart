@@ -50,7 +50,11 @@ const clearedCookie =
     'edura_session=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
 
 /// `GET /auth/me` for a school administrator who may see the overview and the audit log.
-Map<String, Object?> adminMe({bool mfaRequired = false, bool mfaVerified = false}) => {
+Map<String, Object?> adminMe({
+  bool mfaRequired = false,
+  bool mfaVerified = false,
+  List<String> morePermissions = const [],
+}) => {
   'displayName': 'Hassan Raza',
   'institutionName': 'Greenfield School',
   'institutionSlug': 'greenfield',
@@ -61,6 +65,7 @@ Map<String, Object?> adminMe({bool mfaRequired = false, bool mfaVerified = false
     'attendance:mark',
     'fees:read',
     'fees:manage',
+    ...morePermissions,
   ],
   'roles': ['principal'],
   'campus': {'id': 'c1', 'name': 'Main campus'},
@@ -464,5 +469,105 @@ const vouchers = [
     'charges': <Object>[],
     'lateFee': null,
     'lateFeeChargedMinor': 0,
+  },
+];
+
+/// One row of `GET /people/students`, shaped like PeopleService.listStudents plus the custom values.
+const studentRow = {
+  'userId': 's1',
+  'name': 'Ayesha Khan',
+  'username': 'ayesha.khan',
+  'status': 'active',
+  'admissionNo': 'ADM-1042',
+  'gender': 'female',
+  'dateOfBirth': '2014-03-09',
+  'phone': null,
+  'address': null,
+  'emergencyName': null,
+  'emergencyPhone': null,
+  'className': 'Grade 7',
+  'sectionName': 'B',
+  'rollNo': '12',
+  'guardians': [
+    {'name': 'Imran Khan', 'email': 'imran@example.com', 'phone': '0300 1234567'},
+  ],
+  'custom': {'blood_group': 'A+', 'twin': true, 'old_note': 'kept but hidden'},
+};
+
+/// `GET /custom-fields?audience=student`: an archived field is not shown.
+const customFields = [
+  {
+    'id': 'f1',
+    'key': 'blood_group',
+    'label': 'Blood group',
+    'type': 'choice',
+    'options': ['A+', 'B+'],
+    'required': false,
+    'position': 0,
+    'archivedAt': null,
+  },
+  {
+    'id': 'f2',
+    'key': 'twin',
+    'label': 'Twin',
+    'type': 'boolean',
+    'options': <String>[],
+    'required': false,
+    'position': 1,
+    'archivedAt': null,
+  },
+  {
+    'id': 'f3',
+    'key': 'old_note',
+    'label': 'Old note',
+    'type': 'text',
+    'options': <String>[],
+    'required': false,
+    'position': 2,
+    'archivedAt': '2026-11-01',
+  },
+];
+
+/// `GET /letters/templates`: one for staff, which a student's profile does not offer.
+const letterTemplates = [
+  {
+    'key': 'leaving',
+    'title': 'School Leaving Certificate',
+    'audience': 'student',
+    'body': 'This is to certify that {{name}} left on {{leaving_date}}. Reason: {{reason}}. Conduct: {{conduct}}.',
+    'asks': ['reason', 'conduct', 'leaving_date'],
+    'builtIn': true,
+    'edited': false,
+  },
+  {
+    'key': 'character',
+    'title': 'Character Certificate',
+    'audience': 'student',
+    'body': 'This is to certify that {{name}} bears a {{conduct}} character. {{note}}',
+    'asks': ['conduct', 'note'],
+    'builtIn': true,
+    'edited': false,
+  },
+  {
+    'key': 'experience',
+    'title': 'Experience Certificate',
+    'audience': 'staff',
+    'body': '{{name}} worked at {{school}}.',
+    'asks': <String>[],
+    'builtIn': true,
+    'edited': false,
+  },
+];
+
+/// `GET /letters?userId=` (and `/letters/mine`).
+const issuedLetters = [
+  {
+    'id': 'l1',
+    'title': 'School Leaving Certificate',
+    'serial': 'LTR-2026-0001',
+    'issuedAt': '2026-12-05 10:30:00+05',
+    'issuedBy': 'Sara Ahmed',
+    'revokedAt': null,
+    'templateKey': 'leaving',
   },
 ];

@@ -40,6 +40,9 @@ String longDate(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.mo
 /// weekday, hour and date fields are Pakistan's, whatever the phone's own time zone.
 DateTime nowPk() => DateTime.now().toUtc().add(const Duration(hours: 5));
 
+/// A server timestamp, written in any zone ("...+05", "...Z"), as Pakistan time; null if it is not one.
+DateTime? pkTime(Object? iso) => DateTime.tryParse('$iso')?.toUtc().add(const Duration(hours: 5));
+
 String _two(int v) => v.toString().padLeft(2, '0');
 
 /// "2026-12-08".

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:edura_mobile/core/api.dart';
 import 'package:edura_mobile/core/format.dart';
 import 'package:edura_mobile/core/nav.dart';
+import 'package:edura_mobile/core/read_aloud.dart';
 import 'package:edura_mobile/features/dashboard/dashboard_data.dart';
 import 'package:edura_mobile/features/fees/fees.dart';
 import 'package:edura_mobile/features/results/leaderboard.dart';
@@ -54,6 +55,25 @@ Future<FakeApi> start(
 
 Future<String?> stored() => const FlutterSecureStorage().read(key: 'session.cookie');
 
+/// Stands in for the phone's voice: records what it was asked to read.
+class FakeSpeaker implements TtsSpeaker {
+  final spoken = <String>[];
+  int stops = 0;
+  VoidCallback? _done;
+
+  @override
+  Future<void> speak(String text, VoidCallback onDone) async {
+    spoken.add(text);
+    _done = onDone;
+  }
+
+  @override
+  Future<void> stop() async => stops++;
+
+  /// The voice reached the end of the text.
+  void finish() => _done?.call();
+}
+
 void main() {
   test('money, dates and activity read like the website', () {
     expect(pkr(84250000), 'PKR 842,500');
@@ -83,6 +103,9 @@ void main() {
     // Pakistan is UTC+5 all year: 21:30 UTC is already the next school day there.
     final pk = DateTime.now().toUtc().add(const Duration(hours: 5));
     expect(isoDay(nowPk()), isoDay(pk));
+    expect(isoDay(pkTime('2026-12-05T19:30:00Z')!), '2026-12-06'); // 00:30 there, the next day
+    expect(hhmm(pkTime('2026-12-05 10:30:00+05')!), '10:30');
+    expect(pkTime('soon'), isNull);
   });
 
   test('the session cookie is kept encrypted, rotated and dropped on sign-out', () async {
@@ -422,6 +445,7 @@ void main() {
       'GET /audit': (_) => ok(<Object>[]),
       'GET /communications/notifications': (_) => ok(<Object>[]),
       'GET /fees/vouchers': (_) => ok(vouchers),
+      'GET /audit/record/fee_voucher/v1': (_) => ok(<Object>[]),
       'GET /fees/vouchers/v1': (_) => ok({
         ...vouchers.first,
         'student': {'className': 'Grade 7', 'sectionName': 'B', 'rollNo': '12'},
@@ -469,6 +493,7 @@ void main() {
     expect(find.text('Late fee: PKR 50 per day late, until paid in full.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('3 Dec 2026 · Bank transfer'), 300);
     expect(find.text('Ref HBL-77 · Recorded by Sara Ahmed'), findsOneWidget);
+    await tester.pumpAndSettle(); // History, which the scroll has just reached, finishes loading
   });
 
   testWidgets('guardian: Fees lists each child’s vouchers with what is still due', (tester) async {
@@ -493,6 +518,291 @@ void main() {
     expect(find.text('Overdue'), findsOneWidget);
   });
 
+  group('student profile, letters, history and read aloud', () {
+    GoRouter router(WidgetTester tester) => GoRouter.of(tester.element(find.byType(NavigationBar)));
+
+    Map<String, Answer Function(RequestOptions)> staffRoutes({List<String> more = const []}) => {
+      'GET /auth/me': (_) => ok(adminMe(morePermissions: more)),
+      'GET /dashboard': (_) => ok(dashboard),
+      'GET /audit': (_) => ok(<Object>[]),
+      'GET /communications/notifications': (_) => ok(<Object>[]),
+      'GET /people/students': (_) => ok([studentRow]),
+      'GET /custom-fields': (_) => ok(customFields),
+      'GET /audit/record/user/s1': (_) => ok([
+        {
+          'id': 'h1',
+          'at': '2026-12-03 10:00:00+05',
+          'actor': 'Sara Ahmed',
+          'action': 'people.student.updated',
+          'area': 'People',
+          'text': 'Sara Ahmed changed the roll number of Ayesha Khan from 11 to 12',
+          'entityType': 'user',
+          'entityId': 's1',
+          'meta': <String, Object?>{},
+          'campus': 'Main campus',
+        },
+      ]),
+    };
+
+    testWidgets('a student’s profile: details and custom fields, opened from Collect fee', (tester) async {
+      final api = await start(tester, {
+        ...staffRoutes(),
+        'GET /fees/vouchers/by-number/1041': (_) => ok({
+          ...vouchers.first,
+          'studentUserId': 's1',
+          'student': {'className': 'Grade 7', 'sectionName': 'B', 'rollNo': '12'},
+          'payments': <Object>[],
+        }),
+      }, secure: storedCookie);
+      router(tester).go('/collect-fee');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '1041');
+      await tapVisible(tester, find.text('Find'));
+      await tapVisible(tester, find.text('Open student'));
+
+      expect(api.requests.firstWhere((r) => r.path == '/custom-fields').queryParameters, {
+        'audience': 'student',
+      });
+      expect(find.text('Ayesha Khan'), findsOneWidget);
+      expect(find.text('@ayesha.khan · Grade 7 · B, roll 12'), findsOneWidget);
+      expect(find.text('Admission no: ADM-1042'), findsOneWidget);
+      expect(find.text('Date of birth: 9 Mar 2014'), findsOneWidget);
+      expect(find.text('Guardian: Imran Khan · 0300 1234567'), findsOneWidget);
+      expect(find.text('Blood group: A+'), findsOneWidget);
+      expect(find.text('Twin: Yes'), findsOneWidget);
+      expect(find.textContaining('Old note'), findsNothing); // archived: hidden
+      expect(find.text('Letters'), findsNothing); // no letters:issue
+      // audit:read: the record's history, as sentences with the Pakistan time.
+      await tester.scrollUntilVisible(find.text('History'), 300);
+      expect(find.text('Sara Ahmed changed the roll number of Ayesha Khan from 11 to 12'), findsOneWidget);
+      expect(find.text('3 Dec 2026 · 10:00'), findsOneWidget);
+      expect(api.calls, contains('GET /audit/record/user/s1'));
+    });
+
+    testWidgets('a teacher opens a student’s profile from the register', (tester) async {
+      await start(tester, {
+        ...teacherRoutes(),
+        'GET /auth/me': (_) => ok(
+          roleMe(
+            'teacher',
+            userId: 't1',
+            permissions: ['academics:read', 'attendance:read', 'attendance:mark', 'people:read'],
+          ),
+        ),
+        'GET /people/students': (_) => ok([studentRow]),
+        'GET /custom-fields': (_) => ok(customFields),
+        'GET /courses': (_) => ok(<Object>[]),
+      }, secure: storedCookie);
+      router(tester).go('/attendance/k1');
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Ayesha Khan'));
+      expect(find.text('Admission no: ADM-1042'), findsOneWidget);
+      expect(find.text('History'), findsNothing); // no audit:read
+    });
+
+    testWidgets('letters on a profile: list, download, then preview and issue one', (tester) async {
+      final opened = <String>[];
+      final api = await start(
+        tester,
+        {
+          ...staffRoutes(more: ['letters:issue']),
+          'GET /letters': (_) => ok(issuedLetters),
+          'GET /letters/templates': (_) => ok(letterTemplates),
+          'GET /letters/l1/pdf': (_) => ok('%PDF-1.7'),
+          'GET /letters/l2/pdf': (_) => ok('%PDF-1.7'),
+          'POST /letters/preview': (_) => ok({
+            'title': 'School Leaving Certificate',
+            'body': 'This is to certify that Ayesha Khan left on 8 Dec 2026. Reason: Moving city.',
+          }),
+          'POST /letters': (_) => const Answer(201, {'id': 'l2', 'serial': 'LTR-2026-0002'}),
+        },
+        secure: storedCookie,
+        overrides: [
+          pdfOpenerProvider.overrideWithValue((bytes, name) async {
+            opened.add(name);
+            return null;
+          }),
+        ],
+      );
+      router(tester).go('/students/s1');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Letters'), 300);
+      expect(api.requests.firstWhere((r) => r.path == '/letters').queryParameters, {'userId': 's1'});
+      expect(find.text('LTR-2026-0001 · 5 Dec 2026 · Issued by Sara Ahmed'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Download'));
+      expect(api.calls.last, 'GET /letters/l1/pdf');
+      expect(opened, ['letter-LTR-2026-0001.pdf']);
+
+      await tapVisible(tester, find.text('Issue a letter'));
+      expect(find.widgetWithText(ChoiceChip, 'Character Certificate'), findsOneWidget);
+      expect(find.text('Experience Certificate'), findsNothing); // a staff letter
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'School Leaving Certificate'));
+      await tester.enterText(find.widgetWithText(TextField, 'Reason'), 'Moving city');
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Preview'));
+      expect(api.requests.lastWhere((r) => r.path == '/letters/preview').data, {
+        'templateKey': 'leaving',
+        'userId': 's1',
+        'inputs': {'reason': 'Moving city', 'leaving_date': isoDay(nowPk())},
+      });
+      expect(
+        find.text('This is to certify that Ayesha Khan left on 8 Dec 2026. Reason: Moving city.'),
+        findsOneWidget,
+      );
+
+      final lists = api.calls.where((c) => c == 'GET /letters').length;
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Issue letter'));
+      expect(api.requests.lastWhere((r) => r.method == 'POST' && r.path == '/letters').data, {
+        'templateKey': 'leaving',
+        'userId': 's1',
+        'title': 'School Leaving Certificate',
+        'body': 'This is to certify that Ayesha Khan left on 8 Dec 2026. Reason: Moving city.',
+      });
+      expect(opened.last, 'letter-LTR-2026-0002.pdf'); // opens, as on the website
+      expect(api.calls.where((c) => c == 'GET /letters').length, greaterThan(lists)); // list reloaded
+      expect(find.text('Issue letter'), findsNothing); // the sheet is closed
+    });
+
+    testWidgets('a voucher’s History shows only with audit:read', (tester) async {
+      Map<String, Answer Function(RequestOptions)> routes(Map<String, Object?> me) => {
+        'GET /auth/me': (_) => ok(me),
+        'GET /dashboard': (_) => ok(dashboard),
+        'GET /audit': (_) => ok(<Object>[]),
+        'GET /communications/notifications': (_) => ok(<Object>[]),
+        'GET /fees/vouchers/v1': (_) => ok({
+          ...vouchers.first,
+          'voucherNo': 100015,
+          'student': {'className': 'Grade 7', 'sectionName': 'B', 'rollNo': '12'},
+          'payments': <Object>[],
+        }),
+        'GET /audit/record/fee_voucher/v1': (_) => ok([
+          {
+            'id': 'h2',
+            'at': '2026-12-03 10:00:00+05',
+            'actor': 'Ayesha Khan',
+            'action': 'finance.payment.recorded',
+            'area': 'Fees',
+            'text': 'Ayesha Khan recorded a payment of PKR 2,500 on voucher 100015',
+            'entityType': 'fee_voucher',
+            'entityId': 'v1',
+            'meta': <String, Object?>{},
+            'campus': 'Main campus',
+          },
+        ]),
+      };
+      final api = await start(tester, routes(adminMe()), secure: storedCookie);
+      router(tester).go('/fees/v1');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('History'), 300);
+      expect(find.text('Ayesha Khan recorded a payment of PKR 2,500 on voucher 100015'), findsOneWidget);
+      expect(api.calls, contains('GET /audit/record/fee_voucher/v1'));
+    });
+
+    testWidgets('a voucher without audit:read has no History and asks for none', (tester) async {
+      final me = {
+        ...adminMe(),
+        'permissions': ['fees:read', 'fees:manage'],
+      };
+      final api = await start(tester, {
+        'GET /auth/me': (_) => ok(me),
+        'GET /dashboard': (_) => ok(dashboard),
+        'GET /communications/notifications': (_) => ok(<Object>[]),
+        'GET /fees/vouchers/v1': (_) => ok({
+          ...vouchers.first,
+          'student': {'className': 'Grade 7', 'sectionName': 'B', 'rollNo': '12'},
+          'payments': <Object>[],
+        }),
+      }, secure: storedCookie);
+      router(tester).go('/fees/v1');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Payments received'), 300);
+      expect(find.text('History'), findsNothing);
+      expect(api.calls.where((c) => c.contains('/audit/record')), isEmpty);
+    });
+
+    testWidgets('guardian: My Letters in the menu lists each child’s letters and opens the PDF', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      final api = await start(
+        tester,
+        {
+          ...guardianRoutes(),
+          'GET /letters/mine': (o) => ok(o.queryParameters['studentId'] == 's1' ? issuedLetters : <Object>[]),
+          'GET /letters/l1/pdf': (_) => ok('%PDF-1.7'),
+        },
+        secure: storedCookie,
+        overrides: [
+          pdfOpenerProvider.overrideWithValue((bytes, name) async {
+            opened.add(name);
+            return null;
+          }),
+        ],
+      );
+      await tapVisible(tester, tab('Menu'));
+      await tapVisible(tester, find.text('Results'));
+      await tapVisible(tester, find.text('My Letters'));
+      expect(api.requests.last.queryParameters, {'studentId': 's1'}); // the first child
+      expect(find.text('School Leaving Certificate'), findsOneWidget);
+      expect(find.text('LTR-2026-0001 · 5 Dec 2026'), findsOneWidget);
+
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Bilal Khan'));
+      expect(api.requests.last.queryParameters, {'studentId': 's2'});
+      expect(find.text('No letters yet'), findsOneWidget);
+
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Ayesha Khan'));
+      await tapVisible(tester, find.text('School Leaving Certificate'));
+      expect(api.calls.last, 'GET /letters/l1/pdf');
+      expect(opened.single, 'letter-LTR-2026-0001.pdf');
+    });
+
+    testWidgets('student: My Letters asks for her own, with no studentId', (tester) async {
+      final api = await start(tester, {
+        ...studentRoutes(),
+        'GET /letters/mine': (_) => ok(issuedLetters),
+      }, secure: storedCookie);
+      router(tester).go('/letters');
+      await tester.pumpAndSettle();
+      expect(api.requests.last.queryParameters, isEmpty);
+      expect(find.text('School Leaving Certificate'), findsOneWidget);
+    });
+
+    testWidgets('Rahbar: an answer can be read aloud, and stopped', (tester) async {
+      final speaker = FakeSpeaker();
+      await start(
+        tester,
+        {
+          ...guardianRoutes(),
+          'POST /assistant/ask': (_) => ok({
+            'kind': 'answer',
+            'lang': 'en',
+            'title': 'Fees still due: PKR 3,200',
+            'lines': ['December fee, due 10 Dec 2026'],
+            'link': null,
+            'suggestions': <String>[],
+          }),
+        },
+        secure: storedCookie,
+        overrides: [ttsSpeakerProvider.overrideWithValue(speaker)],
+      );
+      await tapVisible(tester, find.text('Rahbar'));
+      await tapVisible(tester, find.text('What can you do?'));
+      // The newest answer is first in the list.
+      await tapVisible(tester, find.byTooltip('Read aloud').first);
+      expect(speaker.spoken, ['Fees still due: PKR 3,200\nDecember fee, due 10 Dec 2026']);
+      expect(find.byTooltip('Stop reading'), findsOneWidget);
+
+      await tapVisible(tester, find.byTooltip('Stop reading'));
+      expect(speaker.stops, 1);
+      expect(find.byTooltip('Stop reading'), findsNothing);
+
+      await tapVisible(tester, find.byTooltip('Read aloud').first);
+      speaker.finish(); // the voice reaches the end by itself
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Stop reading'), findsNothing);
+    });
+  });
+
   test('every icon the code names is in the icon set', () {
     final used = <String>{};
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
@@ -515,6 +825,11 @@ void main() {
       '/fees/0b7d3c1e-1111-4222-8333-444455556666',
     );
     expect(appRoute('/fees/new'), isNull); // creating vouchers is website-only
+    expect(
+      appRoute('/students/0b7d3c1e-1111-4222-8333-444455556666'),
+      '/students/0b7d3c1e-1111-4222-8333-444455556666',
+    );
+    expect(appRoute('/students/new'), isNull);
     expect(appRoute('/messages/review'), isNull);
     expect(appRoute('/results/gradebook'), isNull);
     expect(appRoute('/results/certificates'), '/results/certificates');

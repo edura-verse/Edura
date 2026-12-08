@@ -260,6 +260,7 @@ class _SheetState extends ConsumerState<_Sheet> {
   Widget build(BuildContext context) {
     final admin = ref.watch(sessionProvider).value?.can('academics:manage') ?? false;
     final canMark = ref.watch(sessionProvider).value?.can('attendance:mark') ?? false;
+    final canOpen = ref.watch(sessionProvider).value?.can('people:read') ?? false; // the student's profile
     final locked = (_finalized && !admin) || !canMark;
     if (_rows_.isEmpty) {
       return const Text(
@@ -299,10 +300,18 @@ class _SheetState extends ConsumerState<_Sheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w500)),
-                      Text(
-                        r['rollNo'] == null ? 'No roll number' : 'Roll ${r['rollNo']}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      InkWell(
+                        onTap: canOpen ? () => context.push('/students/${r['studentUserId']}') : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w500)),
+                            Text(
+                              r['rollNo'] == null ? 'No roll number' : 'Roll ${r['rollNo']}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Semantics(

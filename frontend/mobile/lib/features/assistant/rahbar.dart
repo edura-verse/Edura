@@ -6,6 +6,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/nav.dart';
+import '../../core/read_aloud.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 
@@ -228,7 +229,15 @@ class _Reply extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  ReadAloudButton([r.title, ...r.lines].join('\n')),
+                ],
+              ),
               for (final l in r.lines) Padding(padding: const EdgeInsets.only(top: 4), child: Text('•  $l')),
               if (link != null) ...[
                 const SizedBox(height: 8),

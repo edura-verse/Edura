@@ -11,11 +11,13 @@ import '../features/auth/session.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/fees/fees.dart';
+import '../features/letters/letters.dart';
 import '../features/notifications/notifications.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/results/certificates.dart';
 import '../features/results/designs.dart';
 import '../features/results/leaderboard.dart';
+import '../features/students/student_profile.dart';
 
 /// Splash until settings load and the saved session is checked, sign-in until someone is signed
 /// in, a stop on the website first if the backend needs a password change or two-step
@@ -79,6 +81,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                     NoTransitionPage(key: state.pageKey, child: VoucherScreen(state.pathParameters['id']!)),
               ),
             ],
+          ),
+          GoRoute(
+            path: '/students/:userId',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: StudentProfileScreen(state.pathParameters['userId']!),
+            ),
+          ),
+          GoRoute(
+            path: '/letters',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyLettersScreen()),
           ),
           GoRoute(
             path: '/collect-fee',
