@@ -1,0 +1,190 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  type CustomField,
+  cleanCustom,
+  keyFromLabel,
+} from '../src/modules/people/domain/custom-fields.js';
+import { harness } from './harness.js';
+
+const f = (p: Partial<CustomField>): CustomField => ({
+  id: 'x',
+  audience: 'student',
+  key: 'k',
+  label: 'K',
+  type: 'text',
+  options: [],
+  required: false,
+  position: 0,
+  archivedAt: null,
+  ...p,
+});
+
+describe('cleanCustom (pure)', () => {
+  const fields = [
+    f({ key: 'blood_group', type: 'choice', options: ['A+', 'B+', 'O+'] }),
+    f({ key: 'siblings', type: 'number' }),
+    f({ key: 'cnic_seen', type: 'boolean', required: true }),
+    f({ key: 'old', archivedAt: '2026-01-01' }),
+    f({ key: 'joined', type: 'date' }),
+  ];
+  it('accepts valid values and converts numbers', () => {
+    expect(
+      cleanCustom(
+        fields,
+        {},
+        { blood_group: 'B+', siblings: '2', cnic_seen: true, joined: '2026-03-01' },
+        { enforceRequired: true },
+      ),
+    ).toEqual({ blood_group: 'B+', siblings: 2, cnic_seen: true, joined: '2026-03-01' });
+  });
+  it('refuses unknown keys, archived keys, bad choices, bad numbers and bad dates', () => {
+    for (const bad of [
+      { nope: 1 },
+      { old: 'x' },
+      { blood_group: 'Z' },
+      { siblings: 'two' },
+      { joined: '2026-02-30' },
+    ])
+      expect(() => cleanCustom(fields, {}, bad, { enforceRequired: false })).toThrow();
+  });
+  it('enforces required only when asked', () => {
+    expect(() => cleanCustom(fields, {}, { siblings: 1 }, { enforceRequired: true })).toThrow();
+    expect(cleanCustom(fields, {}, { siblings: 1 }, { enforceRequired: false })).toEqual({
+      siblings: 1,
+    });
+  });
+  it('keeps untouched old values even if no longer valid, and deletes on blank', () => {
+    expect(
+      cleanCustom(
+        fields,
+        { blood_group: 'AB-', old: 'kept' },
+        { siblings: '', cnic_seen: false },
+        { enforceRequired: false },
+      ),
+    ).toEqual({ blood_group: 'AB-', old: 'kept', cnic_seen: false });
+  });
+  it('makes keys from labels', () => {
+    expect(keyFromLabel('Blood Group')).toBe('blood_group');
+    expect(keyFromLabel('2nd Phone')).toBe('f_2nd_phone');
+    expect(keyFromLabel('  B-Form No. ')).toBe('b_form_no');
+  });
+});
+
+describe('custom fields over HTTP', () => {
+  let h: Awaited<ReturnType<typeof harness>>;
+  beforeAll(async () => {
+    h = await harness();
+  }, 120_000);
+  afterAll(async () => {
+    await h?.close();
+  });
+
+  it('defines a field, saves a value on a student and reads it back; other schools cannot see it', async () => {
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, {
+        audience: 'student',
+        label: 'Blood group',
+        type: 'choice',
+        options: ['A+', 'B+'],
+      }),
+      201,
+    );
+    const k = await h.student(h.adminA);
+    await h.ok(
+      h.call('PATCH', `/people/students/${k.userId}/profile`, h.adminA, {
+        custom: { [key]: 'A+' },
+      }),
+      204,
+    );
+    const rows = await h.ok<{ userId: string; custom: Record<string, unknown> }[]>(
+      h.call('GET', '/people/students', h.adminA),
+    );
+    expect(rows.find((r) => r.userId === k.userId)?.custom).toEqual({ [key]: 'A+' });
+    const bad = await h.call('PATCH', `/people/students/${k.userId}/profile`, h.adminA, {
+      custom: { [key]: 'Z' },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(
+      await h.ok<unknown[]>(h.call('GET', '/custom-fields?audience=student', h.adminB)),
+    ).toEqual([]);
+  }, 60_000);
+
+  it('keeps keys unique, archives and restores, audits, and stays with the school', async () => {
+    const body = { audience: 'staff', label: 'Locker no', type: 'text' };
+    const { id, key } = await h.ok<{ id: string; key: string }>(
+      h.call('POST', '/custom-fields', h.adminA, body),
+      201,
+    );
+    expect(key).toBe('locker_no');
+    expect((await h.call('POST', '/custom-fields', h.adminA, body)).statusCode).toBe(409);
+    // A label with no latin letters still gets a key of its own, twice over.
+    for (const _ of [1, 2])
+      await h.ok(h.call('POST', '/custom-fields', h.adminA, { ...body, label: 'لاکر نمبر' }), 201);
+    // Type and key never change, whatever is sent.
+    await h.ok(
+      h.call('PATCH', `/custom-fields/${id}`, h.adminA, {
+        label: 'Locker',
+        type: 'number',
+        key: 'x',
+      }),
+      204,
+    );
+    const t = await h.teacher(h.adminA);
+    await h.ok(
+      h.call('PATCH', `/people/staff/${t.userId}/profile`, h.adminA, {
+        custom: { [key]: ' L-7 ' },
+      }),
+      204,
+    );
+    const staff = await h.ok<{ userId: string; custom: Record<string, unknown> }[]>(
+      h.call('GET', '/people/staff', h.adminA),
+    );
+    expect(staff.find((r) => r.userId === t.userId)?.custom).toEqual({ [key]: 'L-7' });
+    // Archived: hidden from the usual list, refused on write, still shown on the saved person.
+    await h.ok(h.call('POST', `/custom-fields/${id}/archive`, h.adminA), 204);
+    const active = await h.ok<{ key: string }[]>(
+      h.call('GET', '/custom-fields?audience=staff', h.adminA),
+    );
+    expect(active.map((x) => x.key)).not.toContain(key);
+    const all = await h.ok<{ key: string; label: string; type: string }[]>(
+      h.call('GET', '/custom-fields?audience=staff&all=1', h.adminA),
+    );
+    expect(all.find((x) => x.key === key)).toMatchObject({ label: 'Locker', type: 'text' });
+    expect(
+      (
+        await h.call('PATCH', `/people/staff/${t.userId}/profile`, h.adminA, {
+          custom: { [key]: 'x' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    await h.ok(h.call('POST', `/custom-fields/${id}/restore`, h.adminA), 204);
+    // Another school cannot touch it; a teacher cannot define fields.
+    expect(
+      (await h.call('PATCH', `/custom-fields/${id}`, h.adminB, { label: 'Hacked' })).statusCode,
+    ).toBe(404);
+    expect((await h.call('POST', '/custom-fields', t.cookie, body)).statusCode).toBe(403);
+    const { rows } = await h.db.withPlatform(
+      { actor: 'test', action: 'test', reason: 'fixture' },
+      (tx) =>
+        tx.execute<{ meta: { label: string } }>(
+          sql`select meta from audit_log where action = 'custom_fields.saved' and entity_id = ${id} order by at`,
+        ),
+    );
+    expect(rows.map((r) => r.meta.label)).toEqual(['Locker no', 'Locker', 'Locker', 'Locker']);
+  }, 60_000);
+
+  it('allows 30 active fields per audience', async () => {
+    for (let i = 0; i < 30; i++)
+      await h.ok(
+        h.call('POST', '/custom-fields', h.adminB, {
+          audience: 'staff',
+          label: `Field ${i}`,
+          type: 'text',
+        }),
+        201,
+      );
+    const over = { audience: 'staff', label: 'One too many', type: 'text' };
+    expect((await h.call('POST', '/custom-fields', h.adminB, over)).statusCode).toBe(409);
+  }, 120_000);
+});
