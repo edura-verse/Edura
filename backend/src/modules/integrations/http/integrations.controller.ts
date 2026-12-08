@@ -25,11 +25,11 @@ const events = z
   .max(WEBHOOK_EVENTS.length)
   .transform((e) => [...new Set(e)]);
 const newHook = z.object({ url, events });
-const editHook = z.object({
-  url: url.optional(),
-  events: events.optional(),
-  active: z.boolean().optional(),
-});
+const editHook = z
+  .object({ url: url.optional(), events: events.optional(), active: z.boolean().optional() })
+  .refine((v) => v.url !== undefined || v.events !== undefined || v.active !== undefined, {
+    message: 'change at least one of url, events or active',
+  });
 
 @RequireFeature('integrations')
 @Controller('integrations')

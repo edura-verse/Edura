@@ -185,7 +185,13 @@ export function Webhooks({ initial }: { initial: Webhook[] }) {
                 >
                   {h.active ? 'Pause' : 'Resume'}
                 </button>{' '}
-                <button className="btn small secondary" type="button" onClick={() => test(h)}>
+                <button
+                  className="btn small secondary"
+                  type="button"
+                  onClick={() => test(h)}
+                  disabled={!h.active}
+                  title={h.active ? undefined : 'Resume this webhook to send a test'}
+                >
                   Send test
                 </button>{' '}
                 <button className="btn small secondary" type="button" onClick={() => show(h)}>

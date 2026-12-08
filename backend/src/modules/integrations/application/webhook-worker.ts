@@ -1,3 +1,5 @@
+import { request } from 'node:https';
+import type { LookupFunction } from 'node:net';
 import {
   Inject,
   Injectable,
@@ -13,15 +15,20 @@ import { currentPlan } from '../../billing/application/billing.service.js';
 import { notifyUsers } from '../../communications/application/notify.js';
 import { assertPublicUrl } from './ssrf.js';
 import { sign } from './webhook-sign.js';
+import { originOf, secretAad } from './webhooks.js';
 
 /** Wait before attempts 2..6; the sixth failure marks the delivery failed. */
 export const RETRY_DELAYS_S = [60, 300, 1800, 7200, 43200];
 /** This many failures in a row pauses the endpoint and tells the person who added it. */
 export const PAUSE_AFTER = 20;
 const BATCH = 20;
+/** One deadline per delivery: DNS check, connect, TLS and the response status together. */
 const TIMEOUT_MS = 5000;
-/** A claimed delivery is hidden this long; if the process dies mid-send it is retried after it. */
-const LEASE = '2 minutes';
+/**
+ * A claimed delivery is hidden this long; if the process dies mid-send it is retried after it.
+ * Longer than a whole batch of sends, and the batch stops early if it ever runs short.
+ */
+const LEASE_MS = BATCH * TIMEOUT_MS + 60_000;
 
 type Due = {
   id: string;
@@ -33,8 +40,59 @@ type Due = {
   secret_sealed: string;
 };
 
-/** The webhook endpoint secret is sealed to its organization (SecretBox AAD). */
-export const secretAad = (institutionId: string) => `webhook:${institutionId}`;
+/** One signed POST to the address the SSRF guard just checked. Resolves to the HTTP status. */
+export interface WebhookRequest {
+  url: string;
+  address: string;
+  family: 4 | 6;
+  headers: Record<string, string>;
+  body: string;
+  signal: AbortSignal;
+}
+export type WebhookSender = (r: WebhookRequest) => Promise<number>;
+
+/** A DNS lookup that can only answer with the address already checked (no second resolution). */
+export const pinnedLookup =
+  (address: string, family: 4 | 6): LookupFunction =>
+  (_host, opts, cb) =>
+    (opts as { all?: boolean }).all
+      ? (cb as (e: null, a: { address: string; family: number }[]) => void)(null, [
+          { address, family },
+        ])
+      : cb(null, address, family);
+
+/**
+ * node:https with the checked address pinned: SNI and the Host header keep the name, redirects are
+ * never followed (http.request does not follow them), no pooled socket is reused, the body is dropped.
+ */
+export const httpsSend: WebhookSender = (r) =>
+  new Promise((resolve, reject) => {
+    const req = request(
+      r.url,
+      {
+        method: 'POST',
+        headers: { ...r.headers, 'content-length': String(Buffer.byteLength(r.body)) },
+        lookup: pinnedLookup(r.address, r.family),
+        agent: false,
+        signal: r.signal,
+      },
+      (res) => {
+        resolve(res.statusCode ?? 0);
+        res.destroy();
+      },
+    );
+    req.on('error', reject);
+    req.end(r.body);
+  });
+
+/** Rejects when the signal fires: bounds the DNS check by the same deadline as the send. */
+const deadline = (signal: AbortSignal) => {
+  const p = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('timed out')), { once: true });
+  });
+  p.catch(() => undefined); // it fires after the race is over too; that is not an error
+  return p;
+};
 
 /** Sends the webhook outbox (spec 2026-12-08 §6): signed POSTs, retries with backoff, SSRF-guarded. */
 @Injectable()
@@ -58,7 +116,7 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** One pass over every organization with deliveries due. Returns how many were attempted. */
-  async runOnce(fetchImpl: typeof fetch = fetch): Promise<number> {
+  async runOnce(sendImpl: WebhookSender = httpsSend): Promise<number> {
     if (this.running) return 0;
     this.running = true;
     try {
@@ -71,14 +129,14 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
       ).rows;
       let n = 0;
       for (const { o_institution_id: inst, o_actor: actor } of due)
-        n += await this.forTenant(inst, actor, fetchImpl);
+        n += await this.forTenant(inst, actor, sendImpl);
       return n;
     } finally {
       this.running = false;
     }
   }
 
-  private async forTenant(inst: string, actor: string, fetchImpl: typeof fetch) {
+  private async forTenant(inst: string, actor: string, sendImpl: WebhookSender) {
     const ctx = { tenantId: inst, actorUserId: actor, campus: ALL_CAMPUSES };
     // Claim a batch in a short transaction (no HTTP while a connection is held).
     const batch = await this.db.withTenant(ctx, async (tx) => {
@@ -91,7 +149,7 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
       }
       return (
         await tx.execute<Due>(sql`
-          update webhook_deliveries d set next_attempt_at = now() + ${LEASE}::interval
+          update webhook_deliveries d set next_attempt_at = now() + make_interval(secs => ${LEASE_MS / 1000})
           from webhook_endpoints e
           where e.id = d.endpoint_id and d.id in (
             select d2.id from webhook_deliveries d2 join webhook_endpoints e2 on e2.id = d2.endpoint_id
@@ -100,24 +158,32 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
           returning d.id, d.endpoint_id, d.event, d.payload, d.attempts, e.url, e.secret_sealed`)
       ).rows;
     });
-    for (const d of batch) await this.send(ctx, d, fetchImpl);
-    return batch.length;
+    const claimed = Date.now();
+    let n = 0;
+    for (const d of batch) {
+      // The rest of a batch that ran long goes back to the queue when its lease ends.
+      if (Date.now() - claimed > LEASE_MS - 2 * TIMEOUT_MS) break;
+      await this.send(ctx, d, sendImpl);
+      n++;
+    }
+    return n;
   }
 
-  private async send(ctx: Parameters<Db['withTenant']>[0], d: Due, fetchImpl: typeof fetch) {
+  private async send(ctx: Parameters<Db['withTenant']>[0], d: Due, sendImpl: WebhookSender) {
     const body = JSON.stringify(d.payload);
     let code: number | null = null;
     let error: string | null = null;
+    const signal = AbortSignal.timeout(TIMEOUT_MS);
     try {
-      // ponytail: checked right before the request, but fetch resolves the name again, so a DNS
-      // answer that flips in between (rebinding) is a small window. Upgrade: an undici dispatcher
-      // whose connect.lookup returns the checked address (pinned-address dispatcher).
-      await assertPublicUrl(d.url);
+      // Refused at send time too: the name is resolved and checked now, and the connection goes to
+      // exactly that address (pinnedLookup), so a DNS answer that changes in between is never used.
+      const to = await Promise.race([assertPublicUrl(d.url), deadline(signal)]);
       const secret = this.box.decrypt(d.secret_sealed, secretAad(ctx.tenantId)).toString();
-      const res = await fetchImpl(d.url, {
-        method: 'POST',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+      code = await sendImpl({
+        url: d.url,
+        address: to.address,
+        family: to.family,
+        signal,
         headers: {
           'content-type': 'application/json',
           'user-agent': 'Edura-Webhooks/1',
@@ -127,30 +193,35 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
         },
         body,
       });
-      await res.body?.cancel().catch(() => undefined);
-      code = res.status;
       if (code < 200 || code >= 300) error = `HTTP ${code}`;
     } catch (e) {
-      error = (e instanceof Error ? e.message : String(e)).slice(0, 300) || 'request failed';
-      if ((e as { code?: string }).code === 'WEBHOOK_URL_NOT_ALLOWED')
-        error = 'The webhook address is not allowed';
+      error = signal.aborted
+        ? 'No answer within 5 seconds'
+        : (e as { code?: string }).code === 'WEBHOOK_URL_NOT_ALLOWED'
+          ? 'The webhook address is not allowed'
+          : (e instanceof Error ? e.message : String(e)).slice(0, 300) || 'request failed';
     }
+    // Written only if nobody recorded this attempt first (a worker whose lease ran out): never
+    // rewinds attempts or turns a sent delivery into a failed one.
+    const current = sql`status = 'pending' and attempts = ${d.attempts}`;
     await this.db.withTenant(ctx, async (tx) => {
       if (!error) {
-        await tx.execute(sql`
+        const r = await tx.execute(sql`
           update webhook_deliveries set status = 'sent', attempts = attempts + 1, last_status_code = ${code}, last_error = null
-          where id = ${d.id}`);
-        await tx.execute(
-          sql`update webhook_endpoints set failures_in_row = 0 where id = ${d.endpoint_id}`,
-        );
+          where id = ${d.id} and ${current}`);
+        if (r.rowCount)
+          await tx.execute(
+            sql`update webhook_endpoints set failures_in_row = 0 where id = ${d.endpoint_id}`,
+          );
         return;
       }
       const attempts = d.attempts + 1;
       const delay = RETRY_DELAYS_S[attempts - 1];
-      await tx.execute(sql`
+      const r = await tx.execute(sql`
         update webhook_deliveries set attempts = ${attempts}, last_status_code = ${code}, last_error = ${error},
           ${delay === undefined ? sql`status = 'failed'` : sql`next_attempt_at = now() + make_interval(secs => ${delay})`}
-        where id = ${d.id}`);
+        where id = ${d.id} and ${current}`);
+      if (!r.rowCount) return;
       const [e] = (
         await tx.execute<{
           url: string;
@@ -168,7 +239,7 @@ export class WebhookWorker implements OnApplicationBootstrap, OnModuleDestroy {
         await notifyUsers(tx, ctx.tenantId, [e.created_by], {
           kind: 'webhook_paused',
           title: 'A webhook was paused',
-          body: `Edura paused ${e.url} after ${PAUSE_AFTER} failed deliveries in a row. Fix the receiver, then resume it in Integrations.`,
+          body: `Edura paused the webhook to ${originOf(e.url)} after ${PAUSE_AFTER} failed deliveries in a row. Fix the receiver, then resume it in Integrations.`,
           link: '/admin/integrations',
           campusId: (
             await tx.execute<{ id: string }>(

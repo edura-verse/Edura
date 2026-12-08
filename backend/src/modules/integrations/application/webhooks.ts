@@ -33,3 +33,15 @@ export async function emitEvent(
       jsonb_build_object('id', t.id, 'event', ${event}::text, 'at', now(), 'data', ${JSON.stringify(data)}::jsonb)
     from t`);
 }
+
+/** The webhook endpoint secret is sealed to its organization (SecretBox AAD). */
+export const secretAad = (institutionId: string) => `webhook:${institutionId}`;
+
+/** Scheme and host only: what audit rows and notifications show (paths can carry tokens). */
+export const originOf = (url: string) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return '(invalid address)';
+  }
+};

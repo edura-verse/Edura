@@ -8,6 +8,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { currentPlan } from '../../billing/application/billing.service.js';
+import { VOUCHER_STATUS } from '../../fees/application/fees.service.js';
 import { API_KEY_PREFIX, hashKey } from '../application/api-keys.js';
 
 const page = z.object({
@@ -62,6 +63,18 @@ export class PublicApiController {
       { tenantId: k.o_institution_id, actorUserId: k.o_created_by, campus: ALL_CAMPUSES },
       async (tx) => {
         // Checked on every call: a school that leaves Enterprise loses the API at once.
+        // A key lives only as long as its creator may manage integrations here: removing or
+        // demoting the person who made it switches it off.
+        const [ok] = (
+          await tx.execute(sql`
+            select 1 from memberships m
+            join users u on u.id = m.user_id and u.status = 'active'
+            join membership_roles mr on mr.membership_id = m.id
+            join role_permissions rp on rp.role_id = mr.role_id and rp.institution_id = mr.institution_id
+            where m.user_id = ${k.o_created_by} and m.status = 'active' and rp.permission_key = 'integrations:manage'
+            limit 1`)
+        ).rows;
+        if (!ok) throw new AppError('AUTH_UNAUTHENTICATED');
         const plan = await currentPlan(tx, k.o_institution_id);
         if (!plan.features.includes('integrations'))
           throw new AppError('PLAN_FEATURE_NOT_INCLUDED', { feature: 'integrations' });
@@ -151,17 +164,12 @@ export class PublicApiController {
   feeVouchers(@Req() req: FastifyRequest, @Query() q: unknown) {
     return this.run(req, async (tx) => {
       const p = vouchersQ.parse(q);
-      // Amounts from fee_voucher_balances (price + adjustments - payments); status as fees.service derives it.
+      // Amounts from fee_voucher_balances (price + adjustments - payments); status exactly as fees.service.
       const r = await tx.execute<{ id: string }>(sql`
         select b.id, v.voucher_no as "voucherNo", b.student_user_id as "studentId", b.title,
           b.net_minor as "amountMinor", b.paid_minor as "paidMinor", b.net_minor - b.paid_minor as "balanceMinor",
           b.due_on::text as "dueOn",
-          case
-            when b.paid_minor >= b.net_minor then 'paid'
-            when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
-            when b.paid_minor > 0 then 'partial'
-            else 'unpaid'
-          end as status
+          ${VOUCHER_STATUS} as status
         from fee_voucher_balances b join fee_vouchers v on v.id = b.id
         where ${after(sql`b.id`, p)}
           ${p.status === 'open' ? sql`and b.paid_minor < b.net_minor` : p.status === 'paid' ? sql`and b.paid_minor >= b.net_minor` : sql``}

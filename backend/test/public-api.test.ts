@@ -94,6 +94,25 @@ describe('public API', () => {
     expect(r.json().code).toBe('PLAN_FEATURE_NOT_INCLUDED');
   }, 60_000);
 
+  it('switches a key off when its creator may no longer manage integrations', async () => {
+    const t = await seedTenant(h.db, 'creatorgone');
+    const owner = (await h.login({ email: t.ownerEmail, password: 'correct horse battery staple' }))
+      .cookie;
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/integrations/keys', owner, { label: 'ERP' }),
+      201,
+    );
+    const [k] = await h.ok<{ createdBy: string }[]>(h.call('GET', '/integrations/keys', owner));
+    expect(k?.createdBy).toBe('creatorgone owner');
+    expect((await get('/students', key)).statusCode).toBe(200);
+    await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx.execute(
+        sql`delete from role_permissions where institution_id = ${t.institutionId} and permission_key = 'integrations:manage'`,
+      ),
+    );
+    expect((await get('/students', key)).statusCode).toBe(401);
+  }, 60_000);
+
   it('validates the attendance date', async () => {
     const { key } = await h.ok<{ key: string }>(
       h.call('POST', '/integrations/keys', h.adminA, { label: 'att' }),

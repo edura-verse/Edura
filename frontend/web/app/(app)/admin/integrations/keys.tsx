@@ -8,6 +8,8 @@ export interface ApiKey {
   id: string;
   label: string;
   prefix: string;
+  /** Who made it. The key stops working if they leave or lose the right to manage integrations. */
+  createdBy: string;
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -16,6 +18,7 @@ export interface ApiKey {
 export const OWN_ERRORS = {
   INTEGRATION_LIMIT:
     'You already have the most allowed: 10 active API keys and 5 webhooks. Revoke or delete one first.',
+  RESOURCE_CONFLICT: 'This webhook is paused. Resume it first, then send a test.',
   WEBHOOK_URL_NOT_ALLOWED:
     'That address is not allowed. Use an https:// address on the public internet (no port, no private or local address).',
 };
@@ -112,6 +115,7 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
         id: String(r.data.id),
         label,
         prefix: key.slice(0, 12),
+        createdBy: 'You',
         createdAt: new Date().toISOString(),
         lastUsedAt: null,
         revokedAt: null,
@@ -138,7 +142,8 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
         <h2>API keys</h2>
         <p className="hint">
           A key reads your organization's data (every campus) and cannot change anything. Keep it on
-          a server, never in a web page or an app.
+          a server, never in a web page or an app. A key stops working if the person who created it
+          leaves or can no longer manage integrations.
         </p>
         <form className="inline-form form" onSubmit={create}>
           <label>
@@ -176,6 +181,7 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
         cols={[
           { h: 'Name', r: (k) => k.label },
           { h: 'Starts with', r: (k) => <code>{k.prefix}…</code> },
+          { h: 'Created by', r: (k) => k.createdBy },
           { h: 'Created', r: (k) => when(k.createdAt) },
           { h: 'Last used', r: (k) => when(k.lastUsedAt) },
           {

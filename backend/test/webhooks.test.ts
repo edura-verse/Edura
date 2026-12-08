@@ -3,7 +3,11 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertPublicUrl } from '../src/modules/integrations/application/ssrf.js';
 import { sign, verify } from '../src/modules/integrations/application/webhook-sign.js';
-import { WebhookWorker } from '../src/modules/integrations/application/webhook-worker.js';
+import {
+  pinnedLookup,
+  type WebhookSender,
+  WebhookWorker,
+} from '../src/modules/integrations/application/webhook-worker.js';
 import { harness } from './harness.js';
 
 const fakeLookup = (addrs: string[]) =>
@@ -47,6 +51,9 @@ describe('SSRF guard', () => {
     ['fc00::1'],
     ['::ffff:127.0.0.1'],
     ['224.0.0.1'],
+    ['::7f00:1'],
+    ['::ffff:0:7f00:1'],
+    ['fec0::1'],
   ])('refuses a host that resolves to %s', async (ip) => {
     await expect(
       assertPublicUrl('https://hooks.example.com/x', fakeLookup(['93.184.216.34', ip])),
@@ -54,7 +61,16 @@ describe('SSRF guard', () => {
   });
   it('refuses IP literals in private ranges, a name that does not resolve, and allows a public host', async () => {
     await expect(assertPublicUrl('https://[::ffff:7f00:1]/', fakeLookup([]))).rejects.toThrow();
-    await expect(assertPublicUrl('https://127.0.0.1/', fakeLookup([]))).rejects.toThrow();
+    for (const u of [
+      'https://127.0.0.1/',
+      'https://2130706433/',
+      'https://0x7f.1/',
+      'https://0x7f000001/',
+      'https://017700000001/',
+      'https://127.1/',
+      'https://[::7f00:1]/',
+    ])
+      await expect(assertPublicUrl(u, fakeLookup([])), u).rejects.toThrow();
     await expect(assertPublicUrl('https://nowhere.example/', fakeLookup([]))).rejects.toThrow();
     await expect(
       assertPublicUrl('https://hooks.example.com/x', fakeLookup(['93.184.216.34'])),
@@ -62,6 +78,22 @@ describe('SSRF guard', () => {
     await expect(
       assertPublicUrl('https://hooks.example.com:443/x', fakeLookup(['2606:4700::1'])),
     ).resolves.toMatchObject({ address: '2606:4700::1' });
+  });
+});
+
+describe('pinned lookup', () => {
+  it('answers only with the checked address, in both callback shapes', () => {
+    const look = pinnedLookup('93.184.216.34', 4);
+    let one: unknown[] = [];
+    let all: unknown[] = [];
+    look('evil.example', {}, (...a: unknown[]) => {
+      one = a;
+    });
+    look('evil.example', { all: true }, (...a: unknown[]) => {
+      all = a;
+    });
+    expect(one).toEqual([null, '93.184.216.34', 4]);
+    expect(all).toEqual([null, [{ address: '93.184.216.34', family: 4 }]]);
   });
 });
 
@@ -100,17 +132,17 @@ describe('webhooks end to end', () => {
     // School B's change never reaches school A's webhook.
     await h.student(h.adminB);
     const worker = h.app.get(WebhookWorker);
-    const seen: { url: string; body: string; sig: string; redirect?: string }[] = [];
+    const seen: { url: string; address: string; body: string; sig: string }[] = [];
     let fail = true;
-    const fetchImpl = (async (url: string, init: RequestInit) => {
+    const fetchImpl: WebhookSender = async (r) => {
       seen.push({
-        url,
-        body: String(init.body),
-        sig: String((init.headers as Record<string, string>)['edura-signature']),
-        redirect: init.redirect,
+        url: r.url,
+        address: r.address,
+        body: r.body,
+        sig: String(r.headers['edura-signature']),
       });
-      return new Response(null, { status: fail ? 500 : 200 });
-    }) as typeof fetch;
+      return fail ? 500 : 200;
+    };
     expect(await worker.runOnce(fetchImpl)).toBeGreaterThanOrEqual(1);
     let d = await deliveries(id);
     expect(d).toHaveLength(1);
@@ -126,7 +158,7 @@ describe('webhooks end to end', () => {
     const last = seen.at(-1);
     if (!last) throw new Error('nothing sent');
     expect(last.url).toBe('https://93.184.216.34/hook');
-    expect(last.redirect).toBe('manual');
+    expect(last.address).toBe('93.184.216.34'); // the address the guard checked
     const t = Number(/t=(\d+)/.exec(last.sig)?.[1]);
     expect(verify(secret, last.body, last.sig, t)).toBe(true);
     const body = JSON.parse(last.body);
@@ -142,7 +174,74 @@ describe('webhooks end to end', () => {
     }
     d = await deliveries(id);
     expect(d[0]).toMatchObject({ event: 'ping', status: 'failed', attempts: 6 });
+    // the audit log keeps the origin only, never the path
+    const audits = (
+      await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+        tx.execute<{ meta: { url: string } }>(
+          sql`select meta from audit_log where action = 'integrations.webhook_saved' and entity_id = ${id}`,
+        ),
+      )
+    ).rows;
+    expect(audits.map((a) => a.meta.url)).toEqual(['https://93.184.216.34']);
+    // a change must name something to change
+    expect((await h.call('PATCH', `/integrations/webhooks/${id}`, h.adminA, {})).statusCode).toBe(
+      400,
+    );
   }, 90_000);
+
+  it('refuses a private address at send time without calling the sender', async () => {
+    const { id } = await h.ok<{ id: string }>(
+      h.call('POST', '/integrations/webhooks', h.adminA, {
+        url: 'https://93.184.216.36/hook',
+        events: ['student.archived'],
+      }),
+      201,
+    );
+    await h.ok(h.call('POST', `/integrations/webhooks/${id}/test`, h.adminA), 202);
+    // The address changes behind the guard's back (as a DNS answer could).
+    await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx.execute(sql`update webhook_endpoints set url = 'https://127.0.0.1/x' where id = ${id}`),
+    );
+    let calls = 0;
+    await h.app.get(WebhookWorker).runOnce(async () => {
+      calls++;
+      return 200;
+    });
+    expect(calls).toBe(0);
+    const [d] = await deliveries(id);
+    expect(d).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'The webhook address is not allowed',
+    });
+  }, 60_000);
+
+  it('a stale result never overwrites a newer one', async () => {
+    const { id } = await h.ok<{ id: string }>(
+      h.call('POST', '/integrations/webhooks', h.adminA, {
+        url: 'https://93.184.216.37/hook',
+        events: ['student.archived'],
+      }),
+      201,
+    );
+    await h.ok(h.call('POST', `/integrations/webhooks/${id}/test`, h.adminA), 202);
+    // While this worker waits on the receiver, another one (whose lease outlived it) records the
+    // attempt as sent; this worker's late failure must then change nothing.
+    await h.app.get(WebhookWorker).runOnce(async () => {
+      await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+        tx.execute(
+          sql`update webhook_deliveries set status = 'sent', attempts = attempts + 1, last_status_code = 200 where endpoint_id = ${id}`,
+        ),
+      );
+      return 500;
+    });
+    const [d] = await deliveries(id);
+    expect(d).toMatchObject({ status: 'sent', attempts: 1, lastStatusCode: 200 });
+    const hooks = await h.ok<{ id: string; failuresInRow: number }[]>(
+      h.call('GET', '/integrations/webhooks', h.adminA),
+    );
+    expect(hooks.find((x) => x.id === id)?.failuresInRow).toBe(0);
+  }, 60_000);
 
   it('pauses a webhook after 20 failures in a row and tells its creator', async () => {
     const { id } = await h.ok<{ id: string }>(
@@ -157,7 +256,7 @@ describe('webhooks end to end', () => {
     );
     await h.ok(h.call('POST', `/integrations/webhooks/${id}/test`, h.adminA), 202);
     const worker = h.app.get(WebhookWorker);
-    await worker.runOnce((async () => new Response(null, { status: 503 })) as typeof fetch);
+    await worker.runOnce(async () => 503);
     const hooks = await h.ok<{ id: string; active: boolean }[]>(
       h.call('GET', '/integrations/webhooks', h.adminA),
     );
@@ -170,6 +269,18 @@ describe('webhooks end to end', () => {
       )
     ).rows;
     expect(n?.n).toBe(1);
+    const [note] = (
+      await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+        tx.execute<{ body: string }>(
+          sql`select body from notifications where kind = 'webhook_paused' and recipient_user_id = ${h.A.ownerUserId}`,
+        ),
+      )
+    ).rows;
+    expect(note?.body).toContain('https://93.184.216.35');
+    expect(note?.body).not.toContain('/hook');
+    // a paused webhook cannot be sent a test
+    const t = await h.call('POST', `/integrations/webhooks/${id}/test`, h.adminA);
+    expect(t.json().code).toBe('RESOURCE_CONFLICT');
   }, 60_000);
 
   it('refuses a private webhook address and more than five webhooks', async () => {

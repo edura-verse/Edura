@@ -22,10 +22,11 @@ for (const [net, bits] of [
 ] as const)
   blocked.addSubnet(net, bits, 'ipv4');
 // No ::ffff:0:0/96 entry: BlockList checks IPv4-mapped addresses (::ffff:7f00:1) against the IPv4
-// rules above, and such an entry would also match every plain IPv4 address.
+// rules above, and such an entry would also match every plain IPv4 address (probed; ::/96 and
+// ::ffff:0:0:0/96 do not).
 for (const [net, bits] of [
-  ['::', 128],
-  ['::1', 128],
+  ['::', 96], // unspecified, loopback and the old IPv4-compatible form (::7f00:1)
+  ['::ffff:0:0:0', 96], // SIIT (IPv4-translated)
   ['64:ff9b::', 96],
   ['64:ff9b:1::', 48],
   ['100::', 64],
@@ -34,6 +35,7 @@ for (const [net, bits] of [
   ['2002::', 16], // 6to4 (embeds any IPv4 address)
   ['fc00::', 7],
   ['fe80::', 10],
+  ['fec0::', 10], // site-local (deprecated, still private)
   ['ff00::', 8],
 ] as const)
   blocked.addSubnet(net, bits, 'ipv6');
@@ -66,5 +68,6 @@ export async function assertPublicUrl(raw: string, lookup: Lookup = dnsLookup as
     ? [{ address: host, family: isIP(host) }]
     : await lookup(host, { all: true, verbatim: true }).catch(() => []);
   if (!addrs.length || addrs.some((a) => isBlocked(a.address))) throw no();
-  return { host, address: (addrs[0] as { address: string }).address };
+  const first = addrs[0] as { address: string; family: number };
+  return { host, address: first.address, family: (first.family === 6 ? 6 : 4) as 4 | 6 };
 }

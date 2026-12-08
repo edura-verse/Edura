@@ -13,6 +13,14 @@ import { money, renderVouchers, type VoucherDoc } from './voucher-pdf.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
 
+/** A voucher's status from fee_voucher_balances as `b` (also used by the public API). */
+export const VOUCHER_STATUS = sql`case
+      when b.paid_minor >= b.net_minor then 'paid'
+      when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
+      when b.paid_minor > 0 then 'partial'
+      else 'unpaid'
+    end`;
+
 // Voucher rows from the fee_voucher_balances view (price + adjustments - payments) with a derived
 // status. Status is never stored: it follows from the append-only records and today's date.
 const VOUCHERS = sql`
@@ -21,12 +29,7 @@ const VOUCHERS = sql`
     b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
     v.charges, v.late_fee_mode, v.late_fee_minor,
     (select coalesce(sum(j.amount_minor), 0)::int from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee') as late_minor,
-    case
-      when b.paid_minor >= b.net_minor then 'paid'
-      when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
-      when b.paid_minor > 0 then 'partial'
-      else 'unpaid'
-    end as status
+    ${VOUCHER_STATUS} as status
   from fee_voucher_balances b
   join fee_vouchers v on v.id = b.id
   join users su on su.id = b.student_user_id`;

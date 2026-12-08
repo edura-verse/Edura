@@ -9,8 +9,7 @@ import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { newApiKey } from './api-keys.js';
 import { assertPublicUrl } from './ssrf.js';
-import { secretAad } from './webhook-worker.js';
-import { emitEvent, type WebhookEvent } from './webhooks.js';
+import { emitEvent, originOf, secretAad, type WebhookEvent } from './webhooks.js';
 
 export const MAX_ACTIVE_KEYS = 10;
 export const MAX_WEBHOOKS = 5;
@@ -40,12 +39,15 @@ export class IntegrationsService extends TenantService {
             id: string;
             label: string;
             prefix: string;
+            createdBy: string;
             createdAt: string;
             lastUsedAt: string | null;
             revokedAt: string | null;
           }>(sql`
-          select id, label, prefix, created_at as "createdAt", last_used_at as "lastUsedAt", revoked_at as "revokedAt"
-          from api_keys order by revoked_at is not null, created_at desc`)
+          select k.id, k.label, k.prefix, u.display_name as "createdBy", k.created_at as "createdAt",
+            k.last_used_at as "lastUsedAt", k.revoked_at as "revokedAt"
+          from api_keys k join users u on u.id = k.created_by
+          order by k.revoked_at is not null, k.created_at desc`)
         ).rows,
     );
   }
@@ -112,7 +114,9 @@ export class IntegrationsService extends TenantService {
           values (${a.institutionId}, ${input.url}, array[${inList(input.events)}]::text[], ${sealed}, ${a.userId}) returning id`)
       ).rows;
       const id = row?.id as string;
-      await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, { url: input.url });
+      await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, {
+        url: originOf(input.url),
+      });
       return { id, secret };
     });
   }
@@ -135,7 +139,9 @@ export class IntegrationsService extends TenantService {
           where id = ${id} returning url`)
       ).rows;
       if (!row) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, { url: row.url });
+      await this.audit(tx, a, 'integrations.webhook_saved', 'webhook', id, {
+        url: originOf(row.url),
+      });
     });
   }
 
@@ -147,7 +153,9 @@ export class IntegrationsService extends TenantService {
         )
       ).rows;
       if (!row) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'integrations.webhook_deleted', 'webhook', id, { url: row.url });
+      await this.audit(tx, a, 'integrations.webhook_deleted', 'webhook', id, {
+        url: originOf(row.url),
+      });
     });
   }
 
@@ -166,7 +174,14 @@ export class IntegrationsService extends TenantService {
   /** Queues a `ping` for this webhook only, so the receiver can be tried without changing data. */
   sendTest(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
-      await this.endpoint(tx, id);
+      const [e] = (
+        await tx.execute<{ active: boolean }>(
+          sql`select active from webhook_endpoints where id = ${id}`,
+        )
+      ).rows;
+      if (!e) throw new AppError('RESOURCE_NOT_FOUND');
+      // A paused webhook sends nothing, so a test would only wait in the queue.
+      if (!e.active) throw new AppError('RESOURCE_CONFLICT', { reason: 'paused' });
       await emitEvent(tx, a.institutionId, 'ping', { message: 'Test event from Edura' }, id);
     });
   }
