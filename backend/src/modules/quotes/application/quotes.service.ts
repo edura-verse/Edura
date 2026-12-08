@@ -240,8 +240,10 @@ export class QuotesService extends TenantService {
       await this.editable(tx, id);
       for (const l of await quoteLinesOf(tx, id))
         await deletePendingStudent(tx, a.institutionId, l.userId);
-      await tx.execute(sql`delete from quotes where id = ${id}`);
-      await this.audit(tx, a, 'quote.deleted', 'quote', id);
+      const [gone] = (
+        await tx.execute<{ number: number }>(sql`delete from quotes where id = ${id} returning number`)
+      ).rows;
+      await this.audit(tx, a, 'quote.deleted', 'quote', id, { name: `Q-${gone?.number}` });
     });
   }
 

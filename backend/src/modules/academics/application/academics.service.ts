@@ -275,9 +275,12 @@ export class AcademicsService extends TenantService {
 
   deleteSection(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
-      const r = await tx.delete(sections).where(eq(sections.id, id)).returning({ id: sections.id }); // FK blocks it while classes exist
+      const r = await tx
+        .delete(sections)
+        .where(eq(sections.id, id))
+        .returning({ id: sections.id, name: sections.name }); // FK blocks it while classes exist
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'section.deleted', 'section', id);
+      await this.audit(tx, a, 'section.deleted', 'section', id, { name: r[0]?.name });
     });
   }
 
@@ -296,9 +299,12 @@ export class AcademicsService extends TenantService {
         ).rows;
         if (row?.n) throw new AppError('ACADEMICS_CLASS_HAS_STUDENTS');
         await tx.delete(classSubjects).where(eq(classSubjects.classId, id));
-        const r = await tx.delete(classes).where(eq(classes.id, id)).returning({ id: classes.id });
+        const r = await tx
+          .delete(classes)
+          .where(eq(classes.id, id))
+          .returning({ id: classes.id, name: classes.name });
         if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-        await this.audit(tx, a, 'class.deleted', 'class', id);
+        await this.audit(tx, a, 'class.deleted', 'class', id, { name: r[0]?.name });
       });
     } catch (e) {
       // the transaction has already rolled back here

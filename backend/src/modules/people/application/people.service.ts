@@ -660,6 +660,7 @@ export class PeopleService {
         await tx.execute(sql`select 1 from quote_lines where student_user_id = ${userId}`)
       ).rows;
       if (onQuote) throw new AppError('RESOURCE_CONFLICT');
+      const name = await this.nameOf(tx, userId);
       await deletePendingStudent(tx, a.institutionId, userId);
       await recordAudit(tx, {
         institutionId: a.institutionId,
@@ -667,6 +668,7 @@ export class PeopleService {
         action: 'people.pending_student_deleted',
         entityType: 'user',
         entityId: userId,
+        meta: { name },
       });
     });
   }

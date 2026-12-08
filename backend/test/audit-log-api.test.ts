@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recordAudit } from '../src/platform/audit/audit.js';
 import { harness } from './harness.js';
 
 type H = Awaited<ReturnType<typeof harness>>;
@@ -16,6 +17,21 @@ type Log = {
   areas: { key: string; label: string }[];
   actors: { id: string; name: string }[];
 };
+
+/** Writes audit rows straight to the table, in one transaction (so they share one timestamp). */
+const writeRows = (
+  rows: { actorUserId: string; action: string; entityType?: string; entityId?: string }[],
+) =>
+  h.db.withTenant(
+    {
+      tenantId: h.A.institutionId,
+      actorUserId: h.A.ownerUserId,
+      campus: { campusId: h.A.campusId },
+    },
+    async (tx) => {
+      for (const r of rows) await recordAudit(tx, { institutionId: h.A.institutionId, ...r });
+    },
+  );
 
 describe('audit log API', () => {
   it('returns sentences, filters by area and pages with a cursor', async () => {
@@ -92,4 +108,179 @@ describe('audit log API', () => {
     expect((await h.call('GET', '/audit/log', t.cookie)).statusCode).toBe(403);
     expect((await h.call('GET', `/audit/record/user/${t.userId}`, t.cookie)).statusCode).toBe(403);
   }, 60_000);
+  it('lists people who changed something, most recent first, and not people who only signed in', async () => {
+    const reader = await h.student(h.adminA);
+    await h.signIn({ school: h.A.slug, username: reader.username }, reader.tempPassword);
+    const first = await h.student(h.adminA);
+    const second = await h.student(h.adminA);
+    await writeRows([{ actorUserId: first.userId, action: 'people.note_added' }]);
+    await writeRows([{ actorUserId: second.userId, action: 'people.note_added' }]);
+    const { actors } = await h.ok<Log>(h.call('GET', '/audit/log?limit=1', h.adminA));
+    const names = actors.map((a) => a.name);
+    // Signed in only (many students do): not offered.
+    expect(names).not.toContain(`Kid ${reader.username}`);
+    // Changed something: offered, newest activity first.
+    expect(names.indexOf(`Kid ${second.username}`)).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf(`Kid ${second.username}`)).toBeLessThan(
+      names.indexOf(`Kid ${first.username}`),
+    );
+    expect(names.indexOf(`Kid ${first.username}`)).toBeGreaterThanOrEqual(0);
+  }, 90_000);
+
+  it('pages through rows that share one timestamp without skipping or repeating', async () => {
+    const a = await h.student(h.adminA);
+    await writeRows([
+      { actorUserId: a.userId, action: 'people.tied_a' },
+      { actorUserId: a.userId, action: 'people.tied_a' },
+      { actorUserId: a.userId, action: 'people.tied_a' },
+    ]);
+    const seen: string[] = [];
+    let before = '';
+    for (let page = 0; page < 5; page++) {
+      const log = await h.ok<Log>(
+        h.call('GET', `/audit/log?action=people.tied_a&limit=1${before}`, h.adminA),
+      );
+      seen.push(...log.rows.map((r) => r.id));
+      if (!log.next) break;
+      before = `&before=${encodeURIComponent(log.next)}`;
+    }
+    expect(seen).toHaveLength(3);
+    expect(new Set(seen).size).toBe(3);
+  }, 60_000);
+
+  it('answers a bad cursor with 400, never 500', async () => {
+    const id = '0198b0a0-0000-7000-8000-000000000000';
+    for (const before of [
+      'junk',
+      `|${id}`,
+      '2026-12-01 10:00:00+00|',
+      `2026-13-45 10:00:00+00|${id}`,
+      `2026-02-30 10:00:00+00|${id}`,
+      `2026-12-01 25:00:00+00|${id}`,
+      '2026-12-01 10:00:00+00|not-a-uuid-at-all-0000-000000000000',
+      `2026-12-01 10:00:00+00|${id}|extra`,
+    ])
+      expect(
+        (await h.call('GET', `/audit/log?before=${encodeURIComponent(before)}`, h.adminA))
+          .statusCode,
+        before,
+      ).toBe(400);
+    expect(
+      (
+        await h.call(
+          'GET',
+          `/audit/log?before=${encodeURIComponent(`2026-12-01 10:00:00.123456+00|${id}`)}`,
+          h.adminA,
+        )
+      ).statusCode,
+    ).toBe(200);
+  }, 60_000);
+
+  it('names classes and teachers when the entry was written without one, and survives odd entity ids', async () => {
+    const c = h.adminA;
+    const year = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/sessions', c, {
+        name: 'Names year',
+        startsOn: '2026-04-01',
+        endsOn: '2027-03-31',
+        isCurrent: true,
+      }),
+      201,
+    );
+    const sec = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/sections', c, { name: 'Names', sessionId: year.id }),
+      201,
+    );
+    const klass = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/classes', c, { sectionId: sec.id, name: 'Reading 7' }),
+      201,
+    );
+    const maths = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/subjects', c, { name: 'Reading Maths' }),
+      201,
+    );
+    const teacher = await h.teacher(c);
+    await h.ok(
+      h.call('PUT', `/academics/classes/${klass.id}/subjects/${maths.id}`, c, {
+        teacherUserId: teacher.userId,
+      }),
+      204,
+    );
+    // An entry whose entity id is not a uuid must not break the page.
+    await writeRows([
+      {
+        actorUserId: h.A.ownerUserId,
+        action: 'class.updated',
+        entityType: 'class',
+        entityId: 'not-a-uuid',
+      },
+    ]);
+    // A deleted class can no longer be looked up, so its entry carries the name itself.
+    const doomed = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/classes', c, { sectionId: sec.id, name: 'Doomed 9' }),
+      201,
+    );
+    await h.ok(h.call('DELETE', `/academics/classes/${doomed.id}`, c), 204);
+    const text = (await h.ok<Log>(h.call('GET', '/audit/log?limit=100', c))).rows.map(
+      (r) => r.text,
+    );
+    expect(text).toContain('alpha owner created the class Reading 7');
+    expect(text).toContain('alpha owner assigned Reading Maths to Reading 7 (taught by Teach Er)');
+    expect(text.some((x) => x.startsWith('alpha owner updated a class'))).toBe(true);
+    expect(text).toContain('alpha owner deleted the class Doomed 9');
+  }, 90_000);
+
+  it("a student's history includes their vouchers: created, paid and deleted", async () => {
+    const k = await h.student(h.adminA);
+    const make = async (title: string) => {
+      await h.ok(
+        h.call('POST', '/fees/vouchers', h.adminA, {
+          title,
+          amountPkr: 1000,
+          dueOn: '2030-01-10',
+          studentUserIds: [k.userId],
+        }),
+        201,
+      );
+      return (
+        await h.ok<{ id: string; title: string; studentUserId: string }[]>(
+          h.call('GET', '/fees/vouchers', h.adminA),
+        )
+      ).find((v) => v.studentUserId === k.userId && v.title === title) as { id: string };
+    };
+    const paid = await make('History paid');
+    const gone = await make('History gone');
+    await h.ok(
+      h.call('POST', `/fees/vouchers/${paid.id}/payments`, h.adminA, {
+        amountPkr: 500,
+        receivedOn: '2026-12-01',
+        method: 'cash',
+      }),
+      201,
+    );
+    await h.ok(h.call('DELETE', `/fees/vouchers/${gone.id}`, h.adminA), 204);
+    const mine = (
+      await h.ok<{ text: string }[]>(h.call('GET', `/audit/record/user/${k.userId}`, h.adminA))
+    ).map((r) => r.text);
+    // The deleted voucher's creation can no longer be matched to them; its deletion is listed instead.
+    expect(mine.filter((x) => x === 'alpha owner created 1 fee voucher')).toHaveLength(1);
+    expect(
+      mine.some((x) => x.startsWith('alpha owner recorded a payment of PKR 500 on voucher')),
+    ).toBe(true);
+    expect(mine).toContain('alpha owner deleted 1 fee voucher');
+    // One voucher's own page: its creation and payment, not the other voucher's.
+    const one = (
+      await h.ok<{ text: string }[]>(
+        h.call('GET', `/audit/record/fee_voucher/${paid.id}`, h.adminA),
+      )
+    ).map((r) => r.text);
+    expect(one.filter((x) => x === 'alpha owner created 1 fee voucher')).toHaveLength(1);
+    expect(one.some((x) => x.includes('recorded a payment'))).toBe(true);
+    const deleted = (
+      await h.ok<{ text: string }[]>(
+        h.call('GET', `/audit/record/fee_voucher/${gone.id}`, h.adminA),
+      )
+    ).map((r) => r.text);
+    expect(deleted).toContain('alpha owner deleted 1 fee voucher');
+  }, 90_000);
 });

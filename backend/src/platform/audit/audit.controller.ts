@@ -7,6 +7,26 @@ import { Db, type Tx } from '../db/db.js';
 import { isoDate } from '../http/iso-date.js';
 import { AREAS, type Area, areaOf, areaPrefixes, describeEntry } from './describe.js';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STAMP =
+  /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d{1,6})?(Z|[+-]\d{2}(?::?\d{2})?)?$/;
+
+/** "<at>|<id>" as `next` returns it: a real timestamp (Postgres' text form) and a real uuid, or a 400. */
+function validCursor(v: string): boolean {
+  const parts = v.split('|');
+  const m = parts.length === 2 ? STAMP.exec(parts[0] ?? '') : null;
+  if (!m || !UUID.test(parts[1] ?? '')) return false;
+  const zone = m[3] ?? 'Z';
+  const tz =
+    zone.length === 3
+      ? `${zone}:00`
+      : zone.length === 5
+        ? `${zone.slice(0, 3)}:${zone.slice(3)}`
+        : zone;
+  // isoDate refuses "2026-02-30", which Date.parse alone would roll over.
+  return isoDate.safeParse(m[1]).success && !Number.isNaN(Date.parse(`${m[1]}T${m[2]}${tz}`));
+}
+
 const q = z.object({
   action: z.string().max(60).optional(),
   entityType: z.string().max(40).optional(),
@@ -18,11 +38,7 @@ const q = z.object({
   from: isoDate.optional(),
   to: isoDate.optional(),
   // Where the last page ended: "<at>|<id>" (what `next` returns).
-  before: z
-    .string()
-    .max(80)
-    .regex(/^[^|]+\|[0-9a-f-]{36}$/)
-    .optional(),
+  before: z.string().max(80).refine(validCursor, 'not a cursor from this log').optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
 type Filters = z.infer<typeof q>;
@@ -36,6 +52,8 @@ type Raw = {
   entity_type: string | null;
   entity_id: string | null;
   entity_name: string | null;
+  person_name: string | null;
+  subject_name: string | null;
   meta: Record<string, unknown> | null;
   request_id: string | null;
   campus_id: string | null;
@@ -55,7 +73,12 @@ const shape = (x: Raw) => ({
     action: x.action,
     entityType: x.entity_type,
     entityId: x.entity_id,
-    meta: x.entity_name ? { name: x.entity_name, ...x.meta } : x.meta,
+    meta: {
+      ...(x.entity_name && { name: x.entity_name }),
+      ...(x.person_name && { person: x.person_name }),
+      ...(x.subject_name && { subject: x.subject_name }),
+      ...(x.meta && typeof x.meta === 'object' && !Array.isArray(x.meta) ? x.meta : {}),
+    },
   }),
   entityType: x.entity_type,
   entityId: x.entity_id,
@@ -64,14 +87,51 @@ const shape = (x: Raw) => ({
   campus: x.campus_id ? { id: x.campus_id, name: x.campus_name ?? '' } : null,
 });
 
-// The CASE keeps the uuid casts to rows that really point at a person or a membership.
+// Names are looked up when a row is read, so entries written without one (and records since
+// renamed) still read well. Code constants only, never input.
+const ID = 'l.entity_id::uuid';
+const NAME_OF: Record<string, string> = {
+  academic_session: `select name from academic_sessions where id = ${ID}`,
+  assessment: `select title from assessments where id = ${ID}`,
+  badge: `select name from badges where id = ${ID}`,
+  book: `select title from books where id = ${ID}`,
+  book_loan: `select b.title from book_loans o join books b on b.id = o.book_id where o.id = ${ID}`,
+  calendar_event: `select title from calendar_events where id = ${ID}`,
+  campus: `select name from campuses where id = ${ID}`,
+  class: `select name from classes where id = ${ID}`,
+  class_enrolment: `select u.display_name from class_enrolments e join users u on u.id = e.student_user_id where e.id = ${ID}`,
+  content_node: `select title from content_nodes where id = ${ID}`,
+  course: `select name from courses where id = ${ID}`,
+  discussion_channel: `select title from discussion_channels where id = ${ID}`,
+  game_topic: `select title from game_topics where id = ${ID}`,
+  homework: `select title from homework where id = ${ID}`,
+  membership: `select u.display_name from memberships m join users u on u.id = m.user_id where m.id = ${ID}`,
+  pathway: `select title from pathways where id = ${ID}`,
+  quiz: `select a.title from quizzes z join assessments a on a.id = z.assessment_id where z.id = ${ID}`,
+  quote: `select 'Q-' || number from quotes where id = ${ID}`,
+  requisition: `select title from requisitions where id = ${ID}`,
+  role: `select name from roles where id = ${ID}`,
+  room: `select name from rooms where id = ${ID}`,
+  section: `select name from sections where id = ${ID}`,
+  student: `select display_name from users where id = ${ID}`,
+  subject: `select name from subjects where id = ${ID}`,
+  term: `select name from terms where id = ${ID}`,
+  timetable_period: `select name from timetable_periods where id = ${ID}`,
+  user: `select display_name from users where id = ${ID}`,
+};
+const UUID_SQL = "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'";
+/** The person a meta key points at (a teacher, a borrower, a reviewer...), by name. */
+const PERSON = `coalesce(l.meta->>'userId', l.meta->>'studentUserId', l.meta->>'teacherUserId',
+  l.meta->>'borrowerUserId', l.meta->>'reviewerUserId', l.meta->>'guardian')`;
 const SELECT = sql`select l.id, l.at::text, u.display_name as actor, l.actor_user_id as actor_id, l.action,
     l.entity_type, l.entity_id, l.meta, l.request_id, l.campus_id, c.name as campus_name,
-    case l.entity_type
-      when 'user' then (select eu.display_name from users eu where eu.id = l.entity_id::uuid)
-      when 'membership' then (select eu.display_name from memberships m join users eu on eu.id = m.user_id
-                              where m.id = l.entity_id::uuid)
-    end as entity_name
+    ${sql.raw(`case when l.entity_id ~* ${UUID_SQL} then case l.entity_type
+      ${Object.entries(NAME_OF)
+        .map(([type, query]) => `when '${type}' then (${query})`)
+        .join('\n      ')}
+    end end`)} as entity_name,
+    ${sql.raw(`(select display_name from users where id = case when ${PERSON} ~* ${UUID_SQL} then (${PERSON})::uuid end)`)} as person_name,
+    ${sql.raw(`(select name from subjects where id = case when l.meta->>'subjectId' ~* ${UUID_SQL} then (l.meta->>'subjectId')::uuid end)`)} as subject_name
   from audit_log l left join users u on u.id = l.actor_user_id left join campuses c on c.id = l.campus_id`;
 
 const prefixMatch = (prefixes: string[]) =>
@@ -85,6 +145,29 @@ const areaWhere = (area: Area): SQL =>
   area === 'other'
     ? sql`and not (${prefixMatch(AREAS.flatMap((a) => a.prefixes))})`
     : sql`and (${prefixMatch(areaPrefixes(area))})`;
+
+/** vouchers_created / generated write one row for the whole batch, in the same transaction as the vouchers. */
+const made = (
+  voucher: SQL,
+): SQL => sql`(l.action in ('fees.vouchers_created', 'finance.vouchers_generated')
+  and exists (select 1 from fee_vouchers v where ${voucher} and v.created_at = l.at and v.created_by = l.actor_user_id))`;
+
+/** The extra entries that belong to a record without pointing at it directly. */
+function about(type: string, id: string): SQL {
+  if (type === 'user')
+    return sql`
+      or (l.entity_type = 'membership' and l.entity_id in (select m.id::text from memberships m where m.user_id = ${id}))
+      or l.meta->>'studentUserId' = ${id}
+      or l.meta->'marks' @> jsonb_build_array(jsonb_build_object('studentUserId', ${id}::text))
+      or l.meta->'vouchers' @> jsonb_build_array(jsonb_build_object('studentUserId', ${id}::text))
+      or (l.entity_type = 'fee_voucher' and l.entity_id in (select v.id::text from fee_vouchers v where v.student_user_id = ${id}))
+      or ${made(sql`v.student_user_id = ${id}`)}`;
+  if (type === 'fee_voucher')
+    return sql`
+      or l.meta->'vouchers' @> jsonb_build_array(jsonb_build_object('id', ${id}::text))
+      or ${made(sql`v.id = ${id}`)}`;
+  return sql``;
+}
 
 /** Read-only. The audit table has no update or delete grant, and this controller has no write route. */
 @Controller('audit')
@@ -125,11 +208,14 @@ export class AuditController {
       const all = (await this.rows(tx, f)).rows;
       const rows = all.slice(0, f.limit).map(shape);
       const last = rows.at(-1);
-      // Only ids already present in this school's own (row-secured) log, so no other school's people appear.
+      // People who changed something (signing in alone does not count, or every student would
+      // fill the list), most recently active first. Only ids already in this school's own
+      // (row-secured) log, so no other school's people appear.
       const actors = (
         await tx.execute<{ id: string; name: string }>(sql`
-          select distinct u.id, u.display_name as name from audit_log l join users u on u.id = l.actor_user_id
-          where l.at > now() - interval '180 days' order by 2 limit 300`)
+          select u.id, u.display_name as name from audit_log l join users u on u.id = l.actor_user_id
+          where l.at > now() - interval '180 days' and l.action not like 'auth.%'
+          group by u.id, u.display_name order by max(l.at) desc limit 300`)
       ).rows;
       return {
         rows,
@@ -153,13 +239,7 @@ export class AuditController {
       (
         await tx.execute<Raw>(sql`${SELECT}
           where (l.entity_type = ${t} and l.entity_id = ${i})
-          ${
-            t === 'user'
-              ? sql`or (l.entity_type = 'membership' and l.entity_id in (select m.id::text from memberships m where m.user_id = ${i}))
-                or l.meta->>'studentUserId' = ${i}
-                or l.meta->'marks' @> jsonb_build_array(jsonb_build_object('studentUserId', ${i}::text))`
-              : sql``
-          }
+          ${about(t, i)}
           order by l.at desc, l.id desc limit 100`)
       ).rows.map(shape),
     );

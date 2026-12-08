@@ -240,4 +240,36 @@ describe('history of money, marks and profiles', () => {
       gradingScale: [expect.any(String), 'P 50%+, F 0%+'],
     });
   }, 60_000);
+  it('keeps the name of things that were deleted', async () => {
+    const c = h.adminA;
+    const sec = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/sections', c, { name: 'Gone section' }),
+      201,
+    );
+    await h.ok(h.call('DELETE', `/academics/sections/${sec.id}`, c), 204);
+    const ev = await h.ok<{ id: string }>(
+      h.call('POST', '/calendar', c, {
+        title: 'Gone sports day',
+        startsOn: '2030-01-01',
+        endsOn: '2030-01-01',
+      }),
+      201,
+    );
+    await h.ok(h.call('DELETE', `/calendar/${ev.id}`, c), 204);
+    const per = await h.ok<{ id: string }>(
+      h.call('POST', '/timetable/periods', c, {
+        periodNo: 29,
+        name: 'Gone period',
+        startsAt: '07:00',
+        endsAt: '07:40',
+      }),
+      201,
+    );
+    await h.ok(h.call('DELETE', `/timetable/periods/${per.id}`, c), 204);
+    const log = await h.ok<{ rows: { text: string }[] }>(h.call('GET', '/audit/log?limit=60', c));
+    const text = log.rows.map((r) => r.text);
+    expect(text).toContain('alpha owner deleted the section Gone section');
+    expect(text).toContain('alpha owner deleted the calendar event Gone sports day');
+    expect(text).toContain('alpha owner deleted the timetable period Gone period');
+  }, 60_000);
 });
