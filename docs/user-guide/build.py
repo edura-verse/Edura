@@ -176,16 +176,6 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Some answers are totals only: student and staff lists, members, alumni, incidents, notifications and messages give counts, not the people or the text. Open the screen in Edura for the details."],
       "Answers in plain words from your own data, in the AI app you already use, without giving it the power to change anything.",
       "Your questions and the coded records that answer them go to the AI company you choose and are handled under its privacy terms. Names, contact details and written remarks stay in Edura. LM Studio runs the AI on your own computer, so nothing leaves it. A connection lasts 90 days and you can have up to 5. Remove one under Connected AI apps at any time; changing your password, turning on two-step verification or signing out everywhere removes all of them."),
-    F("Edura app for Android", "Edura website &rarr; Get the app", "Everyone with an Android phone",
-      "Edura as an app on your Android phone. It is the same Edura as the website, with the same sign-in, and it keeps itself up to date.",
-      ["On your Android phone, open the Edura website and choose <b>Get the app</b>.",
-       "Press <b>Download for Android</b>. When the download finishes, open the file.",
-       "If your phone says it cannot install apps from this source, choose <b>Settings</b>, turn on <b>Allow from this source</b>, go back and press <b>Install</b>.",
-       "Open <b>Edura</b> from your home screen and sign in as usual.",
-       "The first time the app has an update, it may ask to <b>install unknown apps</b>: choose <b>Allow</b>. On Android 12 and newer, later updates then install by themselves while you are not using the app.",
-       "Sharing the phone? In the app, open <b>Security</b> and turn on <b>App lock</b>. When you come back to the app after 2 minutes away, it asks for your fingerprint, face or screen lock. The phone needs a screen lock first."],
-      "Teachers, students and guardians open Edura in one tap. Downloads, printing, voice messages and face check-in work just like on the website, and new Edura features arrive in the app at the same moment as on the website.",
-      "Edura is not in the Play Store, so your phone may warn you about the file: only download it from the Edura website. If the app says <b>Edura can't be reached</b>, check your internet and press <b>Try again</b>. iPhone users keep using the website in Safari."),
 ])
 
 chapter("Set up your school in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [
@@ -880,7 +870,6 @@ chapter("Security and privacy, in simple words", "How Edura keeps your school's 
  <div class="card"><b>Nothing silently deleted</b><span>Payments cannot be edited, ledger entries are voided with a reason, people are archived rather than deleted, and the audit log records important changes.</span></div>
  <div class="card"><b>Protection against attacks</b><span>Too many sign-in attempts or requests are slowed down or blocked automatically.</span></div>
  <div class="card"><b>Sign out everywhere</b><span>Lost a phone? Sign out of every device at once from your account page.</span></div>
- <div class="card"><b>App lock on Android</b><span>In the Android app, Security &rarr; App lock asks for the phone's fingerprint, face or screen lock after 2 minutes away, for phones shared at home.</span></div>
 </div>
 <h3 class="plain">Good habits for your school</h3>
 <ul class="ticks">
@@ -901,7 +890,6 @@ chapter("Good to know and common questions", "Current limits, and answers to que
         ["File uploads", "Pictures, audio and PDF files in lessons and quizzes, and files and voice messages in Messages, need file storage to be switched on for your school. Ask Edura if uploads are not working."],
         ["Language", "Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu."],
         ["Updates", "New messages appear as soon as they are sent; discussions refresh every few seconds. You do not need to reload the page."],
-        ["Android app", "Needs Android 8 or newer, with Android System WebView kept up to date from the Play Store. There is no iPhone app; the website works in Safari."],
         ["AI apps", "You can connect an AI app such as Claude or LM Studio to ask about your data (My Account &rarr; Connected AI Apps). It can only read, and only what you can see. Claude on the web and phone, and ChatGPT, cannot connect yet; they need a sign-in button that is still to come."],
     ]) + "<h3 class=\"plain\">Common questions</h3>" + "".join(
         f'<div class="qa"><b>{q}</b><p>{a}</p></div>' for q, a in [
@@ -918,7 +906,6 @@ chapter("Good to know and common questions", "Current limits, and answers to que
             ("Two siblings share one guardian.", "Use the same guardian email for both children; Edura links them to one guardian account automatically."),
             ("I lost my phone with the authenticator app.", "Sign in with one of your recovery codes, then set up two-step verification again on your new phone."),
             ("How do I get help?", "Use the Rahbar help chat, or contact Edura support using the WhatsApp contact shown in the app."),
-            ("Is the Android app safe to install?", "Yes, when it comes from the Edura website. Its file fingerprint is shown on the download page."),
             ("Can an AI app I connect see other students' data?", "No. It sees only what your own Edura screens show you, with every person turned into a code (names, contacts and remarks stay in Edura), and it cannot change anything. Remove the connection under My Account &rarr; Connected AI Apps whenever you like."),
         ])),
 ])
@@ -963,7 +950,6 @@ LINKS = {
     "Two-step verification": "/security",
     "Your account page": "/account",
     "Connect an AI app to Edura": "/account/ai-apps",
-    "Edura app for Android": "/download",
     "Dashboard": "/dashboard",
     "Organization settings": "/admin/settings",
     "Campuses and campus administrators": "/admin/campuses",

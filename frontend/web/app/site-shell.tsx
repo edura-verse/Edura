@@ -1,4 +1,3 @@
-import { headers } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PORTAL_ON, PORTAL_PATH } from '../lib/portal-path';
@@ -11,12 +10,9 @@ import { type SiteLink, SiteMenu } from './site-menu';
 /** Header + footer for the public pages. Shows "Dashboard" instead of Sign in/up when signed in. */
 export async function SiteShell({ children }: { children: ReactNode }) {
   const signedIn = (await getSession()) !== null;
-  // Inside the Android app (its user agent ends in EduraAndroid/x.y.z) the app needs no download link.
-  const inApp = ((await headers()).get('user-agent') ?? '').includes('EduraAndroid/');
   const links: SiteLink[] = [
     { label: 'How it works', href: '/how-it-works' },
     { label: 'Pricing', href: '/pricing' },
-    ...(inApp ? [] : [{ label: 'Get the app', href: '/download' }]),
     ...(signedIn
       ? [{ label: 'Dashboard', href: '/dashboard', className: 'btn' }]
       : [

@@ -20,9 +20,9 @@ import { isPortalPath } from './lib/portal-path';
 const VIEW = 'edura_view';
 const MASK = 'edura_mask';
 /** Pages that exist while signed out. */
-const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing|download)?$/;
+const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing)?$/;
 /** Public pages that still make sense while signed in. */
-const INFO = new Set(['/', '/home', '/how-it-works', '/pricing', '/download']);
+const INFO = new Set(['/', '/home', '/how-it-works', '/pricing']);
 /** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
 const PAGES = new Set([
   'academics',
@@ -34,7 +34,6 @@ const PAGES = new Set([
   'communications',
   'courses',
   'dashboard',
-  'download',
   'fees',
   'finance',
   'home',
