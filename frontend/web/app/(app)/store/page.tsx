@@ -1,5 +1,6 @@
 import { priceToday } from '../../../lib/pricing';
 import { apiGet, requirePermission } from '../../../lib/session';
+import type { Def } from '../custom-values';
 import { StoreForm } from './store-form';
 
 export const metadata = { title: 'Student Store' };
@@ -20,7 +21,7 @@ export default async function StorePage({
         `/quotes/${encodeURIComponent(quote)}`,
       )
     : null;
-  const [classes, students] = await Promise.all([
+  const [classes, students, defs] = await Promise.all([
     // The class field: the current year's classes (the student is placed there once paid for).
     apiGet<{ id: string; name: string; sectionName: string }[]>('/academics/classes'),
     apiGet<
@@ -34,6 +35,7 @@ export default async function StorePage({
         quote: unknown;
       }[]
     >('/people/students'),
+    apiGet<Def[]>('/custom-fields?audience=student'),
   ]);
   // Added before the Student Store and on no quote yet: they can join a quote as they are.
   const waiting = (students ?? []).filter(
@@ -58,6 +60,7 @@ export default async function StorePage({
         schoolCode={session.institutionSlug ?? ''}
         price={priceToday(session.plan ?? { enrollmentMinor: 2000, monthlyMinor: 3000 })}
         classes={(classes ?? []).map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` }))}
+        customFields={defs ?? []}
         quote={existing ? { id: existing.id, label: existing.label } : null}
         waiting={waiting.map((s) => ({
           userId: s.userId,

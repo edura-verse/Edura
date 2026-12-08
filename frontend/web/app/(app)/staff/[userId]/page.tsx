@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { ActionButton, DataForm } from '../../kit';
 import { Card, campusLabel, PageHead } from '../../ui';
 
@@ -19,6 +20,7 @@ interface S {
   joinedOn: string | null;
   salaryMinor: number | null;
   specialization: string | null;
+  custom: Record<string, unknown>;
   subjects: { id: string; name: string }[];
   /** Where their staff roles apply; null = every campus. */
   campusIds: (string | null)[] | null;
@@ -27,8 +29,9 @@ interface S {
 export default async function StaffMember({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const s = await requirePermission('people:read');
-  const [staff, subjects] = await Promise.all([
+  const [staff, defs, subjects] = await Promise.all([
     apiGet<S[]>('/people/staff'),
+    apiGet<Def[]>('/custom-fields?audience=staff'),
     can(s, 'academics:read')
       ? apiGet<{ id: string; name: string; code: string | null }[]>('/academics/subjects')
       : Promise.resolve(null),
@@ -142,6 +145,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                 required: x.role !== 'owner',
                 defaultValue: x.salaryMinor === null ? '' : x.salaryMinor / 100,
               },
+              ...customFormFields(defs ?? [], x.custom),
             ]}
           />
           {x.role !== 'owner' && (
@@ -167,6 +171,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
           )}
         </Card>
       )}
+      {!manage && <CustomValues defs={defs ?? []} values={x.custom} />}
       {manage && !canMove && (
         <Card title="Campus">
           <p>
