@@ -169,7 +169,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               <button
                 type="button"
                 aria-label={`Claim free trial of ${p.name}`}
-                className={p.key === planKey ? 'btn' : 'btn secondary'}
+                className="btn"
                 onClick={() => {
                   setPlanKey(p.key);
                   go(2);
@@ -278,11 +278,11 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
           </label>
           <div className="grid-2">
             <label>
-              Number of students
+              Expected number of students
               <input name="students" type="number" min={0} max={100000} required />
             </label>
             <label>
-              Number of teachers
+              Expected number of teachers
               <input name="teachers" type="number" min={0} max={100000} required />
             </label>
           </div>
