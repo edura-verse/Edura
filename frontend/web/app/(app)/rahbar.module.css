@@ -5,16 +5,13 @@
   --rb-light: #8fd19e;
   display: block;
   overflow: visible;
+  filter: drop-shadow(0 3px 2.5px rgb(6 63 34 / 0.3));
 }
 .bot g,
 .bot path,
 .bot rect,
 .bot circle {
   transform-box: fill-box;
-}
-.line {
-  stroke: var(--rb-dark);
-  stroke-width: 2.4;
 }
 
 /* idle: float, blink, wave now and then, tassel sways */
@@ -249,10 +246,12 @@
   width: 68px;
   height: 68px;
   padding: 0;
-  background: #e3f3e7;
+  background: radial-gradient(circle at 32% 26%, #fff, #e3f3e7 45%, #b7dcc2);
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 6px 18px rgb(11 94 52 / 0.28);
+  box-shadow:
+    0 6px 18px rgb(11 94 52 / 0.28),
+    inset 0 -4px 8px rgb(11 94 52 / 0.15);
   cursor: grab;
   touch-action: none; /* phones: drag the robot instead of scrolling the page */
   transition:
