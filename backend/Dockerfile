@@ -16,7 +16,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY backend/package.json backend/
-RUN pnpm install --frozen-lockfile --prod --filter @edura/backend...
+# Then drop pnpm itself (corepack's download) and its package store: the app never runs pnpm, and
+# shipping them put pnpm's own bundled dependencies (cross-spawn) in front of the image scan.
+RUN pnpm install --frozen-lockfile --prod --filter @edura/backend... \
+  && rm -rf /root/.cache /root/.local/share/pnpm
 COPY --from=build /app/backend/dist backend/dist
 COPY --from=build /app/backend/models backend/models
 COPY database database
