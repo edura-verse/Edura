@@ -108,6 +108,11 @@ jobs:
           TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
           # "true" makes the Bedrock API key for Rahbar (infra/aws/ai.tf); anything else = no AI.
           TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}
+          # Live Meetings video (infra/aws/meetings.tf); empty = meetings without video.
+          TF_VAR_cf_realtime_app_id: ${{ secrets.CF_REALTIME_APP_ID }}
+          TF_VAR_cf_realtime_app_secret: ${{ secrets.CF_REALTIME_APP_SECRET }}
+          TF_VAR_cf_turn_key_id: ${{ secrets.CF_TURN_KEY_ID }}
+          TF_VAR_cf_turn_key_secret: ${{ secrets.CF_TURN_KEY_SECRET }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
         run: |
