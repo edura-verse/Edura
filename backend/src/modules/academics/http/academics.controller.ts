@@ -106,17 +106,6 @@ const settings = z.object({
     .optional(),
   passingPercent: z.number().int().min(1).max(100).optional(),
   workingDays: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).optional(),
-  // Printed on fee vouchers.
-  bankName: z.string().trim().max(80).nullable().optional(),
-  bankAccountTitle: z.string().trim().max(120).nullable().optional(),
-  bankAccountNo: z.string().trim().max(40).nullable().optional(),
-  bankIban: z
-    .string()
-    .trim()
-    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
-    .pipe(z.string().regex(/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/, 'not an IBAN'))
-    .nullable()
-    .optional(),
 });
 
 const LOGO_MAX = 500 * 1024;

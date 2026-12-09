@@ -12,6 +12,7 @@ const COMMON: Record<string, string> = {
     'Only the Enterprise plan allows more than one institute in an organization.',
   ORG_SUPER_ADMIN_ONLY: 'Only a Super Admin of the organization can do that.',
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
+  ORG_DEFAULT_PAYMENT_IN_USE: 'Make another entry the default before deleting this one.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
   LETTER_TEMPLATE_INVALID:

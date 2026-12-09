@@ -19,26 +19,31 @@ export default async function NewVoucherPage() {
       }[]
     >('/people/students')) ?? [];
   const set = can(session, 'settings:read')
-    ? await apiGet<{ hasLogo: boolean; bankAccountNo: string | null }>('/settings')
+    ? await apiGet<{ hasLogo: boolean; hasPaymentDetails: boolean }>('/settings')
     : null;
-  const missing = set
-    ? [!set.hasLogo && 'logo', !set.bankAccountNo && 'bank details'].filter((x): x is string =>
-        Boolean(x),
-      )
-    : [];
   return (
     <div className="stack narrow-page">
       <div className="page-head">
         <h1>Create fee vouchers</h1>
         <p>One voucher is created for each student. Only active students can be billed.</p>
       </div>
-      {missing.length > 0 && (
+      {set && !set.hasLogo && (
         <p className="notice">
-          Vouchers print without the school's {missing.join(' and ')}.{' '}
+          Vouchers print without the school's logo.{' '}
           {can(session, 'settings:manage') ? (
-            <Link href="/admin/settings">Add them in Settings</Link>
+            <Link href="/admin/settings">Add it in Settings</Link>
           ) : (
-            'Ask an administrator to add them in Settings.'
+            'Ask an administrator to add it in Settings.'
+          )}
+        </p>
+      )}
+      {set && !set.hasPaymentDetails && (
+        <p className="notice">
+          Vouchers do not say where to pay yet, so they tell families to pay at the school office.{' '}
+          {can(session, 'billing:manage') ? (
+            <Link href="/admin/organization#payment">Set where families pay</Link>
+          ) : (
+            'Ask a Super Admin to set it in Admin, Organization.'
           )}
         </p>
       )}

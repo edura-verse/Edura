@@ -265,6 +265,10 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'An organization must keep at least one Super Admin',
   },
+  ORG_DEFAULT_PAYMENT_IN_USE: {
+    status: 409,
+    title: 'Make another payment entry the default before deleting this one',
+  },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That school code is not available' },

@@ -27,7 +27,7 @@ import {
   tenantCol,
   tenantFk,
 } from '../../../platform/db/columns.js';
-import { institutions } from '../../tenancy/infrastructure/schema.js';
+import { institutions, orgPaymentDetails } from '../../tenancy/infrastructure/schema.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
@@ -44,13 +44,13 @@ export const institutionSettings = pgTable('institution_settings', {
   currency: text('currency').notNull().default('PKR'),
   locale: text('locale').notNull().default('en'),
   brandColor: text('brand_color'),
-  // Printed on fee vouchers. The logo is a PNG or JPEG of at most 500 KB (checked on upload).
+  // Printed on fee vouchers (bank details moved to org_payment_details, 0054). The logo is a PNG or JPEG of at most 500 KB (checked on upload).
   logo: bytea('logo'),
   logoType: text('logo_type'),
-  bankName: text('bank_name'),
-  bankAccountTitle: text('bank_account_title'),
-  bankAccountNo: text('bank_account_no'),
-  bankIban: text('bank_iban'),
+  /** Where this institute's families pay; null = the organization default (migration 0054). */
+  paymentDetailId: uuid('payment_detail_id').references(() => orgPaymentDetails.id, {
+    onDelete: 'set null',
+  }),
   passingPercent: integer('passing_percent').notNull().default(40),
   libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
   /** ISO weekdays 1 = Monday ... 7 = Sunday. */

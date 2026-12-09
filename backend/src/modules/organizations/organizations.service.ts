@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../../platform/audit/audit.js';
 import type { Actor } from '../../platform/authz/actor.js';
 import {
@@ -13,8 +13,36 @@ import { currentPlan, instituteCounts } from '../billing/application/billing.ser
 import { generateTempPassword, hashPassword } from '../identity/application/password.js';
 import { AccessCache } from '../identity/application/sessions.service.js';
 import { ensureTemplateRole, TenancyService } from '../tenancy/application/tenancy.service.js';
+import { orgPaymentDetails } from '../tenancy/infrastructure/schema.js';
 
 type InstituteType = 'school' | 'college' | 'academy' | 'tuition_center' | 'institute' | 'other';
+
+/** Where families pay: a bank account, or a note such as "pay in cash at the office". */
+export type PaymentInput =
+  | {
+      kind: 'bank';
+      label: string;
+      bankName: string;
+      branchName?: string | null;
+      branchCode?: string | null;
+      accountTitle: string;
+      accountNo?: string | null;
+      iban?: string | null;
+    }
+  | { kind: 'note'; label: string; note: string };
+
+/** Column values for an entry; the other kind's columns are cleared. */
+const paymentRow = (d: PaymentInput) => ({
+  kind: d.kind,
+  label: d.label,
+  bankName: d.kind === 'bank' ? d.bankName : null,
+  branchName: d.kind === 'bank' ? (d.branchName ?? null) : null,
+  branchCode: d.kind === 'bank' ? (d.branchCode ?? null) : null,
+  accountTitle: d.kind === 'bank' ? d.accountTitle : null,
+  accountNo: d.kind === 'bank' ? (d.accountNo ?? null) : null,
+  iban: d.kind === 'bank' ? (d.iban ?? null) : null,
+  note: d.kind === 'note' ? d.note : null,
+});
 
 const textArray = (xs: readonly string[]) =>
   sql`array[${sql.join(
@@ -99,6 +127,13 @@ export class OrganizationsService {
           from organization_admins oa join users u on u.id = oa.user_id
           where oa.organization_id = current_org_id() order by u.display_name`)
       ).rows;
+      const paymentDetails = (
+        await tx.execute<Record<string, unknown>>(sql`
+          select id, kind, label, bank_name as "bankName", branch_name as "branchName",
+            branch_code as "branchCode", account_title as "accountTitle", account_no as "accountNo",
+            iban, note, is_default as "isDefault"
+          from org_payment_details order by is_default desc, created_at`)
+      ).rows;
       const list = (await this.institutes(tx)).rows;
       const institutes = [];
       for (const i of list) {
@@ -117,9 +152,21 @@ export class OrganizationsService {
             sql`select count(*)::int as n from campuses where status = 'active'`,
           )
         ).rows;
+        const [st] = (
+          await tx.execute<{ id: string | null }>(
+            sql`select payment_detail_id as id from institution_settings`,
+          )
+        ).rows;
+        const campusPayments = (
+          await tx.execute<{ id: string; name: string; paymentDetailId: string | null }>(sql`
+            select id, name, payment_detail_id as "paymentDetailId" from campuses
+            where status = 'active' order by created_at`)
+        ).rows;
         const n = counts.get(i.id);
         institutes.push({
           ...i,
+          paymentDetailId: st?.id ?? null,
+          campusPayments,
           current: i.id === a.institutionId,
           campuses: c?.n ?? 0,
           students: n?.activeStudents ?? 0,
@@ -134,6 +181,7 @@ export class OrganizationsService {
         canAddInstitutes: plan.features.includes('organizations'),
         institutes,
         superAdmins,
+        paymentDetails,
       };
     });
   }
@@ -350,6 +398,106 @@ export class OrganizationsService {
       return ids;
     });
     for (const id of touched) this.accessCache.forgetInstitution(id);
+  }
+
+  /** Adds a payment entry; the organization's first entry becomes its default. */
+  addPaymentDetail(a: Actor, d: PaymentInput) {
+    return this.run(a, async (tx) => {
+      const [r] = await tx
+        .insert(orgPaymentDetails)
+        .values({
+          ...paymentRow(d),
+          isDefault: sql`not exists (select 1 from org_payment_details where is_default)`,
+        })
+        .returning({ id: orgPaymentDetails.id });
+      if (!r) throw new Error('payment detail insert failed');
+      await this.auditPayment(tx, a, 'organization.payment_detail_added', r.id, d.kind);
+      return { id: r.id };
+    });
+  }
+
+  updatePaymentDetail(a: Actor, id: string, d: PaymentInput) {
+    return this.run(a, async (tx) => {
+      const r = await tx
+        .update(orgPaymentDetails)
+        .set({ ...paymentRow(d), updatedAt: new Date() })
+        .where(eq(orgPaymentDetails.id, id))
+        .returning({ id: orgPaymentDetails.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.auditPayment(tx, a, 'organization.payment_detail_updated', id, d.kind);
+    });
+  }
+
+  /** Places that used it fall back to the default; the default goes last (or after another). */
+  deletePaymentDetail(a: Actor, id: string) {
+    return this.run(a, async (tx) => {
+      const rows = (
+        await tx.execute<{ id: string; isDefault: boolean }>(sql`
+          select id, is_default as "isDefault" from org_payment_details for update`)
+      ).rows;
+      const it = rows.find((r) => r.id === id);
+      if (!it) throw new AppError('RESOURCE_NOT_FOUND');
+      if (it.isDefault && rows.length > 1) throw new AppError('ORG_DEFAULT_PAYMENT_IN_USE');
+      await tx.execute(sql`delete from org_payment_details where id = ${id}`);
+      await this.auditPayment(tx, a, 'organization.payment_detail_deleted', id);
+    });
+  }
+
+  makeDefaultPayment(a: Actor, id: string) {
+    return this.run(a, async (tx) => {
+      await this.paymentExists(tx, id);
+      await tx.execute(
+        sql`update org_payment_details set is_default = false where is_default and id <> ${id}`,
+      );
+      await tx.execute(sql`update org_payment_details set is_default = true where id = ${id}`);
+      await this.auditPayment(tx, a, 'organization.payment_detail_default', id);
+    });
+  }
+
+  /**
+   * Points an institute (or one of its campuses) at a payment entry. null = the organization default
+   * for an institute, the institute's entry for a campus.
+   */
+  assignPayment(a: Actor, institutionId: string, campusId: string | null, detailId: string | null) {
+    return this.run(a, async (tx) => {
+      if (detailId) await this.paymentExists(tx, detailId);
+      await this.switchTo(tx, institutionId);
+      if (campusId) {
+        const r = await tx.execute(sql`
+          update campuses set payment_detail_id = ${detailId} where id = ${campusId} returning 1`);
+        if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+      } else
+        await tx.execute(sql`
+          insert into institution_settings (institution_id, payment_detail_id)
+          values (${institutionId}, ${detailId})
+          on conflict (institution_id) do update set payment_detail_id = excluded.payment_detail_id,
+            updated_at = now()`);
+      await recordAudit(tx, {
+        institutionId,
+        actorUserId: a.userId,
+        action: 'organization.payment_detail_assigned',
+        entityType: campusId ? 'campus' : 'institution',
+        entityId: campusId ?? institutionId,
+        meta: { detailId },
+      });
+    });
+  }
+
+  /** Row-level security limits the lookup to the caller's organization. */
+  private async paymentExists(tx: Tx, id: string) {
+    const r = await tx.execute(sql`select 1 from org_payment_details where id = ${id}`);
+    if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+  }
+
+  private auditPayment(tx: Tx, a: Actor, action: string, id: string, kind?: string) {
+    return recordAudit(tx, {
+      institutionId: a.institutionId,
+      actorUserId: a.userId,
+      action,
+      entityType: 'org_payment_detail',
+      entityId: id,
+      meta: kind ? { kind } : undefined,
+    });
   }
 
   /** Institutes the user can switch to: their own active memberships (any organization). */

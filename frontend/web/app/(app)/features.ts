@@ -97,6 +97,13 @@ export const FEATURES: Feature[] = [
     about: 'Groups several institutes (schools, colleges, academies) under one organization.',
   },
   {
+    title: 'Where families pay: bank accounts and payment notes',
+    path: 'Admin → Organization → Where families pay',
+    href: '/admin/organization#payment',
+    perm: 'billing:manage',
+    about: 'Sets what fee vouchers say about paying.',
+  },
+  {
     title: 'Campus location, school Wi-Fi and hours',
     path: 'Admin → Campuses',
     href: '/admin/campuses',

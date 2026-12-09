@@ -720,9 +720,13 @@ export const POLICIES: Record<string, Policy> = {
             'teachers',
           ),
           admins: count,
+          // Where families pay: bank account numbers never leave for an AI app.
+          paymentDetailId: X,
+          campusPayments: X,
         }),
       ),
       superAdmins: count,
+      paymentDetails: count,
     }),
   },
   alumni: {

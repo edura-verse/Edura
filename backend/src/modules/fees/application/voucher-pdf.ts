@@ -8,13 +8,20 @@ export interface VoucherSchool {
   email: string | null;
   brandColor: string | null;
   logo: Buffer | null;
-  bank: {
-    name: string | null;
-    title: string | null;
-    accountNo: string | null;
-    iban: string | null;
-  };
 }
+
+/** Where to pay (org_payment_details): a bank account, or a note such as "cash at the office". */
+export type VoucherPayment =
+  | {
+      kind: 'bank';
+      bankName: string;
+      branchName: string | null;
+      branchCode: string | null;
+      accountTitle: string | null;
+      accountNo: string | null;
+      iban: string | null;
+    }
+  | { kind: 'note'; note: string };
 
 /** One voucher as printed: the amounts are minor units (paisa). */
 export interface VoucherDoc {
@@ -34,9 +41,14 @@ export interface VoucherDoc {
   paidMinor: number;
   balanceMinor: number;
   lateRule: string | null;
+  /** null when the organization has set none: no bank lines, pay at the office. */
+  payment: VoucherPayment | null;
 }
 
 const COPIES = ['Bank Copy', 'Accounts Copy', 'Student Copy'];
+/** No bank involved (fees taken by hand): the first copy stays at the office. */
+const copyName = (v: VoucherDoc, i: number) =>
+  i === 0 && v.payment?.kind !== 'bank' ? 'Office Copy' : (COPIES[i] as string);
 const INK = '#1f2933';
 const MUTED = '#5f6b76';
 const RULE = '#9aa5ad';
@@ -142,12 +154,12 @@ export function renderVouchers(school: VoucherSchool, vouchers: VoucherDoc[]): P
     const CW = doc.page.width / 3;
     for (let i = 0; i < 3; i++) {
       try {
-        copy(doc, school, v, COPIES[i] as string, i * CW, CW, brand, logo);
+        copy(doc, school, v, copyName(v, i), i * CW, CW, brand, logo);
       } catch {
         // A logo pdfkit cannot read must never stop the voucher: print without it.
         if (!logo) throw new Error('voucher layout failed');
         logo = null;
-        copy(doc, school, v, COPIES[i] as string, i * CW, CW, brand, null);
+        copy(doc, school, v, copyName(v, i), i * CW, CW, brand, null);
       }
     }
     const H = doc.page.height;
@@ -227,11 +239,26 @@ function copy(
   }
   y = centre('Student Fee Voucher', y + 1, 'Helvetica-Bold', 8.5, INK, tx, tw);
   y = Math.max(y, top + 22 + 42) + 4;
-  const b = school.bank;
-  if (b.name) y = centre(b.name, y, 'Helvetica-Bold', 7.8);
-  if (b.title) y = centre(`A/c Title: ${b.title}`, y, 'Helvetica', 7.4);
-  if (b.accountNo) y = centre(`A/c No: ${b.accountNo}`, y, 'Helvetica', 7.4);
-  if (b.iban) y = centre(`IBAN: ${b.iban}`, y, 'Helvetica', 7.4);
+  const b = v.payment?.kind === 'bank' ? v.payment : null;
+  if (b) {
+    y = centre(b.bankName, y, 'Helvetica-Bold', 7.8);
+    const branch = [b.branchName, b.branchCode && `(${b.branchCode})`].filter(Boolean).join(' ');
+    if (branch) y = centre(`Branch: ${branch}`, y, 'Helvetica', 7.4);
+    if (b.accountTitle) y = centre(`A/c Title: ${b.accountTitle}`, y, 'Helvetica', 7.4);
+    if (b.accountNo) y = centre(`A/c No: ${b.accountNo}`, y, 'Helvetica', 7.4);
+    if (b.iban) y = centre(`IBAN: ${b.iban}`, y, 'Helvetica', 7.4);
+  } else if (v.payment?.kind === 'note') {
+    // Fees taken by hand: the Super Admin's note takes the bank's place.
+    y = centre('How to pay', y, 'Helvetica-Bold', 7.8);
+    doc.font('Helvetica').fontSize(7.4).fillColor(INK);
+    doc.text(v.payment.note, x0 + 8, y, {
+      width: W - 16,
+      align: 'center',
+      height: 44,
+      ellipsis: true,
+    });
+    y = doc.y + 2;
+  }
   y = centre(`Due Date: ${fmtDate(v.dueOn)}`, y + 2, 'Helvetica-Bold', 8.2);
   y += 3;
   box(top, y - top);
@@ -350,7 +377,7 @@ function copy(
   const bottom = H - 14;
   kv('Issued By:', 'Edura', x0 + 6, y + 6, half - 10);
   doc.font('Helvetica-Bold').fontSize(7.8).fillColor(INK);
-  doc.text('Bank Stamp & Sign', x0 + half, y + 6, {
+  doc.text(b ? 'Bank Stamp & Sign' : 'Received By (Stamp & Sign)', x0 + half, y + 6, {
     width: half - 6,
     align: 'right',
     lineBreak: false,
@@ -358,7 +385,11 @@ function copy(
   y += 58;
   const notes = [
     ...(v.lateRule ? [`After the due date: ${v.lateRule}.`] : []),
-    'Pay by the due date at the bank above or at the school office.',
+    b
+      ? 'Pay by the due date at the bank above or at the school office.'
+      : v.payment
+        ? 'Pay by the due date as shown above.'
+        : 'Pay by the due date at the school office.',
     'Quote the voucher number when you pay.',
     'Keep the stamped Student Copy safe and show it to the office when asked.',
     ...(school.email || school.phone

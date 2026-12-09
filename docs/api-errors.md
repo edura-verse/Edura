@@ -190,3 +190,4 @@ Every error is `application/problem+json` (RFC 9457):
 | `WEBHOOK_URL_NOT_ALLOWED` | 400 | `INVALID_ARGUMENT` | The webhook address is not allowed |
 | `ORG_SUPER_ADMIN_ONLY` | 403 | `PERMISSION_DENIED` | Only a Super Admin of the organization can do this |
 | `ORG_LAST_SUPER_ADMIN` | 409 | `FAILED_PRECONDITION` | An organization must keep at least one Super Admin |
+| `ORG_DEFAULT_PAYMENT_IN_USE` | 409 | `FAILED_PRECONDITION` | Make another payment entry the default before deleting this one |
