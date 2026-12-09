@@ -14,6 +14,8 @@ export interface NavItem {
   guardian?: boolean;
   /** Paid plan feature (plans.features); hidden when the school's plan lacks it. */
   feature?: string;
+  /** Sub-heading inside the dropdown; shown above the first visible entry of each run. */
+  section?: string;
 }
 export interface NavGroup {
   label: string;
@@ -168,39 +170,55 @@ export const NAV: NavGroup[] = [
   {
     label: 'Finance',
     items: [
-      { label: 'Fees', href: '/fees', perm: 'fees:read', family: true },
-      { label: 'Create Vouchers', href: '/fees/new', perm: 'fees:manage' },
-      { label: 'Collect Fee', href: '/finance/collect', perm: 'fees:manage' },
-      { label: 'Student Fee Record', href: '/finance/students', perm: 'fees:read' },
+      { label: 'Fees', href: '/fees', perm: 'fees:read', family: true, section: 'Fees' },
+      { label: 'Create Vouchers', href: '/fees/new', perm: 'fees:manage', section: 'Fees' },
+      { label: 'Collect Fee', href: '/finance/collect', perm: 'fees:manage', section: 'Fees' },
+      {
+        label: 'Student Fee Record',
+        href: '/finance/students',
+        perm: 'fees:read',
+        section: 'Fees',
+      },
       {
         label: 'Fee Structures',
         href: '/finance/structures',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Fees',
       },
       {
         label: 'Fee Adjustments',
         href: '/finance/adjustments',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Fees',
       },
       {
         label: 'Fee Collectors',
         href: '/finance/collectors',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Fees',
       },
       {
         label: 'Financial Overview',
         href: '/finance/overview',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Accounts',
       },
       {
         label: 'Income & Expenses',
         href: '/finance/ledger',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Accounts',
+      },
+      {
+        label: 'Upgrade Plan',
+        href: '/admin/subscription',
+        perm: 'settings:read',
+        section: 'Subscription',
       },
     ],
   },
@@ -211,7 +229,6 @@ export const NAV: NavGroup[] = [
       { label: 'Custom Fields', href: '/admin/custom-fields', perm: 'settings:manage' },
       { label: 'Organization', href: '/admin/organization', perm: 'billing:manage' },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
-      { label: 'Upgrade Plan', href: '/admin/subscription', perm: 'settings:read' },
       {
         label: 'Incidents',
         href: '/admin/incidents',

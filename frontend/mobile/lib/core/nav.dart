@@ -48,6 +48,7 @@ class NavItem {
     this.everyone = false,
     this.student = false,
     this.guardian = false,
+    this.section,
   });
   final String label;
   final String? route;
@@ -57,6 +58,7 @@ class NavItem {
   final bool everyone;
   final bool student;
   final bool guardian;
+  final String? section; // sub-heading inside the group, as on the website
 
   /// `visible()` in nav-config.ts.
   bool visibleTo(Session s) {
@@ -138,21 +140,21 @@ const nav = [
     NavItem('Review Chats', perm: 'settings:manage'),
   ]),
   NavGroup('Finance', 'fees', [
-    NavItem('Fees', route: '/fees', perm: 'fees:read', family: true),
-    NavItem('Create Vouchers', perm: 'fees:manage'),
-    NavItem('Collect Fee', route: '/collect-fee', perm: 'fees:manage'),
-    NavItem('Student Fee Record', perm: 'fees:read'),
-    NavItem('Fee Structures', feature: 'finance', perm: 'finance:read'),
-    NavItem('Fee Adjustments', feature: 'finance', perm: 'finance:read'),
-    NavItem('Fee Collectors', feature: 'finance', perm: 'finance:read'),
-    NavItem('Financial Overview', feature: 'finance', perm: 'finance:read'),
-    NavItem('Income & Expenses', feature: 'finance', perm: 'finance:read'),
+    NavItem('Fees', route: '/fees', perm: 'fees:read', family: true, section: 'Fees'),
+    NavItem('Create Vouchers', perm: 'fees:manage', section: 'Fees'),
+    NavItem('Collect Fee', route: '/collect-fee', perm: 'fees:manage', section: 'Fees'),
+    NavItem('Student Fee Record', perm: 'fees:read', section: 'Fees'),
+    NavItem('Fee Structures', feature: 'finance', perm: 'finance:read', section: 'Fees'),
+    NavItem('Fee Adjustments', feature: 'finance', perm: 'finance:read', section: 'Fees'),
+    NavItem('Fee Collectors', feature: 'finance', perm: 'finance:read', section: 'Fees'),
+    NavItem('Financial Overview', feature: 'finance', perm: 'finance:read', section: 'Accounts'),
+    NavItem('Income & Expenses', feature: 'finance', perm: 'finance:read', section: 'Accounts'),
+    NavItem('Upgrade Plan', perm: 'settings:read', section: 'Subscription'),
   ]),
   NavGroup('Admin', 'settings', [
     NavItem('Settings', perm: 'settings:read'),
     NavItem('Organization', perm: 'billing:manage'),
     NavItem('Campuses', perm: 'campuses:manage'),
-    NavItem('Upgrade Plan', perm: 'settings:read'),
     NavItem('Incidents', feature: 'incidents', perm: 'incidents:report'),
     NavItem('Audit Log', perm: 'audit:read'),
     NavItem('Requisitions', feature: 'requisitions', perm: 'requisitions:request'),
