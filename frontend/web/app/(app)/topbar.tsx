@@ -4,7 +4,7 @@ import { AdInterstitial } from '@edura/ads/ad-interstitial';
 import { lastAdAt, markAdShown, shouldShowAd } from '@edura/ads/rules';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { send, signOut } from '../../lib/client';
 import { Icon, type IconName, Logo } from '../icons';
 import { useView } from '../url-mask';
@@ -123,10 +123,12 @@ export function Topbar({
     router.push(n.link ?? '/communications/inbox');
   };
 
-  const groups = NAV.map((g) => ({
-    ...g,
-    items: visible(g.items, permissions, roles, features),
-  })).filter((g) => g.href || g.items.length);
+  const groups = NAV.map((g) => {
+    const items = visible(g.items, permissions, roles, features);
+    // Sub-headings only when this person's entries span more than one section.
+    const split = new Set(items.map((i) => i.section)).size > 1;
+    return { ...g, items, split };
+  }).filter((g) => g.href || g.items.length);
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
   // The deepest menu entry this page is under (on /communications/inbox: Notifications, not Communications).
   const current = groups
@@ -181,16 +183,21 @@ export function Topbar({
                 </button>
                 {isOpen(g.label) && (
                   <ul>
-                    {g.items.map((i) => (
-                      <li key={i.href}>
-                        <Link
-                          href={i.href}
-                          aria-current={i === current ? 'page' : undefined}
-                          onClick={(e) => openFeature(e, i.href, i.label)}
-                        >
-                          {i.label}
-                        </Link>
-                      </li>
+                    {g.items.map((i, n) => (
+                      <Fragment key={i.href}>
+                        {g.split && i.section !== g.items[n - 1]?.section && (
+                          <li className="sb-section">{i.section}</li>
+                        )}
+                        <li>
+                          <Link
+                            href={i.href}
+                            aria-current={i === current ? 'page' : undefined}
+                            onClick={(e) => openFeature(e, i.href, i.label)}
+                          >
+                            {i.label}
+                          </Link>
+                        </li>
+                      </Fragment>
                     ))}
                   </ul>
                 )}

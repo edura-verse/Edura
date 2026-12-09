@@ -1212,6 +1212,11 @@ void main() {
     expect(errorCode(err(utf8.encode('{"code":"RESOURCE_NOT_FOUND"}'))), 'RESOURCE_NOT_FOUND');
     expect(errorCode(err(<int>[37, 80, 68, 70])), 'HTTP_404');
     expect(friendlyError(err({'code': 'CAMPUS_NOT_SELECTED'})), contains('Working in'));
+    // A code the app has no words for falls back on Google's standard code.
+    final unknown = err({'code': 'SOME_NEW_CODE', 'canonicalCode': 'FAILED_PRECONDITION'});
+    expect(canonicalCode(unknown), 'FAILED_PRECONDITION');
+    expect(friendlyError(unknown), contains('current state'));
+    expect(friendlyError(err({'code': 'SOME_NEW_CODE'})), 'Something went wrong. Please try again.');
     String? period(Map<String, dynamic> j) => DashboardData(j, const []).period;
     expect(period({'session': '2026-27', 'term': 'Term 1'}), 'Session 2026-27 · Term 1');
     expect(period({'session': 'Session 2026-27', 'term': 'session 2026-27'}), 'Session 2026-27');

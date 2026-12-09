@@ -33,7 +33,7 @@ export function LogoUpload({ hasLogo }: { hasLogo: boolean }) {
         router.refresh();
       } else {
         const data = (await res.json().catch(() => ({}))) as { code?: string };
-        setErr(messageFor(data.code, OWN));
+        setErr(messageFor(data, OWN));
       }
     } catch {
       setErr(messageFor('NETWORK'));

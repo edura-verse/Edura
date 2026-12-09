@@ -223,7 +223,21 @@ class _Menu extends ConsumerWidget {
                   collapsedIconColor: Edu.muted,
                   leading: EduIcon(g.icon, color: Edu.muted),
                   title: Text(g.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                  children: [for (final i in items) row(null, i.label, route: i.route)],
+                  children: [
+                    for (final (n, i) in items.indexed) ...[
+                      // Sub-headings only when this person's entries span more than one section.
+                      if (items.map((x) => x.section).toSet().length > 1 &&
+                          (n == 0 || items[n - 1].section != i.section))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(56, 12, 12, 4),
+                          child: Text(
+                            i.section!.toUpperCase(),
+                            style: t.labelSmall?.copyWith(color: Edu.muted, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      row(null, i.label, route: i.route),
+                    ],
+                  ],
                 ),
               ),
             const SizedBox(height: 8),

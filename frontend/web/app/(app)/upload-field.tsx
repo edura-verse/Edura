@@ -54,7 +54,7 @@ export function UploadField({
         code?: string;
       };
       if (res.ok && data.id) onChange({ id: data.id, kind: data.kind ?? null });
-      else setErr(messageFor(data.code, OWN));
+      else setErr(messageFor(data, OWN));
     } catch {
       setErr(messageFor('NETWORK'));
     }

@@ -30,7 +30,7 @@ const MESSAGES: Record<string, string> = {
   CAMPUS_NOT_ALLOWED: 'You do not have access to that campus.',
   PEOPLE_EMAIL_IN_USE: 'That email already belongs to another Edura account.',
   PLAN_TEACHER_LIMIT:
-    'Your plan allows no more teachers. Archive teachers who have left, or ask for a bigger plan under Admin, Upgrade Plan.',
+    'Your plan allows no more teachers. Archive teachers who have left, or ask for a bigger plan under Finance, Upgrade Plan.',
   VALIDATION_FAILED:
     'Please check the details: a full name, a valid email, the monthly salary, and (if given) a Pakistani mobile number like 0300 1234567.',
   CAMPUS_SHARED_OWNER_ONLY:
