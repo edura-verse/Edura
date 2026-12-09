@@ -74,6 +74,16 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
+      { label: 'My Certificates', href: '/results/my-certificates', family: true },
+      { label: 'My Class Rank', href: '/results/my-class', family: true },
+      { label: 'Class Leaderboard', href: '/results/leaderboard', perm: 'results:read' },
+      // Teachers issue to their classes; results:manage holders (administrators) also hold results:enter.
+      { label: 'Certificates', href: '/results/certificates', perm: 'results:enter' },
+      {
+        label: 'Certificate Designs',
+        href: '/results/certificate-designs',
+        perm: 'results:manage',
+      },
       { label: 'My Learning', href: '/learn', feature: 'learning', student: true },
       { label: 'My Quizzes', href: '/quizzes', feature: 'learning', student: true },
       { label: 'Revision', href: '/learn/revise', feature: 'learning', student: true },
@@ -136,6 +146,7 @@ export const NAV: NavGroup[] = [
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
+      { label: 'Letter Templates', href: '/people/letter-templates', perm: 'letters:manage' },
     ],
   },
   {
@@ -190,6 +201,7 @@ export const NAV: NavGroup[] = [
     label: 'Admin',
     items: [
       { label: 'Settings', href: '/admin/settings', perm: 'settings:read' },
+      { label: 'Custom Fields', href: '/admin/custom-fields', perm: 'settings:manage' },
       { label: 'Organization', href: '/admin/organization', perm: 'billing:manage' },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
       { label: 'Upgrade Plan', href: '/admin/subscription', perm: 'settings:read' },
@@ -200,6 +212,12 @@ export const NAV: NavGroup[] = [
         perm: 'incidents:report',
       },
       { label: 'Audit Log', href: '/admin/audit', perm: 'audit:read' },
+      {
+        label: 'Integrations',
+        href: '/admin/integrations',
+        feature: 'integrations',
+        perm: 'integrations:manage',
+      },
       {
         label: 'Requisitions',
         href: '/requisitions',

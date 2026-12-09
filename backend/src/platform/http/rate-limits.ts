@@ -30,6 +30,8 @@ export class RateLimits {
   readonly chatUploads = new RateLimiter(30, MINUTE);
   /** MCP tool calls per AI app connection. */
   readonly mcp = new RateLimiter(30, MINUTE);
+  /** Public API calls per API key (an organization's own systems syncing data). */
+  readonly publicApi = new RateLimiter(600, MINUTE);
   /** New AI app keys per person (each needs the password). */
   readonly mcpCreate = new RateLimiter(10, QUARTER_HOUR);
   /** Face check-in and enrolment attempts per person (face matching costs CPU). */

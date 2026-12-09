@@ -62,6 +62,10 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That email address already belongs to another account',
   },
+  LETTER_TEMPLATE_INVALID: {
+    status: 400,
+    title: 'The letter template uses an unknown placeholder',
+  },
 
   // ── Courses, attendance, assessments, fees ───────────────────────────────
   STUDENT_NOT_ACTIVE: {
@@ -229,6 +233,11 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'Only the Enterprise plan has more than one institute in an organization',
   },
+  INTEGRATION_LIMIT: {
+    status: 409,
+    title: 'The organization already has the most API keys or webhooks allowed',
+  },
+  WEBHOOK_URL_NOT_ALLOWED: { status: 400, title: 'The webhook address is not allowed' },
 
   // ── Organizations ────────────────────────────────────────────────────────
   ORG_SUPER_ADMIN_ONLY: {

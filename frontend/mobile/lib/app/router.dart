@@ -1,0 +1,182 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/shell.dart';
+import '../features/attendance/attendance.dart';
+import '../features/messages/messages.dart';
+import '../features/auth/action_screen.dart';
+import '../features/auth/login_screen.dart';
+import '../features/auth/session.dart';
+import '../features/auth/splash_screen.dart';
+import '../features/dashboard/dashboard_screen.dart';
+import '../features/fees/fees.dart';
+import '../features/letters/letters.dart';
+import '../features/notifications/notifications.dart';
+import '../features/profile/profile_screen.dart';
+import '../features/results/certificates.dart';
+import '../features/results/designs.dart';
+import '../features/results/leaderboard.dart';
+import '../features/students/student_profile.dart';
+
+/// Splash until settings load and the saved session is checked, sign-in until someone is signed
+/// in, a stop on the website first if the backend needs a password change or two-step
+/// verification, then the app. This only picks the screen: the backend decides what anyone may
+/// see or do.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier(0);
+  ref.listen(prefsProvider, (_, _) => refresh.value++);
+  ref.listen(sessionProvider, (_, _) => refresh.value++);
+
+  final router = GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final at = state.matchedLocation;
+      final session = ref.read(sessionProvider);
+      if (ref.read(prefsProvider).isLoading || !session.hasValue) return at == '/splash' ? null : '/splash';
+      final s = session.value;
+      if (s == null) return at == '/login' ? null : '/login';
+      if (s.mustChangePassword || s.needsMfa) return at == '/action' ? null : '/action';
+      return const {'/splash', '/login', '/action'}.contains(at) ? '/dashboard' : null;
+    },
+    routes: [
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/action', builder: (_, _) => const ActionScreen()),
+      ShellRoute(
+        builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            path: '/dashboard',
+            pageBuilder: (_, _) => const NoTransitionPage(child: DashboardScreen()),
+          ),
+          GoRoute(
+            path: '/notifications',
+            pageBuilder: (_, _) => const NoTransitionPage(child: NotificationsScreen()),
+          ),
+          GoRoute(
+            path: '/attendance',
+            pageBuilder: (_, _) => const NoTransitionPage(child: AttendanceScreen()),
+            routes: [
+              GoRoute(
+                path: ':classId',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: RegisterScreen(
+                    classId: state.pathParameters['classId']!,
+                    date: state.uri.queryParameters['date'],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/fees',
+            pageBuilder: (_, _) => const NoTransitionPage(child: FeesScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: VoucherScreen(state.pathParameters['id']!)),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/students/:userId',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: StudentProfileScreen(state.pathParameters['userId']!),
+            ),
+          ),
+          GoRoute(
+            path: '/letters',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyLettersScreen()),
+          ),
+          GoRoute(
+            path: '/collect-fee',
+            pageBuilder: (_, _) => const NoTransitionPage(child: CollectFeeScreen()),
+          ),
+          GoRoute(
+            path: '/messages',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MessagesScreen()),
+            routes: [
+              // Before :id, so "new" is never read as a conversation id.
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, _) => const NoTransitionPage(child: NewMessageScreen()),
+              ),
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: ThreadScreen(state.pathParameters['id']!)),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/results/leaderboard',
+            pageBuilder: (_, _) => const NoTransitionPage(child: LeaderboardScreen()),
+            routes: [
+              GoRoute(
+                path: 'weights',
+                pageBuilder: (_, _) => const NoTransitionPage(child: WeightsScreen()),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/results/certificates',
+            pageBuilder: (_, _) => const NoTransitionPage(child: CertificatesScreen()),
+            routes: [
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: IssueScreen(
+                    classId: state.uri.queryParameters['classId'],
+                    top3: [...?state.uri.queryParameters['top3']?.split(',').where((id) => id.isNotEmpty)],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/results/my-certificates',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyCertificatesScreen()),
+          ),
+          GoRoute(
+            path: '/results/my-class',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyClassScreen()),
+          ),
+          GoRoute(
+            path: '/results/certificate-designs',
+            pageBuilder: (_, _) => const NoTransitionPage(child: DesignsScreen()),
+            routes: [
+              // Before :id, so "new" is never read as a design id.
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: const DesignEditorScreen()),
+              ),
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: DesignEditorScreen(id: state.pathParameters['id']),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/profile',
+            pageBuilder: (_, _) => const NoTransitionPage(child: ProfileScreen()),
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
+});
