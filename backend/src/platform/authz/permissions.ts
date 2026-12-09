@@ -41,6 +41,8 @@ export const PERMISSIONS = [
   'campuses:manage',
   // Change the organization's plan and see how to pay Edura. Owner (Super Admin) only.
   'billing:manage',
+  // Run live online classes (Live Meetings): invite own classes' students, host the room.
+  'meetings:host',
   // Grant a staff member one face re-scan, or delete their face data. Owner (Super Admin) only.
   'faces:manage',
   // Issue, list, download and revoke letters (leaving, character, fee certificates...).
@@ -79,6 +81,7 @@ export const TEACHER_PERMISSIONS: Permission[] = [
   'comms:send',
   'requisitions:request',
   'incidents:report',
+  'meetings:host',
 ];
 
 /** Standard staff roles an institution can add in one click (GET/POST /roles/templates). */

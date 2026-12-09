@@ -40,6 +40,8 @@ export const RESERVED = new Set([
   'how-it-works',
   'login',
   'mail',
+  'meet',
+  'meetings',
   'people',
   'platform',
   'pricing',

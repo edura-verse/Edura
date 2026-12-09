@@ -56,6 +56,13 @@ export type Access =
 export const ACCESS_KEY = 'edura:access';
 export const ALLOW_PASSWORD_CHANGE_KEY = 'edura:allow-password-change';
 
+export const LIVE_WRITES_KEY = 'edura:live-writes';
+/**
+ * A live-room route (whiteboard strokes, chat, video signalling): counted against the roomier
+ * liveWrites ceiling instead of userWrites, which a teacher drawing at the board would exhaust.
+ */
+export const LiveWrites = () => SetMetadata(LIVE_WRITES_KEY, true);
+
 /** Marks the few routes usable while a temporary password is still in place. */
 export const AllowWhilePasswordChangeRequired = () => SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
 
@@ -135,10 +142,14 @@ export class AuthGuard implements CanActivate {
     const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (auth.readOnly && write && !READ_ONLY_WRITES.test(req.url.split('?')[0] ?? ''))
       throw new AppError('AUTHZ_PERMISSION_DENIED');
+    const live = this.reflector.getAllAndOverride<boolean | undefined>(LIVE_WRITES_KEY, [
+      ctx.getHandler(),
+      ctx.getClass(),
+    ]);
     for (const [limiter, key] of [
       [this.limits.user, auth.userId],
       [this.limits.tenant, auth.institutionId],
-      [this.limits.userWrites, write ? auth.userId : undefined],
+      [live ? this.limits.liveWrites : this.limits.userWrites, write ? auth.userId : undefined],
     ] as const) {
       if (!key) continue;
       const r = limiter.check(key);

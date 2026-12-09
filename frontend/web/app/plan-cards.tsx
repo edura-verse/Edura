@@ -47,6 +47,7 @@ const COPY: Record<string, { tagline: string; points: string[] }> = {
       'Discussions and the guardian child-progress view',
       'Early Literacy',
       'Play & Learn games',
+      'Live Meetings: online classes with a shared whiteboard',
     ],
   },
 };

@@ -108,6 +108,7 @@ const NAME_OF: Record<string, string> = {
   discussion_channel: `select title from discussion_channels where id = ${ID}`,
   game_topic: `select title from game_topics where id = ${ID}`,
   homework: `select title from homework where id = ${ID}`,
+  meeting: `select title from meetings where id = ${ID}`,
   membership: `select u.display_name from memberships m join users u on u.id = m.user_id where m.id = ${ID}`,
   pathway: `select title from pathways where id = ${ID}`,
   quiz: `select a.title from quizzes z join assessments a on a.id = z.assessment_id where z.id = ${ID}`,

@@ -299,13 +299,13 @@ export const MANUAL: Manual[] = [
     asks: [
       'Upgrade or change your plan',
       'Admin → Upgrade Plan',
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
       'Letters, record history, custom fields and read aloud are on every plan.',
       'Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.',
     ],
     lines: [
       'Where: Admin → Upgrade Plan',
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks). Letters, record history, custom fields and read aloud are on every plan. Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks). Letters, record history, custom fields and read aloud are on every plan. Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
       '1. Open Admin → Upgrade Plan.',
       '2. Press Ask for ... (a bigger plan) or Switch to ... (a smaller plan) on the one you want.',
       '3. Enter how many students and teachers you have. The numbers must fit the plan you picked.',
@@ -1664,6 +1664,53 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm10.14',
+    perm: 'meetings:host',
+    title: 'Live meetings: teach a class online',
+    asks: [
+      'Live meetings: teach a class online',
+      'Academics → Live Meetings',
+      'Run an online class inside Edura with video, screen sharing, a shared whiteboard and chat.',
+      'You choose who is invited: whole sections, classes, or single students from the classes you teach.',
+      'Each student is invited once, however many of your choices include them, and only invited students can join, even if someone shares the link.',
+    ],
+    lines: [
+      'Where: Academics → Live Meetings',
+      'Run an online class inside Edura with video, screen sharing, a shared whiteboard and chat. You choose who is invited: whole sections, classes, or single students from the classes you teach. Each student is invited once, however many of your choices include them, and only invited students can join, even if someone shares the link.',
+      '1. Open Academics → Live Meetings and choose New meeting.',
+      '2. Type a title, choose Start now or Schedule for later (date, time and an optional length), and tick Waiting room if you want to let each student in yourself.',
+      '3. Under Who is invited, tick All my classes, whole sections, classes, or search for single students. The form shows how many students will be invited.',
+      '4. Students get a notification with a Join link; a scheduled class also sends a reminder 10 minutes before (while the server is on) and a notice when you start it.',
+      '5. In the meeting, use the bottom bar for your microphone, camera, Share screen, Whiteboard, People and Chat. End for all closes the meeting for everyone.',
+      '6. In People you can mute a student or everyone, remove a student (they may join again), ban a student (they cannot rejoin until you unban them), lock the meeting, turn the waiting room on or off, let waiting students in, and stop students from chatting.',
+      "7. Students cannot share their screen on their own: they press Ask to share, you see the request in People and choose Allow or Refuse. Only one screen is shared at a time; Stop share ends a student's sharing.",
+      '8. Afterwards, open the meeting from History (Attendance & board) to see who attended, when they joined and left, for how many minutes, reconnects, and who was removed or banned, plus the chat and the saved whiteboard.',
+      'Teach from anywhere and keep an attendance record, without a separate video app or accounts outside Edura.',
+      "Tip: Video and screen sharing work once Edura's video service is switched on for your school; until then the meeting still has the whiteboard, chat and attendance. Students join with their microphone and camera off.",
+    ],
+  },
+  {
+    id: 'm10.15',
+    perm: 'meetings:host',
+    title: 'The meeting whiteboard',
+    asks: [
+      'The meeting whiteboard',
+      'In a live meeting → Whiteboard',
+      'A large shared board inside the meeting.',
+      "Everything you draw appears on every student's screen at once, students who join late see the whole board, and it is saved with the meeting.",
+    ],
+    lines: [
+      'Where: In a live meeting → Whiteboard',
+      "A large shared board inside the meeting. Everything you draw appears on every student's screen at once, students who join late see the whole board, and it is saved with the meeting.",
+      '1. In the meeting, press Whiteboard to open it for everyone (press again to close it). Use the tabs at the top to switch between the whiteboard, a shared screen and the video.',
+      '2. Pick a tool: pen, highlighter, eraser, text, line, arrow, rectangle, circle or triangle; choose a colour and thickness. Select and move lets you drag something you drew. You can also insert a picture.',
+      '3. Use Undo and Redo, zoom in and out, move the view with the hand tool, and change the background (plain, grid or lines). Clear empties the board.',
+      '4. To let students draw, tick Students may draw in People. Students can then add pen strokes, text and shapes and change only their own; untick it to stop them at any time.',
+      "5. Download the board as PNG or PDF from the corner buttons, during the class or later from the meeting's history.",
+      'Explain equations and diagrams as you would on a classroom board, and keep the notes for later.',
+    ],
+  },
+  {
     id: 'm11.1',
     role: 'student',
     title: 'Sign in as a student',
@@ -1907,6 +1954,29 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm11.15',
+    role: 'student',
+    title: 'Join a live class',
+    asks: [
+      'Join a live class',
+      'Academics → Live Meetings, or the meeting notification',
+      'Your teacher can invite you to an online class.',
+      'You see it under Live Meetings and get a notification with a Join link.',
+      'Only invited students can join, and you must be signed in with your own account.',
+    ],
+    lines: [
+      'Where: Academics → Live Meetings, or the meeting notification',
+      'Your teacher can invite you to an online class. You see it under Live Meetings and get a notification with a Join link. Only invited students can join, and you must be signed in with your own account.',
+      '1. Open the notification, or Academics → Live Meetings, and press Join. If you were signed out, sign in and Edura brings you back to the class.',
+      '2. If the class has not started, the page waits and opens the class by itself when your teacher starts it. If the teacher uses a waiting room, wait until they let you in.',
+      '3. Choose whether to turn your microphone and camera on (both are off unless you tick them), then press Join the meeting.',
+      '4. Use Chat to write to the class. To show your screen, press Ask to share and wait for your teacher to allow it.',
+      '5. When the teacher opens the whiteboard you see it live; you can draw on it only if the teacher allows it.',
+      'Take part in class from home, see everything the teacher writes, and your attendance is recorded.',
+      'Tip: If the teacher removes you, you can join again; if they ban you, you cannot rejoin that meeting.',
+    ],
+  },
+  {
     id: 'm12.1',
     role: 'guardian',
     title: 'Sign in as a guardian',
@@ -2137,7 +2207,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq108',
+    id: 'faq111',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -2145,7 +2215,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq109',
+    id: 'faq112',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -2153,7 +2223,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq110',
+    id: 'faq113',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -2161,15 +2231,15 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq111',
+    id: 'faq114',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
-      "Free is for a small school: up to 50 students and 5 teachers on one campus, with Basic's features, no trial and no time limit. Basic runs a school day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Early Literacy, Play & Learn, unlimited campuses, several institutes in one organization and Integrations (API keys and webhooks), for any number of students and up to 150 teachers. Letters, record history, custom fields and read aloud are on every plan. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Admin → Upgrade Plan.",
+      "Free is for a small school: up to 50 students and 5 teachers on one campus, with Basic's features, no trial and no time limit. Basic runs a school day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations (API keys and webhooks), for any number of students and up to 150 teachers. Letters, record history, custom fields and read aloud are on every plan. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Admin → Upgrade Plan.",
     ],
   },
   {
-    id: 'faq112',
+    id: 'faq115',
     title: 'Is the Free plan really free?',
     asks: ['Is the Free plan really free?'],
     lines: [
@@ -2177,7 +2247,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq113',
+    id: 'faq116',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -2185,7 +2255,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq114',
+    id: 'faq117',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -2193,13 +2263,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq115',
+    id: 'faq118',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq116',
+    id: 'faq119',
     title: 'How do I see who changed a mark or a fee?',
     asks: ['How do I see who changed a mark or a fee?'],
     lines: [
@@ -2207,7 +2277,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq117',
+    id: 'faq120',
     title: 'How do I give a student a leaving or character certificate?',
     asks: ['How do I give a student a leaving or character certificate?'],
     lines: [
@@ -2215,7 +2285,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq118',
+    id: 'faq121',
     title: 'I issued a letter by mistake.',
     asks: ['I issued a letter by mistake.'],
     lines: [
@@ -2223,7 +2293,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq119',
+    id: 'faq122',
     title: 'Can I keep extra details such as blood group on a student profile?',
     asks: ['Can I keep extra details such as blood group on a student profile?'],
     lines: [
@@ -2231,7 +2301,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq120',
+    id: 'faq123',
     title: 'My webhook says Paused.',
     asks: ['My webhook says Paused.'],
     lines: [
@@ -2239,7 +2309,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq121',
+    id: 'faq124',
     title: 'Read aloud does not sound right in Urdu.',
     asks: ['Read aloud does not sound right in Urdu.'],
     lines: [
@@ -2247,7 +2317,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq122',
+    id: 'faq125',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -2255,7 +2325,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq123',
+    id: 'faq126',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -2263,13 +2333,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq124',
+    id: 'faq127',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq125',
+    id: 'faq128',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -2277,7 +2347,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq126',
+    id: 'faq129',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -2285,7 +2355,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq127',
+    id: 'faq130',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -2293,7 +2363,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq128',
+    id: 'faq131',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -2365,63 +2435,80 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-132',
+    id: 'qr-135',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-133',
+    id: 'qr-136',
+    perm: 'meetings:host',
+    title: 'Teach a class online',
+    asks: ['Teach a class online', 'how do I teach a class online'],
+    lines: ['Go to: Academics → Live Meetings → New meeting', 'Usually done by: Teacher'],
+  },
+  {
+    id: 'qr-137',
+    role: 'student',
+    title: 'Join an online class',
+    asks: ['Join an online class', 'how do I join an online class'],
+    lines: [
+      'Go to: Academics → Live Meetings, or the meeting notification',
+      'Usually done by: Student',
+    ],
+  },
+  {
+    id: 'qr-138',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-134',
+    id: 'qr-139',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-135',
+    id: 'qr-140',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-136',
+    id: 'qr-141',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-137',
+    id: 'qr-142',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
     lines: ['Go to: People → Users & Roles → Suspend', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-138',
+    id: 'qr-143',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-139',
+    id: 'qr-144',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-140',
+    id: 'qr-145',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -2431,168 +2518,168 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-141',
+    id: 'qr-146',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-142',
+    id: 'qr-147',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-143',
+    id: 'qr-148',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-144',
+    id: 'qr-149',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-145',
+    id: 'qr-150',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-146',
+    id: 'qr-151',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
     lines: ['Go to: Academics → Promotions → class → Hold back', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-147',
+    id: 'qr-152',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-148',
+    id: 'qr-153',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-149',
+    id: 'qr-154',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-150',
+    id: 'qr-155',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-151',
+    id: 'qr-156',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-152',
+    id: 'qr-157',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-153',
+    id: 'qr-158',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-154',
+    id: 'qr-159',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-155',
+    id: 'qr-160',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-156',
+    id: 'qr-161',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Create Vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-157',
+    id: 'qr-162',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Collect Fee', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-158',
+    id: 'qr-163',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-159',
+    id: 'qr-164',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-160',
+    id: 'qr-165',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-161',
+    id: 'qr-166',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-162',
+    id: 'qr-167',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-163',
+    id: 'qr-168',
     perm: 'requisitions:request',
     title: 'Request supplies',
     asks: ['Request supplies', 'how do I request supplies'],
     lines: ['Go to: /requisitions → New requisition', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-164',
+    id: 'qr-169',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
@@ -2602,7 +2689,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-165',
+    id: 'qr-170',
     perm: 'letters:issue',
     title: 'Issue a leaving or character certificate',
     asks: [
@@ -2612,14 +2699,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: People → Students → open the student → Letters', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-166',
+    id: 'qr-171',
     perm: 'letters:manage',
     title: 'Change the wording of a letter',
     asks: ['Change the wording of a letter', 'how do I change the wording of a letter'],
     lines: ['Go to: People → Letter Templates', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-167',
+    id: 'qr-172',
     perm: 'settings:manage',
     title: 'Add my own details to student or staff profiles',
     asks: [
@@ -2629,7 +2716,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Custom Fields', 'Usually done by: Owner, institute administrator'],
   },
   {
-    id: 'qr-168',
+    id: 'qr-173',
     perm: 'integrations:manage',
     title: 'Connect another system with an API key',
     asks: [
@@ -2639,7 +2726,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → API keys', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-169',
+    id: 'qr-174',
     perm: 'integrations:manage',
     title: 'Get told when a student or payment is added',
     asks: [
@@ -2649,14 +2736,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → Webhooks', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-170',
+    id: 'qr-175',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-171',
+    id: 'qr-176',
     perm: 'settings:read',
     title: 'Add a school or college to your organization',
     asks: [
@@ -2666,35 +2753,35 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-172',
+    id: 'qr-177',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-173',
+    id: 'qr-178',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-174',
+    id: 'qr-179',
     role: 'family',
     title: 'Message a teacher',
     asks: ['Message a teacher', 'how do I message a teacher'],
     lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
   },
   {
-    id: 'qr-175',
+    id: 'qr-180',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'qr-176',
+    id: 'qr-181',
     perm: 'results:enter',
     title: 'Give students certificates',
     asks: ['Give students certificates', 'how do I give students certificates'],
@@ -2704,21 +2791,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-177',
+    id: 'qr-182',
     perm: 'results:manage',
     title: 'Use our own certificate design',
     asks: ['Use our own certificate design', 'how do I use our own certificate design'],
     lines: ['Go to: Results → Certificate Designs → New design', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-178',
+    id: 'qr-183',
     perm: 'results:read',
     title: 'See who leads a class',
     asks: ['See who leads a class', 'how do I see who leads a class'],
     lines: ['Go to: Results → Class Leaderboard', 'Usually done by: Teacher, admin'],
   },
   {
-    id: 'gk-179',
+    id: 'gk-184',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -2726,7 +2813,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-180',
+    id: 'gk-185',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -2734,7 +2821,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-181',
+    id: 'gk-186',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -2742,7 +2829,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-182',
+    id: 'gk-187',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -2750,7 +2837,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-183',
+    id: 'gk-188',
     title: 'Urdu on certificates',
     asks: ['Urdu on certificates'],
     lines: [
@@ -2758,13 +2845,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-184',
+    id: 'gk-189',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-185',
+    id: 'gk-190',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -2772,7 +2859,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-186',
+    id: 'gk-191',
     title: 'Read aloud',
     asks: ['Read aloud'],
     lines: [
@@ -2780,7 +2867,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-187',
+    id: 'gk-192',
     title: 'Integrations',
     asks: ['Integrations'],
     lines: [
@@ -2788,7 +2875,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-188',
+    id: 'gk-193',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [
@@ -2883,6 +2970,20 @@ export const MANUAL: Manual[] = [
     title: 'Pathway',
     asks: ['what is Pathway', 'Pathway meaning', 'explain Pathway', 'Pathway'],
     lines: ['A learning route made of several steps, with a certificate at the end'],
+  },
+  {
+    id: 'gl-live-meeting',
+    title: 'Live meeting',
+    asks: ['what is Live meeting', 'Live meeting meaning', 'explain Live meeting', 'Live meeting'],
+    lines: [
+      'An online class in Edura with video, screen sharing, a shared whiteboard and chat, open only to the students the teacher invited',
+    ],
+  },
+  {
+    id: 'gl-waiting-room',
+    title: 'Waiting room',
+    asks: ['what is Waiting room', 'Waiting room meaning', 'explain Waiting room', 'Waiting room'],
+    lines: ['In a live meeting, students wait until the teacher lets them in'],
   },
   {
     id: 'gl-voucher',

@@ -24,6 +24,7 @@ export type Feature =
   | 'learning'
   | 'literacy'
   | 'games'
+  | 'meetings'
   // Student phone alerts in school hours (spec 2026-12-05).
   | 'phone_alerts'
   // More than one institute in the organization (Enterprise).

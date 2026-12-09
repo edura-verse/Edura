@@ -64,7 +64,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -549,6 +549,14 @@ export const FEATURES: Feature[] = [
       "Shows each course's progress: lessons finished, quiz scores, active students and those falling behind.",
   },
   {
+    title: 'Live meetings: teach a class online',
+    path: 'Academics → Live Meetings',
+    href: '/meetings',
+    perm: 'meetings:host',
+    about:
+      'Run an online class inside Edura with video, screen sharing, a shared whiteboard and chat.',
+  },
+  {
     title: 'My learning',
     path: 'Results → My Learning',
     href: '/learn',
@@ -637,6 +645,13 @@ export const FEATURES: Feature[] = [
     role: 'student',
     about:
       'Where you stand in your class this term, from your exams, tests, quizzes, attendance, homework and behaviour.',
+  },
+  {
+    title: 'Join a live class',
+    path: 'Academics → Live Meetings, or the meeting notification',
+    href: '/meetings',
+    role: 'student',
+    about: 'Your teacher can invite you to an online class.',
   },
   {
     title: "My children's progress",

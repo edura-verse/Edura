@@ -372,6 +372,13 @@
       "when": 1796801445559,
       "tag": "0052_m44_certificates",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796803068462,
+      "tag": "0053_m45_meetings",
+      "breakpoints": true
     }
   ]
 }

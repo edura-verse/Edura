@@ -49,6 +49,7 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
       'literacy.',
       'games.',
       'discussion.',
+      'meeting.',
     ],
   },
 ];
@@ -336,6 +337,10 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'mcp.connection_removed': () => 'disconnected an AI app',
   'mcp.tool_called': (m) =>
     `used an AI app to run ${s(m, 'tool') || 'a tool'}${m.ok === false ? ' (it failed)' : ''}`,
+  'meeting.banned': (m) => `banned ${person(m, 'a student')} from ${the('meeting', m)}`,
+  'meeting.cancelled': (m) => `cancelled ${the('meeting', m)}`,
+  'meeting.created': (m) => `created ${the('meeting', m)}`,
+  'meeting.ended': (m) => `ended ${the('meeting', m)}`,
   'member.activated': (m) => `reactivated ${nm(m) || 'a member'}`,
   'member.campuses_set': (m) => `changed the campuses of ${nm(m) || 'a member'}`,
   'member.deactivated': (m) => `deactivated ${nm(m) || 'a member'}`,

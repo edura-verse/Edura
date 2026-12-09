@@ -88,6 +88,24 @@ const schema = z.object({
       .transform((v) => v.split(',').map(Number) as [number, number])
       .optional(),
   ),
+  // Live Meetings video (Cloudflare Realtime SFU). Backend only. Unset = meetings without video.
+  CF_REALTIME_APP_ID: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9]{16,64}$/)
+      .optional(),
+  ),
+  CF_REALTIME_APP_SECRET: z.preprocess(blank, z.string().min(20).optional()),
+  // Optional Cloudflare TURN key, for students on networks that block UDP.
+  CF_TURN_KEY_ID: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9]{16,64}$/)
+      .optional(),
+  ),
+  CF_TURN_KEY_SECRET: z.preprocess(blank, z.string().min(20).optional()),
   WEB_ORIGINS: z
     .string()
     .default('http://localhost:3000')
