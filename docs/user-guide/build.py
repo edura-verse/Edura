@@ -313,7 +313,7 @@ chapter("Owner and administrator: running the organization", "For the owner and 
        "Edura shows the key once. It starts with <i>edura_sk_</i>. Copy it now and keep it on your own server, never in a web page or an app. Edura cannot show it again. Then press <b>I have copied it</b>.",
        "The list shows each key's name, how it starts, the lists it <b>Reads</b>, who made it, when it was made and last used, and whether it is active. Press <b>Revoke</b> to stop a key at once.",
        "Press <b>Usage</b> beside a key to see its calls for each list on each day of the last 30 days. Days are UTC days, and refused calls are not counted.",
-       "To change what a key reads, create a new key with the right lists and revoke the old one. Keys made before 9 December 2026 read the first six lists and not exam results.",
+       "To change what a key reads, create a new key with the right lists and revoke the old one. Keys made before lists could be chosen read the first six lists and not exam results.",
        "To see how your software uses the key, see 5.12."],
       "Connect your accounts, website or reports to Edura without sharing anyone's sign-in.",
       "You can have up to 10 active keys, and each key may make 600 requests a minute. A key stops working when the person who made it leaves or can no longer manage integrations for the whole organization, and when the school leaves the Enterprise plan. Creating and revoking keys is recorded in the audit log."),

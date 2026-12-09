@@ -28,8 +28,8 @@ CREATE TABLE "api_key_usage" (
   "calls" integer DEFAULT 0 NOT NULL,
   CONSTRAINT "api_key_usage_pk" PRIMARY KEY ("key_id", "day", "endpoint")
 );--> statement-breakpoint
-ALTER TABLE "api_key_usage" ADD CONSTRAINT "api_key_usage_key_fk" FOREIGN KEY ("key_id") REFERENCES "api_keys"("id") ON DELETE cascade;--> statement-breakpoint
-ALTER TABLE "api_key_usage" ADD CONSTRAINT "api_key_usage_institution_fk" FOREIGN KEY ("institution_id") REFERENCES "institutions"("id");--> statement-breakpoint
+ALTER TABLE "api_key_usage" ADD CONSTRAINT "api_key_usage_key_id_api_keys_id_fk" FOREIGN KEY ("key_id") REFERENCES "api_keys"("id") ON DELETE cascade;--> statement-breakpoint
+ALTER TABLE "api_key_usage" ADD CONSTRAINT "api_key_usage_institution_id_institutions_id_fk" FOREIGN KEY ("institution_id") REFERENCES "institutions"("id");--> statement-breakpoint
 SELECT enable_tenant_rls('api_key_usage'::regclass);--> statement-breakpoint
 -- The resolver also says which lists the key may read.
 DROP FUNCTION api_key_resolve(text);--> statement-breakpoint

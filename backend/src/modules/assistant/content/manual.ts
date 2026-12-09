@@ -483,7 +483,7 @@ export const MANUAL: Manual[] = [
       '4. Edura shows the key once. It starts with edura_sk_. Copy it now and keep it on your own server, never in a web page or an app. Edura cannot show it again. Then press I have copied it.',
       "5. The list shows each key's name, how it starts, the lists it Reads, who made it, when it was made and last used, and whether it is active. Press Revoke to stop a key at once.",
       '6. Press Usage beside a key to see its calls for each list on each day of the last 30 days. Days are UTC days, and refused calls are not counted.',
-      '7. To change what a key reads, create a new key with the right lists and revoke the old one. Keys made before 9 December 2026 read the first six lists and not exam results.',
+      '7. To change what a key reads, create a new key with the right lists and revoke the old one. Keys made before lists could be chosen read the first six lists and not exam results.',
       '8. To see how your software uses the key, see 5.12.',
       "Connect your accounts, website or reports to Edura without sharing anyone's sign-in.",
       'Tip: You can have up to 10 active keys, and each key may make 600 requests a minute. A key stops working when the person who made it leaves or can no longer manage integrations for the whole organization, and when the school leaves the Enterprise plan. Creating and revoking keys is recorded in the audit log.',

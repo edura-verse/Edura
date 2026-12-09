@@ -86,11 +86,14 @@ export class PublicApiController {
         if (!plan.features.includes('integrations'))
           throw new AppError('PLAN_FEATURE_NOT_INCLUDED', { feature: 'integrations' });
         if (!k.o_scopes.includes(scope)) throw new AppError('AUTHZ_PERMISSION_DENIED');
+        const result = await fn(tx);
+        // Counted last, so the usage row is locked only from here to commit: parallel calls from
+        // one key do not queue behind each other's reads. A failed call rolls its count back.
         await tx.execute(sql`
           insert into api_key_usage (institution_id, key_id, day, endpoint, calls)
           values (${k.o_institution_id}, ${k.o_key_id}, current_date, ${endpoint}, 1)
           on conflict (key_id, day, endpoint) do update set calls = api_key_usage.calls + 1`);
-        return fn(tx);
+        return result;
       },
     );
   }
