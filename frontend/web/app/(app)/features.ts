@@ -36,7 +36,7 @@ export const FEATURES: Feature[] = [
     path: 'My Account → Connected AI Apps',
     href: '/account/ai-apps',
     about:
-      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
+      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
   },
   {
     title: 'Dashboard',

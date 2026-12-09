@@ -167,7 +167,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
       "Free, Basic and Standard stay low-priced, and skipping an ad always takes one tap.",
       "Ads never appear in front of quizzes, fee payments or the Upgrade Plan page. To remove ads for your whole school, move to Enterprise under Admin &rarr; Upgrade Plan."),
     F("Connect an AI app to Edura", "My Account &rarr; Connected AI Apps", "Everyone",
-      "Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example <i>\"What is my attendance this month?\"</i> or <i>\"Which fees are still due?\"</i>. The AI app sees only what you can see in Edura and cannot change anything. Staff get what their own screens show; students and guardians get their own records and help using Edura.",
+      "Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example <i>\"What is my attendance this month?\"</i> or <i>\"Which fees are still due?\"</i>. The AI app sees only what you can see in Edura and cannot change anything. Staff get what their own screens show; students and guardians get their own records and help using Edura.",
       ["Open <b>My Account &rarr; Connected AI Apps</b> in the left menu (or <b>Account</b>, then <b>Manage</b> next to <b>Connected AI apps</b>).",
        "Read the note, give the connection a name (for example <i>Claude on my laptop</i>), enter your password (and the 6-digit code from your authenticator app if you use two-step verification), then choose <b>Connect an AI app</b>.",
        "Copy the key now: it is shown only once. Open the setup for your app and paste it where the page says.",
