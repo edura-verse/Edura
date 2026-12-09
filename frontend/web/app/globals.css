@@ -6910,6 +6910,19 @@ mark,
   align-self: center;
   max-width: 7rem;
 }
+.rec-list {
+  list-style: none;
+  padding: 0;
+}
+.rec-player {
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 8px;
+}
+.rec-progress {
+  width: 100%;
+}
 .mt-stage-pick {
   display: inline-flex;
   padding: 2px;
