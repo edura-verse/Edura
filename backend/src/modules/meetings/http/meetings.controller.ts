@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -13,6 +13,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
 import { opSchema } from '../application/board.js';
 import { MeetingsService, type Who } from '../application/meetings.service.js';
+import { contentDisposition } from '../application/recording-files.js';
 import { RecordingsService } from '../application/recordings.service.js';
 
 const HEARTBEAT_MS = 20_000; // under the API's 30 s socket timeout and Next's proxy timeout
@@ -361,5 +362,42 @@ export class MeetingsController {
       })
       .parse(raw).text;
     await this.rec.caption(actorOf(a), id.parse(mid_), text);
+  }
+
+  @SessionOnly()
+  @Get(':id/recordings')
+  recordings(@Auth() a: AuthContext, @Param('id') mid_: string) {
+    return this.rec.list(actorOf(a), this.who(a), id.parse(mid_));
+  }
+
+  @SessionOnly()
+  @Get(':id/recordings/:rid/video')
+  recordingVideo(
+    @Auth() a: AuthContext,
+    @Param('id') mid_: string,
+    @Param('rid') rid: string,
+    @Query('download') download?: string,
+  ) {
+    return this.rec.video(actorOf(a), this.who(a), id.parse(mid_), id.parse(rid), download === '1');
+  }
+
+  @SessionOnly()
+  @Get(':id/recordings/:rid/captions')
+  async recordingCaptions(
+    @Auth() a: AuthContext,
+    @Param('id') mid_: string,
+    @Param('rid') rid: string,
+    @Query('format') format: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const f = z.enum(['json', 'vtt', 'srt']).default('json').parse(format);
+    const r = await this.rec.captions(actorOf(a), this.who(a), id.parse(mid_), id.parse(rid), f);
+    if (f === 'json') return r.body;
+    reply.header(
+      'content-type',
+      f === 'vtt' ? 'text/vtt; charset=utf-8' : 'application/x-subrip; charset=utf-8',
+    );
+    if (f === 'srt') reply.header('content-disposition', contentDisposition(r.name));
+    return r.body;
   }
 }

@@ -824,6 +824,96 @@ describe('recording', () => {
     s.leave();
   });
 
+  it('lets the host, invited students and history staff watch and download; nobody else', async () => {
+    const { m, rid, t } = await recorded();
+    const get = (cookie: string, p = '') =>
+      h.call('GET', `/meetings/${m.id}/recordings${p}`, cookie);
+    const list = await made<{ title: string; recordings: { id: string; state: string }[] }>(
+      get(W.s1.cookie),
+    );
+    expect(list.title).toBe('Algebra');
+    expect(list.recordings.map((r) => [r.id, r.state])).toEqual([[rid, 'ready']]);
+    await made(get(W.admin)); // academics:manage sees every meeting's recordings
+    expect((await get(W.outsider.cookie)).statusCode).toBe(404); // not invited
+    expect((await get(W.otherTeacher.cookie)).statusCode).toBe(404); // a teacher, not the host
+    expect((await get(WB.teacher.cookie)).statusCode).toBe(404); // another school
+    expect((await get(W.outsider.cookie, `/${rid}/video`)).statusCode).toBe(404);
+    // watch: a 5-minute link straight to R2 that serves the whole file
+    const { url } = await made<{ url: string }>(get(W.s1.cookie, `/${rid}/video`));
+    expect(url).toContain('X-Amz-Expires=300');
+    expect((await (await fetch(url)).arrayBuffer()).byteLength).toBe(MiB5 + 4);
+    const dl = await made<{ url: string }>(get(W.s1.cookie, `/${rid}/video?download=1`));
+    expect(decodeURIComponent(dl.url)).toMatch(
+      /response-content-disposition=attachment; filename="Algebra \d{4}-\d{2}-\d{2}\.mp4"/,
+    );
+    // subtitles in three forms from one timing function
+    const srt = await get(W.s1.cookie, `/${rid}/captions?format=srt`);
+    expect(srt.headers['content-type']).toContain('application/x-subrip');
+    expect(srt.headers['content-disposition']).toMatch(/^attachment; filename="Algebra .*\.srt"/);
+    const vtt = await get(W.s1.cookie, `/${rid}/captions?format=vtt`);
+    expect(vtt.headers['content-type']).toContain('text/vtt');
+    expect(vtt.body.startsWith('WEBVTT')).toBe(true);
+    expect((await get(W.s1.cookie, `/${rid}/captions?format=json`)).json()).toEqual([]);
+    t.leave();
+  });
+
+  it('stops all access at the 72-hour mark', async () => {
+    const { m, rid, t } = await recorded();
+    await asPlatform(async (tx) =>
+      tx.execute(
+        sql`update meeting_recordings set expires_at = now() - interval '1 second' where id = ${rid}`,
+      ),
+    );
+    const get = (p: string) => h.call('GET', `/meetings/${m.id}/recordings${p}`, W.s1.cookie);
+    for (const p of [`/${rid}/video`, `/${rid}/video?download=1`, `/${rid}/captions?format=srt`]) {
+      const r = await get(p);
+      expect([r.statusCode, r.json().code]).toEqual([410, 'RECORDING_EXPIRED']);
+    }
+    const list = await made<{ recordings: { state: string }[] }>(get(''));
+    expect(list.recordings[0]?.state).toBe('expired');
+    t.leave();
+  });
+
+  it('counts 72 hours from the end of the meeting, and from a stop that comes after the end', async () => {
+    const { m, rid } = await recorded(); // stopped while live
+    const { id: late } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await putPart(W.teacher.cookie, m.id, late, 1, Buffer.from('x'));
+    await sleep(1100);
+    await made(host(W.teacher.cookie, m.id, { action: 'end' }));
+    // the meeting has ended (the room is gone); the host's browser finishes its upload
+    await sleep(1100);
+    await made(finishRec(W.teacher.cookie, m.id, late));
+    const [ended] = await asPlatform<{ ended_at: Date }[]>(
+      async (tx) => (await tx.execute(sql`select ended_at from meetings where id = ${m.id}`)).rows,
+    );
+    const H72 = 72 * 3600_000;
+    const a = await recRow(rid);
+    expect(new Date(a?.expires_at as Date).getTime()).toBe(
+      new Date(ended?.ended_at as Date).getTime() + H72,
+    );
+    const b = await recRow(late);
+    expect(new Date(b?.expires_at as Date).getTime()).toBe(
+      new Date(b?.stopped_at as Date).getTime() + H72,
+    );
+    expect(new Date(b?.stopped_at as Date).getTime()).toBeGreaterThan(
+      new Date(ended?.ended_at as Date).getTime(),
+    );
+    const listed = await made<{ id: string; recordings: number }[]>(
+      h.call('GET', '/meetings', W.s1.cookie),
+    );
+    expect(listed.find((x) => x.id === m.id)?.recordings).toBe(2);
+  });
+
+  it('refuses to play a recording that is still being made', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    await t.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    const r = await h.call('GET', `/meetings/${m.id}/recordings/${rid}/video`, W.s1.cookie);
+    expect(r.json().code).toBe('RECORDING_NOT_READY');
+    t.leave();
+  });
+
   it('says on join whether recording is available', async () => {
     const m = await live();
     const j = await made<{ recording: boolean }>(

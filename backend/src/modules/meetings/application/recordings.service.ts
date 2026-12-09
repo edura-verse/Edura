@@ -11,7 +11,9 @@ import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type TenantContext, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { type R2Store, RECORDING_STORE } from '../../../platform/storage/storage.js';
+import type { Who } from './meetings.service.js';
 import { MeetingsService } from './meetings.service.js';
+import { type Cue, contentDisposition, cues, fileName, toSrt, toVtt } from './recording-files.js';
 
 /** R2 needs every part but the last to be the same size, at least 5 MiB. */
 export const PART_BYTES = 5 * 1024 * 1024;
@@ -199,6 +201,92 @@ export class RecordingsService implements OnApplicationBootstrap, OnModuleDestro
           ${a.userId}, ${p.name}, ${text})`),
     );
     this.meetings.rooms.broadcast(room, { type: 'caption', userId: a.userId, name: p.name, text });
+  }
+
+  /** Who may watch: the host, invited students (not banned), staff who see every meeting. */
+  private async viewable(tx: Tx, a: Actor, w: Who, id: string) {
+    const [m] = (
+      await tx.execute<{ host_user_id: string; title: string }>(
+        sql`select host_user_id, title from meetings where id = ${id}`,
+      )
+    ).rows;
+    if (!m) throw new AppError('RESOURCE_NOT_FOUND');
+    if (m.host_user_id !== a.userId && !w.all) await this.meetings.assertInvited(tx, id, a.userId);
+    return m;
+  }
+
+  /** A finished recording within its 72 hours (checked on every call; links last 5 minutes more). */
+  private async available(tx: Tx, id: string, rid: string): Promise<RecRow> {
+    const [r] = (
+      await tx.execute<RecRow & { expired: boolean }>(sql`
+        select *, coalesce(expires_at <= now(), false) as expired from meeting_recordings
+        where id = ${rid} and meeting_id = ${id}`)
+    ).rows;
+    if (!r || r.status === 'failed') throw new AppError('RESOURCE_NOT_FOUND');
+    if (r.status === 'recording') throw new AppError('RECORDING_NOT_READY');
+    if (r.status === 'deleted' || r.expired) throw new AppError('RECORDING_EXPIRED');
+    return r;
+  }
+
+  list(a: Actor, w: Who, id: string) {
+    return this.tenant(a, async (tx) => {
+      const m = await this.viewable(tx, a, w, id);
+      const rows = (
+        await tx.execute<RecRow & { expired: boolean }>(sql`
+          select *, coalesce(expires_at <= now(), false) as expired from meeting_recordings
+          where meeting_id = ${id} and status <> 'failed' order by started_at`)
+      ).rows;
+      return {
+        title: m.title,
+        recordings: rows.map((r) => ({
+          id: r.id,
+          startedAt: new Date(r.started_at).toISOString(),
+          stoppedAt: r.stopped_at && new Date(r.stopped_at).toISOString(),
+          expiresAt: r.expires_at && new Date(r.expires_at).toISOString(),
+          bytes: r.bytes === null ? null : Number(r.bytes),
+          state:
+            r.status === 'recording'
+              ? ('recording' as const)
+              : r.status === 'deleted' || r.expired
+                ? ('expired' as const)
+                : ('ready' as const),
+        })),
+      };
+    });
+  }
+
+  /** A 5-minute link straight to R2 (range requests for jumping around work there). */
+  async video(a: Actor, w: Who, id: string, rid: string, download: boolean) {
+    const store = this.r2;
+    const { rec, title } = await this.tenant(a, async (tx) => {
+      const m = await this.viewable(tx, a, w, id);
+      return { rec: await this.available(tx, id, rid), title: m.title };
+    });
+    const name = fileName(title, new Date(rec.started_at), 'mp4');
+    return {
+      url: store.presign(
+        'GET',
+        rec.object_key,
+        LINK_S,
+        download ? { 'response-content-disposition': contentDisposition(name) } : {},
+      ),
+    };
+  }
+
+  /** The subtitles as cues (for burning in), WebVTT (for the player) or SRT (to download). */
+  captions(a: Actor, w: Who, id: string, rid: string, format: 'json' | 'vtt' | 'srt') {
+    return this.tenant(a, async (tx) => {
+      const m = await this.viewable(tx, a, w, id);
+      const rec = await this.available(tx, id, rid);
+      const rows = (
+        await tx.execute<{ at_ms: number; name: string; text: string }>(sql`
+          select at_ms, name, text from meeting_captions where recording_id = ${rid} order by at_ms, id`)
+      ).rows;
+      const list = cues(rows.map((r) => ({ atMs: r.at_ms, name: r.name, text: r.text })));
+      const body: Cue[] | string =
+        format === 'json' ? list : format === 'vtt' ? toVtt(list) : toSrt(list);
+      return { body, name: fileName(m.title, new Date(rec.started_at), 'srt') };
+    });
   }
 
   /** The room stops showing "Recording" (if it is still showing this one). */
