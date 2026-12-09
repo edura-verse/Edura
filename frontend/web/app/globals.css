@@ -6886,6 +6886,30 @@ mark,
   color: #fff;
   background: #c62828;
 }
+.mt-cc {
+  position: absolute;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  max-width: min(90%, 900px);
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 1.05rem;
+  pointer-events: none;
+}
+.mt-cc p {
+  margin: 2px 0;
+}
+.mt-cc .muted {
+  color: #ddd;
+  font-size: 0.85rem;
+}
+.mt-lang {
+  align-self: center;
+  max-width: 7rem;
+}
 .mt-stage-pick {
   display: inline-flex;
   padding: 2px;

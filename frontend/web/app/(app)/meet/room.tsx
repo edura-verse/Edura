@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  LuCaptions,
+  LuCaptionsOff,
   LuCircleDot,
   LuCopy,
   LuHand,
@@ -22,6 +24,7 @@ import {
 import type { Op } from '../../../lib/board';
 import { messageFor, send } from '../../../lib/client';
 import { pickMime } from '../../../lib/recording';
+import { LANGS, LiveCaptions, savedLang, saveLang, speechSupported } from './captions';
 import { MeetingRecorder } from './recorder';
 import { type MediaKind, MeetingRtc, rtcErrorCode } from './rtc';
 import { type OpsListener, Whiteboard } from './whiteboard';
@@ -169,6 +172,11 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
   const roomRef = useRef<RoomView | null>(null);
   const mineStream = useRef<{ track: MediaStreamTrack; stream: MediaStream } | null>(null);
   const [recBusy, setRecBusy] = useState(false);
+  const [lines, setLines] = useState<{ key: number; name: string; text: string }[]>([]);
+  const [showCc, setShowCc] = useState(true);
+  const [lang, setLang] = useState('en-US');
+  const [canSpeak, setCanSpeak] = useState(true);
+  const captions = useRef<LiveCaptions | null>(null);
   roomRef.current = room;
 
   const toast = useCallback((text: string) => {
@@ -300,6 +308,14 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
           );
           if (panelRef.current !== 'chat') setUnread((n) => n + 1);
           break;
+        case 'caption': {
+          const key = Date.now() + Math.random();
+          setLines((l) =>
+            [...l, { key, name: e.name as string, text: e.text as string }].slice(-2),
+          );
+          setTimeout(() => setLines((l) => l.filter((x) => x.key !== key)), 8000);
+          break;
+        }
         case 'joined':
           toast(`${e.name} joined`);
           break;
@@ -470,6 +486,22 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
     : typeof MediaRecorder === 'undefined' || !pickMime((t) => MediaRecorder.isTypeSupported(t))
       ? 'Recording needs Chrome or Edge.'
       : null;
+
+  useEffect(() => {
+    setLang(savedLang());
+    setShowCc(localStorage.getItem('edura.cc') !== 'off');
+    setCanSpeak(speechSupported());
+  }, []);
+
+  const micOn = rtc.current?.isSending('audio') ?? false;
+  const recordingId = room?.recording?.id ?? null;
+  useEffect(() => {
+    captions.current ??= new LiveCaptions(
+      (text) => void send('POST', `/meetings/${info.id}/captions`, { text }),
+    );
+    captions.current.set(admitted && recordingId !== null && micOn, lang);
+  }, [admitted, recordingId, micOn, lang, info.id]);
+  useEffect(() => () => captions.current?.stop(), []);
 
   const act = async (body: Record<string, unknown>) => {
     const { ok, data } = await send('POST', `/meetings/${info.id}/host`, body);
@@ -930,6 +962,22 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
         ))}
       </div>
 
+      {room.recording && (showCc || !canSpeak) && (
+        <div className="mt-cc" aria-live="polite">
+          {!canSpeak && (
+            <p className="muted">
+              This browser can't subtitle your own speech. You still see everyone else's subtitles.
+            </p>
+          )}
+          {showCc &&
+            lines.map((l) => (
+              <p key={l.key}>
+                <b>{l.name}:</b> {l.text}
+              </p>
+            ))}
+        </div>
+      )}
+
       <nav className="mt-bar" aria-label="Meeting controls">
         <button
           type="button"
@@ -996,6 +1044,36 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
             <LuCircleDot />
             <span>{recBusy ? 'Saving…' : room.recording ? 'Stop recording' : 'Record'}</span>
           </button>
+        )}
+        {room.recording && (
+          <button
+            type="button"
+            className={`mt-btn${showCc ? ' on' : ''}`}
+            onClick={() => {
+              localStorage.setItem('edura.cc', showCc ? 'off' : 'on');
+              setShowCc(!showCc);
+            }}
+          >
+            {showCc ? <LuCaptions /> : <LuCaptionsOff />}
+            <span>CC</span>
+          </button>
+        )}
+        {room.recording && canSpeak && (
+          <select
+            className="mt-lang"
+            aria-label="Language you speak"
+            value={lang}
+            onChange={(e) => {
+              saveLang(e.target.value);
+              setLang(e.target.value);
+            }}
+          >
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
         )}
         <button
           type="button"
