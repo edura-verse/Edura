@@ -6,12 +6,14 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { AppModule } from './app.module.js';
 import type { Env } from './platform/config/env.js';
 import { problem } from './platform/errors/app-error.js';
+import { originAllowed } from './platform/http/origin.js';
 import { ProblemFilter } from './platform/http/problem.js';
 import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SLOW_MS = 1000;
+const FRAME_ROUTES = new Set(['/v1/staff-attendance/check-in', '/v1/staff-attendance/face']);
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -38,12 +40,20 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
     { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 },
     (_req, body, done) => done(null, body),
   );
+  // Face enrolment and check-in send three JPEG frames as base64 JSON (about 300 KiB).
+  fastify.addHook('onRoute', (route) => {
+    if (FRAME_ROUTES.has(route.url)) route.bodyLimit = 2 * 1024 * 1024;
+  });
   const limits = app.get(RateLimits);
   // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
   // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
   fastify.addHook('onRequest', async (req, reply) => {
     const origin = req.headers.origin;
-    if (!SAFE_METHODS.has(req.method) && origin && !env.WEB_ORIGINS.includes(origin)) {
+    if (
+      !SAFE_METHODS.has(req.method) &&
+      origin &&
+      !originAllowed(origin, env.WEB_ORIGINS, env.SITE_DOMAIN)
+    ) {
       return reply
         .status(403)
         .header('content-type', 'application/problem+json')
@@ -66,7 +76,10 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   // This is a JSON API: nothing it returns should be framed, sniffed, cached or rendered.
   fastify.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
-    reply.header('cache-control', 'no-store');
+    // A route may opt into public caching (the school logo, /v1/branding); everything else no-store.
+    if (!String(reply.getHeader('cache-control') ?? '').startsWith('public,')) {
+      reply.header('cache-control', 'no-store');
+    }
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', 'no-referrer');
     reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");

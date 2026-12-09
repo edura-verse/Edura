@@ -10,6 +10,9 @@ x-locked-down: &locked-down
   read_only: true
   tmpfs: [/tmp]
   restart: unless-stopped
+  logging: # the daemon's limits, plus the service name the "logs" shipper reads
+    driver: json-file
+    options: { max-size: 10m, max-file: "3", compress: "true", labels: com.docker.compose.service }
 
 services:
   # One-shot: roles (as the Supabase admin), then migrations (as app_migrator). Only this
@@ -57,6 +60,8 @@ services:
     image: ${WEB_IMAGE}
     <<: *locked-down
     network_mode: service:api
+    # The public address and domain only (no secrets): SITE_DOMAIN turns school addresses on.
+    env_file: [run/origin.env]
     environment:
       API_ORIGIN: http://127.0.0.1:4000
       # Only the tunnel can reach this server, and Cloudflare sets this header on every request.
@@ -93,5 +98,22 @@ services:
     mem_limit: 128m
     networks: [edge]
 
+  # Ships the containers' logs to Axiom. up.sh starts it only while /edura/axiom-token exists.
+  logs:
+    image: timberio/vector:0.63.0-alpine
+    <<: *locked-down
+    profiles: [logs]
+    env_file: run/logs.env
+    command: ["--config", "/etc/vector/vector.yaml"]
+    volumes:
+      - ./vector.yaml:/etc/vector/vector.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - logs-state:/var/lib/vector # read positions, so a restart sends no line twice
+    mem_limit: 96m
+    networks: [edge]
+
 networks:
   edge: {}
+
+volumes:
+  logs-state: {}

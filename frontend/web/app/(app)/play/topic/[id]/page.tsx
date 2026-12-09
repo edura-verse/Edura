@@ -51,6 +51,16 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
           m.quiz.mastered ? 'You have mastered this topic' : 'Clear each level, then take the quiz.'
         }
       />
+      {!m.quiz.mastered && (
+        <div className="row">
+          <StartButton
+            path={`/games/play/topics/${m.topic.id}/next`}
+            label="Keep going"
+            title="Opens the next thing to play in this topic"
+            doneHref={`/play/topic/${m.topic.id}`}
+          />
+        </div>
+      )}
       <ol className="level-path">
         {m.levels.map((l, i) => (
           <li

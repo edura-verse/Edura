@@ -9,6 +9,9 @@ export interface Session {
   institutionName: string | null;
   institutionId: string | null;
   institutionSlug: string | null;
+  /** The school's own colour (#rrggbb) and whether it has a logo (GET /branding/:code/logo). */
+  brandColor: string | null;
+  hasLogo: boolean;
   permissions: string[];
   mfaRequired: boolean;
   mfaVerified: boolean;
@@ -36,6 +39,12 @@ export interface Session {
 }
 
 /** Whether the school's plan includes a paid feature (plans.features, migration 0039). */
+/** The school's logo and colour for the app bar and report cards (none without a school). */
+export const brandOf = (s: Session) =>
+  s.institutionSlug
+    ? { code: s.institutionSlug, brandColor: s.brandColor ?? null, hasLogo: Boolean(s.hasLogo) }
+    : undefined;
+
 export const hasFeature = (s: Session, feature: string): boolean =>
   s.plan?.features.includes(feature) ?? false;
 

@@ -3,7 +3,7 @@ import { fmtDate, groupBy, pkr } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { FeesTable } from './fees-table';
-import { FEE_STATUS, type Voucher } from './shared';
+import { FEE_STATUS, lateRule, type Voucher, voucherLines } from './shared';
 
 export const metadata = { title: 'Fees' };
 
@@ -16,7 +16,10 @@ export default async function FeesPage() {
       <div className="stack">
         <div className="page-head">
           <h1>Fees</h1>
-          <p>Fee vouchers and what is still due. Pay your school directly; they record it here.</p>
+          <p>
+            Fee vouchers and what is still due. Download a voucher, pay at the school or the bank,
+            and quote its number; the school records the payment here.
+          </p>
         </div>
         {rows.length === 0 && <p className="empty-state card">No fee vouchers yet.</p>}
         {groupBy(rows, (r) => r.studentName).map(([student, list]) => (
@@ -28,18 +31,31 @@ export default async function FeesPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th>No.</th>
                     <th>Voucher</th>
                     <th>Due</th>
                     <th>Amount</th>
                     <th>Still due</th>
                     <th>Status</th>
+                    <th aria-label="PDF" />
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((v) => (
                     <tr key={v.id}>
+                      <td>{v.voucherNo}</td>
                       <td>
                         <strong>{v.title}</strong>
+                        {voucherLines(v).length > 1 && (
+                          <small className="block muted">
+                            {voucherLines(v)
+                              .map(([label, amount]) => `${label} ${pkr(amount)}`)
+                              .join(' · ')}
+                          </small>
+                        )}
+                        {v.lateFee && (
+                          <small className="block muted">Late fee: {lateRule(v.lateFee)}</small>
+                        )}
                       </td>
                       <td>{fmtDate(v.dueOn)}</td>
                       <td>{pkr(v.amountMinor)}</td>
@@ -48,6 +64,11 @@ export default async function FeesPage() {
                         <span className={`status ${FEE_STATUS[v.status]?.[1]}`}>
                           {FEE_STATUS[v.status]?.[0]}
                         </span>
+                      </td>
+                      <td>
+                        <a href={`/api/me/fees/${v.id}/pdf`} download>
+                          Download PDF
+                        </a>
                       </td>
                     </tr>
                   ))}
@@ -104,7 +125,7 @@ export default async function FeesPage() {
           </dd>
         </div>
       </dl>
-      <FeesTable rows={rows} />
+      <FeesTable rows={rows} canManage={can(session, 'fees:manage')} />
     </div>
   );
 }

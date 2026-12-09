@@ -299,6 +299,12 @@ describe('progress, grade and certificate', () => {
     expect(view.organization).toBeTruthy();
     for (const cookie of [W.s1.guardianCookie, W.teacher.cookie, h.adminA])
       expect((await h.call('GET', `/pathways/certificates/${id}`, cookie)).statusCode).toBe(200);
+    const pdf = await h.call('GET', `/pathways/certificates/${id}/pdf`, W.s1.guardianCookie);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await h.call('GET', `/pathways/certificates/${id}/pdf`, W.s2.cookie)).statusCode).toBe(
+      404,
+    );
     for (const [who, cookie] of [
       ['another student', W.s2.cookie],
       ['another guardian', W.s2.guardianCookie],

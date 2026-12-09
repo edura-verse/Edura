@@ -2,7 +2,7 @@ import { adGapMs } from '@edura/ads/rules';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { todayPk } from '../../lib/format';
-import { apiGet, hasFeature, requireSession } from '../../lib/session';
+import { apiGet, brandOf, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
 import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
@@ -11,6 +11,7 @@ import { AttendancePrompt } from './attendance-prompt';
 import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
 import { PendingPaymentReminder } from './pending-payment-reminder';
+import { PresencePing } from './presence-ping';
 import { Topbar } from './topbar';
 import { TrialBand } from './trial-band';
 
@@ -56,6 +57,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         canOrgLevel={session.canOrgLevel}
         institutionId={session.institutionId}
         institutes={session.institutes ?? []}
+        brand={brandOf(session) ?? null}
         ad={ad}
       />
       {days !== null && <TrialBand days={days} />}
@@ -76,6 +78,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <>
           {session.roles.some((r) => r !== 'student' && r !== 'guardian') &&
             hasFeature(session, 'staff_attendance') && <AttendancePrompt />}
+          {session.roles.includes('student') && hasFeature(session, 'phone_alerts') && (
+            <PresencePing />
+          )}
           {session.roles.some(
             (r) => r === 'owner' || r === 'institute_admin' || r === 'campus_admin',
           ) && <PendingPaymentReminder school={session.institutionName} />}

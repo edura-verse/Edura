@@ -31,6 +31,10 @@ const email = z.string().trim().email().max(254);
 // At organization level the add forms pick the campus; inside a campus it is implied.
 const campusId = z.string().uuid().optional();
 const optText = (n: number) => z.string().trim().max(n).nullable().optional();
+/** The school's custom fields by key; each value is checked against its definition in the service. */
+const custom = z
+  .record(z.string().max(40), z.union([z.string().max(500), z.number(), z.boolean(), z.null()]))
+  .optional();
 const salary = z.number().int().min(0).max(1_000_000_000);
 /** Employment details: asked when a staff member is added, editable later (PATCH .../profile). */
 const staffProfile = z.object({
@@ -48,6 +52,7 @@ const staffProfile = z.object({
     .transform((v) => v ?? undefined),
   specialization: optText(200),
   subjectIds: z.array(z.string().uuid()).max(40).optional(),
+  custom,
 });
 /** Adding someone: the details are asked up front, and the monthly salary is compulsory. */
 const newStaffDetails = staffProfile.extend({ salaryMinor: salary });
@@ -67,6 +72,7 @@ export const studentForm = z.object({
       rollNo: z.string().trim().min(1).max(20),
     })
     .optional(),
+  custom,
 });
 const studentBody = z.object({
   name,
@@ -83,6 +89,7 @@ const studentBody = z.object({
       rollNo: z.string().trim().min(1).max(20),
     })
     .optional(),
+  custom,
 });
 
 export const staffBody = z.object({
@@ -106,6 +113,7 @@ export const studentProfile = z.object({
   address: optText(300),
   emergencyName: optText(100),
   emergencyPhone: phone.nullable().optional(),
+  custom,
 });
 const listQ = z.object({ archived: z.enum(['true', 'false']).optional() });
 const uid = z.string().uuid();

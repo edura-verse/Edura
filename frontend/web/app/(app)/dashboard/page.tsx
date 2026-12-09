@@ -157,9 +157,7 @@ export default async function Dashboard({
   const anyPayments = d.feesByMonth.some((m) => m.collectedMinor > 0);
   const vouchers = d.feeStatus.reduce((n, f) => n + f.vouchers, 0);
   const activity = session.permissions.includes('audit:read')
-    ? ((await apiGet<{ id: string; at: string; actor: string | null; action: string }[]>(
-        '/audit?limit=6',
-      )) ?? [])
+    ? ((await apiGet<{ id: string; at: string; text: string }[]>('/audit?limit=6')) ?? [])
     : [];
   // The one figure that needs attention today gets an amber outline, and only one.
   const attention =
@@ -458,10 +456,8 @@ export default async function Dashboard({
                 {activity.map((a) => (
                   <li key={a.id}>
                     <span>
-                      {actionLabel(a.action)}
-                      <small>
-                        {a.actor ?? 'Edura'} · {ago(a.at)}
-                      </small>
+                      {a.text}
+                      <small>{ago(a.at)}</small>
                     </span>
                   </li>
                 ))}
@@ -502,22 +498,6 @@ function Panel({
   );
 }
 
-/** "finance.voucher.create" -> "Voucher created" */
-const PAST: Record<string, string> = {
-  create: 'created',
-  update: 'updated',
-  delete: 'removed',
-  archive: 'archived',
-  restore: 'restored',
-  publish: 'published',
-};
-function actionLabel(action: string) {
-  const parts = action.split('.');
-  const verb = parts.at(-1) ?? action;
-  const noun = (parts.at(-2) ?? '').replace(/_/g, ' ');
-  const text = `${noun} ${PAST[verb] ?? verb.replace(/_/g, ' ')}`.trim();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 /** "24 minutes ago", "Yesterday", or a date. */
 function ago(iso: string) {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);

@@ -46,7 +46,7 @@ export function YearEnd({ years }: { years: { id: string; name: string; isCurren
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setErr(messageFor(data.code));
+    if (!res.ok) return setErr(messageFor(data));
     setPreview(data as Preview);
   }
 

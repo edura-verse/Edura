@@ -72,6 +72,13 @@ export class GamesController {
   }
 
   @SessionOnly()
+  @Post('play/topics/:topicId/next')
+  @HttpCode(200)
+  keepGoing(@Auth() a: AuthContext, @Param('topicId') t: string) {
+    return this.svc.next(this.student(a), id.parse(t));
+  }
+
+  @SessionOnly()
   @Get('play/plays/:playId')
   play(@Auth() a: AuthContext, @Param('playId') p: string) {
     return this.svc.play(this.student(a), id.parse(p));

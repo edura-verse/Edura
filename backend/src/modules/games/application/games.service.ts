@@ -23,10 +23,12 @@ import {
   type GameId,
   gamesFor,
   isGame,
+  MAX_RETRIES,
   mark,
   PASS,
   quizRounds,
   type Round,
+  retryOf,
   type Stored,
   viewOf,
 } from './rounds.js';
@@ -712,46 +714,90 @@ export class GamesService {
       ).rows;
       if (!l) throw new AppError('RESOURCE_NOT_FOUND');
       await this.studentTopic(tx, a, l.topic_id);
-      const m = await this.map(tx, a, l.topic_id);
-      const level = m.levels.find((x) => x.id === levelId);
-      if (!level || level.locked) throw new AppError('GAMES_LOCKED');
-      if (!level.games.includes(game)) throw new AppError('GAMES_NOT_PLAYABLE');
-      const [open] = (
-        await tx.execute<{ id: string }>(sql`
-          select id from game_plays where student_user_id = ${a.userId} and level_id = ${levelId} and game = ${game}
-            and completed_at is null order by started_at desc limit 1`)
-      ).rows;
-      if (open) return { id: open.id };
-      const seed = randomInt(1, 2_147_483_647);
-      const items = m.data.levels.find((x) => x.id === levelId)?.items ?? [];
-      const rounds = buildRounds(game, items, m.data.all, seed);
-      if (!rounds.length) throw new AppError('GAMES_NOT_PLAYABLE');
-      const who = await this.whoIs(tx, a);
-      return { id: await this.insertPlay(tx, who, l.topic_id, levelId, game, seed, rounds) };
+      return this.startLevel(tx, a, await this.map(tx, a, l.topic_id), l.topic_id, levelId, game);
     });
+  }
+
+  private async startLevel(
+    tx: Tx,
+    a: Actor,
+    m: Awaited<ReturnType<GamesService['map']>>,
+    topicId: string,
+    levelId: string,
+    game: GameId,
+  ) {
+    const level = m.levels.find((x) => x.id === levelId);
+    if (!level || level.locked) throw new AppError('GAMES_LOCKED');
+    if (!level.games.includes(game)) throw new AppError('GAMES_NOT_PLAYABLE');
+    const [open] = (
+      await tx.execute<{ id: string }>(sql`
+        select id from game_plays where student_user_id = ${a.userId} and level_id = ${levelId} and game = ${game}
+          and completed_at is null order by started_at desc limit 1`)
+    ).rows;
+    if (open) return { id: open.id };
+    const seed = randomInt(1, 2_147_483_647);
+    const items = m.data.levels.find((x) => x.id === levelId)?.items ?? [];
+    const rounds = buildRounds(game, items, m.data.all, seed);
+    if (!rounds.length) throw new AppError('GAMES_NOT_PLAYABLE');
+    const who = await this.whoIs(tx, a);
+    return { id: await this.insertPlay(tx, who, topicId, levelId, game, seed, rounds) };
   }
 
   /** Starts the topic quiz once every level is cleared (or carries on with the open one). */
   startQuiz(a: Actor, topicId: string) {
     return this.tenant(a, async (tx) => {
       await this.studentTopic(tx, a, topicId);
+      return this.startQuizIn(tx, a, await this.map(tx, a, topicId), topicId);
+    });
+  }
+
+  private async startQuizIn(
+    tx: Tx,
+    a: Actor,
+    m: Awaited<ReturnType<GamesService['map']>>,
+    topicId: string,
+  ) {
+    if (!m.quiz.open) throw new AppError('GAMES_LOCKED');
+    const [open] = (
+      await tx.execute<{ id: string }>(sql`
+        select id from game_plays where student_user_id = ${a.userId} and topic_id = ${topicId} and game = ${QUIZ}
+          and completed_at is null order by started_at desc limit 1`)
+    ).rows;
+    if (open) return { id: open.id };
+    const seed = randomInt(1, 2_147_483_647);
+    const rounds = quizRounds(
+      m.playable.map((l) => l.items),
+      m.data.all,
+      seed,
+    );
+    if (!rounds.length) throw new AppError('GAMES_NOT_PLAYABLE');
+    const who = await this.whoIs(tx, a);
+    return { id: await this.insertPlay(tx, who, topicId, null, QUIZ, seed, rounds) };
+  }
+
+  /**
+   * Keep going: starts (or carries on with) whatever the topic needs next, so a student is never
+   * left at a dead end. The first open level not yet cleared, or sent back by the quiz, gets a
+   * game, a different one from last time there; once every level is cleared, the quiz. A mastered
+   * topic is done.
+   */
+  next(a: Actor, topicId: string) {
+    return this.tenant(a, async (tx): Promise<{ id: string } | { done: true }> => {
+      await this.studentTopic(tx, a, topicId);
       const m = await this.map(tx, a, topicId);
-      if (!m.quiz.open) throw new AppError('GAMES_LOCKED');
-      const [open] = (
-        await tx.execute<{ id: string }>(sql`
-          select id from game_plays where student_user_id = ${a.userId} and topic_id = ${topicId} and game = ${QUIZ}
-            and completed_at is null order by started_at desc limit 1`)
+      if (m.quiz.mastered) return { done: true };
+      const level = m.levels.find((l) => !l.locked && (!l.cleared || l.needsPractice));
+      if (!level) return m.quiz.open ? this.startQuizIn(tx, a, m, topicId) : { done: true };
+      const [last] = (
+        await tx.execute<{ game: string; open: boolean }>(sql`
+          select game, completed_at is null as open from game_plays
+          where student_user_id = ${a.userId} and level_id = ${level.id}
+          order by completed_at is null desc, started_at desc limit 1`)
       ).rows;
-      if (open) return { id: open.id };
-      const seed = randomInt(1, 2_147_483_647);
-      const rounds = quizRounds(
-        m.playable.map((l) => l.items),
-        m.data.all,
-        seed,
-      );
-      if (!rounds.length) throw new AppError('GAMES_NOT_PLAYABLE');
-      const who = await this.whoIs(tx, a);
-      return { id: await this.insertPlay(tx, who, topicId, null, QUIZ, seed, rounds) };
+      const games = level.games;
+      const at = last ? games.indexOf(last.game as GameId) : -1;
+      const game = last?.open && at >= 0 ? games[at] : games[(at + 1) % games.length];
+      return this.startLevel(tx, a, m, topicId, level.id, game as GameId);
     });
   }
 
@@ -779,6 +825,7 @@ export class GamesService {
         const res = p.results[i] ?? null;
         return {
           ...viewOf(r),
+          ...(r.retry ? { retry: true } : {}),
           answered: res !== null,
           ...(res && (!quiz || done)
             ? {
@@ -835,23 +882,38 @@ export class GamesService {
       if (results[index]) throw new AppError('GAMES_ROUND_ANSWERED');
       const m = mark(round, answer);
       results[index] = { ...m, answer };
-      await tx.execute(
-        sql`update game_plays set results = ${JSON.stringify(results)}::jsonb where id = ${id}`,
-      );
       const quiz = p.game === QUIZ;
+      // A game does not end on a mistake: the round comes back, shuffled, after the others.
+      const repeats = p.rounds.filter((r) => r.retry).length;
+      const again =
+        !quiz && m.earned < m.possible && repeats < MAX_RETRIES
+          ? retryOf(round, randomInt(1, 2_147_483_647))
+          : null;
+      const rounds = again ? [...p.rounds, again] : p.rounds;
+      if (again) results.push(null);
+      await tx.execute(
+        sql`update game_plays set results = ${JSON.stringify(results)}::jsonb, rounds = ${JSON.stringify(rounds)}::jsonb where id = ${id}`,
+      );
       const reply = quiz
         ? { recorded: true as const }
-        : { earned: m.earned, possible: m.possible, solution: m.solution };
+        : {
+            earned: m.earned,
+            possible: m.possible,
+            solution: m.solution,
+            ...(again ? { more: { ...viewOf(again), retry: true, answered: false } } : {}),
+          };
       if (results.some((r) => r === null)) return reply;
-      const done = await this.finish(tx, a, { ...p, results });
+      const done = await this.finish(tx, a, { ...p, rounds, results });
       return { ...reply, finished: done };
     });
   }
 
   private async finish(tx: Tx, a: Actor, p: PlayRow) {
     const results = p.results as Result[];
-    const score = results.reduce((n, r) => n + r.earned, 0);
-    const total = results.reduce((n, r) => n + r.possible, 0);
+    // Stars and the 75% count each round's first try; repeats are practice.
+    const first = results.filter((_, i) => !p.rounds[i]?.retry);
+    const score = first.reduce((n, r) => n + r.earned, 0);
+    const total = first.reduce((n, r) => n + r.possible, 0);
     const percent = total ? Math.round((100 * score) / total) : 0;
     const who = await this.whoIs(tx, a);
     const [t] = (
@@ -868,6 +930,7 @@ export class GamesService {
       ).rows.map((r) => [r.id, r.title]),
     );
     for (const [i, r] of p.rounds.entries()) {
+      if (r.retry) continue;
       const res = results[i] as Result;
       await recordSkill(
         tx,

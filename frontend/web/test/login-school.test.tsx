@@ -1,0 +1,52 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+import { LoginForm } from '../app/login/login-form';
+
+const school = { code: 'beacon', name: 'Beacon School' };
+const answer = (status: number, body: unknown = {}) => {
+  const f = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  vi.stubGlobal('fetch', f);
+  return f;
+};
+const sent = (f: ReturnType<typeof answer>) =>
+  JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('sign-in on a school address', () => {
+  it('students give no school code: the address names the school', async () => {
+    const f = answer(200);
+    render(<LoginForm door="student" school={school} />);
+    expect(screen.queryByLabelText('School code')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Username'), 'ali');
+    await userEvent.type(screen.getByLabelText('Password'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(sent(f)).toMatchObject({ school: 'beacon', username: 'ali', password: 'x' });
+  });
+
+  it('email doors sign in to this school only', async () => {
+    const f = answer(200);
+    render(<LoginForm door="teacher" school={school} />);
+    await userEvent.type(screen.getByLabelText('Email'), 't@x.pk');
+    await userEvent.type(screen.getByLabelText('Password'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(sent(f)).toMatchObject({ email: 't@x.pk', institutionSlug: 'beacon' });
+  });
+
+  it('someone from another school is told so', async () => {
+    answer(403, { code: 'TENANT_NOT_A_MEMBER' });
+    render(<LoginForm door="teacher" school={school} />);
+    await userEvent.type(screen.getByLabelText('Email'), 't@x.pk');
+    await userEvent.type(screen.getByLabelText('Password'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /^This account is not part of Beacon School\./,
+    );
+  });
+});

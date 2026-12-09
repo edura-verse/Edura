@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  doublePrecision,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  time,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { users } from '../../identity/infrastructure/schema.js';
 
 /**
@@ -71,8 +83,25 @@ export const campuses = pgTable(
     address: text('address'),
     status: text('status').notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    // Attendance security (spec 2026-12-05): school boundary, school networks and hours.
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+    radiusM: integer('radius_m').notNull().default(150),
+    /** IPv4 exact, IPv6 as its /64 (ipKey). */
+    wifiIps: text('wifi_ips').array().notNull().default(sql`'{}'`),
+    requireWifi: boolean('require_wifi').notNull().default(false),
+    staffArriveBy: time('staff_arrive_by'),
+    lateGraceMin: integer('late_grace_min').notNull().default(0),
+    schoolStarts: time('school_starts'),
+    schoolEnds: time('school_ends'),
   },
   (t) => [
+    check('campuses_radius', sql`${t.radiusM} between 50 and 1000`),
+    check('campuses_grace', sql`${t.lateGraceMin} between 0 and 240`),
+    check(
+      'campuses_point',
+      sql`(${t.lat} is null) = (${t.lng} is null) and (${t.lat} is null or (${t.lat} between -90 and 90 and ${t.lng} between -180 and 180))`,
+    ),
     unique('campuses_tenant_id_key').on(t.institutionId, t.id),
     unique('campuses_tenant_code_key').on(t.institutionId, t.code),
     check('campuses_status_valid', sql`${t.status} in ('active', 'archived')`),
