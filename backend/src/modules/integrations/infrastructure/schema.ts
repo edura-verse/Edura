@@ -1,9 +1,11 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -24,7 +26,24 @@ export const apiKeys = pgTable('api_keys', {
   createdAt: createdAt(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  /** The lists this key may read (API_SCOPES); fixed at creation. */
+  scopes: text('scopes').array().notNull(),
 });
+
+/** Calls per key, endpoint and day (shown on Admin -> Integrations). */
+export const apiKeyUsage = pgTable(
+  'api_key_usage',
+  {
+    institutionId: tenantCol(),
+    keyId: uuid('key_id')
+      .notNull()
+      .references(() => apiKeys.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    endpoint: text('endpoint').notNull(),
+    calls: integer('calls').notNull().default(0),
+  },
+  (t) => [primaryKey({ name: 'api_key_usage_pk', columns: [t.keyId, t.day, t.endpoint] })],
+);
 
 export const webhookEndpoints = pgTable(
   'webhook_endpoints',
