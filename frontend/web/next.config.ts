@@ -18,7 +18,9 @@ const securityHeaders = [
       `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
-      "connect-src 'self'",
+      // Meeting recordings go straight between the browser and R2 through signed links.
+      "connect-src 'self' https://*.r2.cloudflarestorage.com",
+      "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  LuCaptions,
+  LuCaptionsOff,
+  LuCircleDot,
   LuCopy,
   LuHand,
   LuMaximize,
@@ -20,6 +23,9 @@ import {
 } from 'react-icons/lu';
 import type { Op } from '../../../lib/board';
 import { messageFor, send } from '../../../lib/client';
+import { pickMime } from '../../../lib/recording';
+import { LANGS, LiveCaptions, savedLang, saveLang, speechSupported } from './captions';
+import { MeetingRecorder } from './recorder';
 import { type MediaKind, MeetingRtc, rtcErrorCode } from './rtc';
 import { type OpsListener, Whiteboard } from './whiteboard';
 
@@ -33,6 +39,7 @@ export interface JoinInfo {
   status: 'scheduled' | 'live' | 'ended' | 'cancelled';
   role: 'host' | 'student';
   video: boolean;
+  recording: boolean;
 }
 interface Person {
   userId: string;
@@ -56,6 +63,7 @@ interface RoomView {
   waiting?: { userId: string; name: string }[];
   requests?: { userId: string; name: string }[];
   banned?: { userId: string; name: string }[];
+  recording: { id: string; startedAt: string } | null;
 }
 interface Msg {
   id: string;
@@ -159,6 +167,17 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef(panel);
   panelRef.current = panel;
+  const recorder = useRef<MeetingRecorder | null>(null);
+  const localScreen = useRef<MediaStream | null>(null);
+  const roomRef = useRef<RoomView | null>(null);
+  const mineStream = useRef<{ track: MediaStreamTrack; stream: MediaStream } | null>(null);
+  const [recBusy, setRecBusy] = useState(false);
+  const [lines, setLines] = useState<{ key: number; name: string; text: string }[]>([]);
+  const [showCc, setShowCc] = useState(true);
+  const [lang, setLang] = useState('en-US');
+  const [canSpeak, setCanSpeak] = useState(true);
+  const captions = useRef<LiveCaptions | null>(null);
+  roomRef.current = room;
 
   const toast = useCallback((text: string) => {
     const id = Date.now() + Math.random();
@@ -186,6 +205,10 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
 
   const leaveRoom = useCallback(
     (next: Phase) => {
+      // Leaving, ending or being cut off: the recording keeps what was made (stop() uploads the rest).
+      const r = recorder.current;
+      recorder.current = null;
+      void r?.stop();
       es.current?.close();
       es.current = null;
       stopLocal();
@@ -202,6 +225,7 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
       if (!on) {
         await r.unpublish(kind);
         if (kind === 'video') local.current = null;
+        if (kind === 'screen') localScreen.current = null;
       } else {
         const stream =
           kind === 'screen'
@@ -224,6 +248,7 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
         // The browser's own "Stop sharing" button.
         track.onended = () => void r.unpublish(kind).then(() => bump((n) => n + 1));
         if (kind === 'video') local.current = stream;
+        if (kind === 'screen') localScreen.current = stream;
         await r.publish(kind, track);
       }
     } catch (e) {
@@ -283,6 +308,14 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
           );
           if (panelRef.current !== 'chat') setUnread((n) => n + 1);
           break;
+        case 'caption': {
+          const key = Date.now() + Math.random();
+          setLines((l) =>
+            [...l, { key, name: e.name as string, text: e.text as string }].slice(-2),
+          );
+          setTimeout(() => setLines((l) => l.filter((x) => x.key !== key)), 8000);
+          break;
+        }
         case 'joined':
           toast(`${e.name} joined`);
           break;
@@ -362,6 +395,113 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
       );
     void rtc.current.sync(want).catch(() => undefined);
   }, [room, rtcReady]);
+
+  /** What the recording shows (spec change 1): shared screen, else the whiteboard, else cameras. */
+  const picture = useCallback(() => {
+    const v = roomRef.current;
+    const r = rtc.current;
+    const me = v?.you.userId;
+    const streamOf = (p: Person, kind: MediaKind) =>
+      p.userId === me
+        ? kind === 'video'
+          ? (local.current ?? undefined)
+          : kind === 'screen'
+            ? (localScreen.current ?? undefined)
+            : undefined
+        : p.tracks[kind]
+          ? r?.streams.get(`${p.userId}:${p.tracks[kind]}`)
+          : undefined;
+    const people = v?.people ?? [];
+    const sharer = people.find((p) => p.userId === v?.sharer);
+    const hostP = people.find((p) => p.host);
+    const screen = sharer && streamOf(sharer, 'screen');
+    const board = !screen && !!v?.settings.boardOpen;
+    const presenterP = screen ? sharer : board ? hostP : undefined;
+    const presenterCam = presenterP && streamOf(presenterP, 'video');
+    return {
+      screen,
+      board,
+      presenter:
+        presenterP && presenterCam ? { stream: presenterCam, name: presenterP.name } : undefined,
+      cams: people.flatMap((p) => {
+        const s = streamOf(p, 'video');
+        return s ? [{ stream: s, name: p.name }] : [];
+      }),
+    };
+  }, []);
+
+  /** The host's microphone plus everyone's pulled audio. Same stream objects each tick (the mixer keys on them). */
+  const recordAudio = useCallback(() => {
+    const v = roomRef.current;
+    const r = rtc.current;
+    const mine = r?.localTrack('audio') ?? null;
+    if (mine && mineStream.current?.track !== mine)
+      mineStream.current = { track: mine, stream: new MediaStream([mine]) };
+    const own = mine ? mineStream.current?.stream : undefined;
+    return [
+      ...(own ? [own] : []),
+      ...(v?.people ?? []).flatMap((p) => {
+        const s =
+          p.userId !== v?.you.userId && p.tracks.audio
+            ? r?.streams.get(`${p.userId}:${p.tracks.audio}`)
+            : undefined;
+        return s ? [s] : [];
+      }),
+    ];
+  }, []);
+
+  const toggleRecord = async () => {
+    setRecBusy(true);
+    try {
+      if (recorder.current) {
+        const r = recorder.current;
+        recorder.current = null;
+        await r.stop();
+      } else if (roomRef.current?.recording) {
+        // Left running by a tab that closed: finish it from what was uploaded.
+        await send(
+          'POST',
+          `/meetings/${info.id}/recordings/${roomRef.current.recording.id}/complete`,
+        );
+      } else {
+        const r = new MeetingRecorder({
+          meetingId: info.id,
+          title: info.title,
+          picture,
+          audio: recordAudio,
+          subscribe,
+          onFailed: toast,
+        });
+        await r.start();
+        recorder.current = r;
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'The recording could not start.');
+    } finally {
+      setRecBusy(false);
+    }
+  };
+  const recordHint = !info.recording
+    ? 'Recording is not set up for Edura yet.'
+    : typeof MediaRecorder === 'undefined' || !pickMime((t) => MediaRecorder.isTypeSupported(t))
+      ? 'Recording needs Chrome or Edge.'
+      : null;
+
+  useEffect(() => {
+    setLang(savedLang());
+    setShowCc(localStorage.getItem('edura.cc') !== 'off');
+    setCanSpeak(speechSupported());
+  }, []);
+
+  const micOn = rtc.current?.isSending('audio') ?? false;
+  const recordingId = room?.recording?.id ?? null;
+  useEffect(() => {
+    captions.current ??= new LiveCaptions(
+      (text) => void send('POST', `/meetings/${info.id}/captions`, { text }),
+    );
+    captions.current.set(admitted && recordingId !== null && micOn, lang);
+  }, [admitted, recordingId, micOn, lang, info.id]);
+  useEffect(() => () => captions.current?.stop(), []);
 
   const act = async (body: Record<string, unknown>) => {
     const { ok, data } = await send('POST', `/meetings/${info.id}/host`, body);
@@ -520,6 +660,11 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
               : 'Connected'
             : 'Reconnecting…'}
         </span>
+        {room.recording && (
+          <span className="mt-rec" role="status">
+            ● Recording
+          </span>
+        )}
         {(room.settings.boardOpen || room.sharer) && (
           <div className="mt-stage-pick" role="tablist" aria-label="What to show">
             {room.settings.boardOpen && (
@@ -817,6 +962,22 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
         ))}
       </div>
 
+      {room.recording && (showCc || !canSpeak) && (
+        <div className="mt-cc" aria-live="polite">
+          {!canSpeak && (
+            <p className="muted">
+              This browser can't subtitle your own speech. You still see everyone else's subtitles.
+            </p>
+          )}
+          {showCc &&
+            lines.map((l) => (
+              <p key={l.key}>
+                <b>{l.name}:</b> {l.text}
+              </p>
+            ))}
+        </div>
+      )}
+
       <nav className="mt-bar" aria-label="Meeting controls">
         <button
           type="button"
@@ -871,6 +1032,48 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
             <LuPresentation />
             <span>{room.settings.boardOpen ? 'Close board' : 'Whiteboard'}</span>
           </button>
+        )}
+        {host && (
+          <button
+            type="button"
+            className={`mt-btn${room.recording ? ' rec' : ''}`}
+            disabled={recBusy || (!room.recording && recordHint !== null)}
+            title={recordHint ?? ''}
+            onClick={() => void toggleRecord()}
+          >
+            <LuCircleDot />
+            <span>{recBusy ? 'Saving…' : room.recording ? 'Stop recording' : 'Record'}</span>
+          </button>
+        )}
+        {room.recording && (
+          <button
+            type="button"
+            className={`mt-btn${showCc ? ' on' : ''}`}
+            onClick={() => {
+              localStorage.setItem('edura.cc', showCc ? 'off' : 'on');
+              setShowCc(!showCc);
+            }}
+          >
+            {showCc ? <LuCaptions /> : <LuCaptionsOff />}
+            <span>CC</span>
+          </button>
+        )}
+        {room.recording && canSpeak && (
+          <select
+            className="mt-lang"
+            aria-label="Language you speak"
+            value={lang}
+            onChange={(e) => {
+              saveLang(e.target.value);
+              setLang(e.target.value);
+            }}
+          >
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
         )}
         <button
           type="button"

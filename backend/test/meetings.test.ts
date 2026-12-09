@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MeetingsService } from '../src/modules/meetings/application/meetings.service.js';
+import { RecordingsService } from '../src/modules/meetings/application/recordings.service.js';
 import { Sfu } from '../src/modules/meetings/application/sfu.js';
 import { PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
+import { startMockS3 } from './mock-s3.js';
 import { buildWorld, made, type World } from './quiz-world.js';
 
 // Live Meetings over a real socket (the room is an event stream; inject cannot read one that never ends).
@@ -13,17 +15,22 @@ let W: World;
 let WB: World;
 let base: string;
 let section: string;
+let s3: Awaited<ReturnType<typeof startMockS3>>;
 const streams: AbortController[] = [];
 /** Calls the fake Cloudflare SFU received. */
 const sfuCalls: { method: string; path: string; body: Record<string, unknown> }[] = [];
 
 beforeAll(async () => {
+  s3 = await startMockS3('ACCESS');
   h = await harness({
     RATE_LIMIT_IP_PER_MINUTE: '1000000',
     RATE_LIMIT_USER_PER_MINUTE: '1000000',
     RATE_LIMIT_TENANT_PER_MINUTE: '1000000',
     CF_REALTIME_APP_ID: 'testapp0123456789abcdef',
     CF_REALTIME_APP_SECRET: 'test-secret-not-real-0123456789',
+    R2_ACCESS_KEY_ID: 'ACCESS',
+    R2_SECRET_ACCESS_KEY: 'SECRET',
+    R2_ENDPOINT: s3.endpoint,
   });
   // A stand-in for rtc.live.cloudflare.com: records calls, answers like the real API.
   let n = 0;
@@ -56,6 +63,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const c of streams) c.abort();
   await h?.close();
+  await s3?.close();
 });
 
 interface Audience {
@@ -142,6 +150,51 @@ const attendance = (meetingId: string, userId: string) =>
         )
       ).rows,
   );
+
+const MiB5 = 5 * 1024 * 1024;
+const startRec = (cookie: string, id: string) =>
+  h.call('POST', `/meetings/${id}/recordings`, cookie);
+const finishRec = (cookie: string, id: string, rid: string) =>
+  h.call('POST', `/meetings/${id}/recordings/${rid}/complete`, cookie);
+/** Plays the host's browser: asks for a part link, then PUTs the bytes straight to "R2". */
+async function putPart(cookie: string, id: string, rid: string, n: number, body: Buffer) {
+  const { url } = await made<{ url: string }>(
+    h.call('POST', `/meetings/${id}/recordings/${rid}/part`, cookie, { n }),
+  );
+  expect(url).toContain('X-Amz-Expires=300');
+  const r = await fetch(url, { method: 'PUT', body: new Uint8Array(body) });
+  expect(r.status).toBe(200);
+}
+const recRow = async (rid: string) =>
+  (
+    await asPlatform<
+      {
+        status: string;
+        bytes: string | null;
+        expires_at: Date | null;
+        stopped_at: Date | null;
+        object_key: string;
+      }[]
+    >(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select status, bytes, expires_at, stopped_at, object_key from meeting_recordings where id = ${rid}`,
+          )
+        ).rows,
+    )
+  )[0];
+/** A live meeting with the teacher in the room and one finished recording (5 MiB + 4 bytes). */
+async function recorded() {
+  const m = await live();
+  const t = await enter(W.teacher.cookie, m.id);
+  await t.waitFor((e) => e.type === 'room');
+  const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+  await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 7));
+  await putPart(W.teacher.cookie, m.id, rid, 2, Buffer.from('tail'));
+  await made(finishRec(W.teacher.cookie, m.id, rid));
+  return { m, rid, t };
+}
 
 describe('creating a meeting and choosing students', () => {
   it('offers a teacher only the classes they teach, with their students', async () => {
@@ -640,6 +693,291 @@ describe('video and screen sharing (Cloudflare Realtime, faked)', () => {
     ).toBe(409);
     t.leave();
     s.leave();
+  });
+});
+
+describe('recording', () => {
+  it('lets only the host start, upload and stop; everyone sees the recording state', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    const s = await enter(W.s1.cookie, m.id);
+    await s.waitFor((e) => e.type === 'room');
+    expect((await startRec(W.s1.cookie, m.id)).statusCode).toBe(403);
+    const { id: rid, partBytes } = await made<{ id: string; partBytes: number }>(
+      startRec(W.teacher.cookie, m.id),
+    );
+    expect(partBytes).toBe(MiB5);
+    await s.waitFor((e) => e.type === 'room' && (e.recording as { id: string } | null)?.id === rid);
+    const again = await startRec(W.teacher.cookie, m.id);
+    expect([again.statusCode, again.json().code]).toEqual([409, 'RECORDING_BUSY']);
+    // a student can't get part links or stop it
+    expect(
+      (await h.call('POST', `/meetings/${m.id}/recordings/${rid}/part`, W.s1.cookie, { n: 1 }))
+        .statusCode,
+    ).toBe(404);
+    expect((await finishRec(W.s1.cookie, m.id, rid)).statusCode).toBe(404);
+    // parts in order: skipping ahead is refused, asking again for the same part (a retry) is fine
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 1));
+    expect(
+      (await h.call('POST', `/meetings/${m.id}/recordings/${rid}/part`, W.teacher.cookie, { n: 3 }))
+        .statusCode,
+    ).toBe(400);
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 2));
+    await putPart(W.teacher.cookie, m.id, rid, 2, Buffer.from('end'));
+    await made(finishRec(W.teacher.cookie, m.id, rid));
+    await s.waitFor((e) => e.type === 'room' && e.recording === null);
+    const row = await recRow(rid);
+    expect(row?.status).toBe('ready');
+    expect(Number(row?.bytes)).toBe(MiB5 + 3);
+    expect(s3.objects.get(`/edura-recordings/${row?.object_key}`)?.length).toBe(MiB5 + 3);
+    const left = new Date(row?.expires_at as Date).getTime() - Date.now();
+    expect(left).toBeGreaterThan(71.9 * 3600_000);
+    expect(left).toBeLessThanOrEqual(72 * 3600_000);
+    // stopping twice is harmless
+    expect((await finishRec(W.teacher.cookie, m.id, rid)).statusCode).toBe(200);
+    t.leave();
+    s.leave();
+  });
+
+  it('lets the host stop a recording their closed tab left running (from what R2 already has)', async () => {
+    const m = await live();
+    const t1 = await enter(W.teacher.cookie, m.id);
+    await t1.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 3));
+    t1.leave(); // the tab died; the host opens the meeting again
+    const t2 = await enter(W.teacher.cookie, m.id);
+    const view = (await t2.waitFor((e) => e.type === 'room')) as {
+      recording: { id: string } | null;
+    };
+    expect(view.recording?.id).toBe(rid);
+    await made(finishRec(W.teacher.cookie, m.id, rid));
+    expect((await recRow(rid))?.status).toBe('ready');
+    t2.leave();
+  });
+
+  it('gives up cleanly when nothing was uploaded', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    await t.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await made(finishRec(W.teacher.cookie, m.id, rid));
+    expect((await recRow(rid))?.status).toBe('failed');
+    t.leave();
+  });
+
+  it('subtitles a speaker under their own name, only while recording and unmuted', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    const s = await enter(W.s1.cookie, m.id);
+    await s.waitFor((e) => e.type === 'room');
+    const say = (cookie: string, body: Record<string, unknown>) =>
+      h.call('POST', `/meetings/${m.id}/captions`, cookie, body);
+    // not recording yet
+    expect((await say(W.s1.cookie, { text: 'Hello' })).json().code).toBe('RECORDING_NOT_RUNNING');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    // muted (no microphone track published): nothing to subtitle
+    expect((await say(W.s1.cookie, { text: 'Hello' })).statusCode).toBe(403);
+    await made(h.call('POST', `/meetings/${m.id}/rtc/session`, W.s1.cookie));
+    await made(
+      h.call('POST', `/meetings/${m.id}/rtc/push`, W.s1.cookie, {
+        offer: { type: 'offer', sdp: 'v=0 local offer' },
+        tracks: [{ mid: '0', kind: 'audio' }],
+      }),
+    );
+    // a made-up name and a multi-line text: the name is ignored, the text becomes one line
+    expect(
+      (await say(W.s1.cookie, { text: '  The answer\n\n is  12 ', name: 'Principal' })).statusCode,
+    ).toBe(204);
+    const [me] = await asPlatform<{ name: string }[]>(
+      async (tx) =>
+        (await tx.execute(sql`select display_name as name from users where id = ${W.s1.userId}`))
+          .rows,
+    );
+    const ev = await t.waitFor((e) => e.type === 'caption');
+    expect(ev).toEqual({
+      type: 'caption',
+      userId: W.s1.userId,
+      name: me?.name,
+      text: 'The answer is 12',
+    });
+    const [row] = await asPlatform<{ name: string; at_ms: number; text: string }[]>(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select name, at_ms, text from meeting_captions where recording_id = ${rid}`,
+          )
+        ).rows,
+    );
+    expect(row?.name).toBe(me?.name);
+    expect(row?.text).toBe('The answer is 12');
+    expect(row?.at_ms).toBeGreaterThanOrEqual(0);
+    // too long, or empty after trimming
+    expect((await say(W.s1.cookie, { text: 'x'.repeat(501) })).statusCode).toBe(400);
+    expect((await say(W.s1.cookie, { text: ' \n ' })).statusCode).toBe(400);
+    // someone not in the room
+    expect((await say(W.s2.cookie, { text: 'Hi' })).json().code).toBe('MEETING_NOT_IN_ROOM');
+    // 30 a minute each
+    const codes: number[] = [];
+    for (let i = 0; i < 31; i++) codes.push((await say(W.s1.cookie, { text: `n${i}` })).statusCode);
+    expect(codes.filter((c) => c === 429)).toHaveLength(2); // the first one above counted too
+    t.leave();
+    s.leave();
+  });
+
+  it('lets the host, invited students and history staff watch and download; nobody else', async () => {
+    const { m, rid, t } = await recorded();
+    const get = (cookie: string, p = '') =>
+      h.call('GET', `/meetings/${m.id}/recordings${p}`, cookie);
+    const list = await made<{ title: string; recordings: { id: string; state: string }[] }>(
+      get(W.s1.cookie),
+    );
+    expect(list.title).toBe('Algebra');
+    expect(list.recordings.map((r) => [r.id, r.state])).toEqual([[rid, 'ready']]);
+    await made(get(W.admin)); // academics:manage sees every meeting's recordings
+    expect((await get(W.outsider.cookie)).statusCode).toBe(404); // not invited
+    expect((await get(W.otherTeacher.cookie)).statusCode).toBe(404); // a teacher, not the host
+    expect((await get(WB.teacher.cookie)).statusCode).toBe(404); // another school
+    expect((await get(W.outsider.cookie, `/${rid}/video`)).statusCode).toBe(404);
+    // watch: a 5-minute link straight to R2 that serves the whole file
+    const { url } = await made<{ url: string }>(get(W.s1.cookie, `/${rid}/video`));
+    expect(url).toContain('X-Amz-Expires=300');
+    expect((await (await fetch(url)).arrayBuffer()).byteLength).toBe(MiB5 + 4);
+    const dl = await made<{ url: string }>(get(W.s1.cookie, `/${rid}/video?download=1`));
+    expect(decodeURIComponent(dl.url)).toMatch(
+      /response-content-disposition=attachment; filename="Algebra \d{4}-\d{2}-\d{2}\.mp4"/,
+    );
+    // subtitles in three forms from one timing function
+    const srt = await get(W.s1.cookie, `/${rid}/captions?format=srt`);
+    expect(srt.headers['content-type']).toContain('application/x-subrip');
+    expect(srt.headers['content-disposition']).toMatch(/^attachment; filename="Algebra .*\.srt"/);
+    const vtt = await get(W.s1.cookie, `/${rid}/captions?format=vtt`);
+    expect(vtt.headers['content-type']).toContain('text/vtt');
+    expect(vtt.body.startsWith('WEBVTT')).toBe(true);
+    expect((await get(W.s1.cookie, `/${rid}/captions?format=json`)).json()).toEqual([]);
+    t.leave();
+  });
+
+  it('stops all access at the 72-hour mark', async () => {
+    const { m, rid, t } = await recorded();
+    await asPlatform(async (tx) =>
+      tx.execute(
+        sql`update meeting_recordings set expires_at = now() - interval '1 second' where id = ${rid}`,
+      ),
+    );
+    const get = (p: string) => h.call('GET', `/meetings/${m.id}/recordings${p}`, W.s1.cookie);
+    for (const p of [`/${rid}/video`, `/${rid}/video?download=1`, `/${rid}/captions?format=srt`]) {
+      const r = await get(p);
+      expect([r.statusCode, r.json().code]).toEqual([410, 'RECORDING_EXPIRED']);
+    }
+    const list = await made<{ recordings: { state: string }[] }>(get(''));
+    expect(list.recordings[0]?.state).toBe('expired');
+    t.leave();
+  });
+
+  it('counts 72 hours from the end of the meeting, and from a stop that comes after the end', async () => {
+    const { m, rid } = await recorded(); // stopped while live
+    const { id: late } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await putPart(W.teacher.cookie, m.id, late, 1, Buffer.from('x'));
+    await sleep(1100);
+    await made(host(W.teacher.cookie, m.id, { action: 'end' }));
+    // the meeting has ended (the room is gone); the host's browser finishes its upload
+    await sleep(1100);
+    await made(finishRec(W.teacher.cookie, m.id, late));
+    const [ended] = await asPlatform<{ ended_at: Date }[]>(
+      async (tx) => (await tx.execute(sql`select ended_at from meetings where id = ${m.id}`)).rows,
+    );
+    const H72 = 72 * 3600_000;
+    const a = await recRow(rid);
+    expect(new Date(a?.expires_at as Date).getTime()).toBe(
+      new Date(ended?.ended_at as Date).getTime() + H72,
+    );
+    const b = await recRow(late);
+    expect(new Date(b?.expires_at as Date).getTime()).toBe(
+      new Date(b?.stopped_at as Date).getTime() + H72,
+    );
+    expect(new Date(b?.stopped_at as Date).getTime()).toBeGreaterThan(
+      new Date(ended?.ended_at as Date).getTime(),
+    );
+    const listed = await made<{ id: string; recordings: number }[]>(
+      h.call('GET', '/meetings', W.s1.cookie),
+    );
+    expect(listed.find((x) => x.id === m.id)?.recordings).toBe(2);
+  });
+
+  it('refuses to play a recording that is still being made', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    await t.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    const r = await h.call('GET', `/meetings/${m.id}/recordings/${rid}/video`, W.s1.cookie);
+    expect(r.json().code).toBe('RECORDING_NOT_READY');
+    t.leave();
+  });
+
+  it('says on join whether recording is available', async () => {
+    const m = await live();
+    const j = await made<{ recording: boolean }>(
+      h.call('GET', `/meetings/join/${m.joinCode}`, W.teacher.cookie),
+    );
+    expect(j.recording).toBe(true);
+  });
+});
+
+describe('recording clean-up', () => {
+  const sweep = () => h.app.get(RecordingsService).sweep();
+  const age = (rid: string, col: 'expires_at' | 'last_part_at', by: string) =>
+    asPlatform(async (tx) =>
+      tx.execute(
+        sql`update meeting_recordings set ${sql.raw(col)} = now() - ${by}::interval where id = ${rid}`,
+      ),
+    );
+
+  it('deletes an expired recording from R2 with its subtitles, keeping a small record', async () => {
+    const { m, rid, t } = await recorded();
+    await asPlatform(async (tx) =>
+      tx.execute(sql`
+        insert into meeting_captions (institution_id, campus_id, recording_id, at_ms, user_id, name, text)
+        select institution_id, campus_id, id, 1000, ${W.teacher.userId}, 'T', 'hello'
+        from meeting_recordings where id = ${rid}`),
+    );
+    const key = `/edura-recordings/${(await recRow(rid))?.object_key}`;
+    expect(s3.objects.has(key)).toBe(true);
+    await age(rid, 'expires_at', '1 minute');
+    expect((await sweep()).deleted).toBeGreaterThanOrEqual(1);
+    expect(s3.objects.has(key)).toBe(false);
+    expect((await recRow(rid))?.status).toBe('deleted');
+    const [n] = await asPlatform<{ n: number }[]>(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select count(*)::int as n from meeting_captions where recording_id = ${rid}`,
+          )
+        ).rows,
+    );
+    expect(n?.n).toBe(0);
+    const r = await h.call('GET', `/meetings/${m.id}/recordings/${rid}/video`, W.s1.cookie);
+    expect(r.json().code).toBe('RECORDING_EXPIRED');
+    t.leave();
+  });
+
+  it('finishes an upload whose host has gone, but leaves a quiet one whose host is still here', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    await t.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 9));
+    await age(rid, 'last_part_at', '11 minutes');
+    // the host is in the room: a title card can take more than 10 minutes to fill 5 MiB
+    await sweep();
+    expect((await recRow(rid))?.status).toBe('recording');
+    t.leave();
+    await sleep(500); // past the 300 ms test grace: the host has left the room
+    await sweep();
+    const row = await recRow(rid);
+    expect(row?.status).toBe('ready');
+    expect(Number(row?.bytes)).toBe(MiB5);
+    expect(row?.expires_at).not.toBeNull();
   });
 });
 

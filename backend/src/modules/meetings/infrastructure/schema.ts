@@ -160,3 +160,66 @@ export const meetingBoardOps = pgTable(
     memberFk(t, t.authorUserId),
   ],
 );
+
+/**
+ * A recording made in the host's browser and uploaded straight to R2 (bucket edura-recordings) in
+ * 5 MiB parts. Watchable until expires_at (72 h after the meeting or the recording ends, the later);
+ * then the hourly sweep deletes the object and the captions, and the row stays as a small record.
+ */
+export const meetingRecordings = pgTable(
+  'meeting_recordings',
+  {
+    institutionId: tenantCol(),
+    campusId: campusCol(),
+    id: idCol(),
+    meetingId: uuid('meeting_id').notNull(),
+    startedAt: at('started_at').notNull().defaultNow(),
+    stoppedAt: at('stopped_at'),
+    /** Null while recording: it can't be watched yet. */
+    expiresAt: at('expires_at'),
+    status: text('status').notNull().default('recording'),
+    /** `<institutionId>/<recordingId>` in the recordings bucket. */
+    objectKey: text('object_key').notNull(),
+    uploadId: text('upload_id').notNull(),
+    /** Highest part number handed out. */
+    parts: integer('parts').notNull().default(0),
+    bytes: bigint('bytes', { mode: 'number' }),
+    /** When the last part link was handed out: a quiet upload is finished by the sweep. */
+    lastPartAt: at('last_part_at'),
+  },
+  (t) => [
+    campusFk(t),
+    primaryKey({ columns: [t.id] }),
+    unique('meeting_recordings_tenant_id_key').on(t.institutionId, t.id),
+    index('meeting_recordings_meeting_idx').on(t.meetingId, t.startedAt),
+    tenantFk(t, t.meetingId, meetings),
+    check(
+      'meeting_recordings_status',
+      sql`${t.status} in ('recording', 'ready', 'deleted', 'failed')`,
+    ),
+  ],
+);
+
+/** One spoken sentence while a recording ran. at_ms: server time since the recording started. */
+export const meetingCaptions = pgTable(
+  'meeting_captions',
+  {
+    institutionId: tenantCol(),
+    campusId: campusCol(),
+    id: idCol(),
+    recordingId: uuid('recording_id').notNull(),
+    atMs: integer('at_ms').notNull(),
+    userId: uuid('user_id').notNull(),
+    /** The speaker's name when they spoke, from the signed-in account (never from the browser). */
+    name: text('name').notNull(),
+    text: text('text').notNull(),
+  },
+  (t) => [
+    campusFk(t),
+    primaryKey({ columns: [t.id] }),
+    index('meeting_captions_recording_idx').on(t.recordingId, t.atMs),
+    tenantFk(t, t.recordingId, meetingRecordings),
+    memberFk(t, t.userId),
+    check('meeting_captions_text', sql`length(${t.text}) between 1 and 500`),
+  ],
+);

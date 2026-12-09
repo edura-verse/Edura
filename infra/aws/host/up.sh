@@ -134,6 +134,9 @@ for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-se
   v=$(param "$p" || true)
   if [ -n "$v" ]; then echo "$(echo "$p" | tr 'a-z-' 'A-Z_')=$v" >>"$R/api.env"; fi
 done
+# Optional: container logs to Axiom (infra/aws/logs.tf). Without /edura/axiom-token nothing is sent.
+AXIOM=$(param axiom-token || true)
+if [ -n "$AXIOM" ]; then echo "AXIOM_TOKEN=$AXIOM" >"$R/logs.env"; fi
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
 # ---- 4. Which release, and which tunnel.
@@ -180,6 +183,12 @@ else
 fi
 printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
 dc up -d --wait --remove-orphans api web
+if [ -n "$AXIOM" ]; then
+  dc --profile logs up -d logs
+else
+  dc --profile logs rm -sf logs >/dev/null 2>&1 || true
+  rm -f "$R/logs.env"
+fi
 aws ssm put-parameter --name /edura/public-url --type String --value "$PUBLIC_URL" --overwrite >/dev/null
 docker image prune -af --filter until=72h >/dev/null 2>&1 || true
 log "release $TAG is up at $PUBLIC_URL"

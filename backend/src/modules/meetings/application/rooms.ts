@@ -46,6 +46,8 @@ export interface Room {
   /** Serialises whiteboard writes so every client sees one order. */
   chain: Promise<unknown>;
   trackCounter: number;
+  /** The recording running now (the host's browser makes it), shown to everyone as a banner. */
+  recording: { id: string; startedAt: number } | null;
 }
 
 /**
@@ -77,6 +79,10 @@ export class Rooms {
       sharer,
       shareAllowed: room.shareAllowed,
       requested: room.requests.has(userId),
+      recording: room.recording && {
+        id: room.recording.id,
+        startedAt: new Date(room.recording.startedAt).toISOString(),
+      },
       ...(host
         ? {
             waiting: [...room.people.values()]

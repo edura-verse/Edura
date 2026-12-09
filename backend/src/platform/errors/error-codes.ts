@@ -250,6 +250,11 @@ export const ERROR_CATALOG = {
     status: 503,
     title: 'Video is not set up for Edura yet; the whiteboard and chat still work',
   },
+  RECORDING_NOT_CONFIGURED: { status: 503, title: 'Recording is not set up for Edura yet' },
+  RECORDING_BUSY: { status: 409, title: 'This meeting is already being recorded' },
+  RECORDING_NOT_RUNNING: { status: 409, title: 'Nothing is being recorded right now' },
+  RECORDING_NOT_READY: { status: 409, title: 'This recording is still being made' },
+  RECORDING_EXPIRED: { status: 410, title: 'This recording was deleted after 72 hours' },
 
   // ── Organizations ────────────────────────────────────────────────────────
   ORG_SUPER_ADMIN_ONLY: {
@@ -369,6 +374,7 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   TENANT_NOT_SELECTED: 'FAILED_PRECONDITION',
   CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
   STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',
+  RECORDING_EXPIRED: 'NOT_FOUND',
 };
 
 export const canonicalCode = (code: ErrorCode): CanonicalCode =>

@@ -382,7 +382,7 @@ export const FEATURES: Feature[] = [
     href: '/fees',
     perm: 'fees:read',
     about:
-      'A printable A4 fee voucher with three copies on one page: Student copy, Office copy and Bank copy.',
+      'A printable A4 (landscape) fee voucher with three copies side by side: Bank Copy, Accounts Copy and Student Copy.',
   },
   {
     title: 'Report settings and grading scale',
@@ -565,6 +565,13 @@ export const FEATURES: Feature[] = [
       'Run an online class inside Edura with video, screen sharing, a shared whiteboard and chat.',
   },
   {
+    title: 'Record a meeting, with live subtitles',
+    path: 'In a live meeting → Record',
+    href: '/meetings',
+    perm: 'meetings:host',
+    about: 'Record your online class so students can watch it again.',
+  },
+  {
     title: 'My learning',
     path: 'Results → My Learning',
     href: '/learn',
@@ -660,6 +667,14 @@ export const FEATURES: Feature[] = [
     href: '/meetings',
     role: 'student',
     about: 'Your teacher can invite you to an online class.',
+  },
+  {
+    title: 'Watch a class recording',
+    path: 'Academics → Live Meetings → Recordings',
+    href: '/meetings',
+    role: 'student',
+    about:
+      'If your teacher recorded an online class you were invited to, you can watch it, or download it, for 72 hours after the class ends.',
   },
   {
     title: "My children's progress",
