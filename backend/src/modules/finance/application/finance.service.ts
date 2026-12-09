@@ -5,7 +5,12 @@ import { Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
+import { notifyVouchersIssued } from '../../fees/application/fees.service.js';
+import { accrueLateFees, MAX_MINOR } from '../../fees/application/late-fees.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import { feeAdjustments, feeStructures, ledgerEntries } from '../infrastructure/schema.js';
+
+export { MAX_MINOR };
 
 export type AdjustmentKind =
   | 'scholarship'
@@ -18,9 +23,6 @@ export type AdjustmentKind =
 /** Reductions are stored negative and charges positive, whatever sign the caller typed. */
 const sign = (k: AdjustmentKind, amount: number) =>
   k === 'late_fee' ? Math.abs(amount) : k === 'custom' ? amount : -Math.abs(amount);
-
-/** Money columns and the fee_voucher_balances view are int4: no voucher may be worth more than this. */
-export const MAX_MINOR = 2_147_483_647;
 
 const inList = (ids: string[]) =>
   sql.join(
@@ -80,6 +82,8 @@ export class FinanceService extends TenantService {
         .values({ institutionId: a.institutionId, ...input })
         .returning({ id: feeStructures.id });
       await this.audit(tx, a, 'finance.structure_created', 'fee_structure', row?.id, {
+        name: input.name,
+        kind: input.kind,
         amountMinor: input.amountMinor,
       });
       return { id: row?.id as string };
@@ -92,9 +96,12 @@ export class FinanceService extends TenantService {
         .update(feeStructures)
         .set({ active })
         .where(eq(feeStructures.id, id))
-        .returning({ id: feeStructures.id });
+        .returning({ id: feeStructures.id, name: feeStructures.name });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'finance.structure_toggled', 'fee_structure', id, { active });
+      await this.audit(tx, a, 'finance.structure_active_set', 'fee_structure', id, {
+        name: r[0]?.name,
+        active,
+      });
     });
   }
 
@@ -128,11 +135,26 @@ export class FinanceService extends TenantService {
         insert into fee_vouchers (institution_id, student_user_id, title, amount_minor, due_on, created_by, structure_id, period)
         select ${a.institutionId}, s, ${`${f.name} ${input.period}`}, ${f.amountMinor}, ${input.dueOn}::date, ${a.userId}, ${f.id}, ${input.period}
         from unnest(array[${inList(ids)}]::uuid[]) as s
-        on conflict (institution_id, structure_id, student_user_id, period) where structure_id is not null do nothing`);
+        on conflict (institution_id, structure_id, student_user_id, period) where structure_id is not null do nothing
+        returning id, student_user_id`);
       const created = r.rowCount ?? 0;
+      const made = r.rows as { id: string; student_user_id: string }[];
+      if (created)
+        await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
+          voucherIds: made.map((x) => x.id),
+          studentIds: made.map((x) => x.student_user_id),
+          count: created,
+        });
+      await notifyVouchersIssued(
+        tx,
+        a.institutionId,
+        made.map((x) => x.student_user_id),
+        { title: `${f.name} ${input.period}`, amountMinor: f.amountMinor, dueOn: input.dueOn },
+      );
       await this.audit(tx, a, 'finance.vouchers_generated', 'fee_structure', f.id, {
+        name: f.name,
         period: input.period,
-        created,
+        count: created,
       });
       return { created, skipped: ids.length - created };
     });
@@ -148,8 +170,14 @@ export class FinanceService extends TenantService {
     return this.tenant(a, async (tx) => {
       await tx.execute(sql`select 1 from fee_vouchers where id = ${voucherId} for update`);
       const [v] = (
-        await tx.execute<{ net: number; paid: number }>(
-          sql`select net_minor as net, paid_minor as paid from fee_voucher_balances where id = ${voucherId}`,
+        await tx.execute<{
+          net: number;
+          paid: number;
+          voucher_no: number;
+          student_user_id: string;
+        }>(
+          sql`select b.net_minor as net, b.paid_minor as paid, b.student_user_id, v.voucher_no
+              from fee_voucher_balances b join fee_vouchers v on v.id = b.id where b.id = ${voucherId}`,
         )
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
@@ -172,9 +200,15 @@ export class FinanceService extends TenantService {
           authorizedBy: a.userId,
         })
         .returning({ id: feeAdjustments.id });
-      await this.audit(tx, a, 'finance.adjustment', 'fee_voucher', voucherId, {
+      await this.audit(tx, a, 'finance.adjustment_added', 'fee_voucher', voucherId, {
+        voucherNo: v.voucher_no,
+        studentUserId: v.student_user_id,
         kind: input.kind,
-        amountMinor: delta,
+        reason: input.reason,
+        changes: {
+          [`${input.kind}Minor`]: [0, input.amountMinor],
+          totalMinor: [v.net, v.net + delta],
+        },
       });
       return { id: row?.id as string, netMinor: v.net + delta };
     });
@@ -211,7 +245,10 @@ export class FinanceService extends TenantService {
     );
   }
 
-  /** Adds a late fee to every overdue, unpaid-in-full voucher that has not been charged one yet. */
+  /**
+   * Adds a late fee to every overdue, unpaid-in-full voucher that has not been charged one yet.
+   * Vouchers with their own late-fee rule are left to it.
+   */
   applyLateFees(a: Actor, amountMinor: number, reason: string) {
     return this.tenant(a, async (tx) => {
       // One run at a time per school, so two overlapping runs cannot both charge the same voucher.
@@ -226,10 +263,12 @@ export class FinanceService extends TenantService {
         select b.institution_id, b.id, 'late_fee', ${amountMinor}, ${reason}, ${a.userId}
         from fee_voucher_balances b
         where b.due_on < ${today}::date and b.balance_minor > 0 and b.net_minor::bigint + ${amountMinor} <= ${MAX_MINOR}
-          and not exists (select 1 from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee')`);
+          and not exists (select 1 from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee')
+          and not exists (select 1 from fee_vouchers v where v.id = b.id and v.late_fee_mode is not null)`);
       await this.audit(tx, a, 'finance.late_fees_applied', undefined, undefined, {
         amountMinor,
-        charged: r.rowCount ?? 0,
+        count: r.rowCount ?? 0,
+        reason,
       });
       return { charged: r.rowCount ?? 0 };
     });
@@ -291,7 +330,9 @@ export class FinanceService extends TenantService {
         .returning({ id: ledgerEntries.id });
       await this.audit(tx, a, 'finance.ledger_added', 'ledger_entry', row?.id, {
         kind: input.kind,
+        category: input.category,
         amountMinor: input.amountMinor,
+        onDate: input.onDate,
       });
       return { id: row?.id as string };
     });
@@ -340,6 +381,7 @@ export class FinanceService extends TenantService {
   // ── Overview and reports ───────────────────────────────────────────────
   overview(a: Actor) {
     return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx);
       const today = await todayFor(tx);
       // Money sums are bigint (a school's total can pass int4); pg returns them as strings.
       const [t] = (

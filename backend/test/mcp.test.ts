@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { McpGate } from '../src/modules/mcp/mcp-gate.js';
-import { shapeResult } from '../src/modules/mcp/school-tools.js';
+import { CODE } from '../src/modules/mcp/privacy.js';
 import { auditLog } from '../src/platform/audit/schema.js';
 import { roles } from '../src/platform/authz/schema.js';
 import { PASSWORD, seedTenant } from './fixtures.js';
@@ -47,7 +47,8 @@ const call = async (token: string, name: string, args: Record<string, unknown> =
   (await mcp(token, 'tools/call', { name, arguments: args })).body.result as Result;
 const names = async (token: string) =>
   ((await mcp(token, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name);
-const json = (r: Result) => JSON.parse(r.content[0]?.text.split('\nOpen in Edura')[0] ?? 'null');
+/** The data part of an answer (the JSON is one line; Edura links follow it). */
+const json = (r: Result) => JSON.parse(r.content[0]?.text.split('\n')[0] ?? 'null').data;
 async function studentCookie() {
   const k = await h.student(h.adminA);
   return h.signIn({ school: h.A.slug, username: k.username }, k.tempPassword);
@@ -83,7 +84,7 @@ describe('Edura MCP', () => {
     );
     const r = await call(t, 'list_students');
     expect(r.isError).toBeUndefined();
-    expect(Array.isArray(json(r))).toBe(true);
+    expect(typeof json(r).total).toBe('number');
   });
 
   it('a student sees own tools only and is refused staff data by name', async () => {
@@ -221,27 +222,77 @@ describe('Edura MCP', () => {
   it('writes one audit row per tool call, without data', async () => {
     const t = await ownerKey();
     await call(t, 'campuses');
-    const rows = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
-      tx
-        .select()
-        .from(auditLog)
-        .where(
-          and(
-            eq(auditLog.institutionId, h.A.institutionId),
-            eq(auditLog.action, 'mcp.tool_called'),
-          ),
-        ),
+    const rows = await h.db.withPlatform(
+      { actor: 't', action: 't', reason: 't' },
+      (tx) =>
+        tx
+          .select()
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.institutionId, h.A.institutionId),
+              eq(auditLog.action, 'mcp.tool_called'),
+            ),
+          )
+          .orderBy(auditLog.at, auditLog.id), // newest last; without it the row order is whatever the heap gives
     );
     const last = rows.at(-1);
     expect(last?.meta).toMatchObject({ tool: 'campuses', ok: true });
     expect(JSON.stringify(last?.meta)).not.toContain('Main');
   });
 
-  it('caps long answers and passes non-JSON through', () => {
-    expect(shapeResult(Array.from({ length: 120 }, (_, i) => ({ i })))).toContain(
-      '(Showing 50 of 120.',
+  it('a student list sends counts, never the students', async () => {
+    const t = await ownerKey();
+    const k = await h.student(h.adminA);
+    const r = await call(t, 'list_students');
+    const text = r.content[0]?.text ?? '';
+    expect(JSON.parse(text.split('\n')[0] as string).privacy).toBe('panel');
+    expect(json(r).total).toBeGreaterThan(0);
+    for (const p of [k.username, k.userId, `Kid ${k.username}`, '0300 1234567', 'Parent Name'])
+      expect(text).not.toContain(p);
+  });
+
+  it('whoami no longer names the person', async () => {
+    const r = await call(await ownerKey(), 'whoami');
+    expect(json(r)).not.toHaveProperty('name');
+    expect(r.content[0]?.text).not.toContain('alpha owner');
+    expect(r.content[0]?.text).not.toContain('reveal'); // no codes, no reveal link
+  });
+
+  it('codes: stable, usable as arguments, revealed only to the connection owner in Edura', async () => {
+    const cookie = await studentCookie();
+    const t = await key(cookie);
+    const me = json(await call(t, 'my_learning')) as { student: { id: string; name: string } };
+    const mine = me.student.id;
+    expect(mine).toMatch(CODE);
+    expect(me.student.name).toBe(mine);
+    // Same code in a second answer from this connection.
+    expect((json(await call(t, 'my_learning')) as typeof me).student.id).toBe(mine);
+    const answer = (await call(t, 'my_learning')).content[0]?.text ?? '';
+    const link = /reveal\?c=([0-9a-f-]+)&d=(\d{4}-\d{2}-\d{2})&codes=([A-Z0-9,-]+)/.exec(answer);
+    expect(link?.[3]).toContain(mine);
+    // In Edura, signed in, the owner of the connection sees the name.
+    const names = await h.ok<{ code: string; name: string | null }[]>(
+      h.call(
+        'GET',
+        `/ai-connections/${link?.[1]}/reveal?day=${link?.[2]}&codes=${mine},P-0000000000`,
+        cookie,
+      ),
     );
-    expect(shapeResult('x'.repeat(40_000))).toContain('(Cut short');
-    expect(shapeResult('<html>not json</html>')).toBe('<html>not json</html>');
+    expect(names).toEqual([
+      { code: mine, name: expect.stringMatching(/^Kid kid\./) },
+      { code: 'P-0000000000', name: null },
+    ]);
+    // Somebody else cannot use that connection to reveal anything.
+    const other = await h.call(
+      'GET',
+      `/ai-connections/${link?.[1]}/reveal?day=${link?.[2]}&codes=${mine}`,
+      h.adminA,
+    );
+    expect(other.statusCode).toBe(404);
+    // A code from an answer works as an argument (Edura turns it back into the id).
+    const owner = await ownerKey();
+    const ok = await call(owner, 'library_loans', { borrowerUserId: 'P-0000000000' });
+    expect(ok.content[0]?.text).toMatch(/Unknown person code/);
   });
 });

@@ -1,6 +1,6 @@
 import type { PortalService, Staff } from '../portal/application/portal.service.js';
+import { PORTAL_POLICIES, protect, render } from './privacy.js';
 import type { McpTool, ToolResult, ToolSet } from './rpc.js';
-import { shapeResult } from './school-tools.js';
 
 const obj = (properties: Record<string, unknown> = {}, required: string[] = []) => ({
   type: 'object',
@@ -32,11 +32,14 @@ const TOOLS: McpTool[] = [
     inputSchema: obj(),
   },
 ];
+export const TOOL_NAMES = TOOLS.map((t) => t.name);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (t: string, isError = false): ToolResult => ({
   content: [{ type: 'text', text: t }],
   ...(isError ? { isError } : {}),
 });
+/** Every portal answer goes through its privacy policy (none: nothing is sent). */
+const answer = (name: string, data: unknown) => text(render(protect(PORTAL_POLICIES[name], data)));
 
 export const PORTAL_INSTRUCTIONS =
   "Edura's internal portal, read-only: quotes, plan requests, AI usage and payment settings. " +
@@ -55,24 +58,19 @@ export function portalTools(svc: PortalService, staff: Staff): ToolSet {
           const s = args.status;
           if (s !== undefined && !STATUSES.includes(String(s)))
             return text('Unknown status. Use submitted, approved or returned.', true);
-          return text(shapeResult(await svc.listQuotes(staff, s as string | undefined)));
+          return answer(name, await svc.listQuotes(staff, s as string | undefined));
         }
         case 'quote':
           if (typeof args.id !== 'string' || !UUID.test(args.id))
             return text('Missing or invalid "id".', true);
-          return text(shapeResult(await svc.getQuote(staff, args.id)));
+          return answer(name, await svc.getQuote(staff, args.id));
         case 'plan_requests':
-          return text(shapeResult(await svc.planRequests(staff)));
+          return answer(name, await svc.planRequests(staff));
         case 'ai_usage':
-          return text(shapeResult(await svc.aiUsage(staff)));
-        case 'settings': {
-          // The payment QR image is large and no use to an AI app.
-          const { paymentQr: _qr, ...rest } = (await svc.settings(staff)) as Record<
-            string,
-            unknown
-          >;
-          return text(shapeResult(rest));
-        }
+          return answer(name, await svc.aiUsage(staff));
+        case 'settings':
+          // The policy drops the payment QR image (large, no use to an AI app) and who saved it.
+          return answer(name, await svc.settings(staff));
         default:
           return null;
       }

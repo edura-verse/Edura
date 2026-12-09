@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
+import { changes, customChanges } from '../../../platform/audit/describe.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { FILE_STORE, type FileStore } from '../../../platform/storage/storage.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
 import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
 import {
@@ -15,9 +17,11 @@ import {
   hashPasswordBulk,
 } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import { deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
+import { cleanCustom, loadFields } from '../domain/custom-fields.js';
 import {
   guardianLinks,
   guardians,
@@ -35,6 +39,8 @@ export interface NewStudent {
   guardian: { name: string; email: string; phone: string };
   /** Class and roll no. for the class's academic year; applied when the student is activated. */
   placement?: { classId: string; rollNo: string };
+  /** Values of the school's custom fields (checked against its definitions). */
+  custom?: Record<string, unknown>;
 }
 
 /** Employment details, asked when a staff member is added and editable afterwards. */
@@ -44,11 +50,20 @@ export type StaffDetails = Partial<
 
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 
+/** Student contact fields stored sealed: shown as "changed" in the audit log, never with their value. */
+const SEALED_STUDENT: ('phone' | 'address' | 'emergencyName' | 'emergencyPhone')[] = [
+  'phone',
+  'address',
+  'emergencyName',
+  'emergencyPhone',
+];
+
 @Injectable()
 export class PeopleService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(SecretBox) private readonly box: SecretBox,
+    @Inject(FILE_STORE) private readonly store: FileStore | null,
   ) {}
 
   /** Contact fields are encrypted at rest, per institution and person (SecretBox.sealPii). */
@@ -63,6 +78,38 @@ export class PeopleService {
       if (k in out)
         out[k] = this.box.sealPii(out[k] as string | null, a.institutionId, userId) as T[keyof T];
     return out;
+  }
+
+  /** `input` merged over what is stored, checked against the school's field definitions. */
+  private async mergeCustom(
+    tx: Tx,
+    audience: 'student' | 'staff',
+    before: unknown,
+    input: unknown,
+  ) {
+    return cleanCustom(
+      await loadFields(tx, audience, true),
+      (before ?? {}) as Record<string, unknown>,
+      input as Record<string, unknown>,
+      // Required is enforced by the web forms, so imports and the API never break on it.
+      { enforceRequired: false },
+    );
+  }
+
+  /** A stored row with its sealed fields opened, so the audit log can tell what really changed. */
+  private opened(a: Actor, userId: string, row: object | undefined, keys: string[]) {
+    const out: Record<string, unknown> = { ...row };
+    for (const k of keys)
+      out[k] = this.box.openPii(out[k] as string | null | undefined, a.institutionId, userId);
+    return out;
+  }
+
+  private async nameOf(tx: Tx, userId: string) {
+    const [u] = await tx
+      .select({ name: users.displayName })
+      .from(users)
+      .where(eq(users.id, userId));
+    return u?.name ?? '';
   }
 
   listStaff(a: Actor, opts: { archived?: boolean } = {}) {
@@ -83,6 +130,7 @@ export class PeopleService {
         archived_at: string | null;
         salary_minor: number | null;
         specialization: string | null;
+        custom: Record<string, unknown>;
         subjects: { id: string; name: string }[];
         campus_ids: (string | null)[];
         is_teacher: boolean;
@@ -92,7 +140,7 @@ export class PeopleService {
           -- several campuses or several roles in one.
           select distinct on (m.id) m.id as membership_id, m.user_id, u.display_name as name, u.email, m.status, r.key as role,
             p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text,
-            p.salary_minor, p.specialization,
+            p.salary_minor, p.specialization, coalesce(p.custom, '{}'::jsonb) as custom,
             (select coalesce(json_agg(json_build_object('id', s.id, 'name', s.name) order by s.name), '[]')
                from staff_subjects ss join subjects s on s.id = ss.subject_id
                where ss.institution_id = m.institution_id and ss.user_id = m.user_id) as subjects,
@@ -130,6 +178,7 @@ export class PeopleService {
         archivedAt: x.archived_at,
         salaryMinor: x.salary_minor,
         specialization: x.specialization,
+        custom: x.custom,
         subjects: x.subjects,
         campusIds: x.campus_ids,
         isTeacher: x.is_teacher,
@@ -145,14 +194,43 @@ export class PeopleService {
         .from(memberships)
         .where(and(eq(memberships.userId, userId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
+      const { subjectIds, custom, ...fields } = input;
+      const subjectNames = async () =>
+        (
+          await tx.execute<{ name: string }>(
+            sql`select s.name from staff_subjects ss join subjects s on s.id = ss.subject_id where ss.user_id = ${userId} order by s.name`,
+          )
+        ).rows
+          .map((x) => x.name)
+          .join(', ');
+      const [was] = await tx.select().from(staffProfiles).where(eq(staffProfiles.userId, userId));
+      const subjectsWas = subjectIds ? await subjectNames() : '';
       await this.saveStaffDetails(tx, a, userId, input);
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'people.staff_profile_updated',
-        entityType: 'user',
-        entityId: userId,
-      });
+      const [now] =
+        custom !== undefined
+          ? await tx
+              .select({ custom: staffProfiles.custom })
+              .from(staffProfiles)
+              .where(eq(staffProfiles.userId, userId))
+          : [];
+      const diff = {
+        ...(now ? customChanges(was?.custom, now.custom) : {}),
+        ...changes(this.opened(a, userId, was, ['phone']), fields, {
+          secret: ['phone', 'salaryMinor'],
+        }),
+        ...(subjectIds
+          ? changes({ subjects: subjectsWas }, { subjects: await subjectNames() })
+          : {}),
+      };
+      if (Object.keys(diff).length)
+        await recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'people.staff_profile_updated',
+          entityType: 'user',
+          entityId: userId,
+          meta: { name: await this.nameOf(tx, userId), changes: diff },
+        });
     });
   }
 
@@ -164,19 +242,32 @@ export class PeopleService {
   ) {
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       if (!Object.keys(input).length) return;
+      const [was] = await tx.select().from(students).where(eq(students.userId, userId));
+      const patch = { ...input };
+      if (input.custom !== undefined)
+        patch.custom = await this.mergeCustom(tx, 'student', was?.custom, input.custom);
       const r = await tx
         .update(students)
-        .set(this.seal(a, userId, input, ['phone', 'address', 'emergencyName', 'emergencyPhone']))
+        .set(this.seal(a, userId, patch, SEALED_STUDENT))
         .where(eq(students.userId, userId))
         .returning({ userId: students.userId });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'people.student_profile_updated',
-        entityType: 'user',
-        entityId: userId,
-      });
+      const { custom, ...plain } = patch;
+      const diff = {
+        ...changes(this.opened(a, userId, was, SEALED_STUDENT), plain, { secret: SEALED_STUDENT }),
+        ...(custom !== undefined ? customChanges(was?.custom, custom) : {}),
+      };
+      if (Object.keys(diff).length) {
+        await emitEvent(tx, a.institutionId, 'student.updated', { id: userId });
+        await recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'people.student_profile_updated',
+          entityType: 'user',
+          entityId: userId,
+          meta: { name: await this.nameOf(tx, userId), changes: diff },
+        });
+      }
     });
   }
 
@@ -210,6 +301,14 @@ export class PeopleService {
           await tx.execute(sql`update memberships set status = 'active' where id = ${m.id}`);
         }
         const at = archived ? new Date() : null;
+        // Spec 2026-12-05: face data goes when the person leaves; they are then recorded by hand.
+        const facePhoto = archived
+          ? (
+              await tx.execute<{ k: string | null }>(
+                sql`delete from staff_faces where user_id = ${userId} returning photo_key as k`,
+              )
+            ).rows[0]?.k
+          : undefined;
         if (kind === 'student') {
           await tx.update(students).set({ archivedAt: at }).where(eq(students.userId, userId));
         } else {
@@ -229,9 +328,14 @@ export class PeopleService {
           entityId: userId,
           meta: { kind },
         });
-        return { id: m.id, archived };
+        if (kind === 'student')
+          await emitEvent(tx, a.institutionId, archived ? 'student.archived' : 'student.updated', {
+            id: userId,
+          });
+        return { id: m.id, archived, facePhoto };
       })
-      .then(async (r) => {
+      .then(async ({ facePhoto, ...r }) => {
+        if (facePhoto && this.store) await this.store.delete(facePhoto).catch(() => undefined);
         if (archived) {
           await this.db.global((tx) =>
             tx
@@ -255,6 +359,13 @@ export class PeopleService {
   /** Upserts the profile (phone sealed) and, when given, replaces the subjects they teach. */
   private async saveStaffDetails(tx: Tx, a: Actor, userId: string, input: StaffDetails) {
     const { subjectIds, ...rest } = input;
+    if (rest.custom !== undefined) {
+      const [cur] = await tx
+        .select({ custom: staffProfiles.custom })
+        .from(staffProfiles)
+        .where(eq(staffProfiles.userId, userId));
+      rest.custom = await this.mergeCustom(tx, 'staff', cur?.custom, rest.custom);
+    }
     const profile = this.seal(a, userId, rest, ['phone']);
     if (Object.keys(profile).length)
       await tx
@@ -369,6 +480,7 @@ export class PeopleService {
         emergency_name: string | null;
         emergency_phone: string | null;
         archived_at: string | null;
+        custom: Record<string, unknown>;
         class_name: string | null;
         section_name: string | null;
         roll_no: string | null;
@@ -380,7 +492,7 @@ export class PeopleService {
           (select json_build_object('id', q.id, 'number', q.number) from quote_lines ql
              join quotes q on q.id = ql.quote_id
              where ql.institution_id = s.institution_id and ql.student_user_id = s.user_id) as quote,
-          s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text,
+          s.admission_no, s.gender, s.date_of_birth::text, s.phone, s.address, s.emergency_name, s.emergency_phone, s.archived_at::text, s.custom,
           coalesce(
             (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current join classes c on c.id = e.class_id
                where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
@@ -420,6 +532,7 @@ export class PeopleService {
         emergencyName: this.box.openPii(x.emergency_name, a.institutionId, x.user_id),
         emergencyPhone: this.box.openPii(x.emergency_phone, a.institutionId, x.user_id),
         archivedAt: x.archived_at,
+        custom: x.custom,
         className: x.class_name,
         sectionName: x.section_name,
         rollNo: x.roll_no,
@@ -560,6 +673,7 @@ export class PeopleService {
         placementSessionId: placement?.sessionId ?? null,
         placementClassId: placement?.classId ?? null,
         placementRollNo: placement?.rollNo ?? null,
+        custom: input.custom ? await this.mergeCustom(tx, 'student', {}, input.custom) : {},
       });
       await tx.insert(guardianLinks).values({
         institutionId: a.institutionId,
@@ -572,6 +686,10 @@ export class PeopleService {
         action: 'people.student_added',
         entityType: 'membership',
         entityId: membershipId,
+      });
+      await emitEvent(tx, a.institutionId, 'student.created', {
+        id: studentUserId,
+        name: input.name,
       });
       return {
         membershipId,
@@ -597,6 +715,7 @@ export class PeopleService {
         await tx.execute(sql`select 1 from quote_lines where student_user_id = ${userId}`)
       ).rows;
       if (onQuote) throw new AppError('RESOURCE_CONFLICT');
+      const name = await this.nameOf(tx, userId);
       await deletePendingStudent(tx, a.institutionId, userId);
       await recordAudit(tx, {
         institutionId: a.institutionId,
@@ -604,6 +723,7 @@ export class PeopleService {
         action: 'people.pending_student_deleted',
         entityType: 'user',
         entityId: userId,
+        meta: { name },
       });
     });
   }

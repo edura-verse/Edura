@@ -23,6 +23,19 @@ export const CAMPUS_ADMIN = ROLE_TEMPLATES.find((t) => t.key === 'campus_admin')
   permissions: string[];
 };
 
+/** Spec 2026-12-05: where a campus is, its school networks and its hours. */
+export interface CampusLocation {
+  lat: number | null;
+  lng: number | null;
+  radiusM: number;
+  wifiIps: string[];
+  requireWifi: boolean;
+  staffArriveBy: string | null;
+  lateGraceMin: number;
+  schoolStarts: string | null;
+  schoolEnds: string | null;
+}
+
 export interface CampusRow {
   id: string;
   name: string;
@@ -164,6 +177,57 @@ export class CampusesService {
       await this.audit(tx, a, archived ? 'campus.archived' : 'campus.restored', id);
     });
     this.accessCache.forgetInstitution(a.institutionId);
+  }
+
+  /** Every campus with its location, networks and hours (settings:manage). */
+  locations(a: Actor) {
+    return this.org(a, (tx) =>
+      tx
+        .select({
+          id: campuses.id,
+          name: campuses.name,
+          status: campuses.status,
+          lat: campuses.lat,
+          lng: campuses.lng,
+          radiusM: campuses.radiusM,
+          wifiIps: campuses.wifiIps,
+          requireWifi: campuses.requireWifi,
+          staffArriveBy: campuses.staffArriveBy,
+          lateGraceMin: campuses.lateGraceMin,
+          schoolStarts: campuses.schoolStarts,
+          schoolEnds: campuses.schoolEnds,
+        })
+        .from(campuses)
+        .orderBy(campuses.createdAt),
+    );
+  }
+
+  /** Saves a campus's location, networks and hours (only the fields given). */
+  async setLocation(a: Actor, id: string, input: Partial<CampusLocation>) {
+    await this.org(a, async (tx) => {
+      const r = await tx
+        .update(campuses)
+        .set(input)
+        .where(eq(campuses.id, id))
+        .returning({ id: campuses.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'campus.location_updated', id, input);
+    });
+  }
+
+  /** Adds the caller's own network address ("Add this network"). */
+  async addNetwork(a: Actor, id: string, key: string) {
+    await this.org(a, async (tx) => {
+      const r = await tx
+        .update(campuses)
+        .set({
+          wifiIps: sql`case when ${key} = any(${campuses.wifiIps}) then ${campuses.wifiIps} else array_append(${campuses.wifiIps}, ${key}) end`,
+        })
+        .where(eq(campuses.id, id))
+        .returning({ id: campuses.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'campus.network_added', id, { network: key });
+    });
   }
 
   /** The campus must exist and be active before anyone can be appointed to it. */

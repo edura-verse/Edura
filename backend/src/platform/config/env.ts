@@ -55,8 +55,11 @@ const schema = z.object({
   /** Overrides https://<account>.r2.cloudflarestorage.com (tests point it at a local server). */
   R2_ENDPOINT: z.string().url().optional(),
   STORAGE_LOCAL_DIR: z.string().default('.data/files'),
-  /** Per organization. */
-  STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
+  // Face check-in models (backend/scripts/fetch-face-models.mjs). `fake` is for tests only.
+  FACE_MODELS_DIR: z.string().default('models'),
+  FACE_ENGINE: z.enum(['onnx', 'fake']).default('onnx'),
+  // The webhook sender (modules/integrations). Tests turn it off and drive it by hand.
+  WEBHOOK_WORKER: z.enum(['on', 'off']).default('on'),
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
   AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),
@@ -111,6 +114,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     // These local-development values were once published in the repo: never accept them in production.
     if (env.APP_ENCRYPTION_KEY === 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=')
       throw new Error('APP_ENCRYPTION_KEY is the public local-dev key; generate a real one');
+    if (env.FACE_ENGINE === 'fake') throw new Error('FACE_ENGINE=fake is for tests only');
     if (/:[^:@/]*_dev@/.test(env.DATABASE_URL))
       throw new Error('DATABASE_URL uses a public local-dev password; set a real one');
   }

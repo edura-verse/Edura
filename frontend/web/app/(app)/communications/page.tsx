@@ -1,6 +1,7 @@
 import { fmtDate } from '../../../lib/format';
-import { apiClasses, apiGet, can, requirePermission } from '../../../lib/session';
+import { apiClasses, apiGet, can, hasFeature, requirePermission } from '../../../lib/session';
 import { ActionButton, DataForm } from '../kit';
+import { ReadAloud } from '../read-aloud';
 import { Card, opts, PageHead, Pill, Table } from '../ui';
 
 export const metadata = { title: 'Communications' };
@@ -86,7 +87,8 @@ export default async function Communications() {
             ]}
           />
         </Card>
-        {can(s, 'finance:manage') && (
+        {/* Fee reminders belong to the Finance plan feature (the API refuses them without it). */}
+        {can(s, 'finance:manage') && hasFeature(s, 'finance') && (
           <Card title="Fee reminders">
             <p>
               Send a reminder to the guardians of every student with an overdue fee (at most one per
@@ -116,6 +118,7 @@ export default async function Communications() {
               </span>
             ),
           },
+          { h: 'Listen', r: (h) => <ReadAloud text={`${h.title}. ${h.body}`} /> },
           { h: 'To', r: (h) => (h.className ? `${h.className}` : h.audience.join(', ')) },
           { h: 'Reached', r: (h) => h.recipients },
           {

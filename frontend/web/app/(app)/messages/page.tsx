@@ -1,48 +1,33 @@
-import Link from 'next/link';
 import { apiGet, requireSession } from '../../../lib/session';
+import { Icon } from '../../icons';
 import { LiveRefresh } from '../live-refresh';
-import { PageHead } from '../ui';
-import { KeptNotice, NewMessage } from './new-message';
+import { KEPT, type ThreadRow, withTimes } from './bits';
+import s from './messages.module.css';
+import { Shell } from './shell';
 
 export const metadata = { title: 'Messages' };
 
-interface T {
-  id: string;
-  with: { id: string; name: string };
-  last: string | null;
-  lastAt: string | null;
-  unread: number;
-}
-
 export default async function MessagesPage() {
   await requireSession();
-  const threads = (await apiGet<T[]>('/messages/threads')) ?? [];
+  const threads = (await apiGet<ThreadRow[]>('/messages/threads')) ?? [];
   return (
-    <div className="stack narrow-page">
+    <>
       <LiveRefresh seconds={15} />
-      <PageHead
-        title="Messages"
-        sub="Private messages between you and the teachers, parents and staff you work with."
-      />
-      <KeptNotice />
-      <NewMessage />
-      {threads.length === 0 ? (
-        <p className="empty-state card">No messages yet.</p>
-      ) : (
-        <section className="card">
-          <ul className="plain-list card-body stack-sm">
-            {threads.map((t) => (
-              <li key={t.id} className="row quiz-meter">
-                <Link href={`/messages/${t.id}`}>
-                  <strong>{t.with.name}</strong>
-                  <small className="block muted">{t.last}</small>
-                </Link>
-                {t.unread > 0 && <span className="status warn">{t.unread} new</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+      <Shell threads={withTimes(threads)}>
+        <div className={s.welcome}>
+          <span className={s.welcomeIcon}>
+            <Icon name="chat" size={36} />
+          </span>
+          <h2>Edura Messages</h2>
+          <p>
+            Private messages between you and the teachers, parents and staff you work with. Choose a
+            chat, or start one with <b>New message</b>.
+          </p>
+          <small>
+            <Icon name="lock" size={12} /> {KEPT}
+          </small>
+        </div>
+      </Shell>
+    </>
   );
 }

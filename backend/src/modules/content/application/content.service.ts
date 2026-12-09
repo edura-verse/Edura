@@ -199,7 +199,7 @@ export class ContentService {
   /** Deletes a node and everything under it, unless a student has already worked on it. */
   deleteNode(s: Scope, id: string) {
     return this.tenant(s, async (tx) => {
-      await this.node(tx, s, id);
+      const node = await this.node(tx, s, id);
       const ids = (
         await tx.execute<{ id: string }>(sql`
           with recursive sub as (select id from content_nodes where id = ${id}
@@ -219,7 +219,7 @@ export class ContentService {
         action: 'content.node_deleted',
         entityType: 'content_node',
         entityId: id,
-        meta: { removed: ids.length },
+        meta: { title: node.title, removed: ids.length },
       });
     });
   }

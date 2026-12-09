@@ -1,8 +1,12 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MANUAL } from '../src/modules/assistant/content/manual.js';
+import { users } from '../src/modules/identity/infrastructure/schema.js';
 import { ROUTE_TOOLS, type RouteTool } from '../src/modules/mcp/allowlist.js';
 import { PortalKeys } from '../src/modules/mcp/portal-keys.js';
-import { shapeResult } from '../src/modules/mcp/school-tools.js';
+import { CODE, POLICIES, protect, render, utcDay } from '../src/modules/mcp/privacy.js';
+import { Pseudonyms } from '../src/modules/mcp/pseudonyms.js';
+import { memberships } from '../src/modules/tenancy/infrastructure/schema.js';
 import { RateLimits } from '../src/platform/http/rate-limits.js';
 import { PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
@@ -26,6 +30,7 @@ interface Actor {
   cookie: string;
   key: string;
   connectionId: string;
+  institutionId: string;
 }
 const actors: Actor[] = [];
 let student: Actor;
@@ -56,7 +61,8 @@ async function actor(name: string, cookie: string, password: string): Promise<Ac
   const r = await h.call('POST', '/ai-connections', cookie, { label: name, password });
   expect(r.statusCode, `${name}: ${r.body}`).toBe(201);
   const { id, token } = r.json() as { id: string; token: string };
-  const a = { name, cookie, key: token, connectionId: id };
+  const me = await h.ok<{ institutionId: string }>(h.call('GET', '/auth/me', cookie));
+  const a = { name, cookie, key: token, connectionId: id, institutionId: me.institutionId };
   actors.push(a);
   return a;
 }
@@ -75,7 +81,25 @@ function argsFor(t: RouteTool) {
   );
   return { args, url: `/v1${path}${q.size ? `?${q}` : ''}` };
 }
-const withoutLink = (s: string) => s.split('\nOpen in Edura: ')[0];
+/** The answer without the Edura links after it (the JSON itself never holds a raw newline). */
+const withoutLink = (s: string) => s.split('\n')[0] ?? '';
+
+/** Every name, email, username, phone and user id of the people in these schools (6+ chars). */
+async function personalStrings(institutionIds: string[]) {
+  const out = new Set<string>(['0300 1234567', 'Parent Name']);
+  for (const inst of institutionIds) {
+    const rows = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+      tx
+        .select({ id: users.id, name: users.displayName, email: users.email })
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(eq(memberships.institutionId, inst)),
+    );
+    for (const r of rows)
+      for (const v of [r.id, r.name, r.email]) if (v && v.length >= 6) out.add(v);
+  }
+  return out;
+}
 
 beforeAll(async () => {
   h = await harness(LIMITS);
@@ -121,6 +145,7 @@ afterAll(() => h?.close());
 describe('MCP gives each person exactly what their own screens give', () => {
   it('every tool, every kind of user: same data when allowed, refused when not', async () => {
     const matrix: string[] = [];
+    const pii = await personalStrings([...new Set(actors.map((a) => a.institutionId))]);
     for (const a of actors) {
       const shown = await listed(a);
       const row: string[] = [];
@@ -134,7 +159,19 @@ describe('MCP gives each person exactly what their own screens give', () => {
           !screenOk,
         );
         if (screenOk) {
-          expect(withoutLink(r.content[0]?.text ?? ''), where).toBe(shapeResult(screen.json()));
+          // Same data as the screen, after the tool's privacy policy, with this connection's codes.
+          const code = h.app
+            .get(Pseudonyms)
+            .coder({ connection: a.connectionId, institutionId: a.institutionId, day: utcDay() });
+          const expected = render(protect(POLICIES[t.name], screen.json(), code, args));
+          expect(withoutLink(r.content[0]?.text ?? ''), where).toBe(withoutLink(expected));
+          // Nothing personal reaches the AI app, and every field the route sends has a rule.
+          const sent = r.content[0]?.text ?? '';
+          for (const p of pii) expect(sent.includes(p), `${where} leaks "${p}"`).toBe(false);
+          expect(
+            JSON.parse(withoutLink(sent)).withheld,
+            `${where}: fields without a rule`,
+          ).toBeUndefined();
         } else {
           const code = screen.json().code as string;
           if (code === 'AUTHZ_PERMISSION_DENIED')
@@ -179,11 +216,11 @@ describe('MCP gives each person exactly what their own screens give', () => {
   });
 
   it("a parent sees only their own child; a teacher is refused other people's records", async () => {
-    const kids = JSON.parse((await call(guardian, 'my_children')).content[0]?.text ?? '[]') as {
-      username?: string;
-    }[];
-    expect(JSON.stringify(kids)).toContain(guardianChild);
+    const text = (await call(guardian, 'my_children')).content[0]?.text ?? '';
+    const kids = JSON.parse(withoutLink(text)).data as { userId: string; name: string }[];
     expect(kids).toHaveLength(1);
+    expect(kids[0]?.name).toMatch(CODE);
+    expect(text).not.toContain(guardianChild);
     expect((await call(teacher, 'members')).isError).toBe(true);
     expect((await call(teacher, 'finance_overview')).isError).toBe(true);
   });
@@ -197,8 +234,8 @@ describe('MCP gives each person exactly what their own screens give', () => {
       'my results',
     ]) {
       const hits = JSON.parse(
-        (await call(student, 'search_guide', { query: q })).content[0]?.text ?? '[]',
-      ) as { id: string }[];
+        withoutLink((await call(student, 'search_guide', { query: q })).content[0]?.text ?? ''),
+      ).data as { id: string }[];
       for (const { id } of hits) {
         const m = MANUAL.find((x) => x.id === id);
         expect(m?.perm, `${q} -> ${id}`).toBeUndefined();

@@ -118,7 +118,11 @@ export const FEATURE_GROUPS: {
     hue: 'green',
     items: [
       { name: 'Class attendance', text: 'Present, late or absent in a few taps' },
-      { name: 'Staff attendance', text: 'Check in and out, with monthly summaries' },
+      {
+        name: 'Staff attendance',
+        text: 'Face and location check-in, lateness and monthly summaries',
+      },
+      { name: 'Phone alerts', text: 'Class teachers hear when phones are used in school hours' },
       { name: 'Family view', text: 'Guardians see each child’s record' },
     ],
   },

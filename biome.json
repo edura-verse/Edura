@@ -11,7 +11,8 @@
       "!frontend/web/next-env.d.ts",
       "!docs/user-guide/*.html",
       "!**/*.md",
-      "!database/migrations/meta"
+      "!database/migrations/meta",
+      "!frontend/mobile"
     ]
   },
   "formatter": {

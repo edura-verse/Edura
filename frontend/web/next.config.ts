@@ -7,7 +7,9 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // Edura's own pages only: microphone for voice messages, camera and location for staff face
+  // check-in and students' presence ping.
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self)' },
   {
     key: 'Content-Security-Policy',
     // ponytail: 'unsafe-inline' scripts/styles until nonce-based CSP is added; tighten before production.

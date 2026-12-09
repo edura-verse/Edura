@@ -1,4 +1,6 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import { z } from 'zod';
 import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
 import { ALL_CAMPUSES } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
@@ -9,6 +11,7 @@ import { AttendanceService } from '../../attendance/application/attendance.servi
 import { DailyAttendanceService } from '../../attendance/application/daily-attendance.service.js';
 import { CoursesService } from '../../courses/application/courses.service.js';
 import { FeesService } from '../../fees/application/fees.service.js';
+import { sendPdf } from '../../fees/http/fees.controller.js';
 import { PeopleService } from '../../people/application/people.service.js';
 import { ResultsService } from '../../results/application/results.service.js';
 
@@ -75,6 +78,18 @@ export class MeController {
   async myFees(@Auth() a: AuthContext) {
     const s = await this.scope(a);
     return this.fees.forStudents(s.actor, s.ids);
+  }
+
+  /** A voucher PDF, only for the caller's own or linked students. */
+  @SessionOnly()
+  @Get('fees/:id/pdf')
+  async myFeePdf(
+    @Auth() a: AuthContext,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const s = await this.scope(a);
+    return sendPdf(reply, await this.fees.pdf(s.actor, [z.string().uuid().parse(id)], s.ids));
   }
 
   @SessionOnly()

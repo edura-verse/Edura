@@ -10,7 +10,9 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
@@ -104,7 +106,27 @@ const settings = z.object({
     .optional(),
   passingPercent: z.number().int().min(1).max(100).optional(),
   workingDays: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).optional(),
+  // Printed on fee vouchers.
+  bankName: z.string().trim().max(80).nullable().optional(),
+  bankAccountTitle: z.string().trim().max(120).nullable().optional(),
+  bankAccountNo: z.string().trim().max(40).nullable().optional(),
+  bankIban: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/, 'not an IBAN'))
+    .nullable()
+    .optional(),
 });
+
+const LOGO_MAX = 500 * 1024;
+/** PNG or JPEG only, judged by the file's own bytes rather than what the browser claims. */
+function logoType(b: Buffer) {
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  return null;
+}
 
 @Controller()
 export class AcademicsController {
@@ -122,6 +144,37 @@ export class AcademicsController {
   @HttpCode(204)
   async putSettings(@Auth() a: AuthContext, @Body() raw: unknown) {
     await this.svc.updateSettings(actorOf(a), settings.parse(raw));
+  }
+
+  /** The school logo printed on fee vouchers: raw PNG or JPEG bytes, at most 500 KB. */
+  @RequirePermission('settings:manage')
+  @Put('settings/logo')
+  @HttpCode(204)
+  async putLogo(@Auth() a: AuthContext, @Body() body: unknown) {
+    if (!Buffer.isBuffer(body)) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    if (body.length > LOGO_MAX) throw new AppError('PAYLOAD_TOO_LARGE');
+    const type = logoType(body);
+    if (!type) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    await this.svc.updateSettings(actorOf(a), { logo: body, logoType: type });
+  }
+
+  @RequirePermission('settings:manage')
+  @Delete('settings/logo')
+  @HttpCode(204)
+  async deleteLogo(@Auth() a: AuthContext) {
+    await this.svc.updateSettings(actorOf(a), { logo: null, logoType: null });
+  }
+
+  @RequirePermission('settings:read')
+  @Get('settings/logo')
+  async getLogo(@Auth() a: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
+    const logo = await this.svc.logo(actorOf(a));
+    if (!logo) throw new AppError('RESOURCE_NOT_FOUND');
+    reply
+      .header('content-type', logo.type)
+      .header('cache-control', 'private, no-cache')
+      .header('x-content-type-options', 'nosniff');
+    return logo.bytes;
   }
 
   // Academic periods

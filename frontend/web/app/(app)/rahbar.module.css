@@ -1,0 +1,368 @@
+/* Rahbar the robot + its floating button. Colours from the owner's Rahbar design (2026-12-02). */
+.bot {
+  --rb-dark: #0b5e34;
+  --rb-mid: #1f8a4c;
+  --rb-light: #8fd19e;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 3px 2.5px rgb(6 63 34 / 0.3));
+}
+.bot g,
+.bot path,
+.bot rect,
+.bot circle {
+  transform-box: fill-box;
+}
+
+/* idle: float, blink, wave now and then, tassel sways */
+.whole {
+  transform-origin: 50% 100%;
+  animation: float 3.2s ease-in-out infinite;
+}
+.eyes {
+  transform-origin: center;
+  animation: blink 4.5s infinite;
+}
+.look {
+  transform: translate(var(--lx, 0), var(--ly, 0));
+  transition: transform 0.15s ease-out;
+}
+.arm {
+  transform-origin: 10% 90%;
+  animation: wave 7s ease-in-out infinite;
+}
+.tassel {
+  transform-origin: 100% 0%;
+  animation: sway 2.4s ease-in-out infinite alternate;
+}
+.head {
+  transform-origin: 50% 100%;
+}
+.spark,
+.dots {
+  opacity: 0;
+}
+
+/* thinking: head tilts, eyes scan, dots pulse */
+.thinking .head {
+  animation: tilt 1.4s ease-in-out infinite alternate;
+}
+.thinking .scan {
+  animation: scan 1.2s ease-in-out infinite alternate;
+}
+.thinking .dots {
+  opacity: 1;
+}
+.thinking .dots circle {
+  animation: pulse 1s ease-in-out infinite;
+}
+.thinking .dots circle:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.thinking .dots circle:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* happy (an answer arrived): hop and sparkle */
+.happy .whole {
+  animation: hop 0.7s ease-out;
+}
+.happy .spark {
+  animation: flash 0.9s ease-out;
+}
+.happy .arm {
+  animation: wave-fast 0.5s ease-in-out 2;
+}
+
+/* oops (error or not allowed): head shake */
+.oops .head {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* click reactions, played in turn */
+.spin .whole {
+  transform-origin: center;
+  animation: spin 0.8s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.hop .whole {
+  animation: hop 0.7s ease-out;
+}
+.hop .arm {
+  animation: wave-fast 0.35s ease-in-out 2;
+}
+.giggle .whole {
+  animation: giggle 0.6s ease-in-out;
+}
+.spin .spark,
+.hop .spark,
+.giggle .spark {
+  animation: flash 0.9s ease-out;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes blink {
+  0%,
+  92%,
+  98%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes wave {
+  0%,
+  70%,
+  90%,
+  100% {
+    transform: rotate(0);
+  }
+  74%,
+  82% {
+    transform: rotate(-16deg);
+  }
+  78%,
+  86% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes wave-fast {
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes tilt {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes scan {
+  from {
+    transform: translateX(-3px);
+  }
+  to {
+    transform: translateX(3px);
+  }
+}
+@keyframes pulse {
+  50% {
+    transform: translateY(-3px);
+    opacity: 0.4;
+  }
+}
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  20% {
+    transform: translateY(2px) scale(1.06, 0.92);
+  }
+  50% {
+    transform: translateY(-12px) scale(0.96, 1.05);
+  }
+  80% {
+    transform: translateY(1px) scale(1.03, 0.97);
+  }
+}
+@keyframes spin {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  40% {
+    transform: translateY(-14px) rotate(200deg);
+  }
+  100% {
+    transform: translateY(0) rotate(360deg);
+  }
+}
+@keyframes giggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-8deg);
+  }
+  40%,
+  80% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* Floating button: the robot in a soft green circle, cap popping out of the top. */
+.fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  background: radial-gradient(circle at 32% 26%, #fff, #e3f3e7 45%, #b7dcc2);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 6px 18px rgb(11 94 52 / 0.28),
+    inset 0 -4px 8px rgb(11 94 52 / 0.15);
+  cursor: grab;
+  touch-action: none; /* phones: drag the robot instead of scrolling the page */
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.fab:hover {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 10px 24px rgb(11 94 52 / 0.32);
+}
+.fab:active {
+  cursor: grabbing;
+  transform: scale(0.94);
+}
+.fab:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.fab:hover .arm {
+  animation: wave-fast 0.6s ease-in-out infinite;
+}
+.fab .bot {
+  margin-top: -20px;
+}
+
+/* "Need help?" bubble: shown once per visit, and on hover */
+.hello {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  translate: 0 -50%;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #0b5e34;
+  background: #fff;
+  border: 1px solid #cfe8d6;
+  border-radius: 12px 12px 4px 12px;
+  box-shadow: 0 4px 12px rgb(16 24 40 / 0.12);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(6px) scale(0.95);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+/* moved to the left half: bubble opens to the right */
+.left .hello {
+  right: auto;
+  left: calc(100% + 10px);
+  border-radius: 12px 12px 12px 4px;
+}
+.fab:hover .hello,
+.hello.show {
+  opacity: 1;
+  transform: none;
+}
+
+/* Panel sits above the taller button and pops out of it */
+section.panel {
+  bottom: 96px;
+  transform-origin: bottom right;
+  animation: pop 0.22s ease-out;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.title button {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+
+/* typing dots while Rahbar works out an answer */
+.typing {
+  display: flex;
+  gap: 4px;
+}
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted, #667085);
+  animation: pulse 1s ease-in-out infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot *,
+  .fab,
+  .hello,
+  section.panel,
+  .typing i {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every mood rule */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: same */
+    transition: none !important;
+  }
+}

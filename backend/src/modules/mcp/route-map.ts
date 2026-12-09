@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnApplicationBootstrap, RequestMethod } from '
 import { DiscoveryService } from '@nestjs/core';
 import { ACCESS_KEY, type Access } from '../../platform/authz/access.js';
 import { FORBIDDEN, ROUTE_TOOLS } from './allowlist.js';
+import { POLICIES } from './privacy.js';
 
 const join = (...p: (string | undefined)[]) =>
   `/${p.filter(Boolean).join('/')}`.replace(/\/+/g, '/').replace(/(.)\/$/, '$1');
@@ -9,7 +10,7 @@ const join = (...p: (string | undefined)[]) =>
 /**
  * Every GET route's access declaration, read from the controllers at boot, so
  * tools/list can leave out tools a person's permissions rule out. Boot fails if an allowlisted path
- * is not a GET route or matches FORBIDDEN: the allowlist cannot drift from the real routes.
+ * is not a GET route, matches FORBIDDEN or has no privacy policy: the allowlist cannot drift from the real routes.
  */
 @Injectable()
 export class RouteMap implements OnApplicationBootstrap {
@@ -39,6 +40,7 @@ export class RouteMap implements OnApplicationBootstrap {
         throw new Error(`MCP allowlist: no GET route ${t.path} (${t.name})`);
       if (FORBIDDEN.some((r) => r.test(t.path)))
         throw new Error(`MCP allowlist: forbidden ${t.path}`);
+      if (!POLICIES[t.name]) throw new Error(`MCP allowlist: no privacy policy for ${t.name}`);
     }
   }
 
