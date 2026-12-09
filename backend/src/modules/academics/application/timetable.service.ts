@@ -249,7 +249,9 @@ export class TimetableService extends TenantService {
         from timetable_entries e
         join classes c on c.id = e.class_id join subjects s on s.id = e.subject_id
         left join users u on u.id = e.teacher_user_id left join rooms r on r.id = e.room_id
-        where ${where}`);
+        left join timetable_periods p on p.id = e.period_id
+        where ${where}
+        order by e.day, p.starts_at`);
       return r.rows.map((x) => ({
         classId: x.class_id,
         className: x.class_name,

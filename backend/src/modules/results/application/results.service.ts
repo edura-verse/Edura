@@ -578,7 +578,8 @@ export class ResultsService extends TenantService {
         where e.status = 'published' and m.student_user_id in (${sql.join(
           studentIds.map((i) => sql`${i}`),
           sql`, `,
-        )})`);
+        )})
+        order by exam_id`); // uuid v7: oldest exam first, so the last card is the latest
       return Promise.all(
         r.rows.map((x) =>
           this.cardFor(tx, x.exam_id, x.student_user_id).then((c) => ({
