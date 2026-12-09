@@ -5130,6 +5130,21 @@ button.tile {
   display: grid;
   gap: 6px;
 }
+.plan-points .plan-plus {
+  list-style: none;
+  margin-left: -20px;
+  font-weight: 600;
+}
+.plan-badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--primary-ink);
+  background: var(--surface-2);
+  border-radius: 999px;
+}
 
 /* ---------- rewards and marks (icons.tsx Reward, Stars) ---------- */
 /* Rewards are the one place the highlighter yellow fills an icon. */
