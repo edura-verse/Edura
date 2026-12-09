@@ -7,8 +7,6 @@ import { AppError } from '../../../platform/errors/app-error.js';
 
 const TRIAL_DAYS = 14;
 const DEFAULT_PLAN = 'basic';
-/** The free plan has no trial: it is free for as long as the school fits it (owner 2026-12-08). */
-const FREE_PLAN = 'free';
 
 /** A plan as everyone sees it: features, campus limit and today's per-student price (paisa). */
 export interface PlanView {
@@ -37,14 +35,13 @@ const PRICE_JOIN = sql`join lateral (select * from pricing_rules r where r.plan_
 
 /**
  * Every organization has exactly one subscription (organization_id defaults to the tenant's
- * organization); the first look creates a Basic trial (a Free school starts active, no trial).
- * Every institute of it reads that row.
+ * organization); it starts as a 14-day trial of its plan (Basic when none was picked). Every
+ * institute of it reads that row.
  */
 async function ensure(tx: Tx, institutionId: string, planKey = DEFAULT_PLAN) {
-  const free = planKey === FREE_PLAN;
   await tx.execute(sql`
     insert into subscriptions (institution_id, plan_id, status, trial_ends_on)
-    select ${institutionId}, id, ${free ? 'active' : 'trial'}, ${free ? null : sql`current_date + ${TRIAL_DAYS}::int`}
+    select ${institutionId}, id, 'trial', current_date + ${TRIAL_DAYS}::int
     from plans where key = ${planKey} and active
     on conflict do nothing`);
 }
@@ -215,18 +212,15 @@ export class BillingService extends TenantService {
   }
 
   /**
-   * Sign-up (owner rules 2026-11-26, 2026-12-08): Free starts on Free with no trial; every other pick
-   * starts the Basic trial, and a bigger plan picked becomes an upgrade request that Edura approves
-   * in the internal portal.
+   * Sign-up (owner 2026-12-09, no Free plan): the organization starts a 14-day free trial of the
+   * plan it picked, whichever it is. Moving to a bigger plan later is still a request Edura approves.
    */
   async signUp(institutionId: string, userId: string, planKey: string, count: Headcount) {
     await this.db.withTenant(
       { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES },
       async (tx) => {
-        const start = planKey === FREE_PLAN ? FREE_PLAN : DEFAULT_PLAN;
-        await ensure(tx, institutionId, start);
+        await ensure(tx, institutionId, planKey);
         await event(tx, institutionId, userId, 'signed_up', { plan: planKey, headcount: count });
-        if (planKey !== start) await this.request(tx, institutionId, userId, planKey, count);
       },
     );
   }
@@ -337,10 +331,8 @@ export class BillingService extends TenantService {
         throw new AppError('PLAN_INSTITUTE_LIMIT');
       assertCampusRoom(to.maxCampuses, await activeCampuses(tx));
       assertFits(to, await headcount(tx));
-      // Free has no trial: moving down to it ends any trial (past_due or cancelled stay as they are).
       await tx.execute(
-        sql`update subscriptions set plan_id = (select id from plans where key = ${planKey}), requested_plan_id = null, requested_headcount = null
-          ${planKey === FREE_PLAN ? sql`, status = case when status = 'trial' then 'active' else status end, trial_ends_on = null` : sql``}`,
+        sql`update subscriptions set plan_id = (select id from plans where key = ${planKey}), requested_plan_id = null, requested_headcount = null`,
       );
       const detail = { from: from.key, to: planKey, headcount: count };
       await event(tx, a.institutionId, a.userId, 'plan_changed', detail);

@@ -12,10 +12,6 @@ describe('ads', () => {
     expect(adGapMs(null)).toBeNull();
   });
 
-  it('shows Free the same ads as Basic', () => {
-    expect(adGapMs({ key: 'free', trial: false })).toBe(3 * MIN);
-  });
-
   it('shows an ad only once the gap has passed', () => {
     const gap = 3 * MIN;
     expect(shouldShowAd(gap, '/academics/timetable', null, 0)).toBe(true);

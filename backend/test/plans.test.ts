@@ -39,9 +39,14 @@ const fill = (institutionId: string, role: 'student' | 'teacher', n: number) =>
       select ${institutionId}, m.id, r.id from m join roles r on r.institution_id = ${institutionId} and r.key = ${role}`);
   });
 
-async function signUp(planKey: string, headcount: { students: number; teachers: number }) {
+async function signUp(
+  planKey: string,
+  headcount: { students: number; teachers: number },
+  ip?: string, // its own address, so it does not count against the other tests' sign-up limit
+) {
   const slug = `plan-${uniq()}`;
   const r = await h.app.inject({
+    ...(ip ? { remoteAddress: ip } : {}),
     method: 'POST',
     url: '/v1/signup',
     headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
@@ -49,6 +54,10 @@ async function signUp(planKey: string, headcount: { students: number; teachers: 
       organizationName: 'Plan Test School',
       type: 'school',
       schoolCode: slug,
+      address: '1 Test Road',
+      city: 'Lahore',
+      phone: '0300 1234567',
+      contactEmail: 'office@school.test',
       adminName: 'Plan Admin',
       email: `${slug}@example.test`,
       password: 'a long enough password',
@@ -69,7 +78,7 @@ afterAll(async () => {
 });
 
 describe('pricing plans', () => {
-  it('lists the four plans publicly, cheapest first, with prices and campus limits', async () => {
+  it('lists the three plans publicly, cheapest first, with prices and campus limits (no Free)', async () => {
     const r = await h.app.inject({ method: 'GET', url: '/v1/billing/plans' });
     expect(r.statusCode).toBe(200);
     expect(
@@ -82,7 +91,6 @@ describe('pricing plans', () => {
         p.maxTeachers,
       ]),
     ).toEqual([
-      ['free', 0, 0, 1, 50, 5],
       ['basic', 2000, 3000, 1, 180, 15],
       ['standard', 2000, 4000, 2, 450, 35],
       ['enterprise', 2500, 5000, null, null, 150],
@@ -214,7 +222,7 @@ describe('pricing plans', () => {
     ]);
   });
 
-  it('sign-up starts a 14-day Basic trial; a bigger plan picked there waits for Edura', async () => {
+  it('sign-up starts a 14-day free trial of the plan picked, with no request to Edura', async () => {
     const { r, cookie } = await signUp('standard', { students: 300, teachers: 20 });
     expect(r.statusCode).toBe(201);
     const me = (await h.call('GET', '/auth/me', cookie)).json() as {
@@ -222,17 +230,23 @@ describe('pricing plans', () => {
       plan: { key: string; trial: boolean };
     };
     // The session says "trial" so the web app shows no ads until the trial ends.
-    expect(me.plan).toMatchObject({ key: 'basic', trial: true });
-    const [s] = await asPlatform<{ status: string; days: number; plan: string }[]>(
+    expect(me.plan).toMatchObject({ key: 'standard', trial: true });
+    const [s] = await asPlatform<{ status: string; days: number; plan: string; asked: unknown }[]>(
       async (tx) =>
         (
           await tx.execute(
-            sql`select status, trial_ends_on - current_date as days, p.key as plan from subscriptions s
-              join plans p on p.id = s.requested_plan_id where institution_id = ${me.institutionId}`,
+            sql`select status, trial_ends_on - current_date as days, p.key as plan,
+                requested_plan_id as asked from subscriptions s
+              join plans p on p.id = s.plan_id where institution_id = ${me.institutionId}`,
           )
         ).rows,
     );
-    expect(s).toEqual({ status: 'trial', days: 14, plan: 'standard' });
+    expect(s).toEqual({ status: 'trial', days: 14, plan: 'standard', asked: null });
+
+    // There is no Free plan: neither sign-up nor a plan change takes it (owner 2026-12-09).
+    const free = await signUp('free', few, '198.51.100.8');
+    expect([free.r.statusCode, code(free.r)]).toEqual([400, 'VALIDATION_FAILED']);
+    expect((await plan('free')).statusCode).toBe(404);
 
     // Too many for the plan picked: refused before any organization is created.
     const big = await signUp('basic', { students: 200, teachers: 5 });
@@ -242,6 +256,69 @@ describe('pricing plans', () => {
         (await tx.execute(sql`select 1 from institutions where slug = ${big.slug}`)).rows,
     );
     expect(none).toEqual([]);
+  });
+
+  it('registration keeps the address, city, phone and email, and lists it in the portal', async () => {
+    const { r, slug } = await signUp('standard', { students: 300, teachers: 20 }, '198.51.100.7');
+    expect(r.statusCode).toBe(201);
+    // The school's settings start with what was given at registration (phone stored as +92...).
+    const [settings] = await asPlatform<Record<string, unknown>[]>(
+      async (tx) =>
+        (
+          await tx.execute(sql`select st.address, st.city, st.phone, st.email
+            from institution_settings st join institutions i on i.id = st.institution_id
+            where i.slug = ${slug}`)
+        ).rows,
+    );
+    expect(settings).toEqual({
+      address: '1 Test Road',
+      city: 'Lahore',
+      phone: '+923001234567',
+      email: 'office@school.test',
+    });
+    // Edura's portal: one row per organization, with the plan picked and who registered it.
+    const rows = await portal.registrations(staff);
+    expect(rows.find((x) => x.schoolCode === slug)).toMatchObject({
+      name: 'Plan Test School',
+      type: 'school',
+      plan: 'Standard',
+      planPicked: 'standard',
+      city: 'Lahore',
+      address: '1 Test Road',
+      phone: '+923001234567',
+      email: 'office@school.test',
+      students: 300,
+      teachers: 20,
+      ownerName: 'Plan Admin',
+      ownerEmail: `${slug}@example.test`,
+    });
+
+    // Each of the new details is required: missing one creates nothing.
+    for (const missing of ['address', 'city', 'phone', 'contactEmail']) {
+      const bad = `plan-${uniq()}`;
+      const payload: Record<string, unknown> = {
+        organizationName: 'Missing Field School',
+        type: 'school',
+        schoolCode: bad,
+        address: '1 Test Road',
+        city: 'Lahore',
+        phone: '0300 1234567',
+        contactEmail: 'office@school.test',
+        adminName: 'Plan Admin',
+        email: `${bad}@example.test`,
+        password: 'a long enough password',
+        planKey: 'basic',
+        ...few,
+      };
+      delete payload[missing];
+      const res = await h.app.inject({
+        method: 'POST',
+        url: '/v1/signup',
+        headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
+        payload,
+      });
+      expect([missing, res.statusCode]).toEqual([missing, 400]);
+    }
   });
 
   it('caps students and teachers on every way in, and blocks a downgrade that would not fit', async () => {
@@ -281,134 +358,5 @@ describe('pricing plans', () => {
     expect(kid2.statusCode).toBe(201);
     const down = await plan('basic', { students: 100, teachers: 10 }, cookie);
     expect([down.statusCode, code(down)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
-  });
-});
-
-describe('free plan', () => {
-  it('signs up on Free with no trial and no end date', async () => {
-    const { r, cookie } = await signUp('free', few);
-    expect(r.statusCode).toBe(201);
-    const me = (await h.call('GET', '/auth/me', cookie)).json() as {
-      institutionId: string;
-      plan: { key: string; trial: boolean };
-    };
-    // Not a trial, so the web app shows its ads (as on Basic) and no trial band.
-    expect(me.plan).toMatchObject({ key: 'free', trial: false });
-    const [s] = await asPlatform<
-      { status: string; trial_ends_on: string | null; req: string | null }[]
-    >(
-      async (tx) =>
-        (
-          await tx.execute(
-            sql`select status, trial_ends_on::text, requested_plan_id::text as req from subscriptions
-              where institution_id = ${me.institutionId}`,
-          )
-        ).rows,
-    );
-    expect(s).toEqual({ status: 'active', trial_ends_on: null, req: null });
-  });
-
-  it('refuses sign-up on Free with more than 50 students or 5 teachers', async () => {
-    const students = await signUp('free', { students: 51, teachers: 2 });
-    expect([students.r.statusCode, code(students.r)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
-    const teachers = await signUp('free', { students: 10, teachers: 6 });
-    expect([teachers.r.statusCode, code(teachers.r)]).toEqual([409, 'PLAN_TEACHER_LIMIT']);
-  });
-
-  /** A school on Free, its owner's cookie, and the headroom helpers the cap tests share. */
-  async function freeSchool() {
-    const t = await seedTenant(h.db, 'freecap', { plan: 'free' });
-    const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
-    const add = () => {
-      const u = `kid.${uniq()}`;
-      return h.call('POST', '/people/students', cookie, {
-        name: `Kid ${u}`,
-        username: u,
-        guardian: { name: 'Parent Name', email: `${u}@example.test`, phone: '0300 1234567' },
-      });
-    };
-    return { t, cookie, add };
-  }
-
-  it('takes the 50th student by add and refuses the 51st', async () => {
-    const { t, cookie, add } = await freeSchool();
-    await fill(t.institutionId, 'student', 49);
-    expect((await add()).statusCode).toBe(201);
-    const over = await add();
-    expect([over.statusCode, code(over)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
-    expect(
-      ((await h.call('GET', '/auth/me', cookie)).json() as { plan: { key: string } }).plan.key,
-    ).toBe('free');
-  });
-
-  it('refuses restoring a student once the school holds 50', async () => {
-    const { t, cookie } = await freeSchool();
-    await fill(t.institutionId, 'student', 48);
-    const kid = await h.student(cookie);
-    expect((await h.call('POST', `/people/student/${kid.userId}/archive`, cookie)).statusCode).toBe(
-      200,
-    );
-    await fill(t.institutionId, 'student', 2); // back to 50 without the archived student
-    const r = await h.call('POST', `/people/student/${kid.userId}/restore`, cookie);
-    expect([r.statusCode, code(r)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
-  });
-
-  it('an import takes up to the 50th student and refuses the rest of the rows', async () => {
-    const { t, cookie } = await freeSchool();
-    await fill(t.institutionId, 'student', 49);
-    const row = (username: string) => ({
-      name: `Imported ${username}`,
-      username,
-      guardian: { name: 'Parent Name', email: `${username}@example.test`, phone: '0300 1234567' },
-    });
-    const r = await h.ok<{ created: unknown[]; errors: { row: number; message: string }[] }>(
-      h.call('POST', '/student-tools/import/students', cookie, {
-        campusId: t.campusId,
-        dryRun: false,
-        rows: [row(`imp.${uniq()}`), row(`imp.${uniq()}`)],
-      }),
-    );
-    expect(r.created).toHaveLength(1);
-    expect(r.errors.map((e) => e.message)).toEqual(['PLAN_STUDENT_LIMIT']);
-  });
-
-  it('Free to Basic is a request that Edura approves; the school stays active', async () => {
-    const { t, cookie } = await freeSchool();
-    expect((await plan('basic', few, cookie)).json()).toMatchObject({ requested: 'basic' });
-    await portal.approvePlan(staff, t.institutionId, { planKey: 'basic', paymentReference: 'R' });
-    const up = await h.ok<{ plan: { key: string }; status: string }>(
-      h.call('GET', '/billing', cookie),
-    );
-    expect([up.plan.key, up.status]).toEqual(['basic', 'active']);
-  });
-
-  it('moving from a Basic trial down to Free ends the trial', async () => {
-    const t = await seedTenant(h.db, 'tofree', { plan: 'basic' });
-    const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
-    const before = await h.ok<{ status: string; trialEndsOn: string | null }>(
-      h.call('GET', '/billing', cookie),
-    );
-    expect(before.status).toBe('trial');
-    expect((await plan('free', few, cookie)).json()).toMatchObject({ plan: 'free' });
-    const after = await h.ok<{
-      plan: { key: string; trial: boolean };
-      status: string;
-      trialEndsOn: null;
-    }>(h.call('GET', '/billing', cookie));
-    expect(after.plan).toMatchObject({ key: 'free', trial: false });
-    expect([after.status, after.trialEndsOn]).toEqual(['active', null]);
-  });
-
-  it('moving down to Free leaves a past_due school past_due', async () => {
-    const t = await seedTenant(h.db, 'pastdue', { plan: 'standard' });
-    const cookie = (await h.login({ email: t.ownerEmail, password: PASSWORD })).cookie;
-    await asPlatform((tx) =>
-      tx.execute(
-        sql`update subscriptions set status = 'past_due' where institution_id = ${t.institutionId}`,
-      ),
-    );
-    expect((await plan('free', few, cookie)).json()).toMatchObject({ plan: 'free' });
-    const after = await h.ok<{ status: string }>(h.call('GET', '/billing', cookie));
-    expect(after.status).toBe('past_due');
   });
 });

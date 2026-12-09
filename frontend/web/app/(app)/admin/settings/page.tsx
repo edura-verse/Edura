@@ -13,6 +13,7 @@ interface Settings {
   type: string;
   displayName: string | null;
   address: string | null;
+  city: string | null;
   phone: string | null;
   email: string | null;
   timezone: string;
@@ -71,6 +72,7 @@ export default async function SettingsPage() {
               defaultValue: x.address ?? '',
               maxLength: 500,
             },
+            { name: 'city', label: 'City', defaultValue: x.city ?? '', maxLength: 100 },
             {
               name: 'phone',
               label: 'Phone (Pakistani mobile)',
@@ -156,6 +158,10 @@ export default async function SettingsPage() {
           <div>
             <dt>Address</dt>
             <dd>{x.address ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>City</dt>
+            <dd>{x.city ?? '—'}</dd>
           </div>
           <div>
             <dt>Phone</dt>

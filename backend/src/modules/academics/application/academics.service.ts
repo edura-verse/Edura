@@ -105,6 +105,7 @@ export class AcademicsService extends TenantService {
         type: legal?.type ?? 'school',
         displayName: row?.displayName ?? null,
         address: row?.address ?? null,
+        city: row?.city ?? null,
         phone: row?.phone ?? null,
         email: row?.email ?? null,
         timezone: row?.timezone ?? 'Asia/Karachi',

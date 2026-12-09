@@ -68,6 +68,12 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
             door={role.slug}
             school={brand ? { code: brand.code, name: brand.name } : undefined}
           />
+          {role.slug === 'owner' && !brand && (
+            <p className="muted">
+              New organization? <Link href="/signup">Register it here</Link>: choose a plan, then
+              add your details.
+            </p>
+          )}
         </div>
       </main>
     </div>

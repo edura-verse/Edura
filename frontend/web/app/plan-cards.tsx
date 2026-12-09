@@ -35,7 +35,6 @@ const STANDARD = [
   'Library, incidents and requisitions',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
-  free: { tagline: 'Free for small schools, up to 50 students.', points: BASIC },
   basic: { tagline: 'Everything a school needs to run day to day.', points: BASIC },
   standard: { tagline: 'For a growing school with a second branch.', points: STANDARD },
   enterprise: {
@@ -77,21 +76,13 @@ export function PlanCards({
           <li key={p.key} className={`plan-card${p.key === current ? ' current' : ''}`}>
             <h3>{p.name}</h3>
             {c && <p className="muted">{c.tagline}</p>}
-            {p.monthlyMinor === 0 && p.enrollmentMinor === 0 ? (
-              <p className="plan-price">
-                <strong>Free</strong>
-              </p>
-            ) : (
-              <>
-                <p className="plan-price">
-                  <strong>{pkr(p.monthlyMinor)}</strong> per student a month
-                </p>
-                <p className="muted">
-                  + {pkr(p.enrollmentMinor)} one-time enrolment per new student (first month{' '}
-                  {pkr(p.enrollmentMinor + p.monthlyMinor)})
-                </p>
-              </>
-            )}
+            <p className="plan-price">
+              <strong>{pkr(p.monthlyMinor)}</strong> per student a month
+            </p>
+            <p className="muted">
+              + {pkr(p.enrollmentMinor)} one-time enrolment per new student (first month{' '}
+              {pkr(p.enrollmentMinor + p.monthlyMinor)})
+            </p>
             <div className="plan-action">{action(p)}</div>
             <ul className="plan-points">
               <li>{campuses(p.maxCampuses)}</li>

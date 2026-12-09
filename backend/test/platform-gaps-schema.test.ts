@@ -68,6 +68,11 @@ async function hook(s: School, due: string, active = true) {
 }
 
 describe('migration 0051', () => {
+  it('0058 switches the Free plan off: it stays for history but is never offered', async () => {
+    const { rows } = await c.query(`select active from plans where key = 'free'`);
+    expect(rows).toEqual([{ active: false }]);
+  });
+
   it('adds the free plan with PKR 0 prices and Basic limits of 50/5/1', async () => {
     const { rows } = await c.query(
       `select p.limits, p.features, p.position, r.monthly_fee_minor, r.enrollment_fee_minor

@@ -41,9 +41,15 @@ export default async function LoginChooser() {
           ))}
         </ul>
         {!brand && (
-          <p className="center muted">
-            New school? <Link href="/signup">Register your organization</Link>
-          </p>
+          <div className="center register-cta">
+            <p className="muted">
+              <strong>New organization?</strong> Choose a plan, add your organization’s details and
+              create your Owner login.
+            </p>
+            <Link className="btn" href="/signup">
+              Register your organization
+            </Link>
+          </div>
         )}
       </section>
     </SiteShell>

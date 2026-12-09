@@ -64,7 +64,7 @@ const YEAR = [
 const STEPS = [
   {
     title: 'Register',
-    text: 'Create your school and choose a plan: start free, or try any paid plan free for 14 days.',
+    text: 'Create your school and choose a plan: every plan is free for the first 14 days.',
   },
   {
     title: 'Add your people',

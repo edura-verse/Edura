@@ -215,6 +215,12 @@ class PortalController {
   }
 
   @UseGuards(StaffGuard)
+  @Get('registrations')
+  registrations(@StaffParam() s: Staff) {
+    return this.svc.registrations(s);
+  }
+
+  @UseGuards(StaffGuard)
   @Get('plan-requests')
   planRequests(@StaffParam() s: Staff) {
     return this.svc.planRequests(s);

@@ -38,6 +38,8 @@ export const institutionSettings = pgTable('institution_settings', {
     .references(() => institutions.id),
   displayName: text('display_name'),
   address: text('address'),
+  /** Asked at registration (2026-12-09) so Edura knows where each organization is. */
+  city: text('city'),
   phone: text('phone'),
   email: text('email'),
   timezone: text('timezone').notNull().default('Asia/Karachi'),

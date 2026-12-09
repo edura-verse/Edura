@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '../icons';
 
 const ITEMS: { path: string; label: string; icon: IconName }[] = [
+  { path: 'registrations', label: 'Registrations', icon: 'clipboard' },
   { path: 'quotes', label: 'Quotes', icon: 'fees' },
   { path: 'plans', label: 'Plan requests', icon: 'building' },
   { path: 'ai', label: 'AI usage', icon: 'chart' },

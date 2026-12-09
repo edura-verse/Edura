@@ -14,14 +14,14 @@ export default async function SignUp({
 }: {
   searchParams: Promise<{ plan?: string }>;
 }) {
-  const { plan = 'basic' } = await searchParams;
+  const { plan } = await searchParams;
   const plans = (await apiGet<PlanView[]>('/billing/plans')) ?? [];
   return (
     <SiteShell>
-      <section className="container section narrow">
+      <section className="container section">
         <div className="section-head center">
           <h1>Register your organization</h1>
-          <p>Create your school’s space and your Owner account. It takes a minute.</p>
+          <p>Choose a plan, tell us about your organization, then create your Owner login.</p>
         </div>
         <SignupForm plans={plans} plan={plan} />
       </section>
