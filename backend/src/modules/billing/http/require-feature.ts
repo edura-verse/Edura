@@ -24,6 +24,7 @@ export type Feature =
   | 'learning'
   | 'literacy'
   | 'games'
+  | 'meetings'
   // More than one institute in the organization (Enterprise).
   | 'organizations';
 

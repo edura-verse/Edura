@@ -209,6 +209,18 @@ export const ERROR_CATALOG = {
     title: 'Only the Enterprise plan has more than one institute in an organization',
   },
 
+  // ── Live meetings ────────────────────────────────────────────────────────
+  MEETING_NOT_LIVE: { status: 409, title: 'The meeting has not started or has already ended' },
+  MEETING_BANNED: { status: 403, title: 'The teacher has removed you from this meeting' },
+  MEETING_LOCKED: { status: 403, title: 'The teacher has locked this meeting' },
+  MEETING_NOT_IN_ROOM: { status: 409, title: 'Join the meeting before doing this' },
+  MEETING_SCREEN_BUSY: { status: 409, title: 'Someone else is already sharing their screen' },
+  MEETING_NO_STUDENTS: { status: 400, title: 'Choose at least one student for the meeting' },
+  MEETING_VIDEO_NOT_CONFIGURED: {
+    status: 503,
+    title: 'Video is not set up for Edura yet; the whiteboard and chat still work',
+  },
+
   // ── Organizations ────────────────────────────────────────────────────────
   ORG_SUPER_ADMIN_ONLY: {
     status: 403,

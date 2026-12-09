@@ -28,7 +28,8 @@ GATE = {
  "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
  **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
- **{f"11.{i}": R("student") for i in range(1, 11)},
+ "10.14": P("meetings:host"), "10.15": P("meetings:host"),
+ **{f"11.{i}": R("student") for i in range(1, 12)},
  **{f"12.{i}": R("guardian") for i in range(1, 8)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
 }
@@ -56,7 +57,8 @@ for ci, ch in enumerate(g2["CHAPTERS"], 1):
 QR_GATE = {"Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
-           "Hold a student back a year": "academics:manage", "See past students": "people:read"}
+           "Hold a student back a year": "academics:manage", "See past students": "people:read",
+           "Teach a class online": "meetings:host"}
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):
     best, gate = 0, {"role": "staff"}

@@ -159,5 +159,12 @@ Every error is `application/problem+json` (RFC 9457):
 | `PLAN_STUDENT_LIMIT` | 409 | Your plan allows fewer students; archive students or ask for a bigger plan |
 | `PLAN_TEACHER_LIMIT` | 409 | Your plan allows fewer teachers; archive teachers or ask for a bigger plan |
 | `PLAN_INSTITUTE_LIMIT` | 409 | Only the Enterprise plan has more than one institute in an organization |
+| `MEETING_NOT_LIVE` | 409 | The meeting has not started or has already ended |
+| `MEETING_BANNED` | 403 | The teacher has removed you from this meeting |
+| `MEETING_LOCKED` | 403 | The teacher has locked this meeting |
+| `MEETING_NOT_IN_ROOM` | 409 | Join the meeting before doing this |
+| `MEETING_SCREEN_BUSY` | 409 | Someone else is already sharing their screen |
+| `MEETING_NO_STUDENTS` | 400 | Choose at least one student for the meeting |
+| `MEETING_VIDEO_NOT_CONFIGURED` | 503 | Video is not set up for Edura yet; the whiteboard and chat still work |
 | `ORG_SUPER_ADMIN_ONLY` | 403 | Only a Super Admin of the organization can do this |
 | `ORG_LAST_SUPER_ADMIN` | 409 | An organization must keep at least one Super Admin |

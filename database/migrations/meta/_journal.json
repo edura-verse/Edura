@@ -316,6 +316,13 @@
       "when": 1796202670461,
       "tag": "0044_m36_reserved_role_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796215010201,
+      "tag": "0045_m37_meetings",
+      "breakpoints": true
     }
   ]
 }

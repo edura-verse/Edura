@@ -45,7 +45,12 @@ export function LoginForm({ door }: { door: string }) {
         }),
       });
       if (res.ok) {
-        router.replace('/dashboard');
+        // A page opened while signed out (a meeting link): the proxy kept it; go there once.
+        const next = decodeURIComponent(
+          /(?:^|; )edura_next=([^;]*)/.exec(document.cookie)?.[1] ?? '',
+        );
+        document.cookie = 'edura_next=; path=/; max-age=0';
+        router.replace(/^\/[a-z][\w/-]*$/.test(next) ? next : '/dashboard');
         router.refresh();
         return;
       }

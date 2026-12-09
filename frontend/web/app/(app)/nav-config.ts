@@ -53,6 +53,13 @@ export const NAV: NavGroup[] = [
         student: true,
       },
       {
+        label: 'Live Meetings',
+        href: '/meetings',
+        feature: 'meetings',
+        perm: 'meetings:host',
+        student: true,
+      },
+      {
         label: 'Discussions',
         href: '/discussions',
         feature: 'learning',

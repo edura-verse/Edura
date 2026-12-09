@@ -55,6 +55,9 @@ import { LiteracyService } from './modules/literacy/application/literacy.service
 import { LiteracyController } from './modules/literacy/http/literacy.controller.js';
 import { MCP_CONTROLLERS, MCP_PROVIDERS } from './modules/mcp/mcp.module.js';
 import { MeController } from './modules/me/http/me.controller.js';
+import { MeetingsService } from './modules/meetings/application/meetings.service.js';
+import { Sfu } from './modules/meetings/application/sfu.js';
+import { MeetingsController } from './modules/meetings/http/meetings.controller.js';
 import { MessageEvents } from './modules/messages/application/live.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
 import { MessagesController } from './modules/messages/http/messages.controller.js';
@@ -141,6 +144,7 @@ export class AppModule {
         PeopleToolsController,
         DiscussionsController,
         MessagesController,
+        MeetingsController,
         LiteracyController,
         GamesController,
         ...MCP_CONTROLLERS,
@@ -171,6 +175,8 @@ export class AppModule {
         DiscussionsService,
         MessagesService,
         MessageEvents,
+        MeetingsService,
+        Sfu,
         LiteracyService,
         GamesService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },

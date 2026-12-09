@@ -1,0 +1,989 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  LuCopy,
+  LuHand,
+  LuMaximize,
+  LuMessageSquare,
+  LuMic,
+  LuMicOff,
+  LuMonitorUp,
+  LuPhoneOff,
+  LuPresentation,
+  LuUsers,
+  LuVideo,
+  LuVideoOff,
+  LuX,
+} from 'react-icons/lu';
+import type { Op } from '../../../lib/board';
+import { messageFor, send } from '../../../lib/client';
+import { type MediaKind, MeetingRtc, rtcErrorCode } from './rtc';
+import { type OpsListener, Whiteboard } from './whiteboard';
+
+export interface JoinInfo {
+  id: string;
+  title: string;
+  description: string | null;
+  host: string;
+  startsAt: string;
+  startedAt: string | null;
+  status: 'scheduled' | 'live' | 'ended' | 'cancelled';
+  role: 'host' | 'student';
+  video: boolean;
+}
+interface Person {
+  userId: string;
+  name: string;
+  host: boolean;
+  tracks: Partial<Record<MediaKind, string>>;
+}
+interface RoomView {
+  you: { userId: string; host: boolean; admitted: boolean };
+  settings: {
+    locked: boolean;
+    waitingRoom: boolean;
+    chatOpen: boolean;
+    boardOpen: boolean;
+    boardEdit: boolean;
+  };
+  people: Person[];
+  sharer: string | null;
+  shareAllowed: string | null;
+  requested: boolean;
+  waiting?: { userId: string; name: string }[];
+  requests?: { userId: string; name: string }[];
+  banned?: { userId: string; name: string }[];
+}
+interface Msg {
+  id: string;
+  userId: string;
+  name: string;
+  body: string;
+  at: string;
+}
+type Phase =
+  | 'lobby'
+  | 'connecting'
+  | 'in'
+  | 'refused'
+  | 'removed'
+  | 'banned'
+  | 'rejected'
+  | 'ended';
+type Stage = 'board' | 'screen' | 'grid';
+
+const OWN: Record<string, string> = {
+  MEETING_NOT_LIVE: 'This meeting has not started yet, or it has ended.',
+  MEETING_BANNED: 'The teacher has removed you from this meeting.',
+  MEETING_LOCKED: 'The teacher has locked this meeting. Ask them to unlock it.',
+  MEETING_SCREEN_BUSY: 'Someone else is sharing their screen. Wait until they stop.',
+  MEETING_VIDEO_NOT_CONFIGURED:
+    'Video is not set up for Edura yet. The whiteboard and chat still work.',
+  MEETING_NOT_IN_ROOM: 'You are not in the meeting. Join again.',
+};
+const hhmmss = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${Math.floor(s / 3600) ? `${Math.floor(s / 3600)}:` : ''}${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+};
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+function VideoTile({
+  stream,
+  muted,
+  label,
+  big,
+}: {
+  stream?: MediaStream;
+  muted?: boolean;
+  label: string;
+  big?: boolean;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (ref.current && ref.current.srcObject !== (stream ?? null))
+      ref.current.srcObject = stream ?? null;
+  }, [stream]);
+  return (
+    <div className={`mt-tile${big ? ' big' : ''}`}>
+      {stream ? (
+        <video ref={ref} autoPlay playsInline muted={muted} />
+      ) : (
+        <span className="mt-avatar" aria-hidden="true">
+          {label.trim().slice(0, 1).toUpperCase()}
+        </span>
+      )}
+      <span className="mt-name">{label}</span>
+    </div>
+  );
+}
+function Audio({ stream }: { stream: MediaStream }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.srcObject = stream;
+  }, [stream]);
+  // biome-ignore lint/a11y/useMediaCaption: live classroom audio; there is no caption track to give
+  return <audio ref={ref} autoPlay />;
+}
+
+/**
+ * The live meeting: video (when Edura has it set up), whiteboard, screen sharing, people and chat.
+ * Every control here is also enforced by the API; the page only offers what the server allows.
+ */
+export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
+  const router = useRouter();
+  const host = info.role === 'host';
+  const [phase, setPhase] = useState<Phase>('lobby');
+  const [reason, setReason] = useState<string | null>(null);
+  const [room, setRoom] = useState<RoomView | null>(null);
+  const [conn, setConn] = useState<'live' | 'reconnecting'>('live');
+  const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const [now, setNow] = useState(Date.now());
+  const [wantMic, setWantMic] = useState(host);
+  const [wantCam, setWantCam] = useState(host);
+  const [, bump] = useState(0);
+  const [mediaErr, setMediaErr] = useState<string | null>(null);
+  const [rtcReady, setRtcReady] = useState(false);
+  const es = useRef<EventSource | null>(null);
+  const rtc = useRef<MeetingRtc | null>(null);
+  const local = useRef<MediaStream | null>(null);
+  const listeners = useRef(new Set<OpsListener>());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+
+  const toast = useCallback((text: string) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-3), { id, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
+  }, []);
+  const subscribe = useCallback((fn: OpsListener) => {
+    listeners.current.add(fn);
+    return () => {
+      listeners.current.delete(fn);
+    };
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const stopLocal = useCallback(() => {
+    rtc.current?.close();
+    rtc.current = null;
+    for (const t of local.current?.getTracks() ?? []) t.stop();
+    local.current = null;
+  }, []);
+
+  const leaveRoom = useCallback(
+    (next: Phase) => {
+      es.current?.close();
+      es.current = null;
+      stopLocal();
+      setPhase(next);
+    },
+    [stopLocal],
+  );
+
+  const media = useCallback(async (kind: MediaKind, on: boolean) => {
+    const r = rtc.current;
+    if (!r) return;
+    setMediaErr(null);
+    try {
+      if (!on) {
+        await r.unpublish(kind);
+        if (kind === 'video') local.current = null;
+      } else {
+        const stream =
+          kind === 'screen'
+            ? await navigator.mediaDevices.getDisplayMedia({
+                video: { frameRate: 15 },
+                audio: false,
+              })
+            : await navigator.mediaDevices.getUserMedia(
+                kind === 'audio'
+                  ? { audio: { echoCancellation: true, noiseSuppression: true } }
+                  : {
+                      video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 360 },
+                        frameRate: { max: 24 },
+                      },
+                    },
+              );
+        const track = stream.getTracks()[0] as MediaStreamTrack;
+        // The browser's own "Stop sharing" button.
+        track.onended = () => void r.unpublish(kind).then(() => bump((n) => n + 1));
+        if (kind === 'video') local.current = stream;
+        await r.publish(kind, track);
+      }
+    } catch (e) {
+      const code = rtcErrorCode(e);
+      setMediaErr(
+        e instanceof DOMException
+          ? kind === 'screen'
+            ? 'Screen sharing was cancelled or is not allowed by this browser.'
+            : 'Your browser did not allow the microphone or camera. Check its permission for this site.'
+          : messageFor(code, OWN),
+      );
+    }
+    bump((n) => n + 1);
+  }, []);
+
+  // Join: open the room's event stream (the server checks invite, ban, lock and that it is live).
+  const join = useCallback(() => {
+    setPhase('connecting');
+    setReason(null);
+    const source = new EventSource(`/api/meetings/${info.id}/stream`);
+    es.current = source;
+    let opened = false;
+    source.onopen = () => {
+      opened = true;
+      setConn('live');
+    };
+    source.onerror = async () => {
+      if (source.readyState !== EventSource.CLOSED) return setConn('reconnecting');
+      if (opened) {
+        setConn('reconnecting');
+        return;
+      }
+      // Refused before it opened: ask the join route why.
+      source.close();
+      const r = await fetch(`/api/meetings/join/${code}`, { credentials: 'same-origin' });
+      const body = (await r.json().catch(() => ({}))) as { code?: string; status?: string };
+      if (body.code === 'MEETING_BANNED') return leaveRoom('banned');
+      if (r.ok && body.status !== 'live') return leaveRoom('ended');
+      setReason(r.ok ? (OWN.MEETING_LOCKED as string) : messageFor(body.code, OWN));
+      leaveRoom('refused');
+    };
+    source.onmessage = (m) => {
+      const e = JSON.parse(m.data) as Record<string, unknown> & { type: string };
+      switch (e.type) {
+        case 'room': {
+          const v = e as unknown as RoomView;
+          setRoom(v);
+          if (v.you.admitted) setPhase('in');
+          break;
+        }
+        case 'ops':
+          for (const fn of listeners.current) fn(e.ops as { seq: number; op: Op }[]);
+          break;
+        case 'chat':
+          setMsgs((list) =>
+            list.some((x) => x.id === (e.m as Msg).id) ? list : [...list, e.m as Msg],
+          );
+          if (panelRef.current !== 'chat') setUnread((n) => n + 1);
+          break;
+        case 'joined':
+          toast(`${e.name} joined`);
+          break;
+        case 'left':
+          toast(`${e.name} left`);
+          break;
+        case 'share-request':
+          toast(`${e.name} asks to share their screen`);
+          break;
+        case 'share-allowed':
+          toast('The teacher allowed you to share your screen. Press Share screen.');
+          break;
+        case 'share-denied':
+          toast('The teacher did not allow screen sharing this time.');
+          break;
+        case 'share-stopped':
+          void rtc.current?.unpublish('screen', true).then(() => bump((n) => n + 1));
+          toast('Screen sharing was stopped.');
+          break;
+        case 'muted':
+          void rtc.current?.unpublish('audio', true).then(() => bump((n) => n + 1));
+          toast('The teacher muted your microphone.');
+          break;
+        case 'removed':
+          leaveRoom(e.banned ? 'banned' : 'removed');
+          break;
+        case 'rejected':
+          leaveRoom('rejected');
+          break;
+        case 'ended':
+          leaveRoom('ended');
+          break;
+      }
+    };
+  }, [info.id, code, leaveRoom, toast]);
+
+  useEffect(() => () => leaveRoom('ended'), [leaveRoom]);
+
+  // Once let in: chat history and (with video set up) the media session with the lobby choices.
+  const admitted = phase === 'in';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start once per admission; the lobby choices are read then
+  useEffect(() => {
+    if (!admitted) return;
+    void fetch(`/api/meetings/${info.id}/chat`, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: Msg[]) =>
+        setMsgs((cur) => [...list, ...cur.filter((m) => !list.some((x) => x.id === m.id))]),
+      );
+    if (!info.video) return;
+    const r = new MeetingRtc(info.id, () => bump((n) => n + 1));
+    rtc.current = r;
+    void r
+      .start()
+      .then(async () => {
+        setRtcReady(true);
+        if (wantMic) await media('audio', true);
+        if (wantCam) await media('video', true);
+      })
+      .catch((e) => setMediaErr(messageFor(rtcErrorCode(e), OWN)));
+    return () => {
+      r.close();
+      setRtcReady(false);
+    };
+  }, [admitted, info.id, info.video]);
+
+  // Receive what the others send (everyone's audio, cameras, and the shared screen).
+  useEffect(() => {
+    if (!room || !rtcReady || !rtc.current) return;
+    const want = room.people
+      .filter((p) => p.userId !== room.you.userId)
+      .flatMap((p) =>
+        (Object.entries(p.tracks) as [MediaKind, string][]).map(([kind, trackName]) => ({
+          userId: p.userId,
+          kind,
+          trackName,
+        })),
+      );
+    void rtc.current.sync(want).catch(() => undefined);
+  }, [room, rtcReady]);
+
+  const act = async (body: Record<string, unknown>) => {
+    const { ok, data } = await send('POST', `/meetings/${info.id}/host`, body);
+    if (!ok) toast(messageFor(data.code as string | undefined, OWN));
+  };
+
+  const stageNow: Stage = useMemo(() => {
+    const options: Stage[] = [
+      ...(room?.settings.boardOpen ? (['board'] as const) : []),
+      ...(room?.sharer ? (['screen'] as const) : []),
+      'grid',
+    ];
+    return stage && options.includes(stage) ? stage : (options[0] as Stage);
+  }, [room, stage]);
+
+  // ── Screens before and after the room ─────────────────────────────────
+  const back = (
+    <Link className="btn secondary" href="/meetings">
+      Back to meetings
+    </Link>
+  );
+  if (
+    phase === 'banned' ||
+    phase === 'removed' ||
+    phase === 'rejected' ||
+    phase === 'ended' ||
+    phase === 'refused'
+  ) {
+    const text = {
+      banned: 'The teacher has removed you from this meeting. You cannot join it again.',
+      removed: 'The teacher removed you from the meeting. You can join again.',
+      rejected: 'The teacher did not let you in this time. You can ask again.',
+      ended: 'This meeting has ended.',
+      refused: reason ?? 'You could not join the meeting.',
+    }[phase];
+    return (
+      <section className="card mt-gate">
+        <div className="card-body stack-sm">
+          <h1>{info.title}</h1>
+          <p>{text}</p>
+          <div className="row">
+            {(phase === 'removed' || phase === 'rejected' || phase === 'refused') && (
+              <button type="button" className="btn" onClick={join}>
+                Join again
+              </button>
+            )}
+            {back}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (phase === 'lobby' || phase === 'connecting' || !room?.you.admitted) {
+    const waiting = phase === 'connecting' && room && !room.you.admitted;
+    return (
+      <section className="card mt-gate">
+        <div className="card-body stack-sm">
+          <h1>{info.title}</h1>
+          <p className="muted">
+            With {info.host} ·{' '}
+            {new Date(info.startsAt).toLocaleString('en-GB', {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}
+          </p>
+          {info.description && <p>{info.description}</p>}
+          {waiting ? (
+            <p className="status warn">Waiting for the teacher to let you in…</p>
+          ) : (
+            <>
+              {info.video ? (
+                <div className="row">
+                  <label className="mt-check">
+                    <input
+                      type="checkbox"
+                      checked={wantMic}
+                      onChange={(e) => setWantMic(e.target.checked)}
+                    />{' '}
+                    Microphone on
+                  </label>
+                  <label className="mt-check">
+                    <input
+                      type="checkbox"
+                      checked={wantCam}
+                      onChange={(e) => setWantCam(e.target.checked)}
+                    />{' '}
+                    Camera on
+                  </label>
+                </div>
+              ) : (
+                <p className="muted">{OWN.MEETING_VIDEO_NOT_CONFIGURED}</p>
+              )}
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={phase === 'connecting'}
+                  onClick={join}
+                >
+                  {phase === 'connecting'
+                    ? 'Joining…'
+                    : host
+                      ? 'Enter the meeting'
+                      : 'Join the meeting'}
+                </button>
+                {back}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // ── The room ──────────────────────────────────────────────────────────
+  const me = room.you.userId;
+  const r = rtc.current;
+  const streamOf = (p: Person, kind: MediaKind) =>
+    p.userId === me
+      ? kind === 'video'
+        ? (local.current ?? undefined)
+        : undefined
+      : p.tracks[kind]
+        ? r?.streams.get(`${p.userId}:${p.tracks[kind]}`)
+        : undefined;
+  const sharer = room.people.find((p) => p.userId === room.sharer);
+  const sending = (k: MediaKind) => r?.isSending(k) ?? false;
+  const canShare = host || room.shareAllowed === me;
+  const people = [...room.people].sort((a, b) => Number(b.host) - Number(a.host));
+  const startedAt = info.startedAt ? Date.parse(info.startedAt) : null;
+
+  const tiles = (big: boolean) =>
+    people.map((p) => (
+      <VideoTile
+        key={p.userId}
+        stream={streamOf(p, 'video')}
+        muted={p.userId === me}
+        big={big && p.host}
+        label={`${p.name}${p.host ? ' (teacher)' : ''}${p.userId === me ? ' (you)' : ''}${p.tracks.audio ? '' : ' · muted'}`}
+      />
+    ));
+
+  return (
+    <div className="mt-room" ref={rootRef}>
+      <header className="mt-top">
+        <div className="mt-title">
+          <strong>{info.title}</strong>
+          <span className="muted">
+            {startedAt ? hhmmss(now - startedAt) : ''} · {room.people.length} in the room
+          </span>
+        </div>
+        <span className={`mt-conn ${conn}`} role="status">
+          {conn === 'live'
+            ? r && r.state !== 'off'
+              ? `Connected${r.state === 'connected' ? '' : ` (${r.state})`}`
+              : 'Connected'
+            : 'Reconnecting…'}
+        </span>
+        {(room.settings.boardOpen || room.sharer) && (
+          <div className="mt-stage-pick" role="tablist" aria-label="What to show">
+            {room.settings.boardOpen && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stageNow === 'board'}
+                onClick={() => setStage('board')}
+              >
+                Whiteboard
+              </button>
+            )}
+            {room.sharer && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stageNow === 'screen'}
+                onClick={() => setStage('screen')}
+              >
+                Screen
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stageNow === 'grid'}
+              onClick={() => setStage('grid')}
+            >
+              People
+            </button>
+          </div>
+        )}
+        {host && (
+          <button
+            type="button"
+            className="wb-btn"
+            title="Copy the meeting link"
+            onClick={() =>
+              void navigator.clipboard
+                ?.writeText(`${location.origin}/meet/${code}`)
+                .then(() => toast('Link copied. Only invited students can use it.'))
+            }
+          >
+            <LuCopy /> Link
+          </button>
+        )}
+        <button
+          type="button"
+          className="wb-btn"
+          title="Full screen"
+          aria-label="Full screen"
+          onClick={() =>
+            void (document.fullscreenElement
+              ? document.exitFullscreen()
+              : rootRef.current?.requestFullscreen())
+          }
+        >
+          <LuMaximize />
+        </button>
+      </header>
+
+      <div className={`mt-body${panel ? ' with-panel' : ''}`}>
+        <div className="mt-stage">
+          {stageNow === 'board' ? (
+            <>
+              <Whiteboard
+                meetingId={info.id}
+                title={info.title}
+                me={me}
+                host={host}
+                canEdit={host || room.settings.boardEdit}
+                subscribe={subscribe}
+              />
+              <div className="mt-strip">{tiles(false)}</div>
+            </>
+          ) : stageNow === 'screen' && sharer ? (
+            <>
+              <VideoTile
+                big
+                stream={streamOf(sharer, 'screen')}
+                label={`${sharer.name} is sharing`}
+                muted
+              />
+              <div className="mt-strip">{tiles(false)}</div>
+            </>
+          ) : (
+            <div className="mt-grid">{tiles(true)}</div>
+          )}
+        </div>
+
+        {panel && (
+          <aside className="mt-panel" aria-label={panel === 'chat' ? 'Chat' : 'People'}>
+            <header className="mt-panel-head">
+              <strong>{panel === 'chat' ? 'Chat' : `People (${room.people.length})`}</strong>
+              <button
+                type="button"
+                className="wb-btn"
+                aria-label="Close"
+                onClick={() => setPanel(null)}
+              >
+                <LuX />
+              </button>
+            </header>
+            {panel === 'chat' ? (
+              <Chat
+                meetingId={info.id}
+                msgs={msgs}
+                me={me}
+                closed={!host && !room.settings.chatOpen}
+              />
+            ) : (
+              <div className="mt-people">
+                {host && (
+                  <div className="mt-settings">
+                    {(
+                      [
+                        ['lock', 'locked', 'Lock the meeting'],
+                        ['waiting_room', 'waitingRoom', 'Waiting room'],
+                        ['chat', 'chatOpen', 'Students may chat'],
+                        ['board_edit', 'boardEdit', 'Students may draw'],
+                      ] as const
+                    ).map(([action, key, label]) => (
+                      <label key={action} className="mt-check">
+                        <input
+                          type="checkbox"
+                          checked={room.settings[key]}
+                          onChange={(e) => void act({ action, on: e.target.checked })}
+                        />{' '}
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {host && !!room.waiting?.length && (
+                  <section>
+                    <h3>Waiting to join</h3>
+                    {room.waiting.map((w) => (
+                      <div key={w.userId} className="mt-person">
+                        <span>{w.name}</span>
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => void act({ action: 'admit', userId: w.userId })}
+                        >
+                          Let in
+                        </button>
+                        <button
+                          type="button"
+                          className="btn small ghost"
+                          onClick={() => void act({ action: 'reject', userId: w.userId })}
+                        >
+                          Refuse
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                )}
+                {host && !!room.requests?.length && (
+                  <section>
+                    <h3>Asking to share their screen</h3>
+                    {room.requests.map((w) => (
+                      <div key={w.userId} className="mt-person">
+                        <span>{w.name}</span>
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => void act({ action: 'share_allow', userId: w.userId })}
+                        >
+                          Allow
+                        </button>
+                        <button
+                          type="button"
+                          className="btn small ghost"
+                          onClick={() => void act({ action: 'share_deny', userId: w.userId })}
+                        >
+                          Refuse
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                )}
+                <section>
+                  <h3>In the meeting</h3>
+                  {host && (
+                    <button
+                      type="button"
+                      className="btn small secondary"
+                      onClick={() => void act({ action: 'mute_all' })}
+                    >
+                      Mute all students
+                    </button>
+                  )}
+                  {people.map((p) => (
+                    <div key={p.userId} className="mt-person">
+                      <span>
+                        {p.tracks.audio ? (
+                          <LuMic aria-label="microphone on" />
+                        ) : (
+                          <LuMicOff aria-label="muted" />
+                        )}{' '}
+                        {p.name}
+                        {p.host ? ' (teacher)' : ''}
+                        {p.tracks.screen ? ' · sharing' : ''}
+                      </span>
+                      {host && !p.host && (
+                        <>
+                          {p.tracks.audio && (
+                            <button
+                              type="button"
+                              className="btn small ghost"
+                              onClick={() => void act({ action: 'mute', userId: p.userId })}
+                            >
+                              Mute
+                            </button>
+                          )}
+                          {p.tracks.screen && (
+                            <button
+                              type="button"
+                              className="btn small ghost"
+                              onClick={() => void act({ action: 'share_stop' })}
+                            >
+                              Stop share
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn small ghost"
+                            onClick={() => void act({ action: 'remove', userId: p.userId })}
+                          >
+                            Remove
+                          </button>
+                          <button
+                            type="button"
+                            className="btn small ghost danger"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Ban ${p.name}? They cannot rejoin this meeting until you unban them.`,
+                                )
+                              )
+                                void act({ action: 'ban', userId: p.userId });
+                            }}
+                          >
+                            Ban
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </section>
+                {host && !!room.banned?.length && (
+                  <section>
+                    <h3>Banned</h3>
+                    {room.banned.map((b) => (
+                      <div key={b.userId} className="mt-person">
+                        <span>{b.name}</span>
+                        <button
+                          type="button"
+                          className="btn small ghost"
+                          onClick={() => void act({ action: 'unban', userId: b.userId })}
+                        >
+                          Unban
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                )}
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+
+      {/* Other people's sound. */}
+      {room.people
+        .filter((p) => p.userId !== me && p.tracks.audio)
+        .map((p) => {
+          const s = streamOf(p, 'audio');
+          return s ? <Audio key={`${p.userId}:${p.tracks.audio}`} stream={s} /> : null;
+        })}
+
+      {mediaErr && (
+        <p role="alert" className="alert mt-alert">
+          {mediaErr}{' '}
+          <button type="button" className="btn small ghost" onClick={() => setMediaErr(null)}>
+            Dismiss
+          </button>
+        </p>
+      )}
+      <div className="mt-toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="mt-toast">
+            {t.text}
+          </div>
+        ))}
+      </div>
+
+      <nav className="mt-bar" aria-label="Meeting controls">
+        <button
+          type="button"
+          className={`mt-btn${sending('audio') ? '' : ' off'}`}
+          disabled={!r}
+          title={info.video ? '' : OWN.MEETING_VIDEO_NOT_CONFIGURED}
+          onClick={() => void media('audio', !sending('audio'))}
+        >
+          {sending('audio') ? <LuMic /> : <LuMicOff />}
+          <span>{sending('audio') ? 'Mute' : 'Unmute'}</span>
+        </button>
+        <button
+          type="button"
+          className={`mt-btn${sending('video') ? '' : ' off'}`}
+          disabled={!r}
+          onClick={() => void media('video', !sending('video'))}
+        >
+          {sending('video') ? <LuVideo /> : <LuVideoOff />}
+          <span>Camera</span>
+        </button>
+        {canShare ? (
+          <button
+            type="button"
+            className={`mt-btn${sending('screen') ? ' on' : ''}`}
+            disabled={!r}
+            onClick={() => void media('screen', !sending('screen'))}
+          >
+            <LuMonitorUp />
+            <span>{sending('screen') ? 'Stop sharing' : 'Share screen'}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`mt-btn${room.requested ? ' on' : ''}`}
+            onClick={() =>
+              void send('POST', `/meetings/${info.id}/share-request`, { on: !room.requested })
+            }
+          >
+            <LuHand />
+            <span>{room.requested ? 'Cancel request' : 'Ask to share'}</span>
+          </button>
+        )}
+        {host && (
+          <button
+            type="button"
+            className={`mt-btn${room.settings.boardOpen ? ' on' : ''}`}
+            onClick={() => {
+              void act({ action: 'board', on: !room.settings.boardOpen });
+              if (!room.settings.boardOpen) setStage('board');
+            }}
+          >
+            <LuPresentation />
+            <span>{room.settings.boardOpen ? 'Close board' : 'Whiteboard'}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className={`mt-btn${panel === 'people' ? ' on' : ''}`}
+          onClick={() => setPanel(panel === 'people' ? null : 'people')}
+        >
+          <LuUsers />
+          <span>
+            People
+            {host && (room.waiting?.length || room.requests?.length)
+              ? ` (${(room.waiting?.length ?? 0) + (room.requests?.length ?? 0)})`
+              : ''}
+          </span>
+        </button>
+        <button
+          type="button"
+          className={`mt-btn${panel === 'chat' ? ' on' : ''}`}
+          onClick={() => {
+            setPanel(panel === 'chat' ? null : 'chat');
+            setUnread(0);
+          }}
+        >
+          <LuMessageSquare />
+          <span>Chat{unread ? ` (${unread})` : ''}</span>
+        </button>
+        <button
+          type="button"
+          className="mt-btn leave"
+          onClick={() => {
+            leaveRoom('lobby');
+            router.push('/meetings');
+          }}
+        >
+          <LuPhoneOff />
+          <span>Leave</span>
+        </button>
+        {host && (
+          <button
+            type="button"
+            className="mt-btn end"
+            onClick={() => {
+              if (window.confirm('End the meeting for everyone?')) void act({ action: 'end' });
+            }}
+          >
+            <span>End for all</span>
+          </button>
+        )}
+      </nav>
+    </div>
+  );
+}
+
+function Chat({
+  meetingId,
+  msgs,
+  me,
+  closed,
+}: {
+  meetingId: string;
+  msgs: Msg[];
+  me: string;
+  closed: boolean;
+}) {
+  const [text, setText] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (msgs.length) list.current?.lastElementChild?.scrollIntoView({ block: 'end' });
+  }, [msgs]);
+  return (
+    <div className="mt-chat">
+      <ol className="mt-msgs" ref={list}>
+        {msgs.map((m) => (
+          <li key={m.id} className={m.userId === me ? 'mine' : ''}>
+            <span className="muted">
+              {m.name} · {time(m.at)}
+            </span>
+            <p>{m.body}</p>
+          </li>
+        ))}
+      </ol>
+      {closed ? (
+        <p className="muted mt-chat-closed">The teacher has turned off student messages.</p>
+      ) : (
+        <form
+          className="mt-chat-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!text.trim()) return;
+            const { ok, data } = await send('POST', `/meetings/${meetingId}/chat`, { body: text });
+            if (ok) {
+              setText('');
+              setErr(null);
+            } else setErr(messageFor(data.code as string | undefined));
+          }}
+        >
+          <input
+            value={text}
+            maxLength={1000}
+            onChange={(e) => setText(e.target.value)}
+            aria-label="Message"
+            placeholder="Message everyone"
+          />
+          <button type="submit" className="btn small">
+            Send
+          </button>
+          {err && (
+            <p role="alert" className="alert">
+              {err}
+            </p>
+          )}
+        </form>
+      )}
+    </div>
+  );
+}

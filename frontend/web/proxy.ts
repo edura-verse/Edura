@@ -19,6 +19,8 @@ import { isPortalPath } from './lib/portal-path';
  */
 const VIEW = 'edura_view';
 const MASK = 'edura_mask';
+/** A page asked for while signed out (a meeting link), opened once right after signing in. */
+const NEXT = 'edura_next';
 /** Pages that exist while signed out. */
 const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing)?$/;
 /** Public pages that still make sense while signed in. */
@@ -39,6 +41,8 @@ const PAGES = new Set([
   'home',
   'how-it-works',
   'login',
+  'meet',
+  'meetings',
   'people',
   'pricing',
   'quotes',
@@ -176,13 +180,20 @@ export async function proxy(req: NextRequest) {
   if (pathname === mask && !rewritten) {
     let view = allowed(req.cookies.get(VIEW)?.value, me) ?? (me ? '/dashboard' : '/');
     if (search) view = view.split('?')[0] + search;
+    const next = me && !me.mustChangePassword ? allowed(req.cookies.get(NEXT)?.value, me) : null;
+    if (next) view = next;
     if (me?.mustChangePassword) view = '/change-password';
-    return remember(NextResponse.rewrite(new URL(view, req.url), withView(view)), view);
+    const res = remember(NextResponse.rewrite(new URL(view, req.url), withView(view)), view);
+    if (next) res.cookies.delete(NEXT);
+    return res;
   }
 
   if (pageLoad) {
     const res = NextResponse.redirect(new URL(mask, req.url));
     if (!PAGES.has(pathname.split('/')[1])) return res; // not a page of ours: only refresh
+    // Signed out: sign in first, then come back to this page (checked again by allowed()).
+    if (!me && !PUBLIC.test(pathname))
+      res.cookies.set(NEXT, pathname + search, { ...COOKIE, maxAge: 15 * 60 });
     return remember(res, allowed(pathname + search, me) ?? (me ? '/dashboard' : '/login'));
   }
 
