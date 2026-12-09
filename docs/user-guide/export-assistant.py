@@ -30,8 +30,8 @@ GATE = {
  "9.8": P("results:read"), "9.9": P("results:manage"), "9.10": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
  **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
- "10.14": P("meetings:host"), "10.15": P("meetings:host"),
- **{f"11.{i}": R("student") for i in range(1, 16)},
+ "10.14": P("meetings:host"), "10.15": P("meetings:host"), "10.16": P("meetings:host"),
+ **{f"11.{i}": R("student") for i in range(1, 17)},
  **{f"12.{i}": R("guardian") for i in range(1, 9)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
 }
@@ -56,7 +56,7 @@ for ci, ch in enumerate(g2["CHAPTERS"], 1):
                 q = clean(m.group(1)); add(f"faq{len(entries)}", {}, [q], q, [clean(m.group(2))])
 
 # quick-reference rows the word match gets wrong
-QR_GATE = {"Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
+QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
            "Hold a student back a year": "academics:manage", "See past students": "people:read",

@@ -181,6 +181,11 @@ Every error is `application/problem+json` (RFC 9457):
 | `MEETING_SCREEN_BUSY` | 409 | `FAILED_PRECONDITION` | Someone else is already sharing their screen |
 | `MEETING_NO_STUDENTS` | 400 | `INVALID_ARGUMENT` | Choose at least one student for the meeting |
 | `MEETING_VIDEO_NOT_CONFIGURED` | 503 | `UNAVAILABLE` | Video is not set up for Edura yet; the whiteboard and chat still work |
+| `RECORDING_NOT_CONFIGURED` | 503 | `UNAVAILABLE` | Recording is not set up for Edura yet |
+| `RECORDING_BUSY` | 409 | `FAILED_PRECONDITION` | This meeting is already being recorded |
+| `RECORDING_NOT_RUNNING` | 409 | `FAILED_PRECONDITION` | Nothing is being recorded right now |
+| `RECORDING_NOT_READY` | 409 | `FAILED_PRECONDITION` | This recording is still being made |
+| `RECORDING_EXPIRED` | 410 | `NOT_FOUND` | This recording was deleted after 72 hours |
 | `INTEGRATION_LIMIT` | 409 | `FAILED_PRECONDITION` | The organization already has the most API keys or webhooks allowed |
 | `WEBHOOK_URL_NOT_ALLOWED` | 400 | `INVALID_ARGUMENT` | The webhook address is not allowed |
 | `ORG_SUPER_ADMIN_ONLY` | 403 | `PERMISSION_DENIED` | Only a Super Admin of the organization can do this |

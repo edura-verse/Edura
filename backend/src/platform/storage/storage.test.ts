@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startMockS3 } from '../../../test/mock-s3.js';
 import { loadEnv } from '../config/env.js';
-import { signV4 } from './sigv4.js';
-import { createStore, LocalStore, R2Store } from './storage.js';
+import { presignV4, signV4 } from './sigv4.js';
+import { createRecordingStore, createStore, LocalStore, R2Store } from './storage.js';
 
 const KEYS = {
   accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
@@ -46,6 +46,38 @@ describe('SigV4 signer against the examples published in the AWS S3 documentatio
     });
     expect(sig(h)).toBe('98ad721746da40c64f1a55b78f14c238d841ea1380cd77a1b5971af0ece108bd');
   });
+
+  it('GET with query parameters (the ListObjects example)', () => {
+    const h = signV4({
+      method: 'GET',
+      host: 'examplebucket.s3.amazonaws.com',
+      path: '/',
+      query: { 'max-keys': '2', prefix: 'J' },
+      ...KEYS,
+      region: 'us-east-1',
+      now: new Date('2013-05-24T00:00:00Z'),
+    });
+    expect(sig(h)).toBe('34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7');
+  });
+
+  it('presigned GET (the query-string authentication example)', () => {
+    const q = presignV4({
+      method: 'GET',
+      host: 'examplebucket.s3.amazonaws.com',
+      path: '/test.txt',
+      expiresS: 86400,
+      ...KEYS,
+      region: 'us-east-1',
+      now: new Date('2013-05-24T00:00:00Z'),
+    });
+    expect(q).toContain(
+      'X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request',
+    );
+    expect(q).toContain('X-Amz-Expires=86400');
+    expect(q).toMatch(
+      /&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/,
+    );
+  });
 });
 
 describe('R2 store', () => {
@@ -79,6 +111,72 @@ describe('R2 store', () => {
     await expect(
       store.put(`${randomUUID()}/${randomUUID()}`, Buffer.from('x'), 'image/png'),
     ).rejects.toThrow(/R2 put failed: 403/);
+    await mock.close();
+  });
+
+  it('uploads in equal parts through presigned links, finishes from the listed parts, and aborts', async () => {
+    const mock = await startMockS3('ACCESS');
+    const store = new R2Store({
+      endpoint: mock.endpoint,
+      bucket: 'edura-recordings',
+      accessKeyId: 'ACCESS',
+      secretAccessKey: 'SECRET',
+    });
+    const key = `${randomUUID()}/${randomUUID()}`;
+    const PART = 5 * 1024 * 1024;
+    const id = await store.startUpload(key, 'video/mp4');
+    for (const [n, body] of [
+      [1, Buffer.alloc(PART, 1)],
+      [2, Buffer.from('end')],
+    ] as const) {
+      const r = await fetch(store.partUrl(key, id, n, 60), {
+        method: 'PUT',
+        body: new Uint8Array(body),
+      });
+      expect(r.status).toBe(200);
+    }
+    const parts = await store.listParts(key, id);
+    expect(parts.map((p) => [p.n, p.size])).toEqual([
+      [1, PART],
+      [2, 3],
+    ]);
+    await store.finishUpload(key, id, parts);
+    expect((await store.get(key))?.length).toBe(PART + 3);
+    const got = await fetch(
+      store.presign('GET', key, 60, {
+        'response-content-disposition': 'attachment; filename="a.mp4"',
+      }),
+    );
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-disposition')).toBe('attachment; filename="a.mp4"');
+    const other = await store.startUpload(key, 'video/mp4');
+    await store.abortUpload(key, other);
+    expect(await store.listParts(key, other)).toEqual([]);
+    await mock.close();
+  });
+
+  it('refuses to finish an upload whose parts are not all the same size (as R2 does)', async () => {
+    const mock = await startMockS3('ACCESS');
+    const store = new R2Store({
+      endpoint: mock.endpoint,
+      bucket: 'b',
+      accessKeyId: 'ACCESS',
+      secretAccessKey: 'SECRET',
+    });
+    const key = `${randomUUID()}/${randomUUID()}`;
+    const id = await store.startUpload(key, 'video/mp4');
+    for (const [n, size] of [
+      [1, 5 * 1024 * 1024],
+      [2, 6 * 1024 * 1024],
+      [3, 10],
+    ] as const)
+      await fetch(store.partUrl(key, id, n, 60), {
+        method: 'PUT',
+        body: new Uint8Array(size),
+      });
+    await expect(store.finishUpload(key, id, await store.listParts(key, id))).rejects.toThrow(
+      /R2 finish upload failed/,
+    );
     await mock.close();
   });
 });
@@ -116,5 +214,14 @@ describe('local store and driver choice', () => {
     };
     expect(createStore(loadEnv(prod))).toBeNull();
     expect(createStore(loadEnv({ ...prod, ...r2 }))).toBeInstanceOf(R2Store);
+  });
+
+  it('keeps recordings in R2 only: no keys, no recording', () => {
+    const r2 = { R2_ACCOUNT_ID: 'acct', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 's' };
+    expect(createRecordingStore(loadEnv({ ...base }))).toBeNull();
+    const store = createRecordingStore(loadEnv({ ...base, ...r2 }));
+    expect(store?.presign('GET', `${randomUUID()}/${randomUUID()}`, 60)).toContain(
+      '.r2.cloudflarestorage.com/edura-recordings/',
+    );
   });
 });

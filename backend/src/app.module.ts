@@ -71,6 +71,7 @@ import { LiteracyController } from './modules/literacy/http/literacy.controller.
 import { MCP_CONTROLLERS, MCP_PROVIDERS } from './modules/mcp/mcp.module.js';
 import { MeController } from './modules/me/http/me.controller.js';
 import { MeetingsService } from './modules/meetings/application/meetings.service.js';
+import { RecordingsService } from './modules/meetings/application/recordings.service.js';
 import { Sfu } from './modules/meetings/application/sfu.js';
 import { MeetingsController } from './modules/meetings/http/meetings.controller.js';
 import { MessageEvents } from './modules/messages/application/live.js';
@@ -117,7 +118,12 @@ import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
-import { createStore, FILE_STORE } from './platform/storage/storage.js';
+import {
+  createRecordingStore,
+  createStore,
+  FILE_STORE,
+  RECORDING_STORE,
+} from './platform/storage/storage.js';
 
 @Module({})
 // biome-ignore lint/complexity/noStaticOnlyClass: NestJS dynamic modules are classes with a static forRoot
@@ -208,10 +214,12 @@ export class AppModule {
         MessageEvents,
         MeetingsService,
         Sfu,
+        RecordingsService,
         LiteracyService,
         GamesService,
         LettersService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
+        { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {
           provide: FACE_ENGINE,
           useFactory: () =>

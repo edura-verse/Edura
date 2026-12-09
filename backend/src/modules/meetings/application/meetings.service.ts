@@ -83,7 +83,7 @@ const SETTING_COLUMN = {
  */
 @Injectable()
 export class MeetingsService implements OnModuleDestroy {
-  private readonly rooms = new Rooms();
+  readonly rooms = new Rooms();
   private readonly reminders = new Map<string, ReturnType<typeof setTimeout>>();
   /** GRACE_MS; tests shorten it. */
   graceMs = GRACE_MS;
@@ -320,13 +320,16 @@ export class MeetingsService implements OnModuleDestroy {
             invited: number;
             attended: number;
             my_seconds: number | null;
+            recordings: number;
           }
         >(sql`
           select m.*, u.display_name as host,
             (select count(*)::int from meeting_invites i where i.meeting_id = m.id) as invited,
             (select count(*)::int from meeting_attendance t join meeting_invites i
                on i.meeting_id = t.meeting_id and i.user_id = t.user_id where t.meeting_id = m.id) as attended,
-            (select seconds from meeting_attendance t where t.meeting_id = m.id and t.user_id = ${a.userId}) as my_seconds
+            (select seconds from meeting_attendance t where t.meeting_id = m.id and t.user_id = ${a.userId}) as my_seconds,
+            (select count(*)::int from meeting_recordings r
+               where r.meeting_id = m.id and r.status = 'ready' and r.expires_at > now()) as recordings
           from meetings m join users u on u.id = m.host_user_id
           where ${
             w.student
@@ -348,6 +351,7 @@ export class MeetingsService implements OnModuleDestroy {
         joinCode: m.join_code,
         host: m.host,
         mine: m.host_user_id === a.userId,
+        recordings: m.recordings,
         ...(w.student
           ? { mySeconds: m.my_seconds ?? 0 }
           : { invited: m.invited, attended: m.attended }),
@@ -505,7 +509,7 @@ export class MeetingsService implements OnModuleDestroy {
     });
   }
 
-  private async assertInvited(tx: Tx, meetingId: string, userId: string) {
+  async assertInvited(tx: Tx, meetingId: string, userId: string) {
     const [i] = (
       await tx.execute<{ banned: boolean }>(sql`
         select banned_at is not null as banned from meeting_invites where meeting_id = ${meetingId} and user_id = ${userId}`)
@@ -519,6 +523,12 @@ export class MeetingsService implements OnModuleDestroy {
   private async ensureRoom(tx: Tx, m: MeetingRow): Promise<Room> {
     let room = this.rooms.all.get(m.id);
     if (!room) {
+      // A recording that was running before a server restart is still running in the host's browser.
+      const [rec] = (
+        await tx.execute<{ id: string; started_at: string }>(sql`
+          select id, started_at from meeting_recordings
+          where meeting_id = ${m.id} and status = 'recording' order by started_at desc limit 1`)
+      ).rows;
       room = {
         id: m.id,
         institutionId: m.institution_id,
@@ -544,6 +554,7 @@ export class MeetingsService implements OnModuleDestroy {
         ),
         chain: Promise.resolve(),
         trackCounter: 0,
+        recording: rec ? { id: rec.id, startedAt: new Date(rec.started_at).getTime() } : null,
       };
       this.rooms.all.set(m.id, room);
     }
@@ -648,7 +659,7 @@ export class MeetingsService implements OnModuleDestroy {
   }
 
   /** The person must be in the room (let in, with a stream open or reconnecting). */
-  private present(id: string, userId: string): { room: Room; p: Person } {
+  present(id: string, userId: string): { room: Room; p: Person } {
     const room = this.rooms.all.get(id);
     const p = room?.people.get(userId);
     if (!room || !p?.admitted) throw new AppError('MEETING_NOT_IN_ROOM');
@@ -779,6 +790,10 @@ export class MeetingsService implements OnModuleDestroy {
       await tx.execute(
         sql`update meetings set status = 'ended', ended_at = now() where id = ${room.id}`,
       );
+      // Finished recordings are kept 72 hours from the end of the meeting (spec 2026-12-09 §4).
+      await tx.execute(sql`
+        update meeting_recordings set expires_at = now() + interval '72 hours'
+        where meeting_id = ${room.id} and status = 'ready'`);
       if (room.board) await this.compact(tx, room);
       await recordAudit(tx, {
         institutionId: a.institutionId,
