@@ -117,6 +117,30 @@ const COMMON: Record<string, string> = {
   NETWORK: 'Could not reach the server. Please try again.',
 };
 
+/** For codes this file has no words for: Google's standard code (`canonicalCode`) says what kind of error it is. */
+const CANONICAL: Record<string, string> = {
+  INVALID_ARGUMENT: 'Please check the details you entered.',
+  FAILED_PRECONDITION:
+    'That cannot be done while it is in its current state. Refresh and check it.',
+  NOT_FOUND: 'That item was not found. It may have been removed.',
+  ALREADY_EXISTS: 'That already exists. Use a different name or number.',
+  PERMISSION_DENIED: 'You do not have permission to do that.',
+  UNAUTHENTICATED: 'Your session has ended. Sign in again.',
+  RESOURCE_EXHAUSTED: 'A limit has been reached. Wait a moment, or ask about a bigger plan.',
+  UNAVAILABLE: 'That is not available right now. Please try again shortly.',
+  UNIMPLEMENTED: 'That is not available.',
+};
+
+/** code -> canonicalCode as the server sent them; each code always has the same canonical code. */
+const canonicalOf = new Map<string, string>();
+
+type ErrorBody = { code?: unknown; canonicalCode?: unknown };
+
+function remember(data: ErrorBody) {
+  if (typeof data.code === 'string' && typeof data.canonicalCode === 'string')
+    canonicalOf.set(data.code, data.canonicalCode);
+}
+
 export async function send(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
@@ -134,6 +158,7 @@ export async function send(
       string,
       unknown
     > & { code?: string };
+    remember(data);
     return { ok: res.ok, data };
   } catch {
     return { ok: false, data: { code: 'NETWORK' } as Record<string, unknown> & { code?: string } };
@@ -159,9 +184,23 @@ export function fieldProblems(
   return parts.length ? `Please check ${parts.join('; ')}.` : null;
 }
 
-/** Clients branch on the stable error `code`, never on message text (docs/api-errors.md). */
-export const messageFor = (code: string | undefined, own: Record<string, string> = {}): string =>
-  own[code ?? ''] ?? COMMON[code ?? ''] ?? 'Something went wrong. Please try again.';
+/**
+ * Clients branch on the stable error `code`, never on message text (docs/api-errors.md). Pass the
+ * error body itself where it did not come through `send`, so its `canonicalCode` is seen.
+ */
+export function messageFor(
+  error: string | undefined | ErrorBody,
+  own: Record<string, string> = {},
+) {
+  if (error && typeof error === 'object') remember(error);
+  const code = String((typeof error === 'object' ? error?.code : error) ?? '');
+  return (
+    own[code] ??
+    COMMON[code] ??
+    CANONICAL[canonicalOf.get(code) ?? ''] ??
+    'Something went wrong. Please try again.'
+  );
+}
 
 /**
  * Ends this session (or, with `all`, every session of the account) and goes to the sign-in page.
