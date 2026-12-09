@@ -41,10 +41,10 @@ export default async function SettingsPage() {
   const manage = can(s, 'settings:manage');
   return (
     <div className="stack">
-      <PageHead title="Settings" sub={`${x.legalName} · school code ${x.slug}`} />
+      <PageHead title="Settings" sub={`${x.legalName} · organization code ${x.slug}`} />
       {SITE_DOMAIN && (
         <p className="notice">
-          Your school's web address:{' '}
+          Your organization's web address:{' '}
           <a href={`https://${x.slug}.${SITE_DOMAIN}`}>
             https://{x.slug}.{SITE_DOMAIN}
           </a>
@@ -83,7 +83,8 @@ export default async function SettingsPage() {
             { name: 'email', label: 'Contact email', type: 'email', defaultValue: x.email ?? '' },
             {
               name: 'brandColor',
-              label: 'School colour (sign-in page, menu bar, report cards, vouchers, letters)',
+              label:
+                'Organization colour (sign-in page, menu bar, report cards, vouchers, letters)',
               type: 'color',
               defaultValue: x.brandColor ?? '#1f5fbf',
             },
@@ -114,7 +115,7 @@ export default async function SettingsPage() {
             },
             {
               name: 'workingDays',
-              label: 'School days',
+              label: 'Working days',
               type: 'checks',
               defaultValue: x.workingDays.map(String),
               options: DAYS.map(([value, label]) => ({
@@ -139,7 +140,8 @@ export default async function SettingsPage() {
           <div>
             <h2>On fee vouchers</h2>
             <p className="muted">
-              The logo is printed on every fee voucher next to the school name, address and phone.{' '}
+              The logo is printed on every fee voucher next to the organization name, address and
+              phone.{' '}
               {can(s, 'billing:manage') ? (
                 <>
                   The bank account or payment note on vouchers is set in{' '}

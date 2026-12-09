@@ -71,7 +71,7 @@ const noteFields = (d?: PaymentDetail): Field[] => [
     type: 'textarea',
     required: true,
     maxLength: 300,
-    placeholder: 'e.g. Pay in cash at the school office, Monday to Saturday, 8 am to 1 pm.',
+    placeholder: 'e.g. Pay in cash at the office, Monday to Saturday, 8 am to 1 pm.',
     hint: 'Printed on the voucher instead of a bank account.',
     defaultValue: d?.note ?? '',
   },
@@ -185,7 +185,7 @@ export function PaymentSection({
           </ul>
         ) : (
           <p className="empty">
-            None yet. Until you add one, vouchers tell families to pay at the school office.
+            None yet. Until you add one, vouchers tell families to pay at the office.
           </p>
         )}
         <div className="row">

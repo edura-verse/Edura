@@ -488,7 +488,7 @@ export class LettersService extends TenantService {
     });
     const file = await renderLetters(
       {
-        name: set?.name ?? 'School',
+        name: set?.name ?? 'Organization',
         address: set?.address ?? null,
         phone: set?.phone ?? null,
         email: set?.email ?? null,

@@ -72,7 +72,7 @@ export function LoginForm({
         // The main address is this one minus the school code.
         const main = window.location.host.split('.').slice(1).join('.');
         setError(
-          `This account is not part of ${school?.name ?? 'that school'}. Sign in at ${main} instead.`,
+          `This account is not part of ${school?.name ?? 'that organization'}. Sign in at ${main} instead.`,
         );
       } else {
         setError(MESSAGES[body.code ?? ''] ?? 'Sign in failed. Please try again.');
@@ -102,7 +102,7 @@ export function LoginForm({
         <>
           {!school && (
             <label>
-              School code
+              Organization code
               <input
                 name="school"
                 autoComplete="organization"

@@ -191,7 +191,7 @@ export function StoreForm({
             key={s.username}
             title={s.name}
             rows={[
-              { label: 'School code', value: schoolCode },
+              { label: 'Organization code', value: schoolCode },
               { label: 'Username', value: s.username },
               { label: 'Temporary password', value: s.tempPassword, secret: true },
               { label: 'Guardian sign-in', value: s.guardian.email },

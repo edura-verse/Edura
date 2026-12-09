@@ -15,7 +15,9 @@ export default async function ChangePasswordPage() {
         <Logo />
         <div className="auth-head">
           <h1>Choose a new password</h1>
-          <p>You are using a temporary password from your school. Set your own to continue.</p>
+          <p>
+            You are using a temporary password from your organization. Set your own to continue.
+          </p>
         </div>
         <ChangePasswordForm />
         <LogoutButton />

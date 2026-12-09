@@ -174,13 +174,13 @@ export default async function Dashboard({
         <Icon name="book" size={16} />
         <span>{d.institution.name}</span>
         <span aria-hidden="true">/</span>
-        <span>School office</span>
+        <span>Office</span>
       </nav>
       <section className="welcome">
         <div>
-          <h1>A calmer school day</h1>
+          <h1>A calmer day</h1>
           <p>
-            {today} · Here’s how your school is doing today.
+            {today} · Here’s how your organization is doing today.
             {!period && (
               <>
                 {' '}
@@ -264,7 +264,7 @@ export default async function Dashboard({
 
       <div className="dash-row fill">
         <div className="stack">
-          <Panel title="Attendance over time" sub="Last 14 school days · Present students">
+          <Panel title="Attendance over time" sub="Last 14 class days · Present students">
             {d.attendanceTrend.length === 0 ? (
               <p className="empty">
                 No attendance taken yet. <Link href="/academics/attendance">Take attendance</Link>

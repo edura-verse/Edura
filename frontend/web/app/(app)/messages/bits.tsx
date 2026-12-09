@@ -1,7 +1,7 @@
 import s from './messages.module.css';
 
 /** Owner decision 2026-11-25: people are told their chats are kept and may be reviewed. */
-export const KEPT = "Messages are kept and may be reviewed by your school's administration.";
+export const KEPT = "Messages are kept and may be reviewed by your organization's administration.";
 
 export interface ThreadRow {
   id: string;

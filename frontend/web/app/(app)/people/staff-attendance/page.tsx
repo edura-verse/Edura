@@ -72,17 +72,17 @@ export default async function StaffAttendancePage({
     !e
       ? '—'
       : e.wifi
-        ? 'School Wi-Fi'
+        ? 'Campus Wi-Fi'
         : e.distance_m != null
-          ? `${e.distance_m} m from school (±${e.accuracy_m ?? '?'} m)`
+          ? `${e.distance_m} m from campus (±${e.accuracy_m ?? '?'} m)`
           : '—';
   const REASON: Record<string, string> = {
     FACE_NOT_FOUND: 'No clear face',
     FACE_NOT_MATCHED: 'Face did not match',
     LIVENESS_FAILED: 'Head turns wrong',
-    LOCATION_OUTSIDE_SCHOOL: 'Outside school',
+    LOCATION_OUTSIDE_SCHOOL: 'Outside campus',
     LOCATION_TOO_IMPRECISE: 'Location imprecise',
-    SCHOOL_WIFI_REQUIRED: 'Not on school Wi-Fi',
+    SCHOOL_WIFI_REQUIRED: 'Not on campus Wi-Fi',
   };
   const staff = manage
     ? ((await apiGet<{ userId: string; name: string }[]>('/people/staff')) ?? [])

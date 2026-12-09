@@ -8,7 +8,7 @@ export const metadata = { title: 'Quotes · Edura internal' };
 const STATUS: Record<string, string> = {
   submitted: 'Waiting for payment check',
   approved: 'Approved',
-  returned: 'Returned to school',
+  returned: 'Returned to organization',
 };
 const FILTERS = [
   ['', 'All'],
@@ -34,7 +34,7 @@ export default async function PortalQuotes({
       <div className="page-head">
         <h1>Quotes</h1>
         <p>
-          Student orders forwarded by schools' super admins.{' '}
+          Student orders forwarded by organizations' super admins.{' '}
           {waiting.length > 0 && (
             <strong>
               {waiting.length} waiting ({pkr(waiting.reduce((n, q) => n + q.totalMinor, 0))}).
@@ -59,7 +59,7 @@ export default async function PortalQuotes({
             <thead>
               <tr>
                 <th>Quote</th>
-                <th>School</th>
+                <th>Organization</th>
                 <th>Students</th>
                 <th>Total</th>
                 <th>Status</th>

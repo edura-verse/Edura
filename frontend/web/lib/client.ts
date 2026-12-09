@@ -74,11 +74,12 @@ const COMMON: Record<string, string> = {
   LIVENESS_FAILED:
     'The head turns did not follow the instructions. Try again, turning a little more.',
   LOCATION_OUTSIDE_SCHOOL:
-    'You are not at school. Check in from the school, or connect to the school Wi-Fi.',
+    'You are not on campus. Check in from the campus, or connect to the campus Wi-Fi.',
   LOCATION_TOO_IMPRECISE:
-    'Your location is not precise enough. Turn on precise location (GPS) or use the school Wi-Fi.',
-  SCHOOL_WIFI_REQUIRED: 'Your school asks you to check in on the school Wi-Fi.',
-  FACE_CHECK_IN_REQUIRED: 'Your school checks staff in with face and location. Use Check in now.',
+    'Your location is not precise enough. Turn on precise location (GPS) or use the campus Wi-Fi.',
+  SCHOOL_WIFI_REQUIRED: 'Your organization asks you to check in on the campus Wi-Fi.',
+  FACE_CHECK_IN_REQUIRED:
+    'Your organization checks staff in with face and location. Use Check in now.',
   CHECK_IN_CHALLENGE_INVALID: 'That took too long. Start the check-in again.',
   FACE_ENGINE_UNAVAILABLE:
     'Face check-in is not available right now. Ask an administrator to record your attendance.',
@@ -112,7 +113,7 @@ const COMMON: Record<string, string> = {
     'Students have already worked on this, so it cannot be deleted. Set it back to draft to hide it instead.',
   PATHWAY_NOT_ELIGIBLE:
     'The pathway is not finished yet: complete every lesson and reach the pass mark first.',
-  STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this school yet.',
+  STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this organization yet.',
   UNSUPPORTED_MEDIA_TYPE: 'That file type is not allowed.',
   PAYLOAD_TOO_LARGE: 'That is too large.',
   NETWORK: 'Could not reach the server. Please try again.',

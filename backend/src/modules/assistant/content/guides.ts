@@ -626,17 +626,17 @@ export const GUIDES: Guide[] = [
     },
     steps: {
       en: [
-        'Ask your school administrator to reset your password (People, then Students or Staff, then Reset password).',
+        'Ask your administrator to reset your password (People, then Students or Staff, then Reset password).',
         'They give you a temporary password.',
         'Sign in with it: Edura asks you to choose your own new password straight away.',
       ],
       ru: [
-        'Apne school administrator se password reset karwayen (People, phir Students ya Staff, phir Reset password).',
+        'Apne administrator se password reset karwayen (People, phir Students ya Staff, phir Reset password).',
         'Wo aap ko temporary password denge.',
         'Isse sign in karein: Edura foran aap se apna naya password rakhne ko kahega.',
       ],
       ur: [
-        'اپنے اسکول ایڈمنسٹریٹر سے پاس ورڈ ری سیٹ کروائیں (People، پھر Students یا Staff، پھر Reset password)۔',
+        'اپنے ایڈمنسٹریٹر سے پاس ورڈ ری سیٹ کروائیں (People، پھر Students یا Staff، پھر Reset password)۔',
         'وہ آپ کو عارضی پاس ورڈ دیں گے۔',
         'اس سے سائن اِن کریں: Edura فوراً آپ سے اپنا نیا پاس ورڈ رکھنے کو کہے گا۔',
       ],

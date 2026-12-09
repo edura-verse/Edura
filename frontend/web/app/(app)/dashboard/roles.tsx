@@ -191,7 +191,7 @@ export async function TeacherDashboard({ session }: { session: Session }) {
   return (
     <div className="stack dash">
       <Head
-        school={session.institutionName ?? 'Your school'}
+        school={session.institutionName ?? 'Your organization'}
         place="Teacher"
         title={`${greeting()}, ${firstName(session.displayName)}`}
         sub={`${longDate()} · A little planning. More room for teaching.`}
@@ -361,7 +361,7 @@ export async function StudentDashboard({ session }: { session: Session }) {
   return (
     <div className="stack dash">
       <Head
-        school={session.institutionName ?? 'Your school'}
+        school={session.institutionName ?? 'Your organization'}
         place="Student"
         title={`A good day to learn, ${firstName(session.displayName)}`}
         sub={[cls, longDate({ year: 'numeric' })].filter(Boolean).join(' · ')}
@@ -369,7 +369,7 @@ export async function StudentDashboard({ session }: { session: Session }) {
       />
       {hasFeature(session, 'phone_alerts') && (
         <p className="notice">
-          Your school is notified when Edura is used on a phone during school hours.
+          Your organization is notified when Edura is used on a phone during class hours.
         </p>
       )}
       <Kpis
@@ -467,7 +467,7 @@ export async function StudentDashboard({ session }: { session: Session }) {
               <Icon name="book" size={28} />
               <p>
                 {me.streak.days > 1
-                  ? `You practised on ${me.streak.days} school days in a row. Small steps add up.`
+                  ? `You practised on ${me.streak.days} class days in a row. Small steps add up.`
                   : 'A few minutes of practice today starts a new streak.'}
               </p>
               <Link className="btn secondary" href="/learn/pathways">
@@ -531,10 +531,10 @@ export async function GuardianDashboard({
     return (
       <div className="stack dash">
         <Head
-          school={session.institutionName ?? 'Your school'}
+          school={session.institutionName ?? 'Your organization'}
           place="Guardian"
-          title="Your child’s school day"
-          sub="No child is linked to your account yet. Ask the school office to link them."
+          title="Your child’s day"
+          sub="No child is linked to your account yet. Ask the office to link them."
         />
       </div>
     );
@@ -562,9 +562,9 @@ export async function GuardianDashboard({
   return (
     <div className="stack dash">
       <Head
-        school={session.institutionName ?? 'Your school'}
+        school={session.institutionName ?? 'Your organization'}
         place="Guardian"
-        title={`${name}’s school day`}
+        title={`${name}’s day`}
         sub="Stay close to the little things that matter."
         action={{ href: '/messages', label: 'Message a teacher', icon: 'chat' }}
       />
@@ -636,9 +636,9 @@ export async function GuardianDashboard({
             </Panel>
           )}
         </div>
-        <Panel title="From the school">
+        <Panel title="From the organization">
           <Rows
-            empty="Nothing new from the school."
+            empty="Nothing new from the organization."
             rows={(events ?? []).slice(0, 4).map((e) => ({
               key: e.id,
               title: e.title,

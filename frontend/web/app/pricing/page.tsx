@@ -6,7 +6,7 @@ import { SiteShell } from '../site-shell';
 export const metadata = {
   title: 'Pricing',
   description:
-    'Edura plans for schools, colleges and academies: pay per student, start with a 14-day free trial, move up when you need more.',
+    'Edura plans for schools, academies and colleges: pay per student, start with a 14-day free trial, move up when you need more.',
 };
 
 export default async function Pricing() {

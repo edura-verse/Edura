@@ -162,8 +162,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   if (a['email'] != null) InfoRow(title: 'Email', subtitle: a['email'] as String),
                   if (a['username'] != null) InfoRow(title: 'Username', subtitle: a['username'] as String),
                   _place(
-                    'School',
-                    s.institution.isEmpty ? 'Choose a school' : s.institution,
+                    'Institute',
+                    s.institution.isEmpty ? 'Choose an institute' : s.institution,
                     !s.canSwitchSchool
                         ? null
                         : [

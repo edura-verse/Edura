@@ -29,7 +29,7 @@ export default async function NewVoucherPage() {
       </div>
       {set && !set.hasLogo && (
         <p className="notice">
-          Vouchers print without the school's logo.{' '}
+          Vouchers print without the organization's logo.{' '}
           {can(session, 'settings:manage') ? (
             <Link href="/admin/settings">Add it in Settings</Link>
           ) : (
@@ -39,7 +39,7 @@ export default async function NewVoucherPage() {
       )}
       {set && !set.hasPaymentDetails && (
         <p className="notice">
-          Vouchers do not say where to pay yet, so they tell families to pay at the school office.{' '}
+          Vouchers do not say where to pay yet, so they tell families to pay at the office.{' '}
           {can(session, 'billing:manage') ? (
             <Link href="/admin/organization#payment">Set where families pay</Link>
           ) : (

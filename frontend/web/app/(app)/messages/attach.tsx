@@ -22,7 +22,7 @@ const OWN = {
   UNSUPPORTED_MEDIA_TYPE:
     'That type of file cannot be sent. Send photos, videos, audio, PDF, Word, Excel, PowerPoint or text files.',
   PAYLOAD_TOO_LARGE: 'That file is too large.',
-  STORAGE_NOT_CONFIGURED: 'Sending files is not switched on for this school yet.',
+  STORAGE_NOT_CONFIGURED: 'Sending files is not switched on for this organization yet.',
   AUTHZ_PERMISSION_DENIED: 'You cannot write to that person.',
   CAMPUS_NOT_ALLOWED: 'You can only write to people on your own campus.',
 };

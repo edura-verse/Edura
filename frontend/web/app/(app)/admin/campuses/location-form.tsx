@@ -102,14 +102,14 @@ export function LocationForm({ c }: { c: CampusLocation }) {
         </button>
       </div>
       <label>
-        School boundary radius (metres, 50 to 1000)
+        Campus boundary radius (metres, 50 to 1000)
         <input type="number" min={50} max={1000} value={v.radiusM} onChange={set('radiusM')} />
       </label>
       <label>
-        School network addresses (one per line)
+        Campus network addresses (one per line)
         <textarea rows={3} value={v.wifiIps} onChange={set('wifiIps')} />
         <span className="hint">
-          Open this page on the school Wi-Fi and press Add this network. Re-add it if the school's
+          Open this page on the campus Wi-Fi and press Add this network. Re-add it if the campus's
           internet address changes.
         </span>
       </label>
@@ -120,7 +120,7 @@ export function LocationForm({ c }: { c: CampusLocation }) {
       </p>
       <label className="row">
         <input type="checkbox" checked={v.requireWifi} onChange={set('requireWifi')} /> Teachers may
-        only check in on the school Wi-Fi
+        only check in on the campus Wi-Fi
       </label>
       <div className="row">
         <label>
@@ -140,11 +140,11 @@ export function LocationForm({ c }: { c: CampusLocation }) {
       </div>
       <div className="row">
         <label>
-          School starts
+          Classes start
           <input type="time" value={v.schoolStarts} onChange={set('schoolStarts')} />
         </label>
         <label>
-          School ends
+          Classes end
           <input type="time" value={v.schoolEnds} onChange={set('schoolEnds')} />
         </label>
       </div>

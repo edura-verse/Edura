@@ -4,9 +4,9 @@ import { SiteShell } from '../site-shell';
 import { SignupForm } from './signup-form';
 
 export const metadata = {
-  title: 'Register your school',
+  title: 'Register your organization',
   description:
-    'Register your school, college or academy on Edura in about two minutes and become its administrator. No card, no installation.',
+    'Register your school, academy or college on Edura in about two minutes and become its administrator. No card, no installation.',
 };
 
 export default async function SignUp({

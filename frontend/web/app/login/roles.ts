@@ -16,7 +16,7 @@ export const ROLES: {
     icon: 'teacher',
     blurb: 'Classes, attendance, assignments and marks',
     hue: 'blue',
-    hint: 'Use the email and password your school administrator gave you.',
+    hint: 'Use the email and password your administrator gave you.',
   },
   {
     slug: 'student',
@@ -24,7 +24,7 @@ export const ROLES: {
     icon: 'cap',
     blurb: 'Your courses, results and fees',
     hue: 'green',
-    hint: 'Use the school code, username and password your school gave you.',
+    hint: 'Use the organization code, username and password your organization gave you.',
   },
   {
     slug: 'guardian',
@@ -32,15 +32,15 @@ export const ROLES: {
     icon: 'students',
     blurb: "Your child's attendance, results and fees",
     hue: 'orange',
-    hint: 'Use the email and password your child’s school gave you.',
+    hint: 'Use the email and password your child’s school, academy or college gave you.',
   },
   {
     slug: 'administrator',
     label: 'Administrators',
     icon: 'building',
-    blurb: 'Run your school or campus day to day',
+    blurb: 'Run your organization or campus day to day',
     hue: 'red',
-    hint: 'Use the email and password the school Owner gave you.',
+    hint: 'Use the email and password the Owner gave you.',
   },
   {
     slug: 'owner',

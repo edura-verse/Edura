@@ -17,8 +17,8 @@ export default async function FeesPage() {
         <div className="page-head">
           <h1>Fees</h1>
           <p>
-            Fee vouchers and what is still due. Download a voucher, pay at the school or the bank,
-            and quote its number; the school records the payment here.
+            Fee vouchers and what is still due. Download a voucher, pay at the office or the bank,
+            and quote its number; the organization records the payment here.
           </p>
         </div>
         {rows.length === 0 && <p className="empty-state card">No fee vouchers yet.</p>}

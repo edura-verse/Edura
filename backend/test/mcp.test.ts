@@ -124,7 +124,7 @@ describe('Edura MCP', () => {
     const r = await call(t, 'library_loans');
     expect(r.isError).toBe(true);
     expect(r.content[0]?.text).toMatch(
-      /Library is not on your school's plan; it comes with the Standard plan\. Ask your school administrator to upgrade/,
+      /Library is not on your organization's plan; it comes with the Standard plan\. Ask your administrator to upgrade/,
     );
     const me = json(await call(t, 'whoami'));
     expect(me.featuresNotIncluded).toEqual(

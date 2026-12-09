@@ -68,7 +68,7 @@ export default async function CampusesPage() {
           {locationOf.get(c.id) && (
             <details>
               <summary>
-                Location, school Wi-Fi and hours{' '}
+                Location, campus Wi-Fi and hours{' '}
                 {locationOf.get(c.id)?.lat == null ? (
                   <Pill>Face check-in off</Pill>
                 ) : (

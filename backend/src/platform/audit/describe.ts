@@ -220,7 +220,7 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'campus.archived': (m) => `archived ${the('campus', m)}`,
   'campus.created': (m) => `created ${the('campus', m)}`,
   'campus.location_updated': (m) => `changed the location of ${the('campus', m)}`,
-  'campus.network_added': (m) => `added a school network to ${the('campus', m)}`,
+  'campus.network_added': (m) => `added a campus network to ${the('campus', m)}`,
   'campus.restored': (m) => `restored ${the('campus', m)}`,
   'campus.updated': (m) => `updated ${the('campus', m)}`,
   'class.created': (m) => `created ${the('class', m)}`,
@@ -296,7 +296,7 @@ const TEXT: Record<string, (m: Meta) => string> = {
     `reported ${s(m, 'severity') ? `a ${words(s(m, 'severity'))}-severity` : 'an'} incident`,
   'incident.status': (m) =>
     `moved an incident${s(m, 'from') ? ` from ${words(s(m, 'from'))}` : ''}${s(m, 'to') ? ` to ${words(s(m, 'to'))}` : ''}`,
-  'institution.created': () => 'created the school',
+  'institution.created': () => 'created the organization',
   'integrations.key_created': (m) =>
     `created the API key ${s(m, 'label')}${
       Array.isArray(m.scopes) && m.scopes.length
@@ -393,7 +393,8 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'people.student_profile_updated': (m) => `updated ${who(m, 'a student')}'s profile`,
   'people.teacher_added': (m) => `added teacher ${who(m, '')}`.trim(),
   'phone_alert.collected': () => 'closed a phone alert as collected',
-  'phone_alert.school_device': () => 'closed a phone alert and marked the phone as a school device',
+  'phone_alert.school_device': () =>
+    'closed a phone alert and marked the phone as an organization device',
   'promotions.decided': (m) => {
     const t = tally(m, ['promoted', 'repeated', 'transferred', 'left']);
     return `recorded year-end decisions for ${nm(m) || 'a class'}${t ? ` (${t})` : ''}`;
@@ -402,7 +403,7 @@ const TEXT: Record<string, (m: Meta) => string> = {
     `${m.holdBack ? 'held back' : 'cleared the hold on'} ${nm(m) || 'a student'} at year end`,
   'promotions.rollover': (m) => {
     const t = tally(m, ['promoted', 'repeated', 'graduated']);
-    return `moved ${nm(m) || 'the school'} on to the next year${m.auto ? ' (automatic)' : ''}${t ? ` (${t})` : ''}`;
+    return `moved ${nm(m) || 'the organization'} on to the next year${m.auto ? ' (automatic)' : ''}${t ? ` (${t})` : ''}`;
   },
   'quiz.attempt_marked': () => 'marked a quiz attempt',
   'quiz.closed': (m) => `closed ${the('quiz', m)}`,
@@ -446,7 +447,7 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'session.created': (m) => `created ${the('academic year', m)}`,
   'session.set_current': (m) => `made ${nm(m) || 'an academic year'} the current academic year`,
   'settings.updated': (m) =>
-    `changed the school settings${
+    `changed the organization settings${
       Array.isArray(m.fields) && m.fields.length
         ? ` (${m.fields
             .filter((f): f is string => typeof f === 'string')

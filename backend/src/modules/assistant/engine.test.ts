@@ -91,6 +91,10 @@ const REALISTIC: [string, Ctx, string][] = [
   ['how do I see my report card', student, 'guide:view_results'],
   ['how much people in organization?', admin, 'org_overview'],
   ['organization summary', admin, 'org_overview'],
+  // The suggestion chips for org_overview (intents.ts EXAMPLES) must route to it.
+  ['Give me a summary of the organization', admin, 'org_overview'],
+  ['Organization ka khulasa dikhao', admin, 'org_overview'],
+  ['ادارے کا خلاصہ دکھائیں', admin, 'org_overview'],
   ['give me school stats', admin, 'org_overview'],
   ['how many members', admin, 'org_overview'],
   ['kitne log hain', admin, 'org_overview'],

@@ -192,7 +192,7 @@ void main() {
     expect(me.headers['cookie'], 'edura_session=tok123');
     expect(await stored(), 'edura_session=tok123');
 
-    expect(find.text('A calmer school day'), findsOneWidget);
+    expect(find.text('A calmer day'), findsOneWidget);
     expect(find.text('3 students waiting for payment approval.'), findsOneWidget);
     expect(find.text('PKR 842,500'), findsOneWidget);
     expect(find.text('PKR 803,000 in November'), findsOneWidget);
@@ -445,7 +445,7 @@ void main() {
     expect(find.text('Quiz · Mathematics · Due 12 Dec 2026'), findsOneWidget);
     expect(find.text('Old quiz'), findsNothing); // already attempted
     expect(find.text('Plant cells'), findsNothing); // already marked
-    await tester.scrollUntilVisible(find.textContaining('3 school days in a row'), 300);
+    await tester.scrollUntilVisible(find.textContaining('3 class days in a row'), 300);
   });
 
   testWidgets('student without the learning engine: lessons and work instead of points', (tester) async {
@@ -461,7 +461,7 @@ void main() {
     tester,
   ) async {
     await start(tester, guardianRoutes(), secure: storedCookie);
-    expect(find.text('Ayesha’s school day'), findsOneWidget);
+    expect(find.text('Ayesha’s day'), findsOneWidget);
     expect(find.text('95%'), findsOneWidget);
     expect(find.text('81%'), findsOneWidget);
     expect(find.text('Mid-term · Grade A'), findsOneWidget);
@@ -476,7 +476,7 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Bilal Khan'), -300);
     await tapVisible(tester, find.text('Bilal Khan'));
-    await tester.scrollUntilVisible(find.text('Bilal’s school day'), -300);
+    await tester.scrollUntilVisible(find.text('Bilal’s day'), -300);
     expect(find.text('60%'), findsOneWidget);
     expect(find.text('None yet'), findsOneWidget);
     expect(find.text('Nothing outstanding'), findsOneWidget); // his voucher is paid
@@ -1195,7 +1195,7 @@ void main() {
     await tapVisible(tester, find.text('Open fees'));
     expect(
       find.text(
-        'Fee vouchers and what is still due. Pay at the school or the bank and quote the voucher number; the school records the payment here.',
+        'Fee vouchers and what is still due. Pay at the office or the bank and quote the voucher number; the organization records the payment here.',
       ),
       findsOneWidget,
     );
@@ -1224,7 +1224,7 @@ void main() {
     await tapVisible(tester, find.text('Sign in'));
     expect(find.textContaining('signs in through a different door'), findsOneWidget);
     await tapVisible(tester, find.text('Forgot password?'));
-    expect(find.textContaining('Ask your school administrator'), findsOneWidget);
+    expect(find.textContaining('Ask your organization’s administrator'), findsOneWidget);
   });
 
   test('problem bodies of downloads, and the dashboard’s school year, read like the website', () {
@@ -1285,7 +1285,7 @@ void main() {
     expect(api.requests.lastWhere((r) => r.method == 'POST').data, {'campusId': 'c2'});
     expect(await stored(), 'edura_session=tok456'); // the rotated session
     expect(api.requests.last.path, isNot('/auth/scope'));
-    expect(find.text('A calmer school day'), findsOneWidget); // back on Home
+    expect(find.text('A calmer day'), findsOneWidget); // back on Home
     await tapVisible(tester, tab('Account'));
     expect(find.text('City campus'), findsOneWidget);
   });

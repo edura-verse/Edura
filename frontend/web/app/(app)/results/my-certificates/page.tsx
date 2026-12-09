@@ -53,7 +53,7 @@ export default async function MyCertificates() {
     <div className="stack">
       <PageHead
         title={guardian ? 'Certificates' : 'My certificates'}
-        sub="Certificates from school. Each one downloads as a PDF to print or share."
+        sub="Certificates from your organization. Each one downloads as a PDF to print or share."
       />
       {guardian ? (
         kids.length === 0 ? (

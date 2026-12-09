@@ -39,7 +39,7 @@ export function PlanRequestActions({
     if (!ok)
       return setMsg(
         data.code === 'RESOURCE_NOT_FOUND'
-          ? 'The school has changed or withdrawn this request. Reload the page and check it again.'
+          ? 'The organization has changed or withdrawn this request. Reload the page and check it again.'
           : portalMessage(data.code),
       );
     router.refresh();

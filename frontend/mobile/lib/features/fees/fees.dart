@@ -127,7 +127,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       value: ref.watch(vouchersProvider),
       reload: () => ref.invalidate(vouchersProvider),
       title: 'Fees',
-      sub: staff ? 'Vouchers for your students, and the payments you have recorded.' : 'Fee vouchers and what is still due. Pay at the school or the bank and quote the voucher number; the school records the payment here.',
+      sub: staff ? 'Vouchers for your students, and the payments you have recorded.' : 'Fee vouchers and what is still due. Pay at the office or the bank and quote the voucher number; the organization records the payment here.',
       content: (List<Json> rows) => staff ? _staff(rows) : _family(rows),
     );
   }

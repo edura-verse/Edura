@@ -1534,9 +1534,8 @@ select:focus-visible {
   .content {
     padding: 20px 16px 48px;
   }
-  /* Keep the main button in the bar; everything else moves into the menu. */
-  .site-nav > a:not(.btn),
-  .site-nav > .btn.secondary {
+  /* Keep Sign in and Register in the bar; the plain links move into the menu. */
+  .site-nav > a:not(.btn) {
     display: none;
   }
   .site-menu {
@@ -5530,6 +5529,18 @@ mark,
 .site-nav > .btn {
   margin-left: 20px;
 }
+.site-nav > .btn + .btn {
+  margin-left: 0;
+}
+@media (max-width: 820px) {
+  .site-nav {
+    gap: 8px;
+  }
+  .site-nav > .btn {
+    margin-left: 0;
+    padding: 0 14px;
+  }
+}
 
 .home-hero.hero-split {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -6687,8 +6698,9 @@ mark,
   }
 }
 @media (max-width: 820px) {
+  /* Sides only: a "padding" shorthand here zeroed .section's top spacing on phones. */
   .container {
-    padding: 0 16px;
+    padding-inline: 16px;
   }
   .home-hero.hero-split,
   .tiles.three,

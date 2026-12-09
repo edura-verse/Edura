@@ -27,7 +27,7 @@ const SCHOOL_ARG = {
   school: {
     type: 'string',
     description:
-      'Institute code, only for people in several institutes (see list_my_schools). Leave out for your own school.',
+      'Institute code, only for people in several institutes (see list_my_schools). Leave out for your own institute.',
   },
 };
 
@@ -35,7 +35,7 @@ const BUILT_INS: McpTool[] = [
   {
     name: 'whoami',
     description:
-      'Who you are in Edura: roles, school, campus or organization level, plan, and which features the plan includes or lacks. Call this first.',
+      'Who you are in Edura: roles, institute, campus or organization level, plan, and which features the plan includes or lacks. Call this first.',
     inputSchema: { ...NO_ARGS, properties: { ...SCHOOL_ARG } },
   },
   {
@@ -107,11 +107,11 @@ export function friendly(
     case 'AUTHZ_PERMISSION_DENIED':
     case 'TENANT_NOT_SELECTED':
     case 'CAMPUS_NOT_SELECTED':
-      return 'Not available for your role. If you need it, ask your school administrator.';
+      return 'Not available for your role. If you need it, ask your administrator.';
     case 'PLAN_FEATURE_NOT_INCLUDED': {
       const f = (detail as { feature?: string } | undefined)?.feature ?? '';
       const plan = firstPlanWith.get(f);
-      return `${FEATURE_NAMES[f] ?? 'This feature'} is not on your school's plan${plan ? `; it comes with the ${plan} plan` : ''}. Ask your school administrator to upgrade the plan.`;
+      return `${FEATURE_NAMES[f] ?? 'This feature'} is not on your organization's plan${plan ? `; it comes with the ${plan} plan` : ''}. Ask your administrator to upgrade the plan.`;
     }
     case 'AUTH_MFA_VERIFICATION_REQUIRED':
       return 'Your role needs two-step verification. Turn it on in Edura, then connect this AI app again.';

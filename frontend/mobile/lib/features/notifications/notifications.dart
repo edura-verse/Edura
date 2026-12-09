@@ -92,7 +92,7 @@ class NotificationsScreen extends ConsumerWidget {
                 child: EmptyView(
                   icon: 'bell',
                   title: 'No notifications yet',
-                  message: 'Notices from your school will show here.',
+                  message: 'Notices from your organization will show here.',
                 ),
               )
             else

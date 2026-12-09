@@ -51,8 +51,8 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
       </dl>
       <p className="muted">
         PKR 20 enrolment + the monthly PKR 30 for the rest of the month, priced on{' '}
-        {fmtDate(q.pricedOn)}. The school sends a payment screenshot with <strong>{q.label}</strong>
-        .
+        {fmtDate(q.pricedOn)}. The organization sends a payment screenshot with{' '}
+        <strong>{q.label}</strong>.
       </p>
       {q.status === 'approved' ? (
         <p className="notice">
@@ -60,7 +60,7 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
           <strong>{q.paymentReference}</strong>. The students and guardians are active.
         </p>
       ) : q.status === 'returned' ? (
-        <p className="notice">Returned to the school: {q.returnedReason}</p>
+        <p className="notice">Returned to the organization: {q.returnedReason}</p>
       ) : null}
       {q.status !== 'approved' && (
         <QuoteActions slug={PORTAL_PATH} id={q.id} canDecide={q.status === 'submitted'} />

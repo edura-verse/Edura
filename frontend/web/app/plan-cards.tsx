@@ -30,18 +30,18 @@ const STANDARD = [
   'Finance: fee structures, adjustments, collectors, income and expenses, fee reminders',
   'Gradebook, teacher remarks, aptitude ratings and comment bank',
   'Staff attendance with face and location check-in',
-  'Phone alerts: phone use in school hours',
+  'Phone alerts: phone use in class hours',
   'Custom roles and permissions',
   'Library, incidents and requisitions',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
-  basic: { tagline: 'Everything a school needs to run day to day.', points: BASIC },
-  standard: { tagline: 'For a growing school with a second branch.', points: STANDARD },
+  basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },
+  standard: { tagline: 'For a growing organization with a second branch.', points: STANDARD },
   enterprise: {
-    tagline: 'For school groups and a full learning platform.',
+    tagline: 'For groups of institutes and a full learning platform.',
     points: [
       ...STANDARD,
-      'Organizations: several schools or colleges under one Super Admin and one bill',
+      'Organizations: several schools, academies or colleges under one Super Admin and one bill',
       'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
       'Discussions and the guardian child-progress view',
       'Early Literacy',

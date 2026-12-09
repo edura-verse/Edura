@@ -38,7 +38,7 @@ export function AttendanceTrend({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Attendance on the last ${n} school days, latest ${last.percent}%`}
+        aria-label={`Attendance on the last ${n} class days, latest ${last.percent}%`}
       >
         {ticks.map((t) => (
           <g key={t}>

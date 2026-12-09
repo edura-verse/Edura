@@ -64,8 +64,8 @@ export function Connections({ initial }: { initial: Connection[] }) {
       <section className="card card-body">
         <h2>Before you connect</h2>
         <p>
-          Your questions, and the school records you can see that answer them, are sent to the AI
-          company you choose and handled under its privacy terms. LM Studio runs the AI on your own
+          Your questions, and the records you can see that answer them, are sent to the AI company
+          you choose and handled under its privacy terms. LM Studio runs the AI on your own
           computer, so nothing leaves it.
         </p>
         <p className="hint">

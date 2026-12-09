@@ -151,9 +151,9 @@ export function CheckInFlow({
       {step.kind === 'enrol' && (
         <>
           <p>
-            {rescan ? 'Re-scan your face. ' : 'Your school checks staff in with their face. '}
+            {rescan ? 'Re-scan your face. ' : 'Your organization checks staff in with their face. '}
             Edura stores a face template (a list of numbers) and one reference photo, used only to
-            check you in. They never leave Edura and are deleted when you leave the school.
+            check you in. They never leave Edura and are deleted when you leave the organization.
           </p>
           <p>You will take three photos: looking straight, turned a little left, then right.</p>
           <label className="row">
@@ -187,8 +187,8 @@ export function CheckInFlow({
         <>
           <p>
             Edura will ask for your location and camera. You will take three photos, turning your
-            head as shown. Your location is checked against the school, and the photo is kept for 90
-            days.
+            head as shown. Your location is checked against your campus, and the photo is kept for
+            90 days.
           </p>
           {actions(
             <button type="button" className="btn" onClick={begin}>

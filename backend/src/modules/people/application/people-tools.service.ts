@@ -172,7 +172,11 @@ export class PeopleToolsService {
       'students',
       valid.filter((v) => {
         if (!taken.has(v.value.username)) return true;
-        errors.push({ row: v.row, field: 'username', message: 'already used in this school' });
+        errors.push({
+          row: v.row,
+          field: 'username',
+          message: 'already used in this organization',
+        });
         return false;
       }),
       errors,
@@ -291,7 +295,7 @@ export class PeopleToolsService {
         errors.push({
           row: i + 1,
           field: 'role',
-          message: said ? 'is not a role in this school' : 'no role given',
+          message: said ? 'is not a role in this organization' : 'no role given',
         });
         return;
       }

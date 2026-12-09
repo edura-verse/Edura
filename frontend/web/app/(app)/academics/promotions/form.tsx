@@ -160,7 +160,7 @@ export function PromotionForm({
             <option value="promoted">Promote</option>
             <option value="repeated">Repeat the year</option>
             <option value="transferred">Transfer (same year)</option>
-            <option value="left">Leaves the school</option>
+            <option value="left">Leaves the institution</option>
           </select>
           {bulk.action !== 'left' && (
             <select
@@ -254,7 +254,7 @@ export function PromotionForm({
                       <option value="promoted">Promote</option>
                       <option value="repeated">Repeat the year</option>
                       <option value="transferred">Transfer (same year)</option>
-                      <option value="left">Leaves the school</option>
+                      <option value="left">Leaves the institution</option>
                     </select>
                   </td>
                   <td>

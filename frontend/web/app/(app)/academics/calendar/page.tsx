@@ -121,7 +121,7 @@ export default async function CalendarPage({
         sub={
           manage
             ? 'Create events, keep them as drafts, and publish them to the right people.'
-            : 'Upcoming school events.'
+            : 'Upcoming events.'
         }
         actions={
           manage ? (

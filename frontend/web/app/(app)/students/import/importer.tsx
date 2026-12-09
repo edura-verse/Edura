@@ -200,7 +200,7 @@ export function Importer({
                   Role, when the file does not name one
                   <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)}>
                     <option value="teacher">Teacher</option>
-                    <option value="administrator">School Administrator</option>
+                    <option value="administrator">Administrator</option>
                     <option value="principal">Principal</option>
                     <option value="accountant">Accountant</option>
                     <option value="librarian">Librarian</option>

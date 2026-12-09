@@ -386,10 +386,10 @@ function copy(
   const notes = [
     ...(v.lateRule ? [`After the due date: ${v.lateRule}.`] : []),
     b
-      ? 'Pay by the due date at the bank above or at the school office.'
+      ? 'Pay by the due date at the bank above or at the office.'
       : v.payment
         ? 'Pay by the due date as shown above.'
-        : 'Pay by the due date at the school office.',
+        : 'Pay by the due date at the office.',
     'Quote the voucher number when you pay.',
     'Keep the stamped Student Copy safe and show it to the office when asked.',
     ...(school.email || school.phone

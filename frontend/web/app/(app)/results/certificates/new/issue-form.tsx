@@ -144,7 +144,7 @@ export function IssueForm({
                 checked={useDesign}
                 onChange={() => setUseDesign(true)}
               />
-              <span>The school's own design</span>
+              <span>The organization's own design</span>
             </label>
           </div>
         )}

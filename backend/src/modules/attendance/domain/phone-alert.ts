@@ -36,13 +36,13 @@ export function evidenceOf(
   s: Pick<SightingFacts, 'onWifi' | 'location' | 'markedPresent'>,
 ): string[] {
   const out: string[] = [];
-  if (s.onWifi) out.push('On school Wi-Fi');
-  if (s.location === 'inside') out.push('Location inside school');
+  if (s.onWifi) out.push('On campus Wi-Fi');
+  if (s.location === 'inside') out.push('Location inside campus');
   if (s.location === 'outside')
     out.push(
       s.markedPresent
-        ? 'Location outside school while marked present (fake location or left school)'
-        : 'Location outside school',
+        ? 'Location outside campus while marked present (fake location or left campus)'
+        : 'Location outside campus',
     );
   if (s.location === 'denied') out.push('Location refused');
   if (s.location === 'none' || s.location === 'unavailable') out.push('No location');

@@ -82,7 +82,7 @@ describe('payment details', () => {
     const s = await h.ok<{ hasPaymentDetails: boolean }>(h.call('GET', '/settings', h.adminA));
     expect(s.hasPaymentDetails).toBe(false);
     const t = await pdf();
-    expect(t).toContain('Pay by the due date at the school office.');
+    expect(t).toContain('Pay by the due date at the office.');
     expect(t).toContain('Office Copy');
     expect(t).not.toContain('Bank Stamp');
   });
@@ -191,7 +191,7 @@ describe('payment details', () => {
     await h.ok(h.call('DELETE', `/org/payment-details/${bank}`, h.adminA), 204);
     expect(await pdf()).toContain('Meezan Bank');
     await h.ok(h.call('DELETE', `/org/payment-details/${note}`, h.adminA), 204);
-    expect(await pdf()).toContain('Pay by the due date at the school office.');
+    expect(await pdf()).toContain('Pay by the due date at the office.');
     const audit = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
       tx.execute<{ action: string }>(sql`
         select action from audit_log where institution_id = ${h.A.institutionId}

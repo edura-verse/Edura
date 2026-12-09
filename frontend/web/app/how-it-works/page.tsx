@@ -6,7 +6,7 @@ import { SiteShell } from '../site-shell';
 export const metadata = {
   title: 'How it works',
   description:
-    'What Edura is, how a school gets started, what it carries and why it beats registers, spreadsheets and old school software.',
+    'What Edura is, how an organization gets started, what it carries and why it beats registers, spreadsheets and old-style software.',
 };
 
 const PROBLEMS: { icon: IconName; hue: string; title: string; text: string }[] = [
@@ -31,14 +31,14 @@ const PROBLEMS: { icon: IconName; hue: string; title: string; text: string }[] =
   {
     icon: 'megaphone',
     hue: 'blue',
-    title: 'WhatsApp groups as the school office',
-    text: 'Notices, homework and complaints all land in the same chat. Each person signs in to Edura and sees only what concerns them: their classes, their children, their school.',
+    title: 'WhatsApp groups as the office',
+    text: 'Notices, homework and complaints all land in the same chat. Each person signs in to Edura and sees only what concerns them: their classes, their children, their organization.',
   },
   {
     icon: 'settings',
     hue: 'teal',
     title: 'Software that needs an IT person',
-    text: 'Old school ERPs come with a server, a consultant and a yearly licence. Edura runs in the browser; registering takes about two minutes and nothing is installed.',
+    text: 'Old-style ERPs come with a server, a consultant and a yearly licence. Edura runs in the browser; registering takes about two minutes and nothing is installed.',
   },
   {
     icon: 'shield',
@@ -50,8 +50,8 @@ const PROBLEMS: { icon: IconName; hue: string; title: string; text: string }[] =
 
 const STEPS = [
   {
-    title: 'Register your school',
-    text: 'Pick a school code, give your name and email, and you are the administrator. No card, no paperwork, no installation.',
+    title: 'Register your organization',
+    text: 'Pick an organization code, give your name and email, and you are the administrator. No card, no paperwork, no installation.',
   },
   {
     title: 'Add your people',
@@ -62,12 +62,12 @@ const STEPS = [
     text: 'Create the year and its terms, then its sections, classes and subjects, or copy them from last year in one step. Timetables come next.',
   },
   {
-    title: 'Run the school day',
+    title: 'Run the working day',
     text: 'Teachers mark attendance and enter marks. The office issues fee vouchers and records payments. Everything is saved as it happens.',
   },
   {
     title: 'Everyone sees their part',
-    text: 'Students see their courses, results and fees. Guardians see each child. You see the whole school, campus by campus, from one dashboard.',
+    text: 'Students see their courses, results and fees. Guardians see each child. You see the whole organization, campus by campus, from one dashboard.',
   },
 ];
 
@@ -84,14 +84,14 @@ const EXTRAS: { name: string; icon: IconName; hue: string; blurb: string }[] = [
     icon: 'shield',
     hue: 'green',
     blurb:
-      'Two-step verification, rate limits on every request, an audit trail, and each school’s data walled off inside the database.',
+      'Two-step verification, rate limits on every request, an audit trail, and each organization’s data walled off inside the database.',
   },
   {
     name: 'Rahbar',
     icon: 'search',
     hue: 'orange',
     blurb:
-      'Rahbar (“guide”) is an in-app helper that answers in English, Roman Urdu or Urdu, without sending your school’s data to any outside service.',
+      'Rahbar (“guide”) is an in-app helper that answers in English, Roman Urdu or Urdu, without sending your organization’s data to any outside service.',
   },
 ];
 
@@ -188,7 +188,7 @@ const GUIDES: {
       {
         task: 'Sign in',
         steps: [
-          'Students: use the Students door with the school code, username and password from the school.',
+          'Students: use the Students door with the organization code, username and password from the organization.',
           'Guardians: use the Guardians door with your email and password.',
           'You will be asked to choose your own password the first time.',
         ],
@@ -211,7 +211,7 @@ const GUIDES: {
         task: 'Manage your account',
         steps: [
           'Click your initial in the top-right corner.',
-          'See your details, your roles and your school, change your password, or turn on two-step verification.',
+          'See your details, your roles and your organization, change your password, or turn on two-step verification.',
           'Sign out of every device from the same menu if a phone is lost.',
         ],
       },
@@ -256,7 +256,7 @@ const COMPARE: { row: string; paper: string; erp: string; lms: string; edura: st
     edura: 'Roles and permissions per person, enforced on the server',
   },
   {
-    row: 'Keeping each school’s data apart',
+    row: 'Keeping each organization’s data apart',
     paper: 'Not a question',
     erp: 'Depends on the vendor',
     lms: 'Yes',
@@ -291,16 +291,16 @@ export default function HowItWorks() {
       <section className="container home-hero">
         <p className="eyebrow">How Edura works</p>
         <h1>
-          One calm system for the <mark>whole school</mark>.
+          One calm system for the <mark>whole organization</mark>.
         </h1>
         <p className="lead">
-          Edura is a school management system for schools, colleges and academies in Pakistan.
-          Students, staff, courses, attendance, assessments and fees live in one place, and every
+          Edura is a management system for schools, academies and colleges in Pakistan. Students,
+          staff, courses, attendance, assessments and fees live in one place, and every
           administrator, teacher, student and guardian signs in to see their own part of it.
         </p>
         <div className="row center-row">
           <Link className="btn" href="/signup">
-            Register your school
+            Register your organization
           </Link>
           <Link className="btn secondary" href="/home#features">
             See the features
@@ -311,7 +311,7 @@ export default function HowItWorks() {
       <section className="container section" aria-labelledby="problems-title">
         <div className="section-head center">
           <h2 id="problems-title">The problems it solves</h2>
-          <p>Every one of these is a real afternoon lost somewhere in a school office.</p>
+          <p>Every one of these is a real afternoon lost somewhere in an office.</p>
         </div>
         <ul className="tiles">
           {PROBLEMS.map((p) => (
@@ -330,7 +330,7 @@ export default function HowItWorks() {
 
       <section className="container section" aria-labelledby="steps-title">
         <div className="section-head center">
-          <h2 id="steps-title">From sign-up to a running school</h2>
+          <h2 id="steps-title">From sign-up to a running organization</h2>
           <p>Five steps, no installation, no training day.</p>
         </div>
         <ol className="how steps">
@@ -436,7 +436,7 @@ export default function HowItWorks() {
       <section className="container section" aria-labelledby="compare-title">
         <div className="section-head center">
           <h2 id="compare-title">Edura against the old ways</h2>
-          <p>Paper and spreadsheets, the classic school ERP, and classroom-only apps.</p>
+          <p>Paper and spreadsheets, the classic ERP, and classroom-only apps.</p>
         </div>
         <div className="compare-wrap">
           <table className="compare">
@@ -446,7 +446,7 @@ export default function HowItWorks() {
                   <span className="sr-only">Question</span>
                 </th>
                 <th scope="col">Paper and spreadsheets</th>
-                <th scope="col">Old school ERP</th>
+                <th scope="col">Old-style ERP</th>
                 <th scope="col">Classroom-only app</th>
                 <th scope="col" className="us">
                   Edura
@@ -474,11 +474,11 @@ export default function HowItWorks() {
       <section className="cta">
         <div className="container">
           <div>
-            <h2>See it with your own school</h2>
+            <h2>See it with your own organization</h2>
             <p>Register today, add your first class tomorrow.</p>
           </div>
           <Link className="btn yellow" href="/signup">
-            Register your school
+            Register your organization
           </Link>
         </div>
       </section>

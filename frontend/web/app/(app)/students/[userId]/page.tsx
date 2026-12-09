@@ -53,7 +53,7 @@ const DECISION: Record<string, string> = {
   promoted: 'Promoted',
   repeated: 'Repeated the year',
   transferred: 'Transferred',
-  left: 'Left the school',
+  left: 'Left the institution',
 };
 const ACCOUNT: Record<string, [string, 'ok' | 'warn']> = {
   active: ['Active', 'ok'],

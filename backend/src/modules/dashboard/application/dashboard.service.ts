@@ -8,7 +8,7 @@ import { todayFor } from '../../academics/application/academics.service.js';
 const STEPS = [
   {
     key: 'profile',
-    label: 'Complete school profile',
+    label: 'Complete organization profile',
     hint: 'Add your address and contact number.',
     icon: 'settings',
     href: '/admin/settings',
@@ -30,7 +30,7 @@ const STEPS = [
   {
     key: 'subjects',
     label: 'Create subjects',
-    hint: 'Add the subjects your school teaches.',
+    hint: 'Add the subjects your organization teaches.',
     icon: 'book',
     href: '/academics/subjects',
   },

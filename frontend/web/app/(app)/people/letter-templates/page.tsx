@@ -10,7 +10,10 @@ const PLACEHOLDERS: [string, string][] = [
   ['admission_no, class, date_of_birth, gender', 'From the student record'],
   ['employee_id, designation, joined_on', 'From the staff profile'],
   ['fees_status', '“all fees are paid” or “PKR 1,500 is outstanding”'],
-  ['school, campus, today, serial', 'The school, the campus, today’s date, the letter number'],
+  [
+    'school, campus, today, serial',
+    'The organization, the campus, today’s date, the letter number',
+  ],
   ['reason, conduct, leaving_date, note', 'Typed by the person issuing the letter'],
 ];
 
@@ -34,7 +37,7 @@ export default async function LetterTemplatesPage() {
     <div className="stack">
       <PageHead
         title="Letter Templates"
-        sub="The wording of School Leaving, Character, Fee Clearance, Bonafide and Experience letters, and your own. Write a placeholder in double curly brackets and Edura fills it in for each person."
+        sub="The wording of Leaving, Character, Fee Clearance, Bonafide and Experience letters, and your own. Write a placeholder in double curly brackets and Edura fills it in for each person."
       />
       <Card title="Placeholders">
         <ul className="plain-list stack-sm">
