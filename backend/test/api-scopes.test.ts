@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALL_CAMPUSES } from '../src/platform/db/db.js';
-import { harness } from './harness.js';
+import { harness, uniq } from './harness.js';
 
 let h: Awaited<ReturnType<typeof harness>>;
 beforeAll(async () => {
@@ -17,6 +17,66 @@ const get = (url: string, key: string) =>
     url: `/v1/public${url}`,
     headers: { authorization: `Bearer ${key}` },
   });
+
+/** A class with two students and two subjects, all marked, then submitted, approved and published. */
+async function exam(c: string, label: string, publish: boolean) {
+  const year = await h.ok<{ id: string }>(
+    h.call('POST', '/academics/sessions', c, {
+      name: `${label} year ${uniq()}`,
+      startsOn: '2026-04-01',
+      endsOn: '2027-03-31',
+      isCurrent: true,
+    }),
+    201,
+  );
+  const sec = await h.ok<{ id: string }>(
+    h.call('POST', '/academics/sections', c, { name: `${label} ${uniq()}`, sessionId: year.id }),
+    201,
+  );
+  const klass = await h.ok<{ id: string }>(
+    h.call('POST', '/academics/classes', c, { sectionId: sec.id, name: `${label} class` }),
+    201,
+  );
+  const subjects = [];
+  for (const n of ['Maths', 'English'])
+    subjects.push(
+      await h.ok<{ id: string }>(
+        h.call('POST', '/academics/subjects', c, { name: `${label} ${n} ${uniq()}` }),
+        201,
+      ),
+    );
+  const kids = [await h.student(c), await h.student(c)];
+  await h.ok(
+    h.call('POST', `/academics/classes/${klass.id}/students`, c, {
+      studentUserIds: kids.map((k) => k.userId),
+    }),
+  );
+  const ex = await h.ok<{ id: string }>(
+    h.call('POST', '/results/exams', c, {
+      name: `${label} midterm`,
+      type: 'midterm',
+      sessionId: year.id,
+      classId: klass.id,
+      papers: subjects.map((x) => ({ subjectId: x.id, maxMarks: 100, passMarks: 33 })),
+    }),
+    201,
+  );
+  if (publish) {
+    for (const x of subjects)
+      await h.ok(
+        h.call('PUT', `/results/exams/${ex.id}/marks`, c, {
+          subjectId: x.id,
+          marks: [
+            { studentUserId: kids[0]?.userId, marks: 70 },
+            { studentUserId: kids[1]?.userId, marks: null, absent: true },
+          ],
+        }),
+      );
+    for (const step of ['submit', 'approve', 'publish'])
+      await h.ok(h.call('POST', `/results/exams/${ex.id}/${step}`, c, {}), 204);
+  }
+  return { examId: ex.id, studentIds: kids.map((k) => k.userId) };
+}
 
 describe('api key scopes', () => {
   it('a key made before scopes keeps the six old lists and not exams', async () => {
@@ -83,4 +143,42 @@ describe('api key scopes', () => {
     // another school's admin cannot read it
     expect((await h.call('GET', `/integrations/keys/${id}/usage`, h.adminB)).statusCode).toBe(404);
   }, 60_000);
+  it('reads published exams and their marks only', async () => {
+    const { examId, studentIds } = await exam(h.adminA, 'Pub', true);
+    const { examId: draftId } = await exam(h.adminA, 'Draft', false);
+    const { examId: otherSchoolExamId } = await exam(h.adminB, 'Other', true);
+    const { key } = await h.ok<{ key: string }>(
+      h.call('POST', '/integrations/keys', h.adminA, { label: 'Results', scopes: ['exams'] }),
+      201,
+    );
+    const exams = (await get('/exams?limit=200', key)).json() as { data: { id: string }[] };
+    expect(exams.data.map((e) => e.id)).toContain(examId);
+    expect(exams.data.map((e) => e.id)).not.toContain(draftId);
+    expect(exams.data.map((e) => e.id)).not.toContain(otherSchoolExamId);
+
+    const p1 = (await get(`/exam-results?examId=${examId}&limit=1`, key)).json() as {
+      data: {
+        studentId: string;
+        total: number;
+        subjects: { marks: number | null; absent: boolean }[];
+      }[];
+      next: string | null;
+    };
+    expect(p1.data).toHaveLength(1);
+    expect(p1.data[0]?.subjects).toHaveLength(2);
+    const p2 = (
+      await get(`/exam-results?examId=${examId}&limit=200&after=${p1.next}`, key)
+    ).json() as {
+      data: { studentId: string }[];
+    };
+    const seen = [p1.data[0]?.studentId, ...p2.data.map((r) => r.studentId)];
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.sort()).toEqual([...studentIds].sort());
+    expect(JSON.stringify(p1)).not.toMatch(/remark|comment/i);
+
+    for (const bad of [draftId, otherSchoolExamId])
+      expect((await get(`/exam-results?examId=${bad}`, key)).statusCode).toBe(404);
+    expect((await get('/exam-results?examId=nope', key)).statusCode).toBe(400);
+    expect((await get('/exam-results', key)).statusCode).toBe(400);
+  }, 120_000);
 });

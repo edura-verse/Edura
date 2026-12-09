@@ -20,6 +20,8 @@ const range = { from: isoDate.optional(), to: isoDate.optional() };
 const vouchersQ = page.extend({ status: z.enum(['open', 'paid', 'all']).default('all'), ...range });
 const paymentsQ = page.extend(range);
 const attendanceQ = page.extend({ date: isoDate });
+const examsQ = page.extend({ sessionId: z.string().uuid().optional() });
+const examResultsQ = page.extend({ examId: z.string().uuid() });
 
 type Page = z.infer<typeof page>;
 /** Rows come back one longer than the page: that extra row says another page exists. */
@@ -204,6 +206,50 @@ export class PublicApiController {
           and (${p.to ?? null}::date is null or p.received_on <= ${p.to ?? null}::date)
         order by p.id limit ${p.limit + 1}`);
       return out(r.rows, p, byId);
+    });
+  }
+  /** Published exams only: drafts, exams under review and approved-but-unpublished ones never show. */
+  @Public()
+  @Get('exams')
+  exams(@Req() req: FastifyRequest, @Query() q: unknown) {
+    return this.run(req, 'exams', 'exams', async (tx) => {
+      const p = examsQ.parse(q);
+      const r = await tx.execute<{ id: string }>(sql`
+        select e.id, e.name, e.type, e.class_id as "classId", c.name as "className",
+          e.session_id as "sessionId", e.term_id as "termId", e.published_at as "publishedAt"
+        from exams e join classes c on c.id = e.class_id
+        where e.status = 'published' and ${after(sql`e.id`, p)}
+          and (${p.sessionId ?? null}::uuid is null or e.session_id = ${p.sessionId ?? null}::uuid)
+        order by e.id limit ${p.limit + 1}`);
+      return out(r.rows, p, byId);
+    });
+  }
+
+  /** Each student's marks per subject for one published exam; no remarks or comments. */
+  @Public()
+  @Get('exam-results')
+  examResults(@Req() req: FastifyRequest, @Query() q: unknown) {
+    return this.run(req, 'exams', 'exam-results', async (tx) => {
+      const p = examResultsQ.parse(q);
+      const [exam] = (
+        await tx.execute(sql`select 1 from exams where id = ${p.examId} and status = 'published'`)
+      ).rows;
+      if (!exam) throw new AppError('RESOURCE_NOT_FOUND');
+      // One row per student with every subject, so a page edge never splits a student.
+      const r = await tx.execute<{ studentId: string }>(sql`
+        select m.student_user_id as "studentId",
+          sum(coalesce(m.marks, 0))::float as total, sum(ep.max_marks)::int as max,
+          json_agg(json_build_object(
+            'subjectId', ep.subject_id, 'subjectName', s.name, 'marks', m.marks::float,
+            'maxMarks', ep.max_marks, 'passMarks', ep.pass_marks, 'absent', m.absent)
+            order by s.name) as subjects
+        from exam_marks m
+        join exam_papers ep on ep.exam_id = m.exam_id and ep.subject_id = m.subject_id
+        join subjects s on s.id = m.subject_id
+        where m.exam_id = ${p.examId} and ${after(sql`m.student_user_id`, p)}
+        group by m.student_user_id
+        order by m.student_user_id limit ${p.limit + 1}`);
+      return out(r.rows, p, (x) => x.studentId);
     });
   }
 }
