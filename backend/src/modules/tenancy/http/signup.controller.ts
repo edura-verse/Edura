@@ -56,6 +56,22 @@ export const RESERVED = new Set([
   'support',
   'system',
   'www',
+  // Infrastructure names: a school code is also its web address <code>.<SITE_DOMAIN>.
+  'assets',
+  'blog',
+  'cdn',
+  'dev',
+  'docs',
+  'ftp',
+  'imap',
+  'ns1',
+  'ns2',
+  'pop',
+  'portal',
+  'smtp',
+  'staging',
+  'static',
+  'test',
 ]);
 
 const signupBody = z

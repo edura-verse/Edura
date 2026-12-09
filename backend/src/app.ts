@@ -6,6 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { AppModule } from './app.module.js';
 import type { Env } from './platform/config/env.js';
 import { problem } from './platform/errors/app-error.js';
+import { originAllowed } from './platform/http/origin.js';
 import { ProblemFilter } from './platform/http/problem.js';
 import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
@@ -48,7 +49,11 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
   fastify.addHook('onRequest', async (req, reply) => {
     const origin = req.headers.origin;
-    if (!SAFE_METHODS.has(req.method) && origin && !env.WEB_ORIGINS.includes(origin)) {
+    if (
+      !SAFE_METHODS.has(req.method) &&
+      origin &&
+      !originAllowed(origin, env.WEB_ORIGINS, env.SITE_DOMAIN)
+    ) {
       return reply
         .status(403)
         .header('content-type', 'application/problem+json')
