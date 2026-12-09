@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { ERROR_CATALOG, type ErrorCode } from './error-codes.js';
+import { type CanonicalCode, canonicalCode, ERROR_CATALOG, type ErrorCode } from './error-codes.js';
 
 /** Throw this (never a bare Nest exception) so every error carries a catalogued code. */
 export class AppError extends HttpException {
@@ -13,19 +13,28 @@ export class AppError extends HttpException {
   }
 }
 
-/** RFC 9457 problem document with Edura's stable `code` extension. */
+/** RFC 9457 problem document with Edura's stable `code` and Google's `canonicalCode` extensions. */
 export interface Problem {
   type: string;
   title: string;
   status: number;
   code: ErrorCode;
+  canonicalCode: CanonicalCode;
   detail?: unknown;
   requestId?: string;
 }
 
 export function problem(code: ErrorCode, detail?: unknown, requestId?: string): Problem {
   const { status, title } = ERROR_CATALOG[code];
-  return { type: `urn:edura:error:${code}`, title, status, code, detail, requestId };
+  return {
+    type: `urn:edura:error:${code}`,
+    title,
+    status,
+    code,
+    canonicalCode: canonicalCode(code),
+    detail,
+    requestId,
+  };
 }
 
 /** A 400 that names the one field at fault. */

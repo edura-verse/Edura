@@ -113,14 +113,26 @@ Future<Object?> softGet(Dio dio, String path, [Map<String, Object?>? query]) asy
 
 /// The backend's error `code` (application/problem+json), or NETWORK when no answer came.
 String errorCode(Object e) {
+  final body = _problem(e);
+  if (body != null && body['code'] is String) return body['code'] as String;
   if (e is DioException) {
-    var body = e.response?.data;
-    // A download (voucher PDF) asks for bytes, so its problem+json error arrives as bytes too.
-    if (body is List<int>) body = _json(body);
-    if (body is Map && body['code'] is String) return body['code'] as String;
     return e.response == null ? 'NETWORK' : 'HTTP_${e.response!.statusCode}';
   }
   return 'UNKNOWN';
+}
+
+/// Google's standard error code (`canonicalCode`, google.rpc.Code) the backend sends beside `code`.
+String? canonicalCode(Object e) {
+  final c = _problem(e)?['canonicalCode'];
+  return c is String ? c : null;
+}
+
+Map? _problem(Object e) {
+  if (e is! DioException) return null;
+  var body = e.response?.data;
+  // A download (voucher PDF) asks for bytes, so its problem+json error arrives as bytes too.
+  if (body is List<int>) body = _json(body);
+  return body is Map ? body : null;
 }
 
 Object? _json(List<int> bytes) {
@@ -158,5 +170,21 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'PAYLOAD_TOO_LARGE' => 'That file is too large. Pictures can be up to 5 MB.',
   'UNSUPPORTED_MEDIA_TYPE' => 'Pick a PNG or JPEG picture.',
   'ORIGIN_NOT_ALLOWED' => 'Edura refused this request. Update the app and try again.',
+  _ => _canonicalMessage(canonicalCode(e)),
+};
+
+/// For codes the app has no words for, Google's standard code says what kind of error it is
+/// (same words as the website's lib/client.ts).
+String _canonicalMessage(String? canonical) => switch (canonical) {
+  'INVALID_ARGUMENT' => 'Please check the details you entered.',
+  'FAILED_PRECONDITION' =>
+    'That cannot be done while it is in its current state. Refresh and check it.',
+  'NOT_FOUND' => 'That item was not found. It may have been removed.',
+  'ALREADY_EXISTS' => 'That already exists. Use a different name or number.',
+  'PERMISSION_DENIED' => 'You do not have permission to do that.',
+  'UNAUTHENTICATED' => 'Your session has ended. Sign in again.',
+  'RESOURCE_EXHAUSTED' => 'A limit has been reached. Wait a moment, or ask about a bigger plan.',
+  'UNAVAILABLE' => 'That is not available right now. Please try again shortly.',
+  'UNIMPLEMENTED' => 'That is not available.',
   _ => 'Something went wrong. Please try again.',
 };

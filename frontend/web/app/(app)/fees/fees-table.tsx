@@ -65,7 +65,7 @@ export function FeesTable({ rows, canManage }: { rows: Row[]; canManage: boolean
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { code?: string };
-        setNote({ text: messageFor(data.code), error: true });
+        setNote({ text: messageFor(data), error: true });
       } else {
         const url = URL.createObjectURL(await res.blob());
         const a = document.createElement('a');

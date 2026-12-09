@@ -84,7 +84,7 @@ export function Importer({
         body: picked,
       });
       const data = (await res.json().catch(() => ({}))) as FileRead & { code?: string };
-      if (!res.ok) return setProblem(messageFor(data.code, OWN));
+      if (!res.ok) return setProblem(messageFor(data, OWN));
       const found = data.columns.map((c) => `${c.field} (“${c.header}”)`).join(', ');
       if (data.rows.length === 0)
         return setProblem(
