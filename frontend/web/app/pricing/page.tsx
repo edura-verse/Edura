@@ -26,8 +26,12 @@ export default async function Pricing() {
           <PlanCards
             plans={plans}
             action={(p) => (
-              <Link className="btn" href={`/signup?plan=${p.key}`}>
-                Try {p.name} free for 14 days
+              <Link
+                className="btn"
+                href={`/signup?plan=${p.key}`}
+                aria-label={`Claim free trial of ${p.name}`}
+              >
+                Claim free trial
               </Link>
             )}
           />
