@@ -145,7 +145,6 @@ Prices **[U]** (Sydney is one of the dearer regions): t4g.small ≈ $0.0212/h, p
 | Snapshots (7 daily, incremental) | ≤ $0.50 | ≤ $0.50 |
 | ECR (~1 GB) | $0.10 | $0.10 |
 | S3, Parameter Store, Scheduler, DLM, Budgets, Cloudflare Tunnel + R2 (state, files, 30 days of encrypted backups), SNS email, 2 CloudWatch alarms, IAM Access Analyzer, and the few GitHub Actions minutes backup/restore/watch/keys use (about 10 a day, inside the 2,000 free a month on a private repo **[U]**) | $0 | $0 |
-| R2 `edura-app` (Android APKs and `latest.json`, under 1 GB, zero egress) and the Android workflows (~10 min a release, ~8 min a PR touching the app) | $0 | $0 |
 | **Monthly** | **≈ $5.65** | **≈ $21.65** |
 | **Free plan (6 months)** | **≈ $34 of $100** | ≈ $130: credit runs out in month 5 |
 
@@ -214,18 +213,7 @@ When the domain is bought (registrar is your choice; about $10 a year **[U]**):
 5. Copy the tunnel token (Zero Trust → Networks → Tunnels → `edura`) into Parameter Store as `/edura/tunnel-token`, and `https://<domain>` as `/edura/site-url`. The next start of the server uses the named tunnel and the real address.
 6. Confirm in Cloudflare → Security → WAF that the Free Managed Ruleset is on, and wire the Turnstile site key (output `turnstile_site_key`) into the sign-in and sign-up forms: an application change, not done yet.
 7. Decide file storage limits with the owner before going live (removed for now on 2026-12-02): a per-school or per-plan cap on R2 storage, and a sweep for chat files that were uploaded but never sent.
-8. Android app (`docs/superpowers/plans/2026-12-05-android-app.md`, Task 0): fix the applicationId (the domain reversed plus `.app`) in `frontend/android/android/app/build.gradle` before the first release (and rename the `app.edura.android.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` line in `frontend/android/expected-permissions.txt` to match), create the release key and its secrets, then the `APP_R2_*` token once `Cloudflare` has created the `edura-app` bucket.
 
-### Android app releases
-
-Plan and runbook: `docs/superpowers/plans/2026-12-05-android-app.md`.
-
-- **What ships where.** The app is a thin shell (`frontend/android`, Capacitor) that opens the live site, so a website deploy reaches every phone at once and needs no APK. Only native changes (Java, manifest, permissions, Capacitor, icon) need a release.
-- **Releases.** `android-release.yml` runs by itself when a merge to `main` changes `frontend/android/**` (next patch version, the commit's first line as notes), or by hand (pick the version, or make the update required with `required_from`). It is skipped until repository variable `DOMAIN` is set, and only runs for logins in variable `ANDROID_RELEASERS`. It checks the signer against `ANDROID_CERT_SHA256`, the version code, `debuggable` and the permission list (`frontend/android/expected-permissions.txt`), then uploads the APK and, last, `latest.json`.
-- **Where files live.** R2 bucket `edura-app` (`infra/cloudflare/main.tf`), read-only at `https://get.<domain>/android/` (`edge.tf`, created on Domain day). APKs are immutable (cached a year); `latest.json` is cached 5 minutes. Installed apps check it on open, at most every 6 h.
-- **PR builds.** `android.yml` builds and unit-tests the app on every PR touching it; run it by hand with a site address for a debug test APK.
-- **Secrets.** `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` (release key), `APP_R2_ACCESS_KEY_ID` / `APP_R2_SECRET_ACCESS_KEY` (Object Read & Write on `edura-app` only; rotate every 90 days with the other R2 tokens), plus the existing `CLOUDFLARE_ACC_ID`.
-- **Key custody.** The release key exists as the GitHub secret, an `age`-encrypted copy to the owner's offline backup key (password manager and offline USB stick) and its password as a separate password-manager entry. Losing all copies means no installed app can ever be updated again.
 
 ## 13. Risks and open decisions
 
