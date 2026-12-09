@@ -83,7 +83,7 @@ const SETTING_COLUMN = {
  */
 @Injectable()
 export class MeetingsService implements OnModuleDestroy {
-  private readonly rooms = new Rooms();
+  readonly rooms = new Rooms();
   private readonly reminders = new Map<string, ReturnType<typeof setTimeout>>();
   /** GRACE_MS; tests shorten it. */
   graceMs = GRACE_MS;
@@ -505,7 +505,7 @@ export class MeetingsService implements OnModuleDestroy {
     });
   }
 
-  private async assertInvited(tx: Tx, meetingId: string, userId: string) {
+  async assertInvited(tx: Tx, meetingId: string, userId: string) {
     const [i] = (
       await tx.execute<{ banned: boolean }>(sql`
         select banned_at is not null as banned from meeting_invites where meeting_id = ${meetingId} and user_id = ${userId}`)
@@ -519,6 +519,12 @@ export class MeetingsService implements OnModuleDestroy {
   private async ensureRoom(tx: Tx, m: MeetingRow): Promise<Room> {
     let room = this.rooms.all.get(m.id);
     if (!room) {
+      // A recording that was running before a server restart is still running in the host's browser.
+      const [rec] = (
+        await tx.execute<{ id: string; started_at: string }>(sql`
+          select id, started_at from meeting_recordings
+          where meeting_id = ${m.id} and status = 'recording' order by started_at desc limit 1`)
+      ).rows;
       room = {
         id: m.id,
         institutionId: m.institution_id,
@@ -544,6 +550,7 @@ export class MeetingsService implements OnModuleDestroy {
         ),
         chain: Promise.resolve(),
         trackCounter: 0,
+        recording: rec ? { id: rec.id, startedAt: new Date(rec.started_at).getTime() } : null,
       };
       this.rooms.all.set(m.id, room);
     }
@@ -648,7 +655,7 @@ export class MeetingsService implements OnModuleDestroy {
   }
 
   /** The person must be in the room (let in, with a stream open or reconnecting). */
-  private present(id: string, userId: string): { room: Room; p: Person } {
+  present(id: string, userId: string): { room: Room; p: Person } {
     const room = this.rooms.all.get(id);
     const p = room?.people.get(userId);
     if (!room || !p?.admitted) throw new AppError('MEETING_NOT_IN_ROOM');

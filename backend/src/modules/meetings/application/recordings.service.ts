@@ -1,0 +1,183 @@
+import { randomUUID } from 'node:crypto';
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import { type SQL, sql } from 'drizzle-orm';
+import { recordAudit } from '../../../platform/audit/audit.js';
+import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
+import { Db, type TenantContext, type Tx } from '../../../platform/db/db.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { type R2Store, RECORDING_STORE } from '../../../platform/storage/storage.js';
+import { MeetingsService } from './meetings.service.js';
+
+/** R2 needs every part but the last to be the same size, at least 5 MiB. */
+export const PART_BYTES = 5 * 1024 * 1024;
+/** Signed links (part uploads, playback, downloads) last this long. */
+export const LINK_S = 300;
+
+export type RecRow = {
+  id: string;
+  institution_id: string;
+  meeting_id: string;
+  status: 'recording' | 'ready' | 'deleted' | 'failed';
+  object_key: string;
+  upload_id: string;
+  parts: number;
+  started_at: string;
+  stopped_at: string | null;
+  expires_at: string | null;
+  /** bigint: node-postgres returns it as a string. */
+  bytes: string | null;
+  last_part_at: string | null;
+};
+
+/**
+ * Meeting recordings (spec 2026-12-09). The host's browser records and uploads straight to R2 in
+ * parts through links signed here; Edura never handles the video. Kept 72 hours after the meeting
+ * (or the recording) ends, then deleted by the hourly sweep.
+ */
+@Injectable()
+export class RecordingsService implements OnApplicationBootstrap, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  /** Meetings whose recording is being started (between the two awaits in start()). */
+  private readonly starting = new Set<string>();
+
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(RECORDING_STORE) private readonly store: R2Store | null,
+    @Inject(MeetingsService) private readonly meetings: MeetingsService,
+  ) {}
+
+  onApplicationBootstrap() {}
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+
+  get enabled(): boolean {
+    return this.store !== null;
+  }
+
+  private get r2(): R2Store {
+    if (!this.store) throw new AppError('RECORDING_NOT_CONFIGURED');
+    return this.store;
+  }
+
+  private tenant<T>(a: Actor, fn: (tx: Tx) => Promise<T>) {
+    return this.db.withTenant(tenantCtx(a), fn);
+  }
+
+  /** The recording, if it belongs to this meeting and the signed-in person hosts the meeting. */
+  private async hostRecording(tx: Tx, a: Actor, id: string, rid: string): Promise<RecRow> {
+    const [r] = (
+      await tx.execute<RecRow>(sql`
+        select r.* from meeting_recordings r join meetings m on m.id = r.meeting_id
+        where r.id = ${rid} and r.meeting_id = ${id} and m.host_user_id = ${a.userId}`)
+    ).rows;
+    if (!r) throw new AppError('RESOURCE_NOT_FOUND');
+    return r;
+  }
+
+  /** The host presses Record: one recording at a time per meeting. */
+  async start(a: Actor, id: string) {
+    const { room, p } = this.meetings.present(id, a.userId);
+    if (!p.host) throw new AppError('AUTHZ_PERMISSION_DENIED');
+    const store = this.r2;
+    if (room.recording || this.starting.has(id)) throw new AppError('RECORDING_BUSY');
+    const rid = randomUUID();
+    this.starting.add(id);
+    try {
+      const key = `${room.institutionId}/${rid}`;
+      // If the insert below fails, this upload is left open; the bucket aborts it after a day.
+      const uploadId = await store.startUpload(key, 'video/mp4');
+      const startedAt = new Date();
+      await this.tenant(a, async (tx) => {
+        await tx.execute(sql`
+          insert into meeting_recordings (institution_id, campus_id, id, meeting_id, started_at, object_key, upload_id)
+          values (${room.institutionId}, ${room.campusId}, ${rid}, ${id}, ${startedAt.toISOString()}, ${key}, ${uploadId})`);
+        await recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'meeting.recording_started',
+          entityType: 'meeting',
+          entityId: id,
+          meta: { recordingId: rid },
+        });
+      });
+      room.recording = { id: rid, startedAt: startedAt.getTime() };
+    } finally {
+      this.starting.delete(id);
+    }
+    this.meetings.rooms.changed(room);
+    return { id: rid, partBytes: PART_BYTES };
+  }
+
+  /** A signed link for part n. Parts go in order; asking again for the current one is a retry. */
+  async part(a: Actor, id: string, rid: string, n: number) {
+    const store = this.r2;
+    const rec = await this.tenant(a, async (tx) => {
+      const r = await this.hostRecording(tx, a, id, rid);
+      if (r.status !== 'recording') throw new AppError('RECORDING_NOT_RUNNING');
+      if (n > r.parts + 1) throw new AppError('VALIDATION_FAILED');
+      await tx.execute(sql`
+        update meeting_recordings set parts = greatest(parts, ${n}), last_part_at = now() where id = ${rid}`);
+      return r;
+    });
+    return { url: store.partUrl(rec.object_key, rec.upload_id, n, LINK_S) };
+  }
+
+  /** Stop: joins the parts R2 has. Works after the meeting ended, and for a tab that closed. */
+  async complete(a: Actor, id: string, rid: string) {
+    const rec = await this.tenant(a, (tx) => this.hostRecording(tx, a, id, rid));
+    if (rec.status === 'recording') {
+      const status = await this.finish(tenantCtx(a), rec, sql`now()`);
+      await this.tenant(a, (tx) =>
+        recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'meeting.recording_stopped',
+          entityType: 'meeting',
+          entityId: id,
+          meta: { recordingId: rid, ok: status === 'ready' },
+        }),
+      );
+    }
+    this.cleared(id, rid);
+    return { ok: true as const };
+  }
+
+  /**
+   * Turns the uploaded parts into the video, or gives up when there are none. Expires 72 hours
+   * after the later of the stop and the meeting's end (the meeting may still be live: then
+   * MeetingsService.end moves it to 72 hours after the end).
+   */
+  private async finish(ctx: TenantContext, rec: RecRow, stopped: SQL): Promise<'ready' | 'failed'> {
+    const store = this.r2;
+    const parts = await store.listParts(rec.object_key, rec.upload_id);
+    if (parts.length) await store.finishUpload(rec.object_key, rec.upload_id, parts);
+    else await store.abortUpload(rec.object_key, rec.upload_id);
+    const status = parts.length ? 'ready' : 'failed';
+    await this.db.withTenant(ctx, async (tx) => {
+      await tx.execute(sql`
+        update meeting_recordings r set status = ${status}, stopped_at = ${stopped},
+          bytes = ${parts.reduce((s, p) => s + p.size, 0)},
+          expires_at = case when ${status}::text = 'ready'
+            then greatest(${stopped}, m.ended_at) + interval '72 hours' end
+        from meetings m where m.id = r.meeting_id and r.id = ${rec.id} and r.status = 'recording'`);
+      if (status === 'failed')
+        await tx.execute(sql`delete from meeting_captions where recording_id = ${rec.id}`);
+    });
+    return status;
+  }
+
+  /** The room stops showing "Recording" (if it is still showing this one). */
+  private cleared(id: string, rid: string) {
+    const room = this.meetings.rooms.all.get(id);
+    if (room?.recording?.id !== rid) return;
+    room.recording = null;
+    this.meetings.rooms.changed(room);
+  }
+}

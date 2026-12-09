@@ -4,6 +4,7 @@ import { MeetingsService } from '../src/modules/meetings/application/meetings.se
 import { Sfu } from '../src/modules/meetings/application/sfu.js';
 import { PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
+import { startMockS3 } from './mock-s3.js';
 import { buildWorld, made, type World } from './quiz-world.js';
 
 // Live Meetings over a real socket (the room is an event stream; inject cannot read one that never ends).
@@ -13,17 +14,22 @@ let W: World;
 let WB: World;
 let base: string;
 let section: string;
+let s3: Awaited<ReturnType<typeof startMockS3>>;
 const streams: AbortController[] = [];
 /** Calls the fake Cloudflare SFU received. */
 const sfuCalls: { method: string; path: string; body: Record<string, unknown> }[] = [];
 
 beforeAll(async () => {
+  s3 = await startMockS3('ACCESS');
   h = await harness({
     RATE_LIMIT_IP_PER_MINUTE: '1000000',
     RATE_LIMIT_USER_PER_MINUTE: '1000000',
     RATE_LIMIT_TENANT_PER_MINUTE: '1000000',
     CF_REALTIME_APP_ID: 'testapp0123456789abcdef',
     CF_REALTIME_APP_SECRET: 'test-secret-not-real-0123456789',
+    R2_ACCESS_KEY_ID: 'ACCESS',
+    R2_SECRET_ACCESS_KEY: 'SECRET',
+    R2_ENDPOINT: s3.endpoint,
   });
   // A stand-in for rtc.live.cloudflare.com: records calls, answers like the real API.
   let n = 0;
@@ -56,6 +62,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const c of streams) c.abort();
   await h?.close();
+  await s3?.close();
 });
 
 interface Audience {
@@ -142,6 +149,51 @@ const attendance = (meetingId: string, userId: string) =>
         )
       ).rows,
   );
+
+const MiB5 = 5 * 1024 * 1024;
+const startRec = (cookie: string, id: string) =>
+  h.call('POST', `/meetings/${id}/recordings`, cookie);
+const finishRec = (cookie: string, id: string, rid: string) =>
+  h.call('POST', `/meetings/${id}/recordings/${rid}/complete`, cookie);
+/** Plays the host's browser: asks for a part link, then PUTs the bytes straight to "R2". */
+async function putPart(cookie: string, id: string, rid: string, n: number, body: Buffer) {
+  const { url } = await made<{ url: string }>(
+    h.call('POST', `/meetings/${id}/recordings/${rid}/part`, cookie, { n }),
+  );
+  expect(url).toContain('X-Amz-Expires=300');
+  const r = await fetch(url, { method: 'PUT', body: new Uint8Array(body) });
+  expect(r.status).toBe(200);
+}
+const recRow = async (rid: string) =>
+  (
+    await asPlatform<
+      {
+        status: string;
+        bytes: string | null;
+        expires_at: Date | null;
+        stopped_at: Date | null;
+        object_key: string;
+      }[]
+    >(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select status, bytes, expires_at, stopped_at, object_key from meeting_recordings where id = ${rid}`,
+          )
+        ).rows,
+    )
+  )[0];
+/** A live meeting with the teacher in the room and one finished recording (5 MiB + 4 bytes). */
+async function recorded() {
+  const m = await live();
+  const t = await enter(W.teacher.cookie, m.id);
+  await t.waitFor((e) => e.type === 'room');
+  const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+  await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 7));
+  await putPart(W.teacher.cookie, m.id, rid, 2, Buffer.from('tail'));
+  await made(finishRec(W.teacher.cookie, m.id, rid));
+  return { m, rid, t };
+}
 
 describe('creating a meeting and choosing students', () => {
   it('offers a teacher only the classes they teach, with their students', async () => {
@@ -640,6 +692,85 @@ describe('video and screen sharing (Cloudflare Realtime, faked)', () => {
     ).toBe(409);
     t.leave();
     s.leave();
+  });
+});
+
+describe('recording', () => {
+  it('lets only the host start, upload and stop; everyone sees the recording state', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    const s = await enter(W.s1.cookie, m.id);
+    await s.waitFor((e) => e.type === 'room');
+    expect((await startRec(W.s1.cookie, m.id)).statusCode).toBe(403);
+    const { id: rid, partBytes } = await made<{ id: string; partBytes: number }>(
+      startRec(W.teacher.cookie, m.id),
+    );
+    expect(partBytes).toBe(MiB5);
+    await s.waitFor((e) => e.type === 'room' && (e.recording as { id: string } | null)?.id === rid);
+    const again = await startRec(W.teacher.cookie, m.id);
+    expect([again.statusCode, again.json().code]).toEqual([409, 'RECORDING_BUSY']);
+    // a student can't get part links or stop it
+    expect(
+      (await h.call('POST', `/meetings/${m.id}/recordings/${rid}/part`, W.s1.cookie, { n: 1 }))
+        .statusCode,
+    ).toBe(404);
+    expect((await finishRec(W.s1.cookie, m.id, rid)).statusCode).toBe(404);
+    // parts in order: skipping ahead is refused, asking again for the same part (a retry) is fine
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 1));
+    expect(
+      (await h.call('POST', `/meetings/${m.id}/recordings/${rid}/part`, W.teacher.cookie, { n: 3 }))
+        .statusCode,
+    ).toBe(400);
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 2));
+    await putPart(W.teacher.cookie, m.id, rid, 2, Buffer.from('end'));
+    await made(finishRec(W.teacher.cookie, m.id, rid));
+    await s.waitFor((e) => e.type === 'room' && e.recording === null);
+    const row = await recRow(rid);
+    expect(row?.status).toBe('ready');
+    expect(Number(row?.bytes)).toBe(MiB5 + 3);
+    expect(s3.objects.get(`/edura-recordings/${row?.object_key}`)?.length).toBe(MiB5 + 3);
+    const left = new Date(row?.expires_at as Date).getTime() - Date.now();
+    expect(left).toBeGreaterThan(71.9 * 3600_000);
+    expect(left).toBeLessThanOrEqual(72 * 3600_000);
+    // stopping twice is harmless
+    expect((await finishRec(W.teacher.cookie, m.id, rid)).statusCode).toBe(200);
+    t.leave();
+    s.leave();
+  });
+
+  it('lets the host stop a recording their closed tab left running (from what R2 already has)', async () => {
+    const m = await live();
+    const t1 = await enter(W.teacher.cookie, m.id);
+    await t1.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 3));
+    t1.leave(); // the tab died; the host opens the meeting again
+    const t2 = await enter(W.teacher.cookie, m.id);
+    const view = (await t2.waitFor((e) => e.type === 'room')) as {
+      recording: { id: string } | null;
+    };
+    expect(view.recording?.id).toBe(rid);
+    await made(finishRec(W.teacher.cookie, m.id, rid));
+    expect((await recRow(rid))?.status).toBe('ready');
+    t2.leave();
+  });
+
+  it('gives up cleanly when nothing was uploaded', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    await t.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await made(finishRec(W.teacher.cookie, m.id, rid));
+    expect((await recRow(rid))?.status).toBe('failed');
+    t.leave();
+  });
+
+  it('says on join whether recording is available', async () => {
+    const m = await live();
+    const j = await made<{ recording: boolean }>(
+      h.call('GET', `/meetings/join/${m.joinCode}`, W.teacher.cookie),
+    );
+    expect(j.recording).toBe(true);
   });
 });
 

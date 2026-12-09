@@ -341,6 +341,8 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'meeting.cancelled': (m) => `cancelled ${the('meeting', m)}`,
   'meeting.created': (m) => `created ${the('meeting', m)}`,
   'meeting.ended': (m) => `ended ${the('meeting', m)}`,
+  'meeting.recording_started': (m) => `started recording ${the('meeting', m)}`,
+  'meeting.recording_stopped': (m) => `stopped recording ${the('meeting', m)}`,
   'member.activated': (m) => `reactivated ${nm(m) || 'a member'}`,
   'member.campuses_set': (m) => `changed the campuses of ${nm(m) || 'a member'}`,
   'member.deactivated': (m) => `deactivated ${nm(m) || 'a member'}`,

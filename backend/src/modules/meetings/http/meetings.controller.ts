@@ -13,6 +13,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
 import { opSchema } from '../application/board.js';
 import { MeetingsService, type Who } from '../application/meetings.service.js';
+import { RecordingsService } from '../application/recordings.service.js';
 
 const HEARTBEAT_MS = 20_000; // under the API's 30 s socket timeout and Next's proxy timeout
 // Each stream ends after this and the browser reconnects (within the grace), re-checking the session and ban.
@@ -65,7 +66,10 @@ const hostSchema = z.discriminatedUnion('action', [
 @RequireFeature('meetings')
 @Controller('meetings')
 export class MeetingsController {
-  constructor(@Inject(MeetingsService) private readonly svc: MeetingsService) {}
+  constructor(
+    @Inject(MeetingsService) private readonly svc: MeetingsService,
+    @Inject(RecordingsService) private readonly rec: RecordingsService,
+  ) {}
 
   private who(a: AuthContext): Who {
     const student = a.roles.includes('student');
@@ -99,15 +103,18 @@ export class MeetingsController {
 
   @SessionOnly()
   @Get('join/:code')
-  join(@Auth() a: AuthContext, @Param('code') code: string) {
+  async join(@Auth() a: AuthContext, @Param('code') code: string) {
     this.who(a);
-    return this.svc.join(
-      actorOf(a),
-      z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{22}$/)
-        .parse(code),
-    );
+    return {
+      ...(await this.svc.join(
+        actorOf(a),
+        z
+          .string()
+          .regex(/^[A-Za-z0-9_-]{22}$/)
+          .parse(code),
+      )),
+      recording: this.rec.enabled,
+    };
   }
 
   @SessionOnly()
@@ -299,5 +306,42 @@ export class MeetingsController {
       id.parse(mid_),
       z.object({ mids: z.array(mid).min(1).max(100) }).parse(raw).mids,
     );
+  }
+
+  @SessionOnly()
+  @LiveWrites()
+  @Post(':id/recordings')
+  @HttpCode(201)
+  startRecording(@Auth() a: AuthContext, @Param('id') mid_: string) {
+    this.who(a);
+    return this.rec.start(actorOf(a), id.parse(mid_));
+  }
+
+  @SessionOnly()
+  @LiveWrites()
+  @Post(':id/recordings/:rid/part')
+  @HttpCode(200)
+  recordingPart(
+    @Auth() a: AuthContext,
+    @Param('id') mid_: string,
+    @Param('rid') rid: string,
+    @Body() raw: unknown,
+  ) {
+    this.who(a);
+    return this.rec.part(
+      actorOf(a),
+      id.parse(mid_),
+      id.parse(rid),
+      z.object({ n: z.number().int().min(1).max(10_000) }).parse(raw).n,
+    );
+  }
+
+  @SessionOnly()
+  @LiveWrites()
+  @Post(':id/recordings/:rid/complete')
+  @HttpCode(200)
+  recordingComplete(@Auth() a: AuthContext, @Param('id') mid_: string, @Param('rid') rid: string) {
+    this.who(a);
+    return this.rec.complete(actorOf(a), id.parse(mid_), id.parse(rid));
   }
 }
