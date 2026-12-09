@@ -5,12 +5,21 @@ import { tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import type { Actor } from '../../people/application/people.service.js';
 import { feePayments, feeVouchers } from '../infrastructure/schema.js';
 import { accrueLateFees, type LateFeeMode, MAX_MINOR } from './late-fees.js';
 import { money, renderVouchers, type VoucherDoc } from './voucher-pdf.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
+
+/** A voucher's status from fee_voucher_balances as `b` (also used by the public API). */
+export const VOUCHER_STATUS = sql`case
+      when b.paid_minor >= b.net_minor then 'paid'
+      when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
+      when b.paid_minor > 0 then 'partial'
+      else 'unpaid'
+    end`;
 
 // Voucher rows from the fee_voucher_balances view (price + adjustments - payments) with a derived
 // status. Status is never stored: it follows from the append-only records and today's date.
@@ -20,12 +29,7 @@ const VOUCHERS = sql`
     b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
     v.charges, v.late_fee_mode, v.late_fee_minor,
     (select coalesce(sum(j.amount_minor), 0)::int from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee') as late_minor,
-    case
-      when b.paid_minor >= b.net_minor then 'paid'
-      when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
-      when b.paid_minor > 0 then 'partial'
-      else 'unpaid'
-    end as status
+    ${VOUCHER_STATUS} as status
   from fee_voucher_balances b
   join fee_vouchers v on v.id = b.id
   join users su on su.id = b.student_user_id`;
@@ -183,24 +187,32 @@ export class FeesService {
       if (!ids.length) throw new AppError('STUDENT_NOT_ACTIVE');
       const activeSet = new Set(active);
       if (ids.some((i) => !activeSet.has(i))) throw new AppError('STUDENT_NOT_ACTIVE');
-      await tx.insert(feeVouchers).values(
-        ids.map((studentUserId) => ({
-          institutionId: a.institutionId,
-          studentUserId,
-          title: input.title,
-          amountMinor: total,
-          dueOn: input.dueOn,
-          charges,
-          lateFeeMode: input.lateFee?.mode ?? null,
-          lateFeeMinor: input.lateFee?.amountMinor ?? null,
-          createdBy: a.userId,
-        })),
-      );
+      const made = await tx
+        .insert(feeVouchers)
+        .values(
+          ids.map((studentUserId) => ({
+            institutionId: a.institutionId,
+            studentUserId,
+            title: input.title,
+            amountMinor: total,
+            dueOn: input.dueOn,
+            charges,
+            lateFeeMode: input.lateFee?.mode ?? null,
+            lateFeeMinor: input.lateFee?.amountMinor ?? null,
+            createdBy: a.userId,
+          })),
+        )
+        .returning({ id: feeVouchers.id });
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
         action: 'fees.vouchers_created',
         meta: { count: ids.length, title: input.title, amountMinor: total, lateFee: input.lateFee },
+      });
+      await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
+        voucherIds: made.map((v) => v.id),
+        studentIds: ids,
+        count: ids.length,
       });
       await notifyVouchersIssued(tx, a.institutionId, ids, {
         title: input.title,
@@ -338,7 +350,20 @@ export class FeesService {
         action: 'fees.payment_recorded',
         entityType: 'fee_voucher',
         entityId: id,
-        meta: { amountMinor: input.amountMinor, method: input.method },
+        meta: {
+          amountMinor: input.amountMinor,
+          method: input.method,
+          voucherNo: (
+            await tx.execute<{ no: number }>(
+              sql`select voucher_no as no from fee_vouchers where id = ${id}`,
+            )
+          ).rows[0]?.no,
+        },
+      });
+      await emitEvent(tx, a.institutionId, 'payment.recorded', {
+        id: row?.id,
+        voucherId: id,
+        amountMinor: input.amountMinor,
       });
       return { id: row?.id, balanceMinor: v.amount_minor - paid - input.amountMinor };
     });

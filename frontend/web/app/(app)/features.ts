@@ -70,7 +70,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses and several institutes in one organization).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -84,7 +84,8 @@ export const FEATURES: Feature[] = [
     path: 'Admin → Audit Log',
     href: '/admin/audit',
     perm: 'audit:read',
-    about: 'A permanent record of important actions: who did what, and when.',
+    about:
+      'A permanent record of important actions, written as plain sentences: who did what, and when.',
   },
   {
     title: 'Organization: several schools or colleges',
@@ -100,6 +101,38 @@ export const FEATURES: Feature[] = [
     perm: 'settings:manage',
     about:
       'Tells Edura where each campus is, which internet connections belong to the school and when the school day runs.',
+  },
+  {
+    title: 'Custom fields',
+    path: 'Admin → Custom Fields',
+    href: '/admin/custom-fields',
+    perm: 'settings:manage',
+    about:
+      'Lets you add your own details to student and staff profiles, such as blood group, B-Form number or transport route.',
+  },
+  {
+    title: 'Integrations: API keys',
+    path: 'Admin → Integrations',
+    href: '/admin/integrations#api-keys',
+    perm: 'integrations:manage',
+    about:
+      "An API key lets your own software, such as an accounting system or a school website, read your school's data from Edura.",
+  },
+  {
+    title: 'Integrations: reading data with the API',
+    path: 'Admin → Integrations → How to use a key',
+    href: '/admin/integrations#how-to-use-a-key',
+    perm: 'integrations:manage',
+    about:
+      "The read-only API is six lists of your school's records, returned as JSON: students, staff, classes, attendance, fee vouchers and payments.",
+  },
+  {
+    title: 'Integrations: webhooks',
+    path: 'Admin → Integrations',
+    href: '/admin/integrations#webhooks',
+    perm: 'integrations:manage',
+    about:
+      'A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose.',
   },
   {
     title: 'Add teachers and staff',
@@ -137,7 +170,7 @@ export const FEATURES: Feature[] = [
     href: '/students',
     perm: 'people:read',
     about:
-      'One page with everything about a student: profile, class, guardians and emergency contact, family (brothers and sisters), private staff notes and account actions.',
+      "One page with everything about a student: profile, class, guardians and emergency contact, your school's own custom fields, family (brothers and sisters), private staff notes, letters, history and account actions.",
   },
   {
     title: 'Users and roles',
@@ -180,6 +213,14 @@ export const FEATURES: Feature[] = [
     path: 'People → Staff Attendance (or the check-in window)',
     href: '/people/staff-attendance',
     about: 'Staff check in with three quick photos and their location.',
+  },
+  {
+    title: 'Letter templates',
+    path: 'People → Letter Templates',
+    href: '/people/letter-templates',
+    perm: 'letters:manage',
+    about:
+      'Change the wording of the five ready-made letters to suit your school, or add your own for students or for staff.',
   },
   {
     title: 'Academic periods (sessions and terms)',

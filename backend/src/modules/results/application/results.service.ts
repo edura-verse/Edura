@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
+import { changes } from '../../../platform/audit/describe.js';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
@@ -55,6 +56,9 @@ export interface Broadsheet {
   }[];
 }
 
+/** Audit action per workflow step, in the words a school uses. */
+const STEP: Record<string, string> = { under_review: 'submitted', draft: 'returned' };
+
 @Injectable()
 export class ResultsService extends TenantService {
   constructor(@Inject(Db) db: Db) {
@@ -86,14 +90,21 @@ export class ResultsService extends TenantService {
         { path: 'bands', message: 'the scale must include a grade starting at 0%' },
       ]);
     return this.tenant(a, async (tx) => {
+      const scale = (b: { minPercent: number; grade: string }[]) =>
+        [...b]
+          .sort((x, y) => y.minPercent - x.minPercent)
+          .map((x) => `${x.grade} ${x.minPercent}%+`)
+          .join(', ');
+      const before = scale(await this.bands(tx));
       await tx.delete(gradeBands);
       await tx
         .insert(gradeBands)
         .values(
           bands.map((b) => ({ institutionId: a.institutionId, ...b, remark: b.remark ?? null })),
         );
-      await this.audit(tx, a, 'results.grading_scale_set', 'grade_bands', undefined, {
+      await this.audit(tx, a, 'results.bands_saved', 'grade_bands', undefined, {
         count: bands.length,
+        changes: changes({ gradingScale: before }, { gradingScale: scale(bands) }),
       });
     });
   }
@@ -183,7 +194,7 @@ export class ResultsService extends TenantService {
             examDate: p.examDate ?? null,
           })),
         );
-      await this.audit(tx, a, 'results.exam_created', 'exam', e.id);
+      await this.audit(tx, a, 'results.exam_created', 'exam', e.id, { exam: input.name });
       return { id: e.id };
     });
   }
@@ -273,6 +284,17 @@ export class ResultsService extends TenantService {
         if (r.marks !== null && r.marks > p.maxMarks)
           throw new AppError('RESULT_MARKS_EXCEED_TOTAL');
       }
+      // What each student had before, so the audit log can show only the marks that changed.
+      const was = new Map(
+        (
+          await tx.execute<{ student_user_id: string; marks: string | null; absent: boolean }>(sql`
+            select student_user_id, marks::text, absent from exam_marks
+            where exam_id = ${examId} and subject_id = ${subjectId}`)
+        ).rows.map((x) => [
+          x.student_user_id,
+          x.absent ? 'absent' : x.marks === null ? null : Number(x.marks),
+        ]),
+      );
       if (rows.length) {
         await tx
           .insert(examMarks)
@@ -297,10 +319,36 @@ export class ResultsService extends TenantService {
             },
           });
       }
-      await this.audit(tx, s, 'results.marks_saved', 'exam', examId, {
-        subjectId,
-        count: rows.length,
-      });
+      const moved = rows
+        .map((r) => ({
+          studentUserId: r.studentUserId,
+          from: was.get(r.studentUserId) ?? null,
+          to: r.absent ? 'absent' : (r.marks ?? null),
+        }))
+        .filter((r) => r.from !== r.to);
+      if (moved.length) {
+        const names = new Map(
+          (
+            await tx.execute<{ id: string; name: string }>(sql`
+              select id, display_name as name from users
+              where id in (${sql.join(
+                moved.map((r) => sql`${r.studentUserId}`),
+                sql`, `,
+              )})`)
+          ).rows.map((x) => [x.id, x.name]),
+        );
+        const [subject] = (
+          await tx.execute<{ name: string }>(sql`select name from subjects where id = ${subjectId}`)
+        ).rows;
+        await this.audit(tx, s, 'results.marks_saved', 'exam', examId, {
+          exam: e.name,
+          subject: subject?.name,
+          subjectId,
+          marks: moved
+            .slice(0, 200)
+            .map((r) => ({ ...r, student: names.get(r.studentUserId) ?? '' })),
+        });
+      }
       return { saved: rows.length };
     });
   }
@@ -323,7 +371,10 @@ export class ResultsService extends TenantService {
         .update(exams)
         .set({ status: to, ...extra })
         .where(eq(exams.id, id));
-      await this.audit(tx, a, `results.exam_${to}`, 'exam', id, { from: e.status });
+      await this.audit(tx, a, `results.exam_${STEP[to] ?? to}`, 'exam', id, {
+        from: e.status,
+        exam: e.name,
+      });
     });
   }
 
@@ -527,7 +578,8 @@ export class ResultsService extends TenantService {
         where e.status = 'published' and m.student_user_id in (${sql.join(
           studentIds.map((i) => sql`${i}`),
           sql`, `,
-        )})`);
+        )})
+        order by exam_id`); // uuid v7: oldest exam first, so the last card is the latest
       return Promise.all(
         r.rows.map((x) =>
           this.cardFor(tx, x.exam_id, x.student_user_id).then((c) => ({

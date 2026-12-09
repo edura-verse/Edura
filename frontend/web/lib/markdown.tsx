@@ -48,3 +48,12 @@ export function Lite({ text }: { text: string }) {
     </div>
   );
 }
+
+/** The same text without its formatting marks and links, for reading aloud. */
+export function plain(text: string): string {
+  return text
+    .replace(/https?:\/\/[^\s<>"]+/g, '')
+    .replace(/^(#{1,2} |- )/gm, '')
+    .replace(/\*{1,2}([^*]+)\*{1,2}/g, '$1')
+    .trim();
+}

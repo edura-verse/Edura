@@ -62,6 +62,7 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------- |
 | `PEOPLE_USERNAME_TAKEN` | 409 | That username is already used in this institution |
 | `PEOPLE_EMAIL_IN_USE` | 409 | That email address already belongs to another account |
+| `LETTER_TEMPLATE_INVALID` | 400 | The letter template uses an unknown placeholder |
 
 ## Courses, attendance, assessments and fees
 
@@ -169,5 +170,7 @@ Every error is `application/problem+json` (RFC 9457):
 | `PLAN_STUDENT_LIMIT` | 409 | Your plan allows fewer students; archive students or ask for a bigger plan |
 | `PLAN_TEACHER_LIMIT` | 409 | Your plan allows fewer teachers; archive teachers or ask for a bigger plan |
 | `PLAN_INSTITUTE_LIMIT` | 409 | Only the Enterprise plan has more than one institute in an organization |
+| `INTEGRATION_LIMIT` | 409 | The organization already has the most API keys or webhooks allowed |
+| `WEBHOOK_URL_NOT_ALLOWED` | 400 | The webhook address is not allowed |
 | `ORG_SUPER_ADMIN_ONLY` | 403 | Only a Super Admin of the organization can do this |
 | `ORG_LAST_SUPER_ADMIN` | 409 | An organization must keep at least one Super Admin |

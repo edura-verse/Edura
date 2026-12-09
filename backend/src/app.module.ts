@@ -54,9 +54,15 @@ import { AccessCache, SessionService } from './modules/identity/application/sess
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { IncidentsService } from './modules/incidents/application/incidents.service.js';
 import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
+import { IntegrationsService } from './modules/integrations/application/integrations.service.js';
+import { WebhookWorker } from './modules/integrations/application/webhook-worker.js';
+import { IntegrationsController } from './modules/integrations/http/integrations.controller.js';
+import { PublicApiController } from './modules/integrations/http/public-api.controller.js';
 import { AnalyticsService } from './modules/learning/application/analytics.service.js';
 import { LearningService } from './modules/learning/application/learning.service.js';
 import { LearningController } from './modules/learning/http/learning.controller.js';
+import { LettersService } from './modules/letters/application/letters.service.js';
+import { LettersController } from './modules/letters/http/letters.controller.js';
 import { LibraryService } from './modules/library/application/library.service.js';
 import { LibraryController } from './modules/library/http/library.controller.js';
 import { LiteracyService } from './modules/literacy/application/literacy.service.js';
@@ -73,6 +79,7 @@ import { PathwaysController } from './modules/pathways/http/pathways.controller.
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
+import { CustomFieldsController } from './modules/people/http/custom-fields.controller.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
 import { PeopleToolsController } from './modules/people/http/people-tools.controller.js';
@@ -155,10 +162,14 @@ export class AppModule {
         LeaderboardController,
         LearningController,
         PeopleToolsController,
+        CustomFieldsController,
         DiscussionsController,
         MessagesController,
         LiteracyController,
         GamesController,
+        IntegrationsController,
+        PublicApiController,
+        LettersController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -191,6 +202,7 @@ export class AppModule {
         MessageEvents,
         LiteracyService,
         GamesService,
+        LettersService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         {
           provide: FACE_ENGINE,
@@ -231,6 +243,8 @@ export class AppModule {
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
         { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
+        IntegrationsService,
+        WebhookWorker,
         ...MCP_PROVIDERS,
       ],
       exports: [Db, TenancyService, SessionService],
