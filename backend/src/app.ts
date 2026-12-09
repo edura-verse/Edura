@@ -71,7 +71,10 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   // This is a JSON API: nothing it returns should be framed, sniffed, cached or rendered.
   fastify.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
-    reply.header('cache-control', 'no-store');
+    // A route may opt into public caching (the school logo, /v1/branding); everything else no-store.
+    if (!String(reply.getHeader('cache-control') ?? '').startsWith('public,')) {
+      reply.header('cache-control', 'no-store');
+    }
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', 'no-referrer');
     reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");

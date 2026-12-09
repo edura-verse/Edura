@@ -24,7 +24,10 @@ import { SessionService } from '../application/sessions.service.js';
 import { SIGN_IN_DOORS } from '../application/sign-in-door.js';
 
 const NAMES_TTL_MS = 30_000;
-const names = new TtlCache<{ name?: string; institution?: string }>(NAMES_TTL_MS);
+const names = new TtlCache<{
+  name?: string;
+  institution?: { name: string; brand_color: string | null; has_logo: boolean };
+}>(NAMES_TTL_MS);
 
 /** One definition for set AND clear: a `__Host-` cookie is ignored by browsers unless Secure. */
 export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
@@ -229,17 +232,24 @@ export class AuthController {
                   campus: ALL_CAMPUSES,
                 },
                 (tx) =>
-                  tx.execute<{ name: string }>(sql`
-                  select coalesce((select display_name from institution_settings), i.legal_name) as name
-                  from institutions i where i.id = ${auth.institutionId}`),
+                  tx.execute<{ name: string; brand_color: string | null; has_logo: boolean }>(sql`
+                  select coalesce(s.display_name, i.legal_name) as name, s.brand_color,
+                    (s.logo is not null) as has_logo
+                  from institutions i left join institution_settings s on true
+                  where i.id = ${auth.institutionId}`),
               )
-            ).rows[0]?.name
+            ).rows[0]
           : undefined,
       }),
     );
     return {
       displayName: name ?? '',
-      institutionName: institution ?? null,
+      institutionName: institution?.name ?? null,
+      // The school's own colour and logo (GET /v1/branding/:code/logo), shown in the app bar.
+      brandColor: /^#[0-9a-f]{6}$/i.test(institution?.brand_color ?? '')
+        ? (institution?.brand_color ?? null)
+        : null,
+      hasLogo: institution?.has_logo ?? false,
       userId: auth.userId,
       institutionId: auth.institutionId ?? null,
       institutionSlug: auth.institutionSlug ?? null,

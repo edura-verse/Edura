@@ -5,6 +5,7 @@ import { CalendarService } from './modules/academics/application/calendar.servic
 import { PromotionsService } from './modules/academics/application/promotions.service.js';
 import { TimetableService } from './modules/academics/application/timetable.service.js';
 import { AcademicsController } from './modules/academics/http/academics.controller.js';
+import { BrandingController } from './modules/academics/http/branding.controller.js';
 import { CalendarController } from './modules/academics/http/calendar.controller.js';
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
 import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
@@ -137,6 +138,7 @@ export class AppModule {
         MeController,
         RolesController,
         AcademicsController,
+        BrandingController,
         TimetableController,
         CalendarController,
         PromotionsController,
