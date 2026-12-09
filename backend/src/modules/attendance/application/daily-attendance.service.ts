@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
-import { TenantService } from '../../../platform/db/tenant-service.js';
+import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { classYear, todayFor } from '../../academics/application/academics.service.js';
 import {
@@ -11,7 +11,9 @@ import {
   staffAttendance,
 } from '../../academics/infrastructure/schema.js';
 import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import { percent } from './attendance.service.js';
+import { evaluatePhoneAlerts } from './phone-alerts.service.js';
 
 export type Status = 'present' | 'absent' | 'late' | 'leave';
 export interface DailyScope extends Actor {
@@ -136,6 +138,15 @@ export class DailyAttendanceService extends TenantService {
             },
           });
       }
+      // Phone alerts: marking a student present or late today can complete a waiting alert.
+      if (input.date === (await todayFor(tx)))
+        await evaluatePhoneAlerts(
+          tx,
+          s.institutionId,
+          input.marks
+            .filter((m) => m.status === 'present' || m.status === 'late')
+            .map((m) => m.studentUserId),
+        );
       if (input.finalize && !fin) {
         await tx.insert(classAttendanceDays).values({
           institutionId: s.institutionId,
@@ -175,6 +186,11 @@ export class DailyAttendanceService extends TenantService {
         input.classId,
         { date: input.date, count: input.marks.length, finalized: Boolean(input.finalize) },
       );
+      await emitEvent(tx, s.institutionId, 'attendance.marked', {
+        classId: input.classId,
+        date: input.date,
+        count: input.marks.length,
+      });
       return { saved: input.marks.length, finalized: fin || Boolean(input.finalize) };
     });
   }
@@ -295,10 +311,16 @@ export class DailyAttendanceService extends TenantService {
     });
   }
 
-  /** One row per staff member for a month with counts and total hours worked; `onlyUserId` limits it to self. */
+  /**
+   * One row per staff member for a month: counts, hours worked, minutes late and school days with
+   * no record up to today ("not checked in"; school day = working day that is not a published
+   * holiday). Computed when read: no nightly job. `onlyUserId` limits it to self.
+   */
   staffMonth(a: Actor, month: string, onlyUserId?: string) {
-    return this.tenant(a, async (tx) =>
-      (
+    return this.tenant(a, async (tx) => {
+      const today = await todayFor(tx);
+      const first = `${month}-01`;
+      return (
         await tx.execute<{
           user_id: string;
           name: string;
@@ -307,13 +329,33 @@ export class DailyAttendanceService extends TenantService {
           late: number;
           leave: number;
           hours: string;
+          minutes_late: number;
+          not_checked_in: number;
         }>(sql`
+          with days as (
+            select d::date as d from generate_series(${first}::date,
+              least((${first}::date + interval '1 month' - interval '1 day')::date, ${today}::date), interval '1 day') d
+            where extract(isodow from d)::int = any(coalesce((select working_days from institution_settings limit 1), '{1,2,3,4,5,6}'))
+              and not exists (select 1 from calendar_events e where e.category = 'holiday' and e.status = 'published'
+                              and d::date between e.starts_on and e.ends_on)
+          ),
+          staff as (
+            select m.user_id from memberships m
+            where m.status = 'active' and ${memberInScope('m')}
+              and exists (select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+                          where mr.membership_id = m.id and r.key not in ('student', 'guardian'))
+            union select user_id from staff_attendance where to_char(on_date, 'YYYY-MM') = ${month}
+          )
           select u.id as user_id, u.display_name as name,
-            count(*) filter (where s.status = 'present')::int as present, count(*) filter (where s.status = 'absent')::int as absent,
-            count(*) filter (where s.status = 'late')::int as late, count(*) filter (where s.status = 'leave')::int as leave,
-            coalesce(round(sum(extract(epoch from (s.check_out - s.check_in)) / 3600)::numeric, 2), 0)::text as hours
-          from staff_attendance s join users u on u.id = s.user_id
-          where to_char(s.on_date, 'YYYY-MM') = ${month} ${onlyUserId ? sql`and s.user_id = ${onlyUserId}` : sql``}
+            count(s.*) filter (where s.status = 'present')::int as present, count(s.*) filter (where s.status = 'absent')::int as absent,
+            count(s.*) filter (where s.status = 'late')::int as late, count(s.*) filter (where s.status = 'leave')::int as leave,
+            coalesce(round(sum(extract(epoch from (s.check_out - s.check_in)) / 3600)::numeric, 2), 0)::text as hours,
+            coalesce(sum(s.minutes_late), 0)::int as minutes_late,
+            (select count(*) from days where not exists (
+               select 1 from staff_attendance x where x.user_id = u.id and x.on_date = days.d))::int as not_checked_in
+          from staff join users u on u.id = staff.user_id
+          left join staff_attendance s on s.user_id = u.id and to_char(s.on_date, 'YYYY-MM') = ${month}
+          ${onlyUserId ? sql`where u.id = ${onlyUserId}` : sql``}
           group by 1, 2 order by 2`)
       ).rows.map((x) => ({
         userId: x.user_id,
@@ -323,8 +365,10 @@ export class DailyAttendanceService extends TenantService {
         late: x.late,
         leave: x.leave,
         hours: Number(x.hours),
-      })),
-    );
+        minutesLate: x.minutes_late,
+        notCheckedIn: x.not_checked_in,
+      }));
+    });
   }
 
   /** Today's record for the caller (drives the check-in button). */

@@ -36,7 +36,7 @@ export const FEATURES: Feature[] = [
     path: 'My Account → Connected AI Apps',
     href: '/account/ai-apps',
     about:
-      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
+      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
   },
   {
     title: 'Dashboard',
@@ -52,6 +52,14 @@ export const FEATURES: Feature[] = [
     about: "Your school's basic details and rules that the rest of Edura uses.",
   },
   {
+    title: "Your school's web address",
+    path: 'Admin → Settings',
+    href: '/admin/settings',
+    perm: 'settings:read',
+    about:
+      "Every school has its own address: https://<school code>.<Edura's domain>, for example beacon.edura.com.",
+  },
+  {
     title: 'Campuses and campus administrators',
     path: 'Admin → Campuses',
     href: '/admin/campuses',
@@ -60,11 +68,11 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Upgrade or change your plan',
-    path: 'Admin → Upgrade Plan',
+    path: 'Finance → Upgrade Plan',
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, unlimited campuses and several institutes in one organization).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -78,7 +86,8 @@ export const FEATURES: Feature[] = [
     path: 'Admin → Audit Log',
     href: '/admin/audit',
     perm: 'audit:read',
-    about: 'A permanent record of important actions: who did what, and when.',
+    about:
+      'A permanent record of important actions, written as plain sentences: who did what, and when.',
   },
   {
     title: 'Organization: several schools or colleges',
@@ -86,6 +95,46 @@ export const FEATURES: Feature[] = [
     href: '/admin/organization',
     perm: 'billing:manage',
     about: 'Groups several institutes (schools, colleges, academies) under one organization.',
+  },
+  {
+    title: 'Campus location, school Wi-Fi and hours',
+    path: 'Admin → Campuses',
+    href: '/admin/campuses',
+    perm: 'settings:manage',
+    about:
+      'Tells Edura where each campus is, which internet connections belong to the school and when the school day runs.',
+  },
+  {
+    title: 'Custom fields',
+    path: 'Admin → Custom Fields',
+    href: '/admin/custom-fields',
+    perm: 'settings:manage',
+    about:
+      'Lets you add your own details to student and staff profiles, such as blood group, B-Form number or transport route.',
+  },
+  {
+    title: 'Integrations: API keys',
+    path: 'Admin → Integrations',
+    href: '/admin/integrations#api-keys',
+    perm: 'integrations:manage',
+    about:
+      "An API key lets your own software, such as an accounting system or a school website, read your school's data from Edura.",
+  },
+  {
+    title: 'Integrations: reading data with the API',
+    path: 'Admin → Integrations → How to use a key',
+    href: '/admin/integrations#how-to-use-a-key',
+    perm: 'integrations:manage',
+    about:
+      "The read-only API is eight lists of your school's records, returned as JSON: students, staff, classes, attendance, fee vouchers, payments, published exams and exam results.",
+  },
+  {
+    title: 'Integrations: webhooks',
+    path: 'Admin → Integrations',
+    href: '/admin/integrations#webhooks',
+    perm: 'integrations:manage',
+    about:
+      'A webhook tells your own software the moment something changes in Edura: Edura sends a signed message to a web address you choose.',
   },
   {
     title: 'Add teachers and staff',
@@ -123,7 +172,7 @@ export const FEATURES: Feature[] = [
     href: '/students',
     perm: 'people:read',
     about:
-      'One page with everything about a student: profile, class, guardians and emergency contact, family (brothers and sisters), private staff notes and account actions.',
+      "One page with everything about a student: profile, class, guardians and emergency contact, your school's own custom fields, family (brothers and sisters), private staff notes, letters, history and account actions.",
   },
   {
     title: 'Users and roles',
@@ -160,6 +209,20 @@ export const FEATURES: Feature[] = [
     perm: 'people:read',
     about:
       'Students who finished the highest class, labelled "Class of" the academic year they finished.',
+  },
+  {
+    title: 'Face check-in',
+    path: 'People → Staff Attendance (or the check-in window)',
+    href: '/people/staff-attendance',
+    about: 'Staff check in with three quick photos and their location.',
+  },
+  {
+    title: 'Letter templates',
+    path: 'People → Letter Templates',
+    href: '/people/letter-templates',
+    perm: 'letters:manage',
+    about:
+      'Change the wording of the five ready-made letters to suit your school, or add your own for students or for staff.',
   },
   {
     title: 'Academic periods (sessions and terms)',
@@ -224,6 +287,13 @@ export const FEATURES: Feature[] = [
     about: 'Teachers set homework for a class.',
   },
   {
+    title: 'Phones in school',
+    path: 'Academics → Phones in School',
+    href: '/academics/phones',
+    perm: 'attendance:mark',
+    about: 'Shows students who used Edura on a phone or tablet during school hours.',
+  },
+  {
     title: 'Fee structures',
     path: 'Finance → Fee Structures',
     href: '/finance/structures',
@@ -233,18 +303,26 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Generate fee vouchers',
-    path: 'Finance → Fees → Generate vouchers',
+    path: 'Finance → Create Vouchers',
     href: '/fees/new',
     perm: 'fees:manage',
     about:
       'Creates one fee voucher per student for a period (for example, the month of March), with a due date.',
   },
   {
-    title: 'Record a payment and print a receipt',
-    path: 'Finance → Fees → open a voucher → Record a payment',
-    href: '/fees',
+    title: 'Extra charges on a voucher',
+    path: 'Finance → Create Vouchers',
+    href: '/fees/new',
     perm: 'fees:manage',
-    about: 'Records money received against a voucher and gives a printable receipt.',
+    about:
+      "Adds named charges on top of a voucher's amount, such as air conditioning in summer, a trip or lab charges.",
+  },
+  {
+    title: 'Record a payment and print a receipt',
+    path: 'Finance → Collect Fee',
+    href: '/finance/collect',
+    perm: 'fees:manage',
+    about: 'Every voucher has its own number, printed on all three copies.',
   },
   {
     title: 'Fee adjustments',
@@ -256,11 +334,10 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Late fees',
-    path: 'Finance → Fees',
-    href: '/fees',
-    perm: 'finance:read',
-    about:
-      'Adds a late fee to every overdue voucher that has not been paid and has not been charged a late fee yet.',
+    path: 'Finance → Create Vouchers',
+    href: '/fees/new',
+    perm: 'fees:manage',
+    about: 'Charges families who pay after the due date.',
   },
   {
     title: 'Fee reminders',
@@ -290,6 +367,22 @@ export const FEATURES: Feature[] = [
     href: '/finance/overview',
     perm: 'finance:read',
     about: 'Fees collected, fees still owed and money spent, on one screen.',
+  },
+  {
+    title: 'Student fee record',
+    path: 'Finance → Student Fee Record',
+    href: '/finance/students',
+    perm: 'fees:read',
+    about:
+      "One student's whole fee history: every voucher, what was paid and when, discounts and late fees, and what is still due.",
+  },
+  {
+    title: 'Fee voucher PDF',
+    path: 'Finance → Fees → open a voucher → Download PDF',
+    href: '/fees',
+    perm: 'fees:read',
+    about:
+      'A printable A4 (landscape) fee voucher with three copies side by side: Bank Copy, Accounts Copy and Student Copy.',
   },
   {
     title: 'Report settings and grading scale',
@@ -341,6 +434,29 @@ export const FEATURES: Feature[] = [
     perm: 'results:read',
     about:
       'Ratings for skills and behaviour, such as neatness, punctuality or teamwork, shown on the report card.',
+  },
+  {
+    title: 'Certificates',
+    path: 'Results → Certificates',
+    href: '/results/certificates',
+    perm: 'results:read',
+    about:
+      'Give students a certificate for anything: merit, attendance, sports, a position in class, completion or taking part.',
+  },
+  {
+    title: 'Certificate designs',
+    path: 'Results → Certificate Designs',
+    href: '/results/certificate-designs',
+    perm: 'results:manage',
+    about: "Use your school's own certificate.",
+  },
+  {
+    title: 'Class leaderboard',
+    path: 'Results → Class Leaderboard',
+    href: '/results/leaderboard',
+    perm: 'results:read',
+    about:
+      'Ranks the students of a class on their whole school life: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
   },
   {
     title: 'Mark class attendance',
@@ -441,6 +557,21 @@ export const FEATURES: Feature[] = [
       "Shows each course's progress: lessons finished, quiz scores, active students and those falling behind.",
   },
   {
+    title: 'Live meetings: teach a class online',
+    path: 'Academics → Live Meetings',
+    href: '/meetings',
+    perm: 'meetings:host',
+    about:
+      'Run an online class inside Edura with video, screen sharing, a shared whiteboard and chat.',
+  },
+  {
+    title: 'Record a meeting, with live subtitles',
+    path: 'In a live meeting → Record',
+    href: '/meetings',
+    perm: 'meetings:host',
+    about: 'Record your online class so students can watch it again.',
+  },
+  {
     title: 'My learning',
     path: 'Results → My Learning',
     href: '/learn',
@@ -492,12 +623,20 @@ export const FEATURES: Feature[] = [
     about: 'Fun short activities with letters, sounds, words, reading and numbers.',
   },
   {
+    title: 'Play & Learn games',
+    path: 'Academics → Play & Learn',
+    href: '/play',
+    role: 'student',
+    about:
+      "Games your teacher made from the course's lesson notes: Memory Cards, Match It, Quiz Show, True or False, Fill the Gap, Sort the Baskets, Put in Order and Word Builder.",
+  },
+  {
     title: 'Timetable, attendance, results and fees',
     path: 'Academics → Timetables / Attendance; Results → My Results; Finance → Fees',
     href: '/results/my',
     role: 'student',
     about:
-      'Your own timetable, attendance record, published results and report cards, and your fee vouchers and balance.',
+      'Your own timetable, attendance record, published results and report cards, and your fee vouchers and balance (download any voucher as a PDF from Fees).',
   },
   {
     title: 'Discussions and messages',
@@ -505,6 +644,37 @@ export const FEATURES: Feature[] = [
     href: '/discussions',
     role: 'student',
     about: 'Ask questions in your course discussion, or message your teacher directly.',
+  },
+  {
+    title: 'My certificates',
+    path: 'Results → My Certificates',
+    href: '/results/my-certificates',
+    role: 'student',
+    about:
+      'Every certificate your school has given you: merit, attendance, sports, class position and more.',
+  },
+  {
+    title: 'My place in my class',
+    path: 'Results → My Class Rank',
+    href: '/results/my-class',
+    role: 'student',
+    about:
+      'Where you stand in your class this term, from your exams, tests, quizzes, attendance, homework and behaviour.',
+  },
+  {
+    title: 'Join a live class',
+    path: 'Academics → Live Meetings, or the meeting notification',
+    href: '/meetings',
+    role: 'student',
+    about: 'Your teacher can invite you to an online class.',
+  },
+  {
+    title: 'Watch a class recording',
+    path: 'Academics → Live Meetings → Recordings',
+    href: '/meetings',
+    role: 'student',
+    about:
+      'If your teacher recorded an online class you were invited to, you can watch it, or download it, for 72 hours after the class ends.',
   },
   {
     title: "My children's progress",
@@ -533,7 +703,7 @@ export const FEATURES: Feature[] = [
     path: 'Finance → Fees',
     href: '/fees',
     role: 'guardian',
-    about: "Each child's fee vouchers, what is paid and what is still owed.",
+    about: "Each child's fee vouchers, what each one is for, what is paid and what is still owed.",
   },
   {
     title: 'Homework, timetable and courses',
@@ -548,6 +718,13 @@ export const FEATURES: Feature[] = [
     href: '/messages#new-message',
     role: 'guardian',
     about: 'Private messages with the teachers who teach your child and with the school office.',
+  },
+  {
+    title: "Your child's certificates and class place",
+    path: 'Results → My Certificates, Results → My Class Rank',
+    href: '/results/my-certificates',
+    role: 'guardian',
+    about: 'Certificates the school has given your child, and their place in their class.',
   },
   {
     title: 'Notifications',

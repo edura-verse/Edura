@@ -19,17 +19,20 @@ def clean(s):
 P = lambda p: {"perm": p}
 R = lambda r: {"role": r}
 GATE = {
- "5.2": P("settings:read"), "5.3": P("campuses:manage"), "5.4": P("settings:read"), "5.5": P("people:manage"), "5.6": P("audit:read"), "5.7": P("billing:manage"),
+ "5.2": P("settings:read"), "5.3": P("settings:read"), "5.4": P("campuses:manage"), "5.5": P("settings:read"), "5.6": P("people:manage"), "5.7": P("audit:read"), "5.8": P("billing:manage"), "5.9": P("settings:manage"),
+ "5.10": P("settings:manage"), "5.11": P("integrations:manage"), "5.12": P("integrations:manage"), "5.13": P("integrations:manage"),
  "6.1": P("people:manage"), "6.2": P("people:manage"), "6.3": P("people:manage"), "6.4": P("people:manage"), "6.5": P("people:read"),
- "6.6": P("members:read"), "6.7": P("roles:read"), "6.8": P("people:read"), "6.9": P("people:manage"), "6.10": P("people:read"),
- "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"),
- "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("finance:read"), "8.5": P("finance:read"), "8.6": P("comms:send"),
- "8.7": P("finance:read"), "8.8": P("finance:read"), "8.9": P("finance:read"),
+ "6.6": P("members:read"), "6.7": P("roles:read"), "6.8": P("people:read"), "6.9": P("people:manage"), "6.10": P("people:read"), "6.12": P("faces:manage"), "6.13": P("letters:issue"), "6.14": P("letters:manage"),
+ "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"), "7.10": P("attendance:mark"),
+ "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("fees:manage"), "8.5": P("finance:read"), "8.6": P("fees:manage"),
+ "8.7": P("comms:send"), "8.8": P("finance:read"), "8.9": P("finance:read"), "8.10": P("finance:read"), "8.11": P("fees:read"), "8.12": P("fees:read"),
  "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
+ "9.8": P("results:read"), "9.9": P("results:manage"), "9.10": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
  **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
- **{f"11.{i}": R("student") for i in range(1, 11)},
- **{f"12.{i}": R("guardian") for i in range(1, 8)},
+ "10.14": P("meetings:host"), "10.15": P("meetings:host"), "10.16": P("meetings:host"),
+ **{f"11.{i}": R("student") for i in range(1, 17)},
+ **{f"12.{i}": R("guardian") for i in range(1, 9)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
 }
 entries, seen = [], set()
@@ -53,10 +56,16 @@ for ci, ch in enumerate(g2["CHAPTERS"], 1):
                 q = clean(m.group(1)); add(f"faq{len(entries)}", {}, [q], q, [clean(m.group(2))])
 
 # quick-reference rows the word match gets wrong
-QR_GATE = {"Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
+QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
-           "Hold a student back a year": "academics:manage", "See past students": "people:read"}
+           "Hold a student back a year": "academics:manage", "See past students": "people:read",
+           "Give students certificates": "results:enter", "Use our own certificate design": "results:manage",
+           "See who leads a class": "results:read",
+           "Teach a class online": "meetings:host",
+           "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
+           "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
+           "Connect another system with an API key": "integrations:manage", "Get told when a student or payment is added": "integrations:manage"}
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):
     best, gate = 0, {"role": "staff"}
@@ -83,6 +92,12 @@ for head, rows in CAP:
     elif head[0] == "Type":  # quiz question types: (type, student does, marked by)
         add("gl-question-types", {"perm": "assessments:read"}, ["question types", "what types of questions can a quiz have", "quiz question types", "kinds of quiz questions"],
             "Quiz question types", [f"{clean(t)}: the student {clean(d)}. Marked by {clean(m)}." for t, d, m in rows])
+    elif head[0] == "Placeholder":  # letter template placeholders: (placeholder, what Edura puts there)
+        add("gl-letter-placeholders", {"perm": "letters:manage"}, ["letter template placeholders", "what placeholders can I use in a letter", "letter placeholders", "what can I write in a letter template"],
+            "Letter template placeholders", [f"{clean(p)}: {clean(w)}" for p, w in rows])
+    elif head[0] == "Address":  # public API lists: (address, what it returns, filters)
+        add("gl-public-api", {"perm": "integrations:manage"}, ["API addresses", "which lists does the Edura API have", "what can the public API return", "API endpoints"],
+            "Public API addresses", [f"{clean(a)}: {clean(w)}. Filters: {clean(f)}." for a, w, f in rows])
     elif head[0] == "Topic":  # good to know
         for t, d in rows:
             t, d = clean(t), clean(d); add(f"gk-{len(entries)}", {}, [t], t, [d])

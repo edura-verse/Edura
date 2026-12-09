@@ -75,6 +75,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "site" {
   config = {
     ingress = [
       { hostname = var.domain, service = "http://api:8080" }, # web listens on api's network namespace
+      # Every school's own address, <school-code>.<domain>: the web app reads the code from the host.
+      { hostname = "*.${var.domain}", service = "http://api:8080" },
       { service = "http_status:404" },
     ]
   }
@@ -84,6 +86,17 @@ resource "cloudflare_dns_record" "site" {
   count   = local.edge
   zone_id = cloudflare_zone.site[0].id
   name    = var.domain
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.site[0].id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}
+
+# Every school's own address. Cloudflare's free Universal SSL certificate covers *.<domain> (one level).
+resource "cloudflare_dns_record" "schools" {
+  count   = local.edge
+  zone_id = cloudflare_zone.site[0].id
+  name    = "*.${var.domain}"
   type    = "CNAME"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.site[0].id}.cfargotunnel.com"
   proxied = true

@@ -195,12 +195,16 @@ export class QuizTakingService {
 
       if (q.status !== 'live') throw new AppError('QUIZ_NOT_LIVE');
       if (q.before_open || q.after_close) throw new AppError('QUIZ_NOT_OPEN');
-      const used =
-        (
-          await tx.execute<{ n: number }>(
-            sql`select count(*)::int as n from quiz_attempts where quiz_id = ${quizId} and student_user_id = ${a.userId}`,
-          )
-        ).rows[0]?.n ?? 0;
+      // Count and look for an open attempt in ONE statement (one snapshot): a second click that
+      // committed after the check above is counted here and must be resumed, not refused.
+      const [u] = (
+        await tx.execute<{ n: number; open: string | null }>(
+          sql`select count(*)::int as n, (array_agg(id) filter (where status = 'in_progress'))[1] as open
+              from quiz_attempts where quiz_id = ${quizId} and student_user_id = ${a.userId}`,
+        )
+      ).rows;
+      if (u?.open) return { attemptId: u.open };
+      const used = u?.n ?? 0;
       if (used >= q.max_attempts) throw new AppError('QUIZ_NO_ATTEMPTS_LEFT');
 
       const created = await tx.execute<{ id: string }>(sql`

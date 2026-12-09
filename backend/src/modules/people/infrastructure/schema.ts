@@ -1,11 +1,14 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -71,6 +74,8 @@ export const students = pgTable(
     placementClassId: uuid('placement_class_id'),
     placementRollNo: text('placement_roll_no'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    /** Values of the school's custom fields, keyed by field key (validated in domain/custom-fields.ts). */
+    custom: jsonb('custom').notNull().default(sql`'{}'::jsonb`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -106,6 +111,8 @@ export const staffProfiles = pgTable(
     /** What they specialise in, in their own words (e.g. "Physics, O-level"). */
     specialization: text('specialization'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    /** Values of the school's custom fields, keyed by field key (validated in domain/custom-fields.ts). */
+    custom: jsonb('custom').notNull().default(sql`'{}'::jsonb`),
   },
   (t) => [
     primaryKey({ columns: [t.institutionId, t.userId] }),
@@ -113,6 +120,24 @@ export const staffProfiles = pgTable(
     unique('staff_profiles_tenant_employee_key').on(t.institutionId, t.employeeId),
     check('staff_profiles_salary', sql`${t.salaryMinor} is null or ${t.salaryMinor} >= 0`),
   ],
+);
+
+/** A school's own extra fields on the student and staff forms. Organization level, no campus. */
+export const customFields = pgTable(
+  'custom_fields',
+  {
+    institutionId: tenantCol(),
+    id: idCol().primaryKey(),
+    audience: text('audience').notNull(), // 'student' | 'staff'
+    key: text('key').notNull(),
+    label: text('label').notNull(),
+    type: text('type').notNull(), // text | number | date | boolean | choice
+    options: text('options').array().notNull().default(sql`'{}'`),
+    required: boolean('required').notNull().default(false),
+    position: smallint('position').notNull().default(0),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (t) => [unique('custom_fields_key').on(t.institutionId, t.audience, t.key)],
 );
 
 /** The subjects a staff member teaches (or will teach). Org only: they may work at several campuses. */

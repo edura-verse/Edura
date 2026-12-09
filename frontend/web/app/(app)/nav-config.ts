@@ -14,6 +14,8 @@ export interface NavItem {
   guardian?: boolean;
   /** Paid plan feature (plans.features); hidden when the school's plan lacks it. */
   feature?: string;
+  /** Sub-heading inside the dropdown; shown above the first visible entry of each run. */
+  section?: string;
 }
 export interface NavGroup {
   label: string;
@@ -35,6 +37,13 @@ export const NAV: NavGroup[] = [
       { label: 'Promotions', href: '/academics/promotions', perm: 'academics:manage' },
       { label: 'Attendance', href: '/academics/attendance', perm: 'attendance:read', family: true },
       { label: 'Subject Attendance', href: '/attendance', perm: 'attendance:read' },
+      // Administrators see the school, class teachers their own class.
+      {
+        label: 'Phones in School',
+        href: '/academics/phones',
+        feature: 'phone_alerts',
+        perm: 'attendance:mark',
+      },
       { label: 'Homework', href: '/academics/homework', perm: 'homework:manage', family: true },
       { label: 'Library', href: '/academics/library', feature: 'library', perm: 'library:read' },
       { label: 'Courses', href: '/courses', perm: 'courses:read', family: true },
@@ -54,6 +63,13 @@ export const NAV: NavGroup[] = [
         student: true,
       },
       {
+        label: 'Live Meetings',
+        href: '/meetings',
+        feature: 'meetings',
+        perm: 'meetings:host',
+        student: true,
+      },
+      {
         label: 'Discussions',
         href: '/discussions',
         feature: 'learning',
@@ -67,6 +83,16 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
+      { label: 'My Certificates', href: '/results/my-certificates', family: true },
+      { label: 'My Class Rank', href: '/results/my-class', family: true },
+      { label: 'Class Leaderboard', href: '/results/leaderboard', perm: 'results:read' },
+      // Teachers issue to their classes; results:manage holders (administrators) also hold results:enter.
+      { label: 'Certificates', href: '/results/certificates', perm: 'results:enter' },
+      {
+        label: 'Certificate Designs',
+        href: '/results/certificate-designs',
+        perm: 'results:manage',
+      },
       { label: 'My Learning', href: '/learn', feature: 'learning', student: true },
       { label: 'My Quizzes', href: '/quizzes', feature: 'learning', student: true },
       { label: 'Revision', href: '/learn/revise', feature: 'learning', student: true },
@@ -129,6 +155,7 @@ export const NAV: NavGroup[] = [
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
+      { label: 'Letter Templates', href: '/people/letter-templates', perm: 'letters:manage' },
     ],
   },
   {
@@ -143,36 +170,55 @@ export const NAV: NavGroup[] = [
   {
     label: 'Finance',
     items: [
-      { label: 'Fees', href: '/fees', perm: 'fees:read', family: true },
+      { label: 'Fees', href: '/fees', perm: 'fees:read', family: true, section: 'Fees' },
+      { label: 'Create Vouchers', href: '/fees/new', perm: 'fees:manage', section: 'Fees' },
+      { label: 'Collect Fee', href: '/finance/collect', perm: 'fees:manage', section: 'Fees' },
+      {
+        label: 'Student Fee Record',
+        href: '/finance/students',
+        perm: 'fees:read',
+        section: 'Fees',
+      },
       {
         label: 'Fee Structures',
         href: '/finance/structures',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Fees',
       },
       {
         label: 'Fee Adjustments',
         href: '/finance/adjustments',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Fees',
       },
       {
         label: 'Fee Collectors',
         href: '/finance/collectors',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Fees',
       },
       {
         label: 'Financial Overview',
         href: '/finance/overview',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Accounts',
       },
       {
         label: 'Income & Expenses',
         href: '/finance/ledger',
         feature: 'finance',
         perm: 'finance:read',
+        section: 'Accounts',
+      },
+      {
+        label: 'Upgrade Plan',
+        href: '/admin/subscription',
+        perm: 'settings:read',
+        section: 'Subscription',
       },
     ],
   },
@@ -180,9 +226,9 @@ export const NAV: NavGroup[] = [
     label: 'Admin',
     items: [
       { label: 'Settings', href: '/admin/settings', perm: 'settings:read' },
+      { label: 'Custom Fields', href: '/admin/custom-fields', perm: 'settings:manage' },
       { label: 'Organization', href: '/admin/organization', perm: 'billing:manage' },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
-      { label: 'Upgrade Plan', href: '/admin/subscription', perm: 'settings:read' },
       {
         label: 'Incidents',
         href: '/admin/incidents',
@@ -190,6 +236,12 @@ export const NAV: NavGroup[] = [
         perm: 'incidents:report',
       },
       { label: 'Audit Log', href: '/admin/audit', perm: 'audit:read' },
+      {
+        label: 'Integrations',
+        href: '/admin/integrations',
+        feature: 'integrations',
+        perm: 'integrations:manage',
+      },
       {
         label: 'Requisitions',
         href: '/requisitions',

@@ -17,12 +17,16 @@ interface C {
 /** A certificate laid out to print. Anyone who may see it (the student, a guardian, staff) can print it. */
 export default async function CertificatePage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();
-  const c = await apiGet<C>(`/pathways/certificates/${(await params).id}`);
+  const id = (await params).id;
+  const c = await apiGet<C>(`/pathways/certificates/${id}`);
   if (!c) notFound();
   return (
     <div className="stack narrow-wide">
       <div className="row no-print">
         <PrintButton />
+        <a className="btn secondary" href={`/api/pathways/certificates/${id}/pdf`} download>
+          Download PDF
+        </a>
       </div>
       <article className="certificate">
         <p className="certificate-org">{c.organization}</p>

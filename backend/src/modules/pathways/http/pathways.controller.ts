@@ -9,7 +9,9 @@ import {
   Patch,
   Post,
   Put,
+  Res,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
   Auth,
@@ -20,7 +22,9 @@ import {
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
+import { CertificatesService } from '../../certificates/application/certificates.service.js';
 import { scopeOf } from '../../courses/http/courses.controller.js';
+import { sendPdf } from '../../fees/http/fees.controller.js';
 import { PathwaysService } from '../application/pathways.service.js';
 
 const id = z.string().uuid();
@@ -29,7 +33,10 @@ const link = z.string().trim().max(500);
 @RequireFeature('learning')
 @Controller('pathways')
 export class PathwaysController {
-  constructor(@Inject(PathwaysService) private readonly svc: PathwaysService) {}
+  constructor(
+    @Inject(PathwaysService) private readonly svc: PathwaysService,
+    @Inject(CertificatesService) private readonly certs: CertificatesService,
+  ) {}
 
   private student(a: AuthContext) {
     if (!a.roles.includes('student')) throw new AppError('AUTHZ_PERMISSION_DENIED');
@@ -64,6 +71,18 @@ export class PathwaysController {
     if (!staff && !a.roles.some((r) => r === 'student' || r === 'guardian'))
       throw new AppError('AUTHZ_PERMISSION_DENIED');
     return this.svc.certificate(actorOf(a), id.parse(cid), { staff });
+  }
+
+  /** The same certificate as a PDF, in the school's default certificate template. */
+  @SessionOnly()
+  @Get('certificates/:certId/pdf')
+  async certificatePdf(
+    @Auth() a: AuthContext,
+    @Param('certId') cid: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const c = await this.showCertificate(a, cid);
+    return sendPdf(reply, await this.certs.pathwayPdf(actorOf(a), c));
   }
 
   // ── Teacher ────────────────────────────────────────────────────────────

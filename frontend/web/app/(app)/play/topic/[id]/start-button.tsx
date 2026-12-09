@@ -9,19 +9,24 @@ const OWN = {
   GAMES_NOT_PLAYABLE: 'This game is not ready for this level. Try another game.',
 };
 
-/** Starts (or carries on with) a game or the quiz, then opens it. */
+/**
+ * Starts (or carries on with) a game or the quiz, then opens it. Keep going may answer that the
+ * topic is done instead: then it opens `doneHref`.
+ */
 export function StartButton({
   path,
   body,
   label,
   title,
   secondary,
+  doneHref,
 }: {
   path: string;
   body?: Record<string, unknown>;
   label: string;
   title?: string;
   secondary?: boolean;
+  doneHref?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -38,6 +43,11 @@ export function StartButton({
           setErr(null);
           const { ok, data } = await send('POST', path, body ?? {});
           if (ok && typeof data.id === 'string') return router.push(`/play/game/${data.id}`);
+          if (ok && data.done && doneHref) {
+            setBusy(false);
+            router.push(doneHref);
+            return router.refresh();
+          }
           setBusy(false);
           setErr(messageFor(data.code as string | undefined, OWN));
         }}

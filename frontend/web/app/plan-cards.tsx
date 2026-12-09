@@ -29,11 +29,13 @@ const STANDARD = [
   ...BASIC,
   'Finance: fee structures, adjustments, collectors, income and expenses, fee reminders',
   'Gradebook, teacher remarks, aptitude ratings and comment bank',
-  'Staff attendance',
+  'Staff attendance with face and location check-in',
+  'Phone alerts: phone use in school hours',
   'Custom roles and permissions',
   'Library, incidents and requisitions',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
+  free: { tagline: 'Free for small schools, up to 50 students.', points: BASIC },
   basic: { tagline: 'Everything a school needs to run day to day.', points: BASIC },
   standard: { tagline: 'For a growing school with a second branch.', points: STANDARD },
   enterprise: {
@@ -45,6 +47,7 @@ const COPY: Record<string, { tagline: string; points: string[] }> = {
       'Discussions and the guardian child-progress view',
       'Early Literacy',
       'Play & Learn games',
+      'Live Meetings: online classes with a shared whiteboard',
     ],
   },
 };
@@ -56,7 +59,7 @@ const campuses = (max: number | null) =>
       ? 'Main campus'
       : `Main campus + ${max - 1} sub-campus${max > 2 ? 'es' : ''}`;
 
-/** The three plan cards, shared by the public pricing page and the in-app plan screen. */
+/** The plan cards, shared by the public pricing page and the in-app plan screen. */
 export function PlanCards({
   plans,
   current,
@@ -74,13 +77,21 @@ export function PlanCards({
           <li key={p.key} className={`plan-card${p.key === current ? ' current' : ''}`}>
             <h3>{p.name}</h3>
             {c && <p className="muted">{c.tagline}</p>}
-            <p className="plan-price">
-              <strong>{pkr(p.monthlyMinor)}</strong> per student a month
-            </p>
-            <p className="muted">
-              + {pkr(p.enrollmentMinor)} one-time enrolment per new student (first month{' '}
-              {pkr(p.enrollmentMinor + p.monthlyMinor)})
-            </p>
+            {p.monthlyMinor === 0 && p.enrollmentMinor === 0 ? (
+              <p className="plan-price">
+                <strong>Free</strong>
+              </p>
+            ) : (
+              <>
+                <p className="plan-price">
+                  <strong>{pkr(p.monthlyMinor)}</strong> per student a month
+                </p>
+                <p className="muted">
+                  + {pkr(p.enrollmentMinor)} one-time enrolment per new student (first month{' '}
+                  {pkr(p.enrollmentMinor + p.monthlyMinor)})
+                </p>
+              </>
+            )}
             <div className="plan-action">{action(p)}</div>
             <ul className="plan-points">
               <li>{campuses(p.maxCampuses)}</li>

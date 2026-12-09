@@ -330,6 +330,69 @@
       "when": 1796214579814,
       "tag": "0046_m38_dm_files",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796486668716,
+      "tag": "0047_m39_attendance_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796487824216,
+      "tag": "0048_m40_phone_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796574050712,
+      "tag": "0049_m41_voucher_charges",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796661772829,
+      "tag": "0050_m42_voucher_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796747956047,
+      "tag": "0051_m43_platform_gaps",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796801445559,
+      "tag": "0052_m44_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796803068462,
+      "tag": "0053_m45_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796812001609,
+      "tag": "0054_m46_meeting_recordings",
+        "breakpoints": true
+      },
+      {
+      "idx": 55,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0055_m47_api_scopes_usage",
+      "breakpoints": true
     }
   ]
 }

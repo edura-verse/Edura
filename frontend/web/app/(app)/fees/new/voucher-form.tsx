@@ -14,6 +14,10 @@ export function VoucherForm({ students }: { students: PickStudent[] }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [charges, setCharges] = useState<{ key: number; label: string; amount: string }[]>([]);
+  const [lateMode, setLateMode] = useState('');
+  const setCharge = (key: number, patch: { label?: string; amount?: string }) =>
+    setCharges((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -28,6 +32,8 @@ export function VoucherForm({ students }: { students: PickStudent[] }) {
       title: String(f.get('title') ?? ''),
       amountPkr: Number(f.get('amount')),
       dueOn: String(f.get('due') ?? ''),
+      charges: charges.map((c) => ({ label: c.label.trim(), amountPkr: Number(c.amount) })),
+      ...(lateMode ? { lateFee: { mode: lateMode, amountPkr: Number(f.get('lateFee')) } } : {}),
       ...(all ? { allActive: true } : { studentUserIds: [...picked] }),
       ...(f.get('campusId') ? { campusId: String(f.get('campusId')) } : {}),
     });
@@ -53,13 +59,85 @@ export function VoucherForm({ students }: { students: PickStudent[] }) {
         />
       </label>
       <label>
-        Amount per student (PKR)
+        Amount per student (PKR), before extra charges
         <input name="amount" type="number" min={1} max={10000000} step={1} required />
       </label>
       <label>
         Due date
         <DateInput name="due" required />
       </label>
+      <fieldset className="choice">
+        <legend>Extra charges</legend>
+        <p className="muted">
+          Anything added on top, such as air conditioning in summer. Each is listed on the voucher.
+        </p>
+        {charges.map((c, i) => (
+          <div className="inline-form" key={c.key}>
+            <label>
+              Charge {i + 1}
+              <input
+                value={c.label}
+                onChange={(e) => setCharge(c.key, { label: e.target.value })}
+                placeholder="e.g. Air conditioning"
+                minLength={2}
+                maxLength={60}
+                required
+              />
+            </label>
+            <label>
+              Amount (PKR)
+              <input
+                type="number"
+                value={c.amount}
+                onChange={(e) => setCharge(c.key, { amount: e.target.value })}
+                min={1}
+                max={10000000}
+                step={1}
+                required
+              />
+            </label>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => setCharges((cs) => cs.filter((x) => x.key !== c.key))}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+        {charges.length < 20 && (
+          <div>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() =>
+                setCharges((cs) => [...cs, { key: Date.now(), label: '', amount: '' }])
+              }
+            >
+              Add a charge
+            </button>
+          </div>
+        )}
+      </fieldset>
+      <label>
+        Late fee
+        <select value={lateMode} onChange={(e) => setLateMode(e.target.value)}>
+          <option value="">No late fee</option>
+          <option value="once">One-time amount</option>
+          <option value="day">Per day late</option>
+          <option value="week">Per week late</option>
+          <option value="month">Per month late</option>
+        </select>
+      </label>
+      {lateMode && (
+        <label>
+          Late fee {lateMode === 'once' ? '' : `per ${lateMode} `}(PKR)
+          <input name="lateFee" type="number" min={1} max={10000000} step={1} required />
+          <small className="muted">
+            Added by itself after the due date, until the voucher is paid in full.
+          </small>
+        </label>
+      )}
       <fieldset className="choice">
         <legend>Who is billed</legend>
         <label className="check">

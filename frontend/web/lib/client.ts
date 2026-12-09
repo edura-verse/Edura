@@ -1,19 +1,23 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
   PLAN_FEATURE_NOT_INCLUDED:
-    'Your plan does not include this feature. The super admin can upgrade under Admin → Upgrade Plan.',
+    'Your plan does not include this feature. The super admin can upgrade under Finance → Upgrade Plan.',
   PLAN_CAMPUS_LIMIT:
-    'Your plan allows fewer campuses. Archive a campus, or ask for a bigger plan under Admin, Upgrade Plan.',
+    'Your plan allows fewer campuses. Archive a campus, or ask for a bigger plan under Finance, Upgrade Plan.',
   PLAN_STUDENT_LIMIT:
-    'Your plan allows fewer students. Archive students who have left, or ask for a bigger plan under Admin, Upgrade Plan.',
+    'Your plan allows fewer students. Archive students who have left, or ask for a bigger plan under Finance, Upgrade Plan.',
   PLAN_TEACHER_LIMIT:
-    'Your plan allows fewer teachers. Archive teachers who have left, or ask for a bigger plan under Admin, Upgrade Plan.',
+    'Your plan allows fewer teachers. Archive teachers who have left, or ask for a bigger plan under Finance, Upgrade Plan.',
   PLAN_INSTITUTE_LIMIT:
     'Only the Enterprise plan allows more than one institute in an organization.',
   ORG_SUPER_ADMIN_ONLY: 'Only a Super Admin of the organization can do that.',
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
+  LETTER_TEMPLATE_INVALID:
+    'The template uses a placeholder Edura does not know. Check the spelling inside {{ }}.',
+  WEBHOOK_URL_NOT_ALLOWED: 'That address cannot receive webhooks. Use a public https:// address.',
+  INTEGRATION_LIMIT: 'You already have the most allowed. Revoke or delete one first.',
   AUTH_CURRENT_PASSWORD_INCORRECT: 'That password is not right.',
   AUTH_MFA_CODE_REQUIRED: 'Enter the 6-digit code from your authenticator app.',
   AUTH_MFA_INVALID_CODE:
@@ -43,6 +47,8 @@ const COMMON: Record<string, string> = {
   LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
   LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
+  VOUCHER_HAS_RECORDS:
+    'A payment or adjustment is recorded on this voucher, so it cannot be deleted. To cancel what is still owed, add a waiver in Fee Adjustments.',
   FEE_ADJUSTMENT_EXCEEDS:
     'That adjustment would take the fee below zero or below what is already paid.',
   RESULTS_LOCKED: 'These results are no longer in draft, so marks cannot be changed.',
@@ -58,6 +64,23 @@ const COMMON: Record<string, string> = {
   ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
   ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
   STUDENT_NOT_IN_CLASS: 'That student is not in this class.',
+  FACE_NOT_ENROLLED: 'Set up face check-in first.',
+  FACE_ALREADY_ENROLLED:
+    'Your face is already set up. Ask the Owner to allow a re-scan if you need to change it.',
+  FACE_NOT_FOUND:
+    'We could not see exactly one clear face in every photo. Face the camera in good light and try again.',
+  FACE_NOT_MATCHED: 'Your face did not match the one on file. Try again in better light.',
+  LIVENESS_FAILED:
+    'The head turns did not follow the instructions. Try again, turning a little more.',
+  LOCATION_OUTSIDE_SCHOOL:
+    'You are not at school. Check in from the school, or connect to the school Wi-Fi.',
+  LOCATION_TOO_IMPRECISE:
+    'Your location is not precise enough. Turn on precise location (GPS) or use the school Wi-Fi.',
+  SCHOOL_WIFI_REQUIRED: 'Your school asks you to check in on the school Wi-Fi.',
+  FACE_CHECK_IN_REQUIRED: 'Your school checks staff in with face and location. Use Check in now.',
+  CHECK_IN_CHALLENGE_INVALID: 'That took too long. Start the check-in again.',
+  FACE_ENGINE_UNAVAILABLE:
+    'Face check-in is not available right now. Ask an administrator to record your attendance.',
   RESOURCE_CONFLICT:
     'That conflicts with something that already exists (a duplicate name or number, or it is still in use).',
   PEOPLE_EMAIL_IN_USE: 'That email address already belongs to another account.',
@@ -94,6 +117,30 @@ const COMMON: Record<string, string> = {
   NETWORK: 'Could not reach the server. Please try again.',
 };
 
+/** For codes this file has no words for: Google's standard code (`canonicalCode`) says what kind of error it is. */
+const CANONICAL: Record<string, string> = {
+  INVALID_ARGUMENT: 'Please check the details you entered.',
+  FAILED_PRECONDITION:
+    'That cannot be done while it is in its current state. Refresh and check it.',
+  NOT_FOUND: 'That item was not found. It may have been removed.',
+  ALREADY_EXISTS: 'That already exists. Use a different name or number.',
+  PERMISSION_DENIED: 'You do not have permission to do that.',
+  UNAUTHENTICATED: 'Your session has ended. Sign in again.',
+  RESOURCE_EXHAUSTED: 'A limit has been reached. Wait a moment, or ask about a bigger plan.',
+  UNAVAILABLE: 'That is not available right now. Please try again shortly.',
+  UNIMPLEMENTED: 'That is not available.',
+};
+
+/** code -> canonicalCode as the server sent them; each code always has the same canonical code. */
+const canonicalOf = new Map<string, string>();
+
+type ErrorBody = { code?: unknown; canonicalCode?: unknown };
+
+function remember(data: ErrorBody) {
+  if (typeof data.code === 'string' && typeof data.canonicalCode === 'string')
+    canonicalOf.set(data.code, data.canonicalCode);
+}
+
 export async function send(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
@@ -111,6 +158,7 @@ export async function send(
       string,
       unknown
     > & { code?: string };
+    remember(data);
     return { ok: res.ok, data };
   } catch {
     return { ok: false, data: { code: 'NETWORK' } as Record<string, unknown> & { code?: string } };
@@ -136,9 +184,23 @@ export function fieldProblems(
   return parts.length ? `Please check ${parts.join('; ')}.` : null;
 }
 
-/** Clients branch on the stable error `code`, never on message text (docs/api-errors.md). */
-export const messageFor = (code: string | undefined, own: Record<string, string> = {}): string =>
-  own[code ?? ''] ?? COMMON[code ?? ''] ?? 'Something went wrong. Please try again.';
+/**
+ * Clients branch on the stable error `code`, never on message text (docs/api-errors.md). Pass the
+ * error body itself where it did not come through `send`, so its `canonicalCode` is seen.
+ */
+export function messageFor(
+  error: string | undefined | ErrorBody,
+  own: Record<string, string> = {},
+) {
+  if (error && typeof error === 'object') remember(error);
+  const code = String((typeof error === 'object' ? error?.code : error) ?? '');
+  return (
+    own[code] ??
+    COMMON[code] ??
+    CANONICAL[canonicalOf.get(code) ?? ''] ??
+    'Something went wrong. Please try again.'
+  );
+}
 
 /**
  * Ends this session (or, with `all`, every session of the account) and goes to the sign-in page.

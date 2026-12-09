@@ -1,6 +1,8 @@
+import { SITE_DOMAIN } from '../../../../lib/school-host';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { PageHead, Tel } from '../../ui';
+import { LogoUpload } from './logo-upload';
 
 export const metadata = { title: 'Settings' };
 
@@ -18,6 +20,11 @@ interface Settings {
   brandColor: string | null;
   passingPercent: number;
   workingDays: number[];
+  hasLogo: boolean;
+  bankName: string | null;
+  bankAccountTitle: string | null;
+  bankAccountNo: string | null;
+  bankIban: string | null;
 }
 const DAYS = [
   ['1', 'Monday'],
@@ -37,6 +44,15 @@ export default async function SettingsPage() {
   return (
     <div className="stack">
       <PageHead title="Settings" sub={`${x.legalName} · school code ${x.slug}`} />
+      {SITE_DOMAIN && (
+        <p className="notice">
+          Your school's web address:{' '}
+          <a href={`https://${x.slug}.${SITE_DOMAIN}`}>
+            https://{x.slug}.{SITE_DOMAIN}
+          </a>
+          . It opens your own sign-in page with your logo and name.
+        </p>
+      )}
       {!manage && <p className="notice">You can view these settings but not change them.</p>}
       {manage && (
         <DataForm
@@ -68,7 +84,7 @@ export default async function SettingsPage() {
             { name: 'email', label: 'Contact email', type: 'email', defaultValue: x.email ?? '' },
             {
               name: 'brandColor',
-              label: 'Brand colour',
+              label: 'School colour (sign-in page, menu bar, report cards, vouchers, letters)',
               type: 'color',
               defaultValue: x.brandColor ?? '#1f5fbf',
             },
@@ -118,6 +134,42 @@ export default async function SettingsPage() {
             },
           ]}
         />
+      )}
+      {manage && (
+        <section className="card card-body stack">
+          <div>
+            <h2>On fee vouchers</h2>
+            <p className="muted">
+              Printed on every fee voucher with the school name, address and phone above. Families
+              who pay at the bank use these account details.
+            </p>
+          </div>
+          <LogoUpload hasLogo={x.hasLogo} />
+          <DataForm
+            method="PUT"
+            endpoint="/settings"
+            submit="Save bank details"
+            fields={[
+              { name: 'bankName', label: 'Bank and branch', defaultValue: x.bankName ?? '' },
+              {
+                name: 'bankAccountTitle',
+                label: 'Account title',
+                defaultValue: x.bankAccountTitle ?? '',
+              },
+              {
+                name: 'bankAccountNo',
+                label: 'Account number',
+                defaultValue: x.bankAccountNo ?? '',
+              },
+              {
+                name: 'bankIban',
+                label: 'IBAN (optional)',
+                placeholder: 'PK36 SCBL 0000 0011 2345 6702',
+                defaultValue: x.bankIban ?? '',
+              },
+            ]}
+          />
+        </section>
       )}
       {!manage && (
         <dl className="creds">

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { apiGet, requireSession } from '../../../../lib/session';
 import { ActionButton } from '../../kit';
+import { ReadAloud } from '../../read-aloud';
 import { PageHead, Pill } from '../../ui';
 
 export const metadata = { title: 'Notifications' };
@@ -42,7 +43,7 @@ export default async function Inbox() {
           <p>{n.body}</p>
           <p className="muted">
             {new Date(n.at).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' })}{' '}
-            {n.link && <Link href={n.link}>Open</Link>}{' '}
+            {n.link && <Link href={n.link}>Open</Link>} <ReadAloud text={`${n.title}. ${n.body}`} />{' '}
             {!n.read && (
               <ActionButton
                 label="Mark read"

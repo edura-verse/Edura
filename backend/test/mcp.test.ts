@@ -222,16 +222,19 @@ describe('Edura MCP', () => {
   it('writes one audit row per tool call, without data', async () => {
     const t = await ownerKey();
     await call(t, 'campuses');
-    const rows = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
-      tx
-        .select()
-        .from(auditLog)
-        .where(
-          and(
-            eq(auditLog.institutionId, h.A.institutionId),
-            eq(auditLog.action, 'mcp.tool_called'),
-          ),
-        ),
+    const rows = await h.db.withPlatform(
+      { actor: 't', action: 't', reason: 't' },
+      (tx) =>
+        tx
+          .select()
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.institutionId, h.A.institutionId),
+              eq(auditLog.action, 'mcp.tool_called'),
+            ),
+          )
+          .orderBy(auditLog.at, auditLog.id), // newest last; without it the row order is whatever the heap gives
     );
     const last = rows.at(-1);
     expect(last?.meta).toMatchObject({ tool: 'campuses', ok: true });

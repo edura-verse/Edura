@@ -132,7 +132,7 @@ export default async function OrganizationPage() {
           />
         ) : (
           <p className="notice">
-            More than one institute in an organization is part of the Enterprise plan. See Admin,
+            More than one institute in an organization is part of the Enterprise plan. See Finance,
             Upgrade Plan.
           </p>
         )}

@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { CustomValues, customFormFields, type Def } from '../../custom-values';
+import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
+import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
 import { Card, campusLabel, PageHead } from '../../ui';
 
 export const metadata = { title: 'Staff member' };
@@ -19,6 +22,7 @@ interface S {
   joinedOn: string | null;
   salaryMinor: number | null;
   specialization: string | null;
+  custom: Record<string, unknown>;
   subjects: { id: string; name: string }[];
   /** Where their staff roles apply; null = every campus. */
   campusIds: (string | null)[] | null;
@@ -27,8 +31,9 @@ interface S {
 export default async function StaffMember({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const s = await requirePermission('people:read');
-  const [staff, subjects] = await Promise.all([
+  const [staff, defs, subjects] = await Promise.all([
     apiGet<S[]>('/people/staff'),
+    apiGet<Def[]>('/custom-fields?audience=staff'),
     can(s, 'academics:read')
       ? apiGet<{ id: string; name: string; code: string | null }[]>('/academics/subjects')
       : Promise.resolve(null),
@@ -36,6 +41,18 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
   const x = (staff ?? []).find((r) => r.userId === userId);
   if (!x) notFound();
   const manage = can(s, 'people:manage');
+  // Face check-in data: only the Owner (faces:manage) sees and changes it.
+  const face = can(s, 'faces:manage')
+    ? await apiGet<{ enrolled: boolean; enrolledAt: string | null; rescanAllowed: boolean }>(
+        `/staff-attendance/faces/${userId}`,
+      )
+    : null;
+  const letters = can(s, 'letters:issue')
+    ? {
+        list: (await apiGet<LetterRow[]>(`/letters?userId=${userId}`)) ?? [],
+        templates: (await apiGet<LetterTemplate[]>('/letters/templates')) ?? [],
+      }
+    : null;
   const campusIds = x.campusIds ?? [];
   const everywhere = campusIds.includes(null);
   const where = everywhere
@@ -136,6 +153,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
                 required: x.role !== 'owner',
                 defaultValue: x.salaryMinor === null ? '' : x.salaryMinor / 100,
               },
+              ...customFormFields(defs ?? [], x.custom, { edit: true }),
             ]}
           />
           {x.role !== 'owner' && (
@@ -161,6 +179,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
           )}
         </Card>
       )}
+      {!manage && <CustomValues defs={defs ?? []} values={x.custom} />}
       {manage && !canMove && (
         <Card title="Campus">
           <p>
@@ -215,6 +234,53 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
           />
         </Card>
       )}
+      {letters && (
+        <Card title="Letters">
+          <LettersPanel
+            userId={userId}
+            audience="staff"
+            letters={letters.list}
+            templates={letters.templates}
+          />
+        </Card>
+      )}
+      {face && (
+        <Card title="Face check-in">
+          {face.enrolled ? (
+            <>
+              <p>
+                Face set up on{' '}
+                {new Date(face.enrolledAt ?? '').toLocaleDateString('en-GB', {
+                  timeZone: 'Asia/Karachi',
+                })}
+                . It is locked: {x.name} cannot change it unless you allow one re-scan.
+                {face.rescanAllowed && ' A re-scan is allowed and waiting for them.'}
+              </p>
+              <div className="row">
+                {!face.rescanAllowed && (
+                  <ActionButton
+                    label="Allow one face re-scan"
+                    endpoint={`/staff-attendance/faces/${x.userId}/rescan`}
+                  />
+                )}
+                <ActionButton
+                  label="Delete face data"
+                  method="DELETE"
+                  endpoint={`/staff-attendance/faces/${x.userId}`}
+                  confirm={`Delete ${x.name}'s face template and photo? They will set it up again at their next check-in.`}
+                  tone="danger"
+                />
+              </div>
+            </>
+          ) : (
+            <p className="muted">
+              {x.name} has not set up face check-in. Edura asks them when face check-in is on for
+              their campus.
+            </p>
+          )}
+        </Card>
+      )}
+      {can(s, 'audit:read') && <HistoryPanel type="user" id={userId} />}
     </div>
   );
 }
