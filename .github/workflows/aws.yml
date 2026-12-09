@@ -113,6 +113,8 @@ jobs:
           TF_VAR_cf_realtime_app_secret: ${{ secrets.CF_REALTIME_APP_SECRET }}
           TF_VAR_cf_turn_key_id: ${{ secrets.CF_TURN_KEY_ID }}
           TF_VAR_cf_turn_key_secret: ${{ secrets.CF_TURN_KEY_SECRET }}
+          # Container logs to Axiom (infra/aws/logs.tf); empty = no log shipping.
+          TF_VAR_axiom_token: ${{ secrets.AXIOM_TOKEN }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
         run: |
