@@ -128,6 +128,12 @@ if [ -n "$BEDROCK" ]; then
     if [ -n "$AI_MODEL_ID" ]; then echo "AI_MODEL=$AI_MODEL_ID"; fi
   } >>"$R/api.env"
 fi
+# Optional: Live Meetings video (Cloudflare Realtime), from /edura/cf-* (infra/aws/meetings.tf).
+# Without them meetings have the whiteboard and chat, but no sound or video.
+for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-secret; do
+  v=$(param "$p" || true)
+  if [ -n "$v" ]; then echo "$(echo "$p" | tr 'a-z-' 'A-Z_')=$v" >>"$R/api.env"; fi
+done
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
 # ---- 4. Which release, and which tunnel.
