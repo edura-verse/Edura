@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/theme.dart';
 import '../../core/api.dart';
 
 /// Who is signed in, from `GET /auth/me`. Roles and permissions only decide what the app shows;
@@ -24,6 +26,9 @@ class Session {
     this.canOrgLevel = false,
     this.campuses = const [],
     this.institutes = const [],
+    this.slug,
+    this.brandColor,
+    this.hasLogo = false,
   });
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
@@ -43,6 +48,9 @@ class Session {
     canOrgLevel: j['canOrgLevel'] == true,
     campuses: _places(j['campuses']),
     institutes: _places(j['institutes']),
+    slug: j['institutionSlug'] as String?,
+    brandColor: j['brandColor'] as String?,
+    hasLogo: j['hasLogo'] == true,
   );
 
   static List<Place> _places(Object? list) => [
@@ -66,6 +74,9 @@ class Session {
   final bool canOrgLevel; // may work across all campuses at once
   final List<Place> campuses;
   final List<Place> institutes; // the schools this person belongs to
+  final String? slug; // the school code: its public logo is GET /branding/<slug>/logo
+  final String? brandColor; // the school's own colour, #rrggbb (Admin -> Settings)
+  final bool hasLogo;
 
   /// The website's top-bar pickers (campus-switch.tsx) show only when there is a choice.
   bool get canSwitchCampus => canOrgLevel || campuses.length > 1;
@@ -165,3 +176,10 @@ class SessionNotifier extends AsyncNotifier<Session?> {
 }
 
 final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session?>(SessionNotifier.new);
+
+/// The school colour as a Color, or Edura's own when unset or not #rrggbb.
+Color brandOf(Session s) {
+  final c = s.brandColor;
+  if (c == null || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(c)) return Edu.primary;
+  return Color(int.parse('FF${c.substring(1)}', radix: 16));
+}

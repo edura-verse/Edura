@@ -22,7 +22,7 @@ One small ARM server in AWS Sydney (the only region the Free plan allows this ac
 | AWS **Free plan**: $100 credit, ends 2027-05-08 (182 days from 2026-11-08) **[V]** (AWS Settings) | Every running hour spends credit. The server is off unless needed; no always-on paid services. |
 | Free plan accounts **cannot create IAM identity providers** **[V]** (console: "activate advanced features"); activation is irreversible **[V]** ([FAQ](https://aws.amazon.com/free/free-tier-faqs/)) | Owner decision 2026-11-08: stay on the Free plan. GitHub deploys with the access key of IAM user `edura-github-deploy` (repository secrets), rotated every 90 days. |
 | Regions **[V]** (probed from CI 2026-11-08): 17 regions are *enabled*, but the Free plan's organization policy (SCP) **denies every region except ap-southeast-2** | Region **ap-southeast-2 (Sydney)**. Round trips from Pakistan ≈ 250–300 ms **[U]**: fine for testing. After upgrading (or activating advanced features) move to **ap-south-1 (Mumbai)**: change `var.region`, copy the data snapshot across, apply. |
-| No domain yet | Public address is a Cloudflare **quick tunnel** (`https://<random>.trycloudflare.com`, new on every start, for testing only). With a domain it becomes a named tunnel on the real hostname (§11). |
+| No domain yet | Public address is a Cloudflare **quick tunnel** (`https://<random>.trycloudflare.com`, new on every start, for testing only). With a domain it becomes a named tunnel on the real hostname (§11). School addresses (`<school-code>.<domain>`) start on Domain day. |
 | Small system | No Kubernetes, no load balancer, no RDS, no NAT gateway. One host; growth path in §11. |
 
 ## 3. Architecture
@@ -212,7 +212,8 @@ When the domain is bought (registrar is your choice; about $10 a year **[U]**):
 4. At the registrar, set the domain's name servers to the two Cloudflare shows for the new zone.
 5. Copy the tunnel token (Zero Trust → Networks → Tunnels → `edura`) into Parameter Store as `/edura/tunnel-token`, and `https://<domain>` as `/edura/site-url`. The next start of the server uses the named tunnel and the real address.
 6. Confirm in Cloudflare → Security → WAF that the Free Managed Ruleset is on, and wire the Turnstile site key (output `turnstile_site_key`) into the sign-in and sign-up forms: an application change, not done yet.
-7. Decide file storage limits with the owner before going live (removed for now on 2026-12-02): a per-school or per-plan cap on R2 storage, and a sweep for chat files that were uploaded but never sent.
+7. School addresses: nothing to do. The same apply creates `*.<domain>` (DNS and tunnel route) and `up.sh` sets `SITE_DOMAIN`; every school then also opens at `https://<school-code>.<domain>`, with its own logo and name on the sign-in page. Once, run on the database: `select slug from institutions where slug in ('assets','blog','cdn','dev','docs','ftp','imap','ns1','ns2','pop','portal','smtp','staging','static','test','www','mail','api','app');` (expect no rows; these names are now refused at sign-up). If you later buy a second extension (for example `.ai` after `.com`), add it as its own zone with a redirect rule to the primary domain: the app uses one domain.
+8. Decide file storage limits with the owner before going live (removed for now on 2026-12-02): a per-school or per-plan cap on R2 storage, and a sweep for chat files that were uploaded but never sent.
 
 
 ## 13. Risks and open decisions

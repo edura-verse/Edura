@@ -60,6 +60,8 @@ services:
     image: ${WEB_IMAGE}
     <<: *locked-down
     network_mode: service:api
+    # The public address and domain only (no secrets): SITE_DOMAIN turns school addresses on.
+    env_file: [run/origin.env]
     environment:
       API_ORIGIN: http://127.0.0.1:4000
       # Only the tunnel can reach this server, and Cloudflare sets this header on every request.

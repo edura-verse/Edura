@@ -52,6 +52,14 @@ export const FEATURES: Feature[] = [
     about: "Your school's basic details and rules that the rest of Edura uses.",
   },
   {
+    title: "Your school's web address",
+    path: 'Admin → Settings',
+    href: '/admin/settings',
+    perm: 'settings:read',
+    about:
+      "Every school has its own address: https://<school code>.<Edura's domain>, for example beacon.edura.com.",
+  },
+  {
     title: 'Campuses and campus administrators',
     path: 'Admin → Campuses',
     href: '/admin/campuses',

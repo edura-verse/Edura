@@ -108,6 +108,15 @@ const schema = z.object({
       .optional(),
   ),
   CF_TURN_KEY_SECRET: z.preprocess(blank, z.string().min(20).optional()),
+  // The product domain (edura.com, edura.ai, ...): <school-code>.<SITE_DOMAIN> is a school's own
+  // address. Empty = school addresses off. Filled by up.sh from /edura/site-url on Domain day.
+  SITE_DOMAIN: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$|^localhost$/)
+      .optional(),
+  ),
   WEB_ORIGINS: z
     .string()
     .default('http://localhost:3000')

@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../features/assistant/rahbar.dart';
 import '../features/auth/session.dart';
 import '../features/notifications/notifications.dart';
+import 'api.dart';
 import 'nav.dart';
 import 'widgets.dart';
 
@@ -186,11 +187,24 @@ class _Menu extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
           children: [
+            // The school's own colour (Admin -> Settings) as a thin band; Edura green when unset.
+            Container(key: const Key('brand-band'), height: 3, color: brandOf(s)),
+            const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
               child: Row(
                 children: [
-                  const EduMark(size: 36),
+                  if (s.hasLogo && s.slug != null)
+                    Image.network(
+                      '$siteUrl/api/branding/${s.slug}/logo',
+                      key: const Key('school-logo'),
+                      height: 32,
+                      width: 44,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const EduMark(size: 36),
+                    )
+                  else
+                    const EduMark(size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

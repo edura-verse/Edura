@@ -174,7 +174,14 @@ else
   [ -n "$host" ] || { log "the tunnel did not report an address"; exit 1; }
   PUBLIC_URL="https://$host"
 fi
-echo "WEB_ORIGINS=$PUBLIC_URL" >"$R/origin.env"
+if [ -n "$TOKEN" ]; then
+  # School addresses <code>.<domain> exist only with the real domain (never on a quick tunnel).
+  # Host only, lower case, no port: the API refuses to start on anything else.
+  SITE_DOMAIN=$(printf '%s' "$PUBLIC_URL" | sed -E 's#^https?://##; s#[/?].*$##; s#:[0-9]+$##' | tr 'A-Z' 'a-z')
+else
+  SITE_DOMAIN=""
+fi
+printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
 dc up -d --wait --remove-orphans api web
 if [ -n "$AXIOM" ]; then
   dc --profile logs up -d logs

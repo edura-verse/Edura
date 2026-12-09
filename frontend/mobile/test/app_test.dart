@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:edura_mobile/app/theme.dart';
 import 'package:edura_mobile/core/api.dart';
 import 'package:edura_mobile/core/format.dart';
 import 'package:edura_mobile/core/nav.dart';
@@ -264,6 +265,31 @@ void main() {
     await tapVisible(tester, find.text('Results'));
     expect(find.text('My Results'), findsOneWidget);
     expect(find.text('Gradebook'), findsNothing);
+  });
+
+  testWidgets('the menu shows the school logo and colour; a bad colour falls back to Edura green', (
+    tester,
+  ) async {
+    Future<void> openMenu(Map<String, Object?> brand) async {
+      await start(tester, {
+        ...studentRoutes(),
+        'GET /auth/me': (_) => ok({...studentMe, 'institutionSlug': 'demo', ...brand}),
+      }, secure: storedCookie);
+      await tapVisible(tester, tab('Menu'));
+    }
+
+    Color band() => (tester.widget<Container>(find.byKey(const Key('brand-band'))).color)!;
+
+    await openMenu({'brandColor': '#AA3366', 'hasLogo': true});
+    expect(band(), const Color(0xFFAA3366));
+    expect(find.byKey(const Key('school-logo')), findsOneWidget);
+    // A wide banner logo is boxed, so the school name beside it keeps its room.
+    final logo = tester.widget<Image>(find.byKey(const Key('school-logo')));
+    expect((logo.width, logo.fit), (44.0, BoxFit.contain));
+
+    await openMenu({'brandColor': 'red', 'hasLogo': false});
+    expect(band(), Edu.primary);
+    expect(find.byKey(const Key('school-logo')), findsNothing);
   });
 
   testWidgets('a session the server has ended sends the person back to sign-in', (tester) async {
