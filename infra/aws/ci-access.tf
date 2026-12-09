@@ -2,8 +2,8 @@
 # sign in as this user instead of the admin one (edura-github-deploy, created by hand and used only
 # by the Terraform job), so a leaked or abused build job cannot touch IAM, networking or data.
 #
-# It can: push the two images, move this host's release pointer, run the deploy command on this one
-# host, start/stop this one host, read the public address and the power schedule, and read key ages.
+# It can: push the two images, move each host's release pointer, run the deploy command on the
+# production and dev/staging hosts, start/stop those two hosts, read the public address and the power schedule, and read key ages.
 # Its access key is created by hand (a key made by Terraform would sit in the state file):
 # IAM -> Users -> edura-github-app -> Security credentials -> Create access key -> repository
 # secrets AWS_APP_ACCESS_KEY_ID / AWS_APP_SECRET_ACCESS_KEY. Rotate every 90 days (keys.yml warns).
@@ -35,12 +35,12 @@ resource "aws_iam_user_policy" "app" {
       {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:PutParameter"]
-        Resource = "arn:aws:ssm:${var.region}:${local.account_id}:parameter/edura/image-tag"
+        Resource = [for p in ["edura", "edura-dev"] : "arn:aws:ssm:${var.region}:${local.account_id}:parameter/${p}/image-tag"]
       },
       {
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
-        Resource = "arn:aws:ssm:${var.region}:${local.account_id}:parameter/edura/public-url"
+        Resource = [for p in ["edura", "edura-dev"] : "arn:aws:ssm:${var.region}:${local.account_id}:parameter/${p}/public-url"]
       },
       {
         Effect = "Allow"
@@ -48,11 +48,12 @@ resource "aws_iam_user_policy" "app" {
         Resource = [
           "arn:aws:ssm:${var.region}::document/AWS-RunShellScript",
           aws_instance.host.arn,
+          aws_instance.dev.arn,
         ]
       },
       # These two do not support resource-level permissions.
       { Effect = "Allow", Action = ["ssm:DescribeInstanceInformation", "ssm:GetCommandInvocation", "ec2:DescribeInstances"], Resource = "*" },
-      { Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = aws_instance.host.arn },
+      { Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = [aws_instance.host.arn, aws_instance.dev.arn] },
       {
         Effect   = "Allow"
         Action   = "scheduler:GetSchedule"

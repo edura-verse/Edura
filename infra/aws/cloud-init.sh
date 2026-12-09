@@ -1,5 +1,6 @@
 #!/bin/bash
-# First boot only (EC2 user data, rendered by Terraform: bucket, region).
+# First boot only (EC2 user data, rendered by Terraform: bucket, prefix, region). prefix is the
+# folder of host files in the bucket: "host" (production) or "dev" (dev/staging).
 # Installs Docker + Compose, adds swap, and installs edura.service, which runs edura-up on every
 # boot. Everything that changes over time lives in up.sh/compose.yml in S3, not here.
 set -euo pipefail
@@ -38,7 +39,7 @@ set -euo pipefail
 exec 9>/run/edura-up.lock
 flock 9
 mkdir -p /opt/edura
-aws s3 cp --quiet --recursive "s3://${bucket}/host/" /opt/edura/ --region ${region}
+aws s3 cp --quiet --recursive "s3://${bucket}/${prefix}/" /opt/edura/ --region ${region}
 exec bash /opt/edura/up.sh
 EOF
 chmod 755 /usr/local/bin/edura-up

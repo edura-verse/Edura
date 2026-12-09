@@ -24,14 +24,15 @@ resource "aws_iam_role_policy" "power" {
   role = aws_iam_role.power.id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = aws_instance.host.arn }]
+    Statement = [{ Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = [aws_instance.host.arn, aws_instance.dev.arn] }]
   })
 }
 
 resource "aws_scheduler_schedule" "power" {
   for_each = {
-    on  = { action = "startInstances", cron = var.power_on_cron, enabled = var.power_on_enabled }
-    off = { action = "stopInstances", cron = var.power_off_cron, enabled = true }
+    # Only production starts on a schedule; dev/staging is started by hand (Power workflow).
+    on  = { action = "startInstances", cron = var.power_on_cron, enabled = var.power_on_enabled, ids = [aws_instance.host.id] }
+    off = { action = "stopInstances", cron = var.power_off_cron, enabled = true, ids = [aws_instance.host.id, aws_instance.dev.id] }
   }
   name                         = "${local.name}-power-${each.key}"
   schedule_expression          = each.value.cron
@@ -41,7 +42,7 @@ resource "aws_scheduler_schedule" "power" {
   target {
     arn      = "arn:aws:scheduler:::aws-sdk:ec2:${each.value.action}"
     role_arn = aws_iam_role.power.arn
-    input    = jsonencode({ InstanceIds = [aws_instance.host.id] })
+    input    = jsonencode({ InstanceIds = each.value.ids })
     retry_policy { maximum_retry_attempts = 3 }
   }
 }

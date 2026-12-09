@@ -7,6 +7,7 @@
 | **History** | Hetzner → Oracle → Google Cloud (all 2026-11-07, dropped: GCP project billing was never linked) → **AWS + Cloudflare** (owner, 2026-11-08). |
 | **Scope** | Edura monorepo: NestJS API, Next.js web, PostgreSQL 18. Market: Pakistan. Small system, solo developer. |
 | **Owner rules** | Smallest setup that works; no Kubernetes; safe network design; the server runs only when needed ("winter soldier"); everything as code; no merge to `main` without the owner. |
+| **Environments** | Production (`edura-host`) and dev/staging (`edura-dev`, §15, 2026-12-09). |
 | **Update rule** | Read this first for any hosting, deployment, Terraform, networking, security or cost question. Change it in the same commit as the decision. |
 
 ---
@@ -14,6 +15,10 @@
 ## 1. Summary
 
 One small ARM server in AWS Sydney (the only region the Free plan allows this account) runs the web app and API in Docker; the database is **Supabase** (managed PostgreSQL), reached outbound over TLS so it stays on while the server sleeps. It accepts **no inbound connections at all**: visitors reach it through a Cloudflare Tunnel that the server dials out, and the owner gets a shell through AWS Systems Manager. It **switches itself off 3.5 hours after every start** and a schedule starts it on working days, so it costs a few dollars a month and the $100 Free plan credit lasts the whole Free plan. The network is laid out in three tiers across two zones so it can grow (load balancer, separate database) without renumbering.
+
+A second server of the same size, **dev/staging** (`edura-dev`, §15), sits beside it for developing and testing (1–5 people). It has its own free database and secrets, starts only by hand, and switches itself off 3 hours after every start: about $2 a month.
+
+**Neither server scales automatically.** Production is one `t4g.small` (2 GiB). Growing it is a one-variable change (`instance_type`, §11). Automatic scaling needs a load balancer and more servers (≈ $18/month and up), which is a Paid-stage decision.
 
 ## 2. Constraints that shaped the design
 
@@ -146,9 +151,11 @@ Prices **[U]** (Sydney is one of the dearer regions): t4g.small ≈ $0.0212/h, p
 | ECR (~1 GB) | $0.10 | $0.10 |
 | S3, Parameter Store, Scheduler, DLM, Budgets, Cloudflare Tunnel + R2 (state, files, 30 days of encrypted backups), SNS email, 2 CloudWatch alarms, IAM Access Analyzer, and the few GitHub Actions minutes backup/restore/watch/keys use (about 10 a day, inside the 2,000 free a month on a private repo **[U]**) | $0 | $0 |
 | **Monthly** | **≈ $5.65** | **≈ $21.65** |
-| **Free plan (6 months)** | **≈ $34 of $100** | ≈ $130: credit runs out in month 5 |
+| + Dev/staging server (§15, ~40 h/month on) | ≈ $2.00 | ≈ $2.00 |
+| **Monthly, both servers** | **≈ $7.65** | **≈ $23.65** |
+| **Free plan (6 months)** | **≈ $46 of $100** | ≈ $140: credit runs out in month 5 |
 
-Cost rules: no NAT gateway, load balancer, RDS, Elastic IP, detailed monitoring or `unlimited` CPU credits during the Free plan; ECR keeps 3 images; snapshots keep 7; budget alarm (`ALERT_EMAIL` repository secret) at 50%/90% of $10/month on **gross** cost (credits excluded, so it shows how fast credit is used). AWS's own Free plan notices also arrive by email.
+Cost rules: no NAT gateway, load balancer, RDS, Elastic IP, detailed monitoring or `unlimited` CPU credits during the Free plan; ECR keeps 10 images (shared by both servers, so dev releases never expire the one production runs); snapshots keep 7; budget alarm (`ALERT_EMAIL` repository secret) at 50%/90% of $10/month on **gross** cost (credits excluded, so it shows how fast credit is used). AWS's own Free plan notices also arrive by email.
 
 Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade to a Paid plan or move. Without action AWS closes the account at the end of the plan.
 
@@ -167,7 +174,8 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 
 | Task | How |
 | --- | --- |
-| Turn on / off / status | `Power` workflow (after merge to `main`) or EC2 console → `edura-host` → Instance state |
+| Turn on / off / status | `Power` workflow (after merge to `main`; choose `prod` or `dev`) or EC2 console → `edura-host` / `edura-dev` → Instance state |
+| Try a branch on dev/staging | Actions → `AWS` → Run workflow → pick the branch, environment `dev`. Builds and releases that branch to `edura-dev` (no Terraform). If dev is off, it starts on that release at the next `Power` → `on` . **The branch must contain the 2026-12-09 dev/staging change** (merge `main` into it first): the form uses the branch's own `aws.yml`, and an older one has no `environment` choice and releases to **production** |
 | Find the site address | Deploy/Power workflow summary, or Parameter Store `/edura/public-url` |
 | Shell on the server | EC2 console → `edura-host` → Connect → Session Manager |
 | Logs | Session Manager → `sudo docker compose -f /opt/edura/compose.yml logs -f api web` |
@@ -240,3 +248,32 @@ Open owner decisions: domain and registrar; email provider (for `OtpService`); *
 - R2 S3 credentials from API tokens: https://developers.cloudflare.com/r2/api/tokens/
 - EventBridge Scheduler universal targets: https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html
 - GitHub-hosted arm64 runners: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+
+## 15. Dev/staging server (`infra/aws/dev.tf`, added 2026-12-09)
+
+One environment for both developing and staging, for 1–5 people. It is a copy of production's build, kept apart where it matters.
+
+| Item | Dev/staging | Production |
+| --- | --- | --- |
+| Server | `edura-dev`, t4g.small, same subnet and no-inbound security group | `edura-host`, t4g.small |
+| Same code | Same images (ECR, by commit), same `compose.yml` and `up.sh` (S3 `dev/` folder) | S3 `host/` folder |
+| Database | **Its own free Supabase project** (`/edura-dev/supabase-url`, GitHub secret `SUPABASE_URL_DEV`): never production data | Supabase Sydney project |
+| Secrets | `/edura-dev/*`, generated on its first start. Its role cannot read `/edura/*` | `/edura/*` |
+| Optional services | Off unless set under `/edura-dev/` (AI, meeting video, Axiom logs): no Bedrock spend from testing | On as configured |
+| Power | **No schedule**: on only by hand (`Power` → `dev` → `on`). Off **3 h after every start** (`dev_auto_off_minutes`), plus the 23:59 backstop stop shared with production | Schedule 09:00 Mon–Sat, off after 3.5 h |
+| Address | Its own quick-tunnel address, shown by `Power`. A named `dev.<domain>` tunnel is possible after Domain day (`/edura-dev/tunnel-token`, `/edura-dev/site-url`) | Same, `/edura/…` |
+| Releases | `AWS` workflow, environment `dev`: build + release only, from any branch. **Never runs Terraform**, so an old or experimental branch cannot change the shared infrastructure | Environment `prod`, from `main`: Terraform for both servers, then build + release |
+| Backups, alarms, data volume | None: nothing on it is worth keeping | As in §6–§8 |
+| Cost | ≈ $2/month: 10 GB disk $0.96 always, ≈ $0.026/h while on. A forgotten server costs at most 3 h (≈ $0.08) before it stops itself | §10 |
+
+**Bill safety (both servers).** On the AWS Free plan nothing is charged to a card **[U]** (AWS Free plan FAQ, §14): usage only spends the $100 credit, and AWS closes the account when the credit or the plan runs out (§2). The risk is using up the credit early, not a surprise bill. The guards: both servers stop themselves; `standard` CPU credits never bill bursts; no always-on paid services; and the **budget alarm at $10/month, which stays off until the `ALERT_EMAIL` secret is set** (One-time setup, step 3). Set it before using dev.
+
+**Setting it up (owner, once, in this order):**
+
+1. Supabase → New project, **free plan, region Sydney** (ap-southeast-2), name `edura-dev`, a strong database password. The free plan allows two active projects. If the old Seoul project is still active, pause it first (it has been read-only since 2026-11-26).
+2. In the new project's SQL editor, if the event trigger `ensure_rls` exists, run `alter event trigger ensure_rls disable;`. Otherwise the global portal tables get row-level security and the owner portal breaks (§6). Turn the Data API off (Project settings).
+3. GitHub → Secrets → add `SUPABASE_URL_DEV` = the new project's **Session pooler** string (`postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres`).
+4. After this is merged to `main`: Actions → `AWS` → Run workflow on `main`, environment **`prod`**. Its Terraform creates `edura-dev` (which starts once, then stops itself within 3 h) and stores the database string. Read the plan summary first: it must delete nothing.
+5. Actions → `AWS` → Run workflow, environment `dev`: the first dev release. If `edura-dev` is off, `Power` → `dev` → `on`. The summary shows the address. The first start creates the app's tables in the dev database.
+
+Free Supabase projects pause after a week without use. Restore it in the Supabase dashboard (data is kept) and start dev again.
