@@ -362,6 +362,19 @@ select:focus-visible {
   width: 100%;
   max-width: 380px;
 }
+/* A school's own colour as a thin band (school addresses, app bar, report cards). Accent only. */
+.brand-band {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--primary);
+  margin-bottom: 16px;
+}
+.school-logo {
+  display: block;
+  margin: 0 auto 12px;
+  max-height: 56px;
+  width: auto;
+}
 .auth-head {
   display: grid;
   gap: 6px;

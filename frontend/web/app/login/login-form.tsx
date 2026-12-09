@@ -14,7 +14,14 @@ const MESSAGES: Record<string, string> = {
   ORIGIN_NOT_ALLOWED: 'This page is not allowed to sign in. Reload and try again.',
 };
 
-export function LoginForm({ door }: { door: string }) {
+/** On a school's own address (<code>.<domain>) the address names the school: no code to type. */
+export function LoginForm({
+  door,
+  school,
+}: {
+  door: string;
+  school?: { code: string; name: string };
+}) {
   const student = door === 'student';
   const router = useRouter();
   const [needsCode, setNeedsCode] = useState(false);
@@ -35,10 +42,13 @@ export function LoginForm({ door }: { door: string }) {
         body: JSON.stringify({
           ...(student
             ? {
-                school: String(form.get('school') ?? '').trim(),
+                school: school?.code ?? String(form.get('school') ?? '').trim(),
                 username: String(form.get('username') ?? '').trim(),
               }
-            : { email: String(form.get('email') ?? '') }),
+            : {
+                email: String(form.get('email') ?? ''),
+                ...(school ? { institutionSlug: school.code } : {}),
+              }),
           password: String(form.get('password') ?? ''),
           door,
           ...(code ? { code } : {}),
@@ -58,6 +68,12 @@ export function LoginForm({ door }: { door: string }) {
       if (body.code === 'AUTH_MFA_CODE_REQUIRED') {
         setNeedsCode(true);
         setError('Enter the 6-digit code from your authenticator app.');
+      } else if (body.code === 'TENANT_NOT_A_MEMBER') {
+        // The main address is this one minus the school code.
+        const main = window.location.host.split('.').slice(1).join('.');
+        setError(
+          `This account is not part of ${school?.name ?? 'that school'}. Sign in at ${main} instead.`,
+        );
       } else {
         setError(MESSAGES[body.code ?? ''] ?? 'Sign in failed. Please try again.');
       }
@@ -84,10 +100,17 @@ export function LoginForm({ door }: { door: string }) {
     >
       {student ? (
         <>
-          <label>
-            School code
-            <input name="school" autoComplete="organization" placeholder="alpha-school" required />
-          </label>
+          {!school && (
+            <label>
+              School code
+              <input
+                name="school"
+                autoComplete="organization"
+                placeholder="alpha-school"
+                required
+              />
+            </label>
+          )}
           <label>
             Username
             <input name="username" autoComplete="username" required />

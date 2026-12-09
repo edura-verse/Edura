@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { schoolForSignIn } from '../../../lib/school-brand';
 import { getSession } from '../../../lib/session';
 import { Icon, type IconName, Logo } from '../../icons';
 import { LoginForm } from '../login-form';
 import { findRole } from '../roles';
+import { SchoolHead } from '../school-head';
 
 const FEATURES: { icon: IconName; text: string }[] = [
   { icon: 'courses', text: 'Your courses, assignments and results' },
@@ -24,6 +26,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
   const role = findRole((await params).role);
   if (!role) notFound();
   if (await getSession()) redirect('/dashboard');
+  const brand = await schoolForSignIn();
   return (
     <div className="auth">
       <aside className="auth-side">
@@ -55,10 +58,16 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
             <Link className="back" href="/login">
               ← All sign-in options
             </Link>
-            <h1>{role.label} sign in</h1>
+            {brand && <SchoolHead brand={brand} />}
+            <h1>
+              {role.label} sign in{brand ? ` to ${brand.name}` : ''}
+            </h1>
             <p>{role.hint}</p>
           </div>
-          <LoginForm door={role.slug} />
+          <LoginForm
+            door={role.slug}
+            school={brand ? { code: brand.code, name: brand.name } : undefined}
+          />
         </div>
       </main>
     </div>
