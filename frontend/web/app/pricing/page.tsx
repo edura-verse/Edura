@@ -17,9 +17,9 @@ export default async function Pricing() {
         <div className="section-head center">
           <h1>Simple per-student pricing</h1>
           <p>
-            Start free with up to 50 students, or take a 14-day free trial of Basic. Pick a bigger
-            plan and Edura moves you to it once your payment is confirmed. Pay only for active
-            students, and keep all your data when you change plan.
+            Every plan starts with a 14-day free trial of that plan: pick the one you want and use
+            all of it for two weeks. Pay only for active students, and keep all your data when you
+            change plan.
           </p>
         </div>
         {plans.length ? (
@@ -27,11 +27,7 @@ export default async function Pricing() {
             plans={plans}
             action={(p) => (
               <Link className="btn" href={`/signup?plan=${p.key}`}>
-                {p.key === 'free'
-                  ? 'Start free'
-                  : p.key === 'basic'
-                    ? 'Start 14-day free trial'
-                    : `Sign up for ${p.name}`}
+                Try {p.name} free for 14 days
               </Link>
             )}
           />
