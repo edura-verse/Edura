@@ -10,6 +10,7 @@ import {
   time,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from '../../identity/infrastructure/schema.js';
@@ -38,6 +39,43 @@ export const organizationAdmins = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
+);
+
+/**
+ * Where families pay (migration 0054): a bank account or a free-text note such as "pay in cash at
+ * the office". The Super Admin keeps the list; one is the organization's default and any institute
+ * or campus can point at another (institution_settings / campuses.payment_detail_id).
+ */
+export const orgPaymentDetails = pgTable(
+  'org_payment_details',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .default(sql`current_org_id()`)
+      .references(() => organizations.id),
+    kind: text('kind').notNull(),
+    label: text('label').notNull(),
+    bankName: text('bank_name'),
+    branchName: text('branch_name'),
+    branchCode: text('branch_code'),
+    accountTitle: text('account_title'),
+    accountNo: text('account_no'),
+    iban: text('iban'),
+    note: text('note'),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('org_payment_details_kind', sql`${t.kind} in ('bank', 'note')`),
+    check(
+      'org_payment_details_complete',
+      sql`(${t.kind} = 'bank' and ${t.bankName} is not null and (${t.accountNo} is not null or ${t.iban} is not null))
+        or (${t.kind} = 'note' and ${t.note} is not null)`,
+    ),
+    uniqueIndex('org_payment_details_one_default').on(t.organizationId).where(sql`${t.isDefault}`),
+  ],
 );
 
 export const institutions = pgTable(
@@ -94,6 +132,10 @@ export const campuses = pgTable(
     lateGraceMin: integer('late_grace_min').notNull().default(0),
     schoolStarts: time('school_starts'),
     schoolEnds: time('school_ends'),
+    /** Where this campus's families pay; null = the institute's entry (then the org default). */
+    paymentDetailId: uuid('payment_detail_id').references(() => orgPaymentDetails.id, {
+      onDelete: 'set null',
+    }),
   },
   (t) => [
     check('campuses_radius', sql`${t.radiusM} between 50 and 1000`),

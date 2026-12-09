@@ -9,7 +9,7 @@ import { emitEvent } from '../../integrations/application/webhooks.js';
 import type { Actor } from '../../people/application/people.service.js';
 import { feePayments, feeVouchers } from '../infrastructure/schema.js';
 import { accrueLateFees, type LateFeeMode, MAX_MINOR } from './late-fees.js';
-import { money, renderVouchers, type VoucherDoc } from './voucher-pdf.js';
+import { money, renderVouchers, type VoucherDoc, type VoucherPayment } from './voucher-pdf.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
 
@@ -510,16 +510,27 @@ export class FeesService {
           email: string | null;
           brand_color: string | null;
           logo: Buffer | null;
-          bank_name: string | null;
-          bank_account_title: string | null;
-          bank_account_no: string | null;
-          bank_iban: string | null;
         }>(sql`
           select coalesce(st.display_name, i.legal_name) as name, st.address, st.phone, st.email, st.brand_color,
-            st.logo, st.bank_name, st.bank_account_title, st.bank_account_no, st.bank_iban
+            st.logo
           from institutions i left join institution_settings st on st.institution_id = i.id
           where i.id = ${a.institutionId}`)
       ).rows;
+      // Where to pay, per voucher: its campus's entry, else its institute's, else the default.
+      const pay = new Map(
+        (
+          await tx.execute<{ id: string } & VoucherPayment>(sql`
+            select v.id, d.kind, d.bank_name as "bankName", d.branch_name as "branchName",
+              d.branch_code as "branchCode", d.account_title as "accountTitle",
+              d.account_no as "accountNo", d.iban, d.note
+            from fee_vouchers v
+            join campuses c on c.id = v.campus_id
+            left join institution_settings st on st.institution_id = v.institution_id
+            join org_payment_details d on d.id = coalesce(c.payment_detail_id, st.payment_detail_id,
+              (select id from org_payment_details where is_default))
+            where v.id in (${join(ids)})`)
+        ).rows.map(({ id, ...p }) => [id, p]),
+      );
       const docs: VoucherDoc[] = rows.map((r) => {
         const v = shape(r);
         const other = v.adjustmentsMinor - v.lateFeeChargedMinor;
@@ -542,6 +553,7 @@ export class FeesService {
           paidMinor: v.paidMinor,
           balanceMinor: v.balanceMinor,
           lateRule: v.lateFee?.amountMinor ? lateRule(v.lateFee.mode, v.lateFee.amountMinor) : null,
+          payment: pay.get(v.id) ?? null,
         };
       });
       const file = await renderVouchers(
@@ -552,12 +564,6 @@ export class FeesService {
           email: set?.email ?? null,
           brandColor: set?.brand_color ?? null,
           logo: set?.logo ?? null,
-          bank: {
-            name: set?.bank_name ?? null,
-            title: set?.bank_account_title ?? null,
-            accountNo: set?.bank_account_no ?? null,
-            iban: set?.bank_iban ?? null,
-          },
         },
         docs,
       );

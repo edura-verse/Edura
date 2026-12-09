@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { SITE_DOMAIN } from '../../../../lib/school-host';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
@@ -21,10 +22,6 @@ interface Settings {
   passingPercent: number;
   workingDays: number[];
   hasLogo: boolean;
-  bankName: string | null;
-  bankAccountTitle: string | null;
-  bankAccountNo: string | null;
-  bankIban: string | null;
 }
 const DAYS = [
   ['1', 'Monday'],
@@ -140,35 +137,18 @@ export default async function SettingsPage() {
           <div>
             <h2>On fee vouchers</h2>
             <p className="muted">
-              Printed on every fee voucher with the school name, address and phone above. Families
-              who pay at the bank use these account details.
+              The logo is printed on every fee voucher next to the school name, address and phone.{' '}
+              {can(s, 'billing:manage') ? (
+                <>
+                  The bank account or payment note on vouchers is set in{' '}
+                  <Link href="/admin/organization#payment">Admin, Organization</Link>.
+                </>
+              ) : (
+                'The bank account or payment note on vouchers is set by a Super Admin.'
+              )}
             </p>
           </div>
           <LogoUpload hasLogo={x.hasLogo} />
-          <DataForm
-            method="PUT"
-            endpoint="/settings"
-            submit="Save bank details"
-            fields={[
-              { name: 'bankName', label: 'Bank and branch', defaultValue: x.bankName ?? '' },
-              {
-                name: 'bankAccountTitle',
-                label: 'Account title',
-                defaultValue: x.bankAccountTitle ?? '',
-              },
-              {
-                name: 'bankAccountNo',
-                label: 'Account number',
-                defaultValue: x.bankAccountNo ?? '',
-              },
-              {
-                name: 'bankIban',
-                label: 'IBAN (optional)',
-                placeholder: 'PK36 SCBL 0000 0011 2345 6702',
-                defaultValue: x.bankIban ?? '',
-              },
-            ]}
-          />
         </section>
       )}
       {!manage && (

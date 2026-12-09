@@ -385,13 +385,20 @@
       "version": "7",
       "when": 1796812001609,
       "tag": "0054_m46_meeting_recordings",
-        "breakpoints": true
-      },
-      {
+      "breakpoints": true
+    },
+    {
       "idx": 55,
       "version": "7",
       "when": 1796900000000,
       "tag": "0055_m47_api_scopes_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0056_m48_payment_details",
       "breakpoints": true
     }
   ]

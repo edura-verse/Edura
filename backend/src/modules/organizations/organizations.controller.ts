@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../platform/authz/access.js';
@@ -27,6 +28,46 @@ const instituteBody = z.object({
     .refine((c) => !RESERVED.has(c), 'reserved'),
   type: z.enum(['school', 'college', 'academy', 'tuition_center', 'institute', 'other']),
 });
+
+const opt = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null)
+    .nullable()
+    .optional();
+const label = z.string().trim().min(2).max(60);
+/** A bank account (as the 0050 school bank fields, plus branch) or a free-text note. */
+const paymentBody = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('bank'),
+      label,
+      bankName: z.string().trim().min(2).max(80),
+      branchName: opt(80),
+      branchCode: opt(20),
+      accountTitle: z.string().trim().min(2).max(120),
+      accountNo: opt(40),
+      iban: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/\s+/g, '').toUpperCase() || null)
+        .pipe(
+          z
+            .string()
+            .regex(/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/, 'not an IBAN')
+            .nullable(),
+        )
+        .nullable()
+        .optional(),
+    })
+    .refine((b) => b.accountNo || b.iban, {
+      path: ['accountNo'],
+      message: 'enter the account number or the IBAN',
+    }),
+  z.object({ kind: z.literal('note'), label, note: z.string().trim().min(5).max(300) }),
+]);
 
 /**
  * Organization console (`/admin/organization`). billing:manage is held only by the Owner role, which
@@ -79,6 +120,43 @@ export class OrganizationsController {
     @Param('userId') userId: string,
   ) {
     await this.orgs.removeInstituteAdmin(actorOf(a), id.parse(iid), id.parse(userId));
+  }
+
+  @RequirePermission('billing:manage')
+  @Post('payment-details')
+  @HttpCode(201)
+  addPayment(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.orgs.addPaymentDetail(actorOf(a), paymentBody.parse(raw));
+  }
+
+  @RequirePermission('billing:manage')
+  @Patch('payment-details/:id')
+  @HttpCode(204)
+  async editPayment(@Auth() a: AuthContext, @Param('id') pid: string, @Body() raw: unknown) {
+    await this.orgs.updatePaymentDetail(actorOf(a), id.parse(pid), paymentBody.parse(raw));
+  }
+
+  @RequirePermission('billing:manage')
+  @Delete('payment-details/:id')
+  @HttpCode(204)
+  async deletePayment(@Auth() a: AuthContext, @Param('id') pid: string) {
+    await this.orgs.deletePaymentDetail(actorOf(a), id.parse(pid));
+  }
+
+  @RequirePermission('billing:manage')
+  @Post('payment-details/:id/default')
+  @HttpCode(204)
+  async defaultPayment(@Auth() a: AuthContext, @Param('id') pid: string) {
+    await this.orgs.makeDefaultPayment(actorOf(a), id.parse(pid));
+  }
+
+  /** Which entry an institute (or one of its campuses) prints; null = fall back. */
+  @RequirePermission('billing:manage')
+  @Put('institutes/:id/payment-detail')
+  @HttpCode(204)
+  async assignPayment(@Auth() a: AuthContext, @Param('id') iid: string, @Body() raw: unknown) {
+    const b = z.object({ campusId: id.nullable().optional(), detailId: id.nullable() }).parse(raw);
+    await this.orgs.assignPayment(actorOf(a), id.parse(iid), b.campusId ?? null, b.detailId);
   }
 
   @RequirePermission('billing:manage')

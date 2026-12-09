@@ -2,6 +2,7 @@ import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
 import { Card, Mail, PageHead, Pill } from '../../ui';
 import { InstituteAdminForm } from './admin-form';
+import { type PaymentDetail, type PaymentPlace, PaymentSection } from './payment';
 
 export const metadata = { title: 'Organization' };
 
@@ -14,7 +15,7 @@ interface Org {
   id: string;
   name: string;
   canAddInstitutes: boolean;
-  institutes: {
+  institutes: (PaymentPlace & {
     id: string;
     name: string;
     slug: string;
@@ -25,8 +26,9 @@ interface Org {
     students: number;
     teachers: number;
     admins: Person[];
-  }[];
+  })[];
   superAdmins: Person[];
+  paymentDetails: PaymentDetail[];
 }
 
 const TYPES = [
@@ -103,6 +105,8 @@ export default async function OrganizationPage() {
           <InstituteAdminForm instituteId={i.id} instituteName={i.name} />
         </Card>
       ))}
+
+      <PaymentSection details={org.paymentDetails} institutes={org.institutes} />
 
       <div className="stack-sm narrow-page">
         <h2>Add an institute</h2>

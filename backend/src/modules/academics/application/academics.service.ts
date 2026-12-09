@@ -114,10 +114,10 @@ export class AcademicsService extends TenantService {
         passingPercent: row?.passingPercent ?? 40,
         workingDays: row?.workingDays ?? [1, 2, 3, 4, 5, 6],
         hasLogo: Boolean(row?.logo),
-        bankName: row?.bankName ?? null,
-        bankAccountTitle: row?.bankAccountTitle ?? null,
-        bankAccountNo: row?.bankAccountNo ?? null,
-        bankIban: row?.bankIban ?? null,
+        // Where families pay is the Super Admin's (Admin -> Organization); the organization's
+        // first entry is always its default, so any entry means every voucher prints one.
+        hasPaymentDetails:
+          (await tx.execute(sql`select 1 from org_payment_details limit 1`)).rows.length > 0,
         configured: Boolean(row),
       };
     });

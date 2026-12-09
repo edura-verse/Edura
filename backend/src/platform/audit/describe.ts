@@ -363,6 +363,13 @@ const TEXT: Record<string, (m: Meta) => string> = {
     `removed ${nm(m) || 'someone'} as an admin of an institute`,
   'organization.institute_added': (m) =>
     `added an institute${s(m, 'code') ? ` (${s(m, 'code')})` : ''}`,
+  'organization.payment_detail_added': (m) =>
+    `added a ${s(m, 'kind') === 'note' ? 'payment note' : 'bank account'} for fee vouchers`,
+  'organization.payment_detail_assigned': () => 'changed where families pay for a place',
+  'organization.payment_detail_default': () => 'changed the default for where families pay',
+  'organization.payment_detail_deleted': () => 'deleted an entry for where families pay',
+  'organization.payment_detail_updated': (m) =>
+    `changed a ${s(m, 'kind') === 'note' ? 'payment note' : 'bank account'} for fee vouchers`,
   'organization.renamed': (m) =>
     `renamed the organization${s(m, 'name') ? ` to ${s(m, 'name')}` : ''}`,
   'organization.super_admin_added': (m) => `made ${nm(m) || 'someone'} a super admin`,

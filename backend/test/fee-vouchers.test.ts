@@ -139,19 +139,22 @@ describe('fee vouchers: numbers, lookup, record, PDF, notifications', () => {
       payload: Buffer.from('GIF89a not a png'),
     });
     expect(bad.statusCode).toBe(415);
+    // Bank details are the Super Admin's now (Admin -> Organization, see payment-details.test.ts).
     await h.ok(
-      h.call('PUT', '/settings', h.adminA, {
+      h.call('POST', '/org/payment-details', h.adminA, {
+        kind: 'bank',
+        label: 'Meezan',
         bankName: 'Meezan Bank',
-        bankAccountTitle: 'Alpha School',
-        bankAccountNo: '0101-0123456789',
-        bankIban: 'pk36 scbl 0000 0011 2345 6702',
+        accountTitle: 'Alpha School',
+        accountNo: '0101-0123456789',
+        iban: 'pk36 scbl 0000 0011 2345 6702',
       }),
-      204,
+      201,
     );
     expect(
-      (await h.ok<{ bankIban: string; hasLogo: boolean }>(h.call('GET', '/settings', h.adminA)))
-        .bankIban,
-    ).toBe('PK36SCBL0000001123456702');
+      (await h.ok<{ hasPaymentDetails: boolean }>(h.call('GET', '/settings', h.adminA)))
+        .hasPaymentDetails,
+    ).toBe(true);
 
     const [mine, other] = [await h.student(h.adminA), await h.student(h.adminA)];
     const [v1, v2] = [await voucherFor(mine.userId), await voucherFor(other.userId)];
