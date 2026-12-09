@@ -7,7 +7,7 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { newApiKey } from './api-keys.js';
+import { type ApiScope, newApiKey } from './api-keys.js';
 import { assertPublicUrl } from './ssrf.js';
 import { emitEvent, originOf, secretAad, type WebhookEvent } from './webhooks.js';
 
@@ -64,9 +64,10 @@ export class IntegrationsService extends TenantService {
             createdAt: string;
             lastUsedAt: string | null;
             revokedAt: string | null;
+            scopes: ApiScope[];
           }>(sql`
           select k.id, k.label, k.prefix, u.display_name as "createdBy", k.created_at as "createdAt",
-            k.last_used_at as "lastUsedAt", k.revoked_at as "revokedAt"
+            k.last_used_at as "lastUsedAt", k.revoked_at as "revokedAt", k.scopes
           from api_keys k join users u on u.id = k.created_by
           order by k.revoked_at is not null, k.created_at desc`)
         ).rows,
@@ -74,7 +75,7 @@ export class IntegrationsService extends TenantService {
   }
 
   /** The key itself is returned here once and never again. */
-  createKey(a: Actor, label: string) {
+  createKey(a: Actor, label: string, scopes: ApiScope[]) {
     return this.tenant(a, async (tx) => {
       await assertOrgWide(tx, a);
       await lock(tx, a.institutionId);
@@ -87,12 +88,27 @@ export class IntegrationsService extends TenantService {
       const k = newApiKey();
       const [row] = (
         await tx.execute<{ id: string }>(sql`
-          insert into api_keys (institution_id, label, key_hash, prefix, created_by)
-          values (${a.institutionId}, ${label}, ${k.hash}, ${k.prefix}, ${a.userId}) returning id`)
+          insert into api_keys (institution_id, label, key_hash, prefix, created_by, scopes)
+          values (${a.institutionId}, ${label}, ${k.hash}, ${k.prefix}, ${a.userId},
+            array[${inList(scopes)}]::text[]) returning id`)
       ).rows;
       const id = row?.id as string;
-      await this.audit(tx, a, 'integrations.key_created', 'api_key', id, { label });
+      await this.audit(tx, a, 'integrations.key_created', 'api_key', id, { label, scopes });
       return { id, key: k.key };
+    });
+  }
+
+  /** Calls per list per day for one key, last 30 days (days in UTC, the database's date). */
+  keyUsage(a: Actor, id: string) {
+    return this.tenant(a, async (tx) => {
+      const [k] = (await tx.execute(sql`select 1 from api_keys where id = ${id}`)).rows;
+      if (!k) throw new AppError('RESOURCE_NOT_FOUND');
+      return (
+        await tx.execute<{ day: string; endpoint: string; calls: number }>(sql`
+          select day::text as day, endpoint, calls from api_key_usage
+          where key_id = ${id} and day > current_date - 30
+          order by day desc, endpoint`)
+      ).rows;
     });
   }
 

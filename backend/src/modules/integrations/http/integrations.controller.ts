@@ -14,10 +14,19 @@ import { Auth, type AuthContext, RequirePermission } from '../../../platform/aut
 import { actorOf } from '../../../platform/authz/actor.js';
 import { name, uuid } from '../../academics/http/schemas.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
+import { API_SCOPES } from '../application/api-keys.js';
 import { IntegrationsService } from '../application/integrations.service.js';
 import { WEBHOOK_EVENTS } from '../application/webhooks.js';
 
-const newKey = z.object({ label: name });
+const newKey = z.object({
+  label: name,
+  // The lists this key may read (fixed at creation: make a new key to change them).
+  scopes: z
+    .array(z.enum(API_SCOPES))
+    .min(1)
+    .max(API_SCOPES.length)
+    .refine((s) => new Set(s).size === s.length, 'each list once'),
+});
 const url = z.string().trim().url().max(500);
 const events = z
   .array(z.enum(WEBHOOK_EVENTS))
@@ -46,7 +55,15 @@ export class IntegrationsController {
   @Post('keys')
   @HttpCode(201)
   createKey(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.svc.createKey(actorOf(a), newKey.parse(raw).label);
+    const b = newKey.parse(raw);
+    return this.svc.createKey(actorOf(a), b.label, b.scopes);
+  }
+
+  /** Calls per list per day (UTC), last 30 days, newest first. */
+  @RequirePermission('integrations:manage')
+  @Get('keys/:id/usage')
+  usage(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.svc.keyUsage(actorOf(a), uuid.parse(id));
   }
 
   @RequirePermission('integrations:manage')

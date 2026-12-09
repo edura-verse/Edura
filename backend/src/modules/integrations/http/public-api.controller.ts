@@ -9,7 +9,7 @@ import { isoDate } from '../../../platform/http/iso-date.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { currentPlan } from '../../billing/application/billing.service.js';
 import { VOUCHER_STATUS } from '../../fees/application/fees.service.js';
-import { API_KEY_PREFIX, hashKey } from '../application/api-keys.js';
+import { API_KEY_PREFIX, type ApiScope, hashKey } from '../application/api-keys.js';
 import { managesIntegrationsOrgWide } from '../application/integrations.service.js';
 
 const page = z.object({
@@ -44,17 +44,29 @@ export class PublicApiController {
     @Inject(RateLimits) private readonly limits: RateLimits,
   ) {}
 
-  /** Key, rate limit and plan first; each route parses its query inside `fn`, so a caller without a key learns nothing. */
-  private async run<T>(req: FastifyRequest, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  /**
+   * Key, rate limit, plan and the key's lists first; each route parses its query inside `fn`, so a
+   * caller without a key learns nothing. A call that gets this far is counted for the Usage table;
+   * one that fails afterwards rolls its count back with the transaction.
+   */
+  private async run<T>(
+    req: FastifyRequest,
+    scope: ApiScope,
+    endpoint: string,
+    fn: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
     const h = req.headers.authorization ?? '';
     const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
     if (!token.startsWith(API_KEY_PREFIX) || token.length > 100)
       throw new AppError('AUTH_UNAUTHENTICATED');
     const [k] = (
       await this.db.global((tx) =>
-        tx.execute<{ o_institution_id: string; o_key_id: string; o_created_by: string }>(
-          sql`select * from api_key_resolve(${hashKey(token)})`,
-        ),
+        tx.execute<{
+          o_institution_id: string;
+          o_key_id: string;
+          o_created_by: string;
+          o_scopes: string[];
+        }>(sql`select * from api_key_resolve(${hashKey(token)})`),
       )
     ).rows;
     if (!k) throw new AppError('AUTH_UNAUTHENTICATED');
@@ -71,6 +83,11 @@ export class PublicApiController {
         const plan = await currentPlan(tx, k.o_institution_id);
         if (!plan.features.includes('integrations'))
           throw new AppError('PLAN_FEATURE_NOT_INCLUDED', { feature: 'integrations' });
+        if (!k.o_scopes.includes(scope)) throw new AppError('AUTHZ_PERMISSION_DENIED');
+        await tx.execute(sql`
+          insert into api_key_usage (institution_id, key_id, day, endpoint, calls)
+          values (${k.o_institution_id}, ${k.o_key_id}, current_date, ${endpoint}, 1)
+          on conflict (key_id, day, endpoint) do update set calls = api_key_usage.calls + 1`);
         return fn(tx);
       },
     );
@@ -79,7 +96,7 @@ export class PublicApiController {
   @Public()
   @Get('students')
   students(@Req() req: FastifyRequest, @Query() q: unknown) {
-    return this.run(req, async (tx) => {
+    return this.run(req, 'students', 'students', async (tx) => {
       const p = page.parse(q);
       const r = await tx.execute<{ id: string }>(sql`
         select s.user_id as id, u.display_name as name, s.admission_no as "admissionNo", s.gender,
@@ -104,7 +121,7 @@ export class PublicApiController {
   @Public()
   @Get('staff')
   staff(@Req() req: FastifyRequest, @Query() q: unknown) {
-    return this.run(req, async (tx) => {
+    return this.run(req, 'staff', 'staff', async (tx) => {
       const p = page.parse(q);
       const r = await tx.execute<{ id: string }>(sql`
         select m.user_id as id, u.display_name as name, u.email, p.employee_id as "employeeId",
@@ -127,7 +144,7 @@ export class PublicApiController {
   @Public()
   @Get('classes')
   classes(@Req() req: FastifyRequest, @Query() q: unknown) {
-    return this.run(req, async (tx) => {
+    return this.run(req, 'classes', 'classes', async (tx) => {
       const p = page.parse(q);
       const r = await tx.execute<{ id: string }>(sql`
         select id, name, campus_id as "campusId" from classes
@@ -139,7 +156,7 @@ export class PublicApiController {
   @Public()
   @Get('attendance')
   attendance(@Req() req: FastifyRequest, @Query() q: unknown) {
-    return this.run(req, async (tx) => {
+    return this.run(req, 'attendance', 'attendance', async (tx) => {
       const p = attendanceQ.parse(q);
       // ponytail: pages on the student id; a student in two class registers on one day could
       // straddle a page edge and lose one row. Add a (student, class) cursor if that ever happens.
@@ -155,7 +172,7 @@ export class PublicApiController {
   @Public()
   @Get('fee-vouchers')
   feeVouchers(@Req() req: FastifyRequest, @Query() q: unknown) {
-    return this.run(req, async (tx) => {
+    return this.run(req, 'fee_vouchers', 'fee-vouchers', async (tx) => {
       const p = vouchersQ.parse(q);
       // Amounts from fee_voucher_balances (price + adjustments - payments); status exactly as fees.service.
       const r = await tx.execute<{ id: string }>(sql`
@@ -176,7 +193,7 @@ export class PublicApiController {
   @Public()
   @Get('payments')
   payments(@Req() req: FastifyRequest, @Query() q: unknown) {
-    return this.run(req, async (tx) => {
+    return this.run(req, 'payments', 'payments', async (tx) => {
       const p = paymentsQ.parse(q);
       const r = await tx.execute<{ id: string }>(sql`
         select p.id, p.voucher_id as "voucherId", v.voucher_no as "voucherNo", v.student_user_id as "studentId",
