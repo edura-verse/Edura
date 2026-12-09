@@ -19,8 +19,8 @@ def clean(s):
 P = lambda p: {"perm": p}
 R = lambda r: {"role": r}
 GATE = {
- "5.2": P("settings:read"), "5.3": P("campuses:manage"), "5.4": P("settings:read"), "5.5": P("people:manage"), "5.6": P("audit:read"), "5.7": P("billing:manage"), "5.8": P("settings:manage"),
- "5.9": P("settings:manage"), "5.10": P("integrations:manage"), "5.11": P("integrations:manage"), "5.12": P("integrations:manage"),
+ "5.2": P("settings:read"), "5.3": P("settings:read"), "5.4": P("campuses:manage"), "5.5": P("settings:read"), "5.6": P("people:manage"), "5.7": P("audit:read"), "5.8": P("billing:manage"), "5.9": P("settings:manage"),
+ "5.10": P("settings:manage"), "5.11": P("integrations:manage"), "5.12": P("integrations:manage"), "5.13": P("integrations:manage"),
  "6.1": P("people:manage"), "6.2": P("people:manage"), "6.3": P("people:manage"), "6.4": P("people:manage"), "6.5": P("people:read"),
  "6.6": P("members:read"), "6.7": P("roles:read"), "6.8": P("people:read"), "6.9": P("people:manage"), "6.10": P("people:read"), "6.12": P("faces:manage"), "6.13": P("letters:issue"), "6.14": P("letters:manage"),
  "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"), "7.10": P("attendance:mark"),
