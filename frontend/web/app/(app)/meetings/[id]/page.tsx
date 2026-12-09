@@ -58,12 +58,16 @@ export default async function MeetingDetail({ params }: { params: Promise<{ id: 
         title={m.title}
         sub={`${m.host} · ${new Date(m.startsAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' })} · ${came} of ${m.attendance.filter((a) => a.invited).length} attended`}
         actions={
-          m.mine &&
-          (m.status === 'live' || m.status === 'scheduled') && (
-            <Link className="btn" href={`/meet/${m.joinCode}`}>
-              Open the meeting
+          <>
+            {m.mine && (m.status === 'live' || m.status === 'scheduled') && (
+              <Link className="btn" href={`/meet/${m.joinCode}`}>
+                Open the meeting
+              </Link>
+            )}
+            <Link className="btn secondary" href={`/meetings/${m.id}/recordings`}>
+              Recordings
             </Link>
-          )
+          </>
         }
       />
       <Table

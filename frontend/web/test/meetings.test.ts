@@ -1,6 +1,15 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyOp, type Board, bounds, hit, moved, pdfFromJpeg } from '../lib/board';
+import {
+  activeCues,
+  gridRects,
+  PART_BYTES,
+  PartBuffer,
+  pickMime,
+  timeLeft,
+  wrapLines,
+} from '../lib/recording';
 import { proxy } from '../proxy';
 
 describe('whiteboard document', () => {
@@ -100,5 +109,78 @@ describe('meeting link opened while signed out', () => {
     );
     const out = await proxy(page('/alpha', 'edura_session=x; edura_next=%2F%2Fevil.example'));
     expect(out.headers.get('x-middleware-rewrite')).toBe('http://localhost:3000/dashboard');
+  });
+});
+
+describe('recording helpers', () => {
+  it('records MP4 only, preferring AAC audio', () => {
+    expect(pickMime(() => true)).toBe('video/mp4;codecs=avc1,mp4a.40.2');
+    expect(pickMime((t) => t.endsWith('opus'))).toBe('video/mp4;codecs=avc1,opus');
+    expect(pickMime((t) => t.startsWith('video/webm'))).toBeNull();
+  });
+
+  it('cuts the stream into equal 5 MiB parts with only the last one smaller', async () => {
+    const b = new PartBuffer();
+    b.add(new Blob([new Uint8Array(3 * 1024 * 1024)]));
+    expect(b.take()).toEqual([]);
+    b.add(new Blob([new Uint8Array(8 * 1024 * 1024)])); // 11 MiB held
+    const full = b.take();
+    expect(full.map((p) => [p.n, p.blob.size])).toEqual([
+      [1, PART_BYTES],
+      [2, PART_BYTES],
+    ]);
+    b.add(new Blob([new Uint8Array(10)]));
+    const last = b.take(true);
+    expect(last.map((p) => [p.n, p.blob.size])).toEqual([[3, 1024 * 1024 + 10]]);
+    expect(b.take(true)).toEqual([]); // nothing left
+    // the bytes come out in order
+    const c = new PartBuffer(4);
+    c.add(new Blob(['abc']));
+    c.add(new Blob(['defgh']));
+    const parts = c.take(true);
+    expect(await Promise.all(parts.map((p) => p.blob.text()))).toEqual(['abcd', 'efgh']);
+  });
+
+  it('says how long a recording stays, then that it is gone', () => {
+    const now = Date.parse('2026-12-09T10:00:00Z');
+    const at = (ms: number) => new Date(now + ms).toISOString();
+    expect(timeLeft(at(51.5 * 3600_000), now)).toBe('Available for 51 more hours');
+    expect(timeLeft(at(1 * 3600_000 + 5), now)).toBe('Available for 1 more hour');
+    expect(timeLeft(at(40 * 60_000), now)).toBe('Available for 40 more minutes');
+    expect(timeLeft(at(20_000), now)).toBe('Available for 1 more minute');
+    expect(timeLeft(at(0), now)).toBeNull();
+    expect(timeLeft(null, now)).toBeNull();
+  });
+
+  it('lays out up to 9 cameras in a grid', () => {
+    expect(gridRects(1, 1280, 720, 0)).toEqual([{ x: 0, y: 0, w: 1280, h: 720 }]);
+    const four = gridRects(4, 1280, 720, 0);
+    expect(four.map((r) => [r.x, r.y, r.w, r.h])).toEqual([
+      [0, 0, 640, 360],
+      [640, 0, 640, 360],
+      [0, 360, 640, 360],
+      [640, 360, 640, 360],
+    ]);
+    expect(gridRects(12, 1280, 720)).toHaveLength(9);
+    expect(gridRects(0, 1280, 720)).toEqual([]);
+  });
+
+  it('shows the cues on screen at a moment, the latest two', () => {
+    const c = (s: number, e: number, text: string) => ({
+      startMs: s,
+      endMs: e,
+      name: 'A',
+      text,
+    });
+    const list = [c(0, 3000, 'a'), c(1000, 4000, 'b'), c(2000, 5000, 'c'), c(6000, 8000, 'd')];
+    expect(activeCues(list, 2500).map((x) => x.text)).toEqual(['b', 'c']);
+    expect(activeCues(list, 5500)).toEqual([]);
+    expect(activeCues(list, 3000).map((x) => x.text)).toEqual(['b', 'c']); // end is exclusive
+  });
+
+  it('wraps a subtitle to the frame width', () => {
+    const measure = (s: string) => s.length * 10;
+    expect(wrapLines('one two three four', 100, measure)).toEqual(['one two', 'three four']);
+    expect(wrapLines('supercalifragilistic', 50, measure)).toEqual(['supercalifragilistic']);
   });
 });

@@ -1711,6 +1711,28 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm10.16',
+    perm: 'meetings:host',
+    title: 'Record a meeting, with live subtitles',
+    asks: [
+      'Record a meeting, with live subtitles',
+      'In a live meeting → Record',
+      'Record your online class so students can watch it again.',
+      'While it records, everyone sees subtitles of what each person says, with their name.',
+    ],
+    lines: [
+      'Where: In a live meeting → Record',
+      'Record your online class so students can watch it again. While it records, everyone sees subtitles of what each person says, with their name.',
+      '1. In the meeting, press Record. Everyone sees a red ● Recording label while it runs. Press Stop recording to finish; you can record again later in the same meeting.',
+      "2. The recording shows the shared screen or the whiteboard (with the presenter's camera in a corner), otherwise the cameras that are on, with names. It includes everyone's sound.",
+      '3. Recording works in Chrome or Edge on a computer. Keep the meeting tab open while it records; if the tab closes, Edura keeps what was already saved, which is all but the last few minutes.',
+      "4. Subtitles: each person's own browser turns their speech into text while their microphone is on. Pick English or اردو from the list next to CC. CC hides or shows subtitles on your screen only.",
+      "5. Afterwards, open the meeting's Recordings to watch it or download it. See Watch a class recording.",
+      'Students who missed the class, or want to go over it again, can watch it with subtitles.',
+      "Tip: Recordings are kept for 72 hours after the meeting ends and then deleted for good; a file someone downloaded stays on their device. In Chrome, speech for subtitles is sent to Google's speech service to be turned into text. Firefox and most iPhone browsers can't make subtitles of their own user's speech, but still show everyone else's.",
+    ],
+  },
+  {
     id: 'm11.1',
     role: 'student',
     title: 'Sign in as a student',
@@ -1977,6 +1999,26 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm11.16',
+    role: 'student',
+    title: 'Watch a class recording',
+    asks: [
+      'Watch a class recording',
+      'Academics → Live Meetings → Recordings',
+      'If your teacher recorded an online class you were invited to, you can watch it, or download it, for 72 hours after the class ends.',
+    ],
+    lines: [
+      'Where: Academics → Live Meetings → Recordings',
+      'If your teacher recorded an online class you were invited to, you can watch it, or download it, for 72 hours after the class ends.',
+      "1. Open Academics → Live Meetings and press Recordings next to the class (staff can also open it from the meeting's history page).",
+      '2. Each recording shows how long it is still available, for example Available for 51 more hours.',
+      '3. Watch plays it with subtitles (turn them off in the player). You can jump to any point.',
+      '4. Download video saves the video; Download subtitles saves an .srt file that VLC, phones and YouTube can open; Download with subtitles makes a copy with the subtitles in the picture, on your own computer, in Chrome or Edge (about 2 to 6 minutes for a 45-minute class; keep the tab open).',
+      'Catch up on a missed class or revise at your own pace.',
+      "Tip: After 72 hours the recording is deleted and can't be watched or downloaded from Edura any more.",
+    ],
+  },
+  {
     id: 'm12.1',
     role: 'guardian',
     title: 'Sign in as a guardian',
@@ -2207,7 +2249,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq111',
+    id: 'faq113',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -2215,7 +2257,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq112',
+    id: 'faq114',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -2223,7 +2265,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq113',
+    id: 'faq115',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -2231,7 +2273,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq114',
+    id: 'faq116',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
@@ -2239,7 +2281,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq115',
+    id: 'faq117',
     title: 'Is the Free plan really free?',
     asks: ['Is the Free plan really free?'],
     lines: [
@@ -2247,7 +2289,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq116',
+    id: 'faq118',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -2255,7 +2297,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq117',
+    id: 'faq119',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -2263,13 +2305,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq118',
+    id: 'faq120',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq119',
+    id: 'faq121',
     title: 'How do I see who changed a mark or a fee?',
     asks: ['How do I see who changed a mark or a fee?'],
     lines: [
@@ -2277,7 +2319,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq120',
+    id: 'faq122',
     title: 'How do I give a student a leaving or character certificate?',
     asks: ['How do I give a student a leaving or character certificate?'],
     lines: [
@@ -2285,7 +2327,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq121',
+    id: 'faq123',
     title: 'I issued a letter by mistake.',
     asks: ['I issued a letter by mistake.'],
     lines: [
@@ -2293,7 +2335,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq122',
+    id: 'faq124',
     title: 'Can I keep extra details such as blood group on a student profile?',
     asks: ['Can I keep extra details such as blood group on a student profile?'],
     lines: [
@@ -2301,7 +2343,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq123',
+    id: 'faq125',
     title: 'My webhook says Paused.',
     asks: ['My webhook says Paused.'],
     lines: [
@@ -2309,7 +2351,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq124',
+    id: 'faq126',
     title: 'Read aloud does not sound right in Urdu.',
     asks: ['Read aloud does not sound right in Urdu.'],
     lines: [
@@ -2317,7 +2359,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq125',
+    id: 'faq127',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -2325,7 +2367,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq126',
+    id: 'faq128',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -2333,13 +2375,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq127',
+    id: 'faq129',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq128',
+    id: 'faq130',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -2347,7 +2389,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq129',
+    id: 'faq131',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -2355,7 +2397,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq130',
+    id: 'faq132',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -2363,7 +2405,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq131',
+    id: 'faq133',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -2435,21 +2477,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-135',
+    id: 'qr-137',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-136',
+    id: 'qr-138',
     perm: 'meetings:host',
     title: 'Teach a class online',
     asks: ['Teach a class online', 'how do I teach a class online'],
     lines: ['Go to: Academics → Live Meetings → New meeting', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-137',
+    id: 'qr-139',
     role: 'student',
     title: 'Join an online class',
     asks: ['Join an online class', 'how do I join an online class'],
@@ -2459,56 +2501,70 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-138',
+    id: 'qr-140',
+    perm: 'meetings:host',
+    title: 'Record a class',
+    asks: ['Record a class', 'how do I record a class'],
+    lines: ['Go to: In a live meeting → Record', 'Usually done by: Teacher'],
+  },
+  {
+    id: 'qr-141',
+    perm: 'meetings:host',
+    title: 'Watch a class recording',
+    asks: ['Watch a class recording', 'how do I watch a class recording'],
+    lines: ['Go to: Academics → Live Meetings → Recordings', 'Usually done by: Student, teacher'],
+  },
+  {
+    id: 'qr-142',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-139',
+    id: 'qr-143',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-140',
+    id: 'qr-144',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-141',
+    id: 'qr-145',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-142',
+    id: 'qr-146',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
     lines: ['Go to: People → Users & Roles → Suspend', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-143',
+    id: 'qr-147',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-144',
+    id: 'qr-148',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-145',
+    id: 'qr-149',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -2518,168 +2574,168 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-146',
+    id: 'qr-150',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-147',
+    id: 'qr-151',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-148',
+    id: 'qr-152',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-149',
+    id: 'qr-153',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-150',
+    id: 'qr-154',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-151',
+    id: 'qr-155',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
     lines: ['Go to: Academics → Promotions → class → Hold back', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-152',
+    id: 'qr-156',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-153',
+    id: 'qr-157',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-154',
+    id: 'qr-158',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-155',
+    id: 'qr-159',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-156',
+    id: 'qr-160',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-157',
+    id: 'qr-161',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-158',
+    id: 'qr-162',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-159',
+    id: 'qr-163',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-160',
+    id: 'qr-164',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-161',
+    id: 'qr-165',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Create Vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-162',
+    id: 'qr-166',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Collect Fee', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-163',
+    id: 'qr-167',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-164',
+    id: 'qr-168',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-165',
+    id: 'qr-169',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-166',
+    id: 'qr-170',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-167',
+    id: 'qr-171',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-168',
+    id: 'qr-172',
     perm: 'requisitions:request',
     title: 'Request supplies',
     asks: ['Request supplies', 'how do I request supplies'],
     lines: ['Go to: /requisitions → New requisition', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-169',
+    id: 'qr-173',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
@@ -2689,7 +2745,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-170',
+    id: 'qr-174',
     perm: 'letters:issue',
     title: 'Issue a leaving or character certificate',
     asks: [
@@ -2699,14 +2755,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: People → Students → open the student → Letters', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-171',
+    id: 'qr-175',
     perm: 'letters:manage',
     title: 'Change the wording of a letter',
     asks: ['Change the wording of a letter', 'how do I change the wording of a letter'],
     lines: ['Go to: People → Letter Templates', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-172',
+    id: 'qr-176',
     perm: 'settings:manage',
     title: 'Add my own details to student or staff profiles',
     asks: [
@@ -2716,7 +2772,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Custom Fields', 'Usually done by: Owner, institute administrator'],
   },
   {
-    id: 'qr-173',
+    id: 'qr-177',
     perm: 'integrations:manage',
     title: 'Connect another system with an API key',
     asks: [
@@ -2726,7 +2782,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → API keys', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-174',
+    id: 'qr-178',
     perm: 'integrations:manage',
     title: 'Get told when a student or payment is added',
     asks: [
@@ -2736,14 +2792,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → Webhooks', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-175',
+    id: 'qr-179',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-176',
+    id: 'qr-180',
     perm: 'settings:read',
     title: 'Add a school or college to your organization',
     asks: [
@@ -2753,35 +2809,35 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-177',
+    id: 'qr-181',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-178',
+    id: 'qr-182',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-179',
+    id: 'qr-183',
     role: 'family',
     title: 'Message a teacher',
     asks: ['Message a teacher', 'how do I message a teacher'],
     lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
   },
   {
-    id: 'qr-180',
+    id: 'qr-184',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'qr-181',
+    id: 'qr-185',
     perm: 'results:enter',
     title: 'Give students certificates',
     asks: ['Give students certificates', 'how do I give students certificates'],
@@ -2791,21 +2847,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-182',
+    id: 'qr-186',
     perm: 'results:manage',
     title: 'Use our own certificate design',
     asks: ['Use our own certificate design', 'how do I use our own certificate design'],
     lines: ['Go to: Results → Certificate Designs → New design', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-183',
+    id: 'qr-187',
     perm: 'results:read',
     title: 'See who leads a class',
     asks: ['See who leads a class', 'how do I see who leads a class'],
     lines: ['Go to: Results → Class Leaderboard', 'Usually done by: Teacher, admin'],
   },
   {
-    id: 'gk-184',
+    id: 'gk-188',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -2813,7 +2869,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-185',
+    id: 'gk-189',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -2821,7 +2877,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-186',
+    id: 'gk-190',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -2829,7 +2885,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-187',
+    id: 'gk-191',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -2837,7 +2893,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-188',
+    id: 'gk-192',
     title: 'Urdu on certificates',
     asks: ['Urdu on certificates'],
     lines: [
@@ -2845,13 +2901,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-189',
+    id: 'gk-193',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-190',
+    id: 'gk-194',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -2859,7 +2915,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-191',
+    id: 'gk-195',
     title: 'Read aloud',
     asks: ['Read aloud'],
     lines: [
@@ -2867,7 +2923,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-192',
+    id: 'gk-196',
     title: 'Integrations',
     asks: ['Integrations'],
     lines: [
@@ -2875,7 +2931,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-193',
+    id: 'gk-197',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [
@@ -2984,6 +3040,14 @@ export const MANUAL: Manual[] = [
     title: 'Waiting room',
     asks: ['what is Waiting room', 'Waiting room meaning', 'explain Waiting room', 'Waiting room'],
     lines: ['In a live meeting, students wait until the teacher lets them in'],
+  },
+  {
+    id: 'gl-recording',
+    title: 'Recording',
+    asks: ['what is Recording', 'Recording meaning', 'explain Recording', 'Recording'],
+    lines: [
+      'A video of a live meeting with subtitles; kept for 72 hours after the meeting ends, then deleted',
+    ],
   },
   {
     id: 'gl-voucher',

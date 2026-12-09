@@ -18,6 +18,7 @@ interface M {
   invited?: number;
   attended?: number;
   mySeconds?: number;
+  recordings: number;
 }
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', {
@@ -69,6 +70,11 @@ export default async function MeetingsPage() {
         {!student && (m.status === 'ended' || m.mine) && (
           <Link className="btn small ghost" href={`/meetings/${m.id}`}>
             {m.status === 'ended' ? 'Attendance & board' : 'Details'}
+          </Link>
+        )}
+        {m.recordings > 0 && (
+          <Link className="btn small ghost" href={`/meetings/${m.id}/recordings`}>
+            Recordings ({m.recordings})
           </Link>
         )}
       </div>

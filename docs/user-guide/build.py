@@ -803,6 +803,15 @@ chapter("Teacher portal", "Everything a teacher does in Edura. Teachers only see
        "To let students draw, tick <b>Students may draw</b> in <b>People</b>. Students can then add pen strokes, text and shapes and change only their own; untick it to stop them at any time.",
        "Download the board as <b>PNG</b> or <b>PDF</b> from the corner buttons, during the class or later from the meeting's history."],
       "Explain equations and diagrams as you would on a classroom board, and keep the notes for later."),
+    F("Record a meeting, with live subtitles", "In a live meeting &rarr; Record", "Teachers (Enterprise plan)",
+      "Record your online class so students can watch it again. While it records, everyone sees subtitles of what each person says, with their name.",
+      ["In the meeting, press <b>Record</b>. Everyone sees a red <b>&#9679; Recording</b> label while it runs. Press <b>Stop recording</b> to finish; you can record again later in the same meeting.",
+       "The recording shows the shared screen or the whiteboard (with the presenter's camera in a corner), otherwise the cameras that are on, with names. It includes everyone's sound.",
+       "Recording works in Chrome or Edge on a computer. Keep the meeting tab open while it records; if the tab closes, Edura keeps what was already saved, which is all but the last few minutes.",
+       "Subtitles: each person's own browser turns their speech into text while their microphone is on. Pick <b>English</b> or <b>اردو</b> from the list next to <b>CC</b>. <b>CC</b> hides or shows subtitles on your screen only.",
+       "Afterwards, open the meeting's <b>Recordings</b> to watch it or download it. See <i>Watch a class recording</i>."],
+      "Students who missed the class, or want to go over it again, can watch it with subtitles.",
+      "Recordings are kept for 72 hours after the meeting ends and then deleted for good; a file someone downloaded stays on their device. In Chrome, speech for subtitles is sent to Google's speech service to be turned into text. Firefox and most iPhone browsers can't make subtitles of their own user's speech, but still show everyone else's."),
 ])
 
 chapter("Student portal", "What students do in Edura. Students only see their own work.", [
@@ -888,6 +897,14 @@ chapter("Student portal", "What students do in Edura. Students only see their ow
        "When the teacher opens the whiteboard you see it live; you can draw on it only if the teacher allows it."],
       "Take part in class from home, see everything the teacher writes, and your attendance is recorded.",
       "If the teacher removes you, you can join again; if they ban you, you cannot rejoin that meeting."),
+    F("Watch a class recording", "Academics &rarr; Live Meetings &rarr; Recordings", "Students and teachers (Enterprise plan)",
+      "If your teacher recorded an online class you were invited to, you can watch it, or download it, for 72 hours after the class ends.",
+      ["Open <b>Academics &rarr; Live Meetings</b> and press <b>Recordings</b> next to the class (staff can also open it from the meeting's history page).",
+       "Each recording shows how long it is still available, for example <i>Available for 51 more hours</i>.",
+       "<b>Watch</b> plays it with subtitles (turn them off in the player). You can jump to any point.",
+       "<b>Download video</b> saves the video; <b>Download subtitles</b> saves an .srt file that VLC, phones and YouTube can open; <b>Download with subtitles</b> makes a copy with the subtitles in the picture, on your own computer, in Chrome or Edge (about 2 to 6 minutes for a 45-minute class; keep the tab open)."],
+      "Catch up on a missed class or revise at your own pace.",
+      "After 72 hours the recording is deleted and can't be watched or downloaded from Edura any more."),
 ])
 
 chapter("Guardian portal", "What parents and guardians see. Guardians only see their own children.", [
@@ -981,6 +998,8 @@ chapter("How do I...? Quick reference", "Find the right page fast.", [
         ["Add a teacher", "People &rarr; Staff &rarr; Add teacher", "Admin"],
         ["Teach a class online", "Academics &rarr; Live Meetings &rarr; New meeting", "Teacher"],
         ["Join an online class", "Academics &rarr; Live Meetings, or the meeting notification", "Student"],
+        ["Record a class", "In a live meeting &rarr; Record", "Teacher"],
+        ["Watch a class recording", "Academics &rarr; Live Meetings &rarr; Recordings", "Student, teacher"],
         ["Add one student", "People &rarr; Students (then a quote)", "Admin"],
         ["Add many students or staff", "People &rarr; Students &rarr; Import, export and bulk actions", "Admin"],
         ["Activate waiting students", "People &rarr; Student Store / Quotes", "Owner, admin"],
@@ -1108,6 +1127,7 @@ chapter("Glossary", "Words used in Edura and in this guide.", [
         ["Pathway", "A learning route made of several steps, with a certificate at the end"],
         ["Live meeting", "An online class in Edura with video, screen sharing, a shared whiteboard and chat, open only to the students the teacher invited"],
         ["Waiting room", "In a live meeting, students wait until the teacher lets them in"],
+        ["Recording", "A video of a live meeting with subtitles; kept for 72 hours after the meeting ends, then deleted"],
         ["Voucher", "A fee bill for one student for one period"],
         ["Fee structure", "The rule that decides what a student must pay"],
         ["Adjustment", "A scholarship, discount, waiver or extra charge on a voucher"],
@@ -1220,6 +1240,8 @@ LINKS = {
     "Play & Learn games": "/play",
     "Live meetings: teach a class online": "/meetings",
     "Join a live class": "/meetings",
+    "Record a meeting, with live subtitles": "/meetings",
+    "Watch a class recording": "/meetings",
     "Timetable, attendance, results and fees": "/results/my",
     "Discussions and messages": "/discussions",
     "My children's progress": "/family",

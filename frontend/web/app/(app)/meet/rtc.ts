@@ -58,6 +58,11 @@ export class MeetingRtc {
     return this.pc?.connectionState ?? 'off';
   }
 
+  /** What this browser is sending of a kind (the recorder mixes the host's own microphone). */
+  localTrack(kind: MediaKind): MediaStreamTrack | null {
+    return this.sending.get(kind)?.sender.track ?? null;
+  }
+
   publish(kind: MediaKind, track: MediaStreamTrack): Promise<void> {
     return this.run(async () => {
       const pc = this.pc;
