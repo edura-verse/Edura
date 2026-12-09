@@ -1,3 +1,4 @@
+import { type Brand, SchoolLogo } from '../school-logo';
 import { Pill } from '../ui';
 
 export interface Card {
@@ -22,10 +23,14 @@ export interface Card {
 }
 
 /** One printable report card; the numbers are calculated by the backend from the actual marks. */
-export function ReportCard({ c }: { c: Card }) {
+export function ReportCard({ c, brand }: { c: Card; brand?: Brand }) {
   const r = c.result;
   return (
     <section className="card card-body">
+      {brand && (
+        <div className="brand-band" style={{ background: brand.brandColor ?? undefined }} />
+      )}
+      {brand?.hasLogo && <SchoolLogo code={brand.code} height={56} />}
       <h1>{c.school?.name}</h1>
       <p className="muted">{[c.school?.address, c.school?.phone].filter(Boolean).join(' · ')}</p>
       <h2>

@@ -13,6 +13,7 @@ import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';
 import { NotificationToasts } from './notification-toasts';
 import { roleLabel } from './role-label';
+import { type Brand, SchoolLogo } from './school-logo';
 
 interface Note {
   id: string;
@@ -34,6 +35,7 @@ export function Topbar({
   canOrgLevel,
   institutionId,
   institutes,
+  brand,
   ad,
 }: {
   permissions: string[];
@@ -46,6 +48,8 @@ export function Topbar({
   canOrgLevel: boolean;
   institutionId: string | null;
   institutes: { id: string; name: string }[];
+  /** The school's own logo and colour (Settings); null without a school. */
+  brand: Brand | null;
   /** Sponsored ads for this school's plan (null on Enterprise, during the trial, or when off). */
   ad: { link: string; gapMs: number } | null;
 }) {
@@ -154,7 +158,11 @@ export function Topbar({
           <small>School workspace</small>
         </div>
         <div className="sb-school">
-          <Icon name="home" size={22} />
+          {brand?.hasLogo ? (
+            <SchoolLogo code={brand.code} height={28} />
+          ) : (
+            <Icon name="home" size={22} />
+          )}
           <div>
             <strong title={institution}>{institution}</strong>
             <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
@@ -233,6 +241,12 @@ export function Topbar({
         />
       )}
       <header className="topbar" ref={bar}>
+        {brand && (
+          <div
+            className="brand-band topbar-band"
+            style={{ background: brand.brandColor ?? undefined }}
+          />
+        )}
         <NotificationToasts onUnread={setUnread} />
         {adFor && ad && <AdInterstitial link={ad.link} feature={adFor.label} onDone={adDone} />}
         <button

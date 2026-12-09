@@ -6070,6 +6070,22 @@ mark,
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
+/* The school's colour along the bottom edge of the bar (accent only, never takes a flex slot). */
+.topbar-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  margin: 0;
+  border-radius: 0;
+}
+.sb-school .school-logo {
+  flex: none;
+  margin: 0;
+  max-width: 44px;
+  object-fit: contain;
+}
 .topbar-logo,
 .topbar-burger {
   display: none;

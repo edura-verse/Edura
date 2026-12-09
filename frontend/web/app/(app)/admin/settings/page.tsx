@@ -1,3 +1,4 @@
+import { SITE_DOMAIN } from '../../../../lib/school-host';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { PageHead, Tel } from '../../ui';
@@ -43,6 +44,15 @@ export default async function SettingsPage() {
   return (
     <div className="stack">
       <PageHead title="Settings" sub={`${x.legalName} · school code ${x.slug}`} />
+      {SITE_DOMAIN && (
+        <p className="notice">
+          Your school's web address:{' '}
+          <a href={`https://${x.slug}.${SITE_DOMAIN}`}>
+            https://{x.slug}.{SITE_DOMAIN}
+          </a>
+          . It opens your own sign-in page with your logo and name.
+        </p>
+      )}
       {!manage && <p className="notice">You can view these settings but not change them.</p>}
       {manage && (
         <DataForm
@@ -74,7 +84,7 @@ export default async function SettingsPage() {
             { name: 'email', label: 'Contact email', type: 'email', defaultValue: x.email ?? '' },
             {
               name: 'brandColor',
-              label: 'Brand colour',
+              label: 'School colour (sign-in page, menu bar, report cards, vouchers, letters)',
               type: 'color',
               defaultValue: x.brandColor ?? '#1f5fbf',
             },
