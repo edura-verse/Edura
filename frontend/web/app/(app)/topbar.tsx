@@ -4,7 +4,7 @@ import { AdInterstitial } from '@edura/ads/ad-interstitial';
 import { lastAdAt, markAdShown, shouldShowAd } from '@edura/ads/rules';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { send, signOut } from '../../lib/client';
 import { Icon, type IconName, Logo } from '../icons';
 import { useView } from '../url-mask';
@@ -13,6 +13,7 @@ import { GlobalSearch } from './global-search';
 import { NAV, visible } from './nav-config';
 import { NotificationToasts } from './notification-toasts';
 import { roleLabel } from './role-label';
+import { type Brand, SchoolLogo } from './school-logo';
 
 interface Note {
   id: string;
@@ -34,6 +35,7 @@ export function Topbar({
   canOrgLevel,
   institutionId,
   institutes,
+  brand,
   ad,
 }: {
   permissions: string[];
@@ -46,6 +48,8 @@ export function Topbar({
   canOrgLevel: boolean;
   institutionId: string | null;
   institutes: { id: string; name: string }[];
+  /** The school's own logo and colour (Settings); null without a school. */
+  brand: Brand | null;
   /** Sponsored ads for this school's plan (null on Enterprise, during the trial, or when off). */
   ad: { link: string; gapMs: number } | null;
 }) {
@@ -123,10 +127,12 @@ export function Topbar({
     router.push(n.link ?? '/communications/inbox');
   };
 
-  const groups = NAV.map((g) => ({
-    ...g,
-    items: visible(g.items, permissions, roles, features),
-  })).filter((g) => g.href || g.items.length);
+  const groups = NAV.map((g) => {
+    const items = visible(g.items, permissions, roles, features);
+    // Sub-headings only when this person's entries span more than one section.
+    const split = new Set(items.map((i) => i.section)).size > 1;
+    return { ...g, items, split };
+  }).filter((g) => g.href || g.items.length);
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
   // The deepest menu entry this page is under (on /communications/inbox: Notifications, not Communications).
   const current = groups
@@ -152,7 +158,11 @@ export function Topbar({
           <small>School workspace</small>
         </div>
         <div className="sb-school">
-          <Icon name="home" size={22} />
+          {brand?.hasLogo ? (
+            <SchoolLogo code={brand.code} height={28} />
+          ) : (
+            <Icon name="home" size={22} />
+          )}
           <div>
             <strong title={institution}>{institution}</strong>
             <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
@@ -181,16 +191,21 @@ export function Topbar({
                 </button>
                 {isOpen(g.label) && (
                   <ul>
-                    {g.items.map((i) => (
-                      <li key={i.href}>
-                        <Link
-                          href={i.href}
-                          aria-current={i === current ? 'page' : undefined}
-                          onClick={(e) => openFeature(e, i.href, i.label)}
-                        >
-                          {i.label}
-                        </Link>
-                      </li>
+                    {g.items.map((i, n) => (
+                      <Fragment key={i.href}>
+                        {g.split && i.section !== g.items[n - 1]?.section && (
+                          <li className="sb-section">{i.section}</li>
+                        )}
+                        <li>
+                          <Link
+                            href={i.href}
+                            aria-current={i === current ? 'page' : undefined}
+                            onClick={(e) => openFeature(e, i.href, i.label)}
+                          >
+                            {i.label}
+                          </Link>
+                        </li>
+                      </Fragment>
                     ))}
                   </ul>
                 )}
@@ -226,6 +241,12 @@ export function Topbar({
         />
       )}
       <header className="topbar" ref={bar}>
+        {brand && (
+          <div
+            className="brand-band topbar-band"
+            style={{ background: brand.brandColor ?? undefined }}
+          />
+        )}
         <NotificationToasts onUnread={setUnread} />
         {adFor && ad && <AdInterstitial link={ad.link} feature={adFor.label} onDone={adDone} />}
         <button

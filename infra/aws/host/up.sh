@@ -128,6 +128,15 @@ if [ -n "$BEDROCK" ]; then
     if [ -n "$AI_MODEL_ID" ]; then echo "AI_MODEL=$AI_MODEL_ID"; fi
   } >>"$R/api.env"
 fi
+# Optional: Live Meetings video (Cloudflare Realtime), from /edura/cf-* (infra/aws/meetings.tf).
+# Without them meetings have the whiteboard and chat, but no sound or video.
+for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-secret; do
+  v=$(param "$p" || true)
+  if [ -n "$v" ]; then echo "$(echo "$p" | tr 'a-z-' 'A-Z_')=$v" >>"$R/api.env"; fi
+done
+# Optional: container logs to Axiom (infra/aws/logs.tf). Without /edura/axiom-token nothing is sent.
+AXIOM=$(param axiom-token || true)
+if [ -n "$AXIOM" ]; then echo "AXIOM_TOKEN=$AXIOM" >"$R/logs.env"; fi
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
 # ---- 4. Which release, and which tunnel.
@@ -165,8 +174,21 @@ else
   [ -n "$host" ] || { log "the tunnel did not report an address"; exit 1; }
   PUBLIC_URL="https://$host"
 fi
-echo "WEB_ORIGINS=$PUBLIC_URL" >"$R/origin.env"
+if [ -n "$TOKEN" ]; then
+  # School addresses <code>.<domain> exist only with the real domain (never on a quick tunnel).
+  # Host only, lower case, no port: the API refuses to start on anything else.
+  SITE_DOMAIN=$(printf '%s' "$PUBLIC_URL" | sed -E 's#^https?://##; s#[/?].*$##; s#:[0-9]+$##' | tr 'A-Z' 'a-z')
+else
+  SITE_DOMAIN=""
+fi
+printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
 dc up -d --wait --remove-orphans api web
+if [ -n "$AXIOM" ]; then
+  dc --profile logs up -d logs
+else
+  dc --profile logs rm -sf logs >/dev/null 2>&1 || true
+  rm -f "$R/logs.env"
+fi
 aws ssm put-parameter --name /edura/public-url --type String --value "$PUBLIC_URL" --overwrite >/dev/null
 docker image prune -af --filter until=72h >/dev/null 2>&1 || true
 log "release $TAG is up at $PUBLIC_URL"

@@ -85,7 +85,7 @@ export function CheckInFlow({
       code?: string;
     };
     if (!r.ok || !c.challengeId || !c.order) {
-      setError(messageFor(c.code));
+      setError(messageFor(c));
       return setStep({ kind: 'check-in' });
     }
     setStep({ kind: 'capture', challengeId: c.challengeId, order: c.order });

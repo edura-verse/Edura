@@ -15,3 +15,8 @@ infra/**/backend.hcl
 *.tfstate*
 .data/
 backend/models/
+
+# Android release keys never enter git
+*.p12
+*.jks
+*.keystore

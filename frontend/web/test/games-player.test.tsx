@@ -21,31 +21,35 @@ const ok = (data: Record<string, unknown>) => ({ ok: true, data });
 beforeEach(() => vi.mocked(send).mockReset());
 
 describe('game player', () => {
-  it('sends a tapped answer, shows right or wrong, then moves on and ends with the score', async () => {
+  it('sends a tapped answer, shows right or wrong, brings a wrong one back, then ends with the score', async () => {
+    const choice = {
+      type: 'choice' as const,
+      prompt: 'What is the opposite of “big”?',
+      display: null,
+      options: [
+        { id: 'a', text: 'small' },
+        { id: 'b', text: 'cold' },
+      ],
+      answered: false,
+    };
     const play: PlayView = {
       ...base,
       game: 'quiz',
       rounds: [
-        {
-          type: 'choice',
-          prompt: 'What is the opposite of “big”?',
-          display: null,
-          options: [
-            { id: 'a', text: 'small' },
-            { id: 'b', text: 'cold' },
-          ],
-          answered: false,
-        },
+        choice,
         { type: 'truefalse', statement: '“hot” goes with “cold”.', answered: false },
       ],
     };
     vi.mocked(send)
-      .mockResolvedValueOnce(ok({ earned: 0, possible: 1, solution: 'a' }))
+      .mockResolvedValueOnce(
+        ok({ earned: 0, possible: 1, solution: 'a', more: { ...choice, retry: true } }),
+      )
+      .mockResolvedValueOnce(ok({ earned: 1, possible: 1, solution: true }))
       .mockResolvedValueOnce(
         ok({
           earned: 1,
           possible: 1,
-          solution: true,
+          solution: 'a',
           finished: { score: 1, total: 2, percent: 50, stars: 1, cleared: false, next: null },
         }),
       );
@@ -55,7 +59,8 @@ describe('game player', () => {
       round: 0,
       answer: 'b',
     });
-    expect(screen.getByText(/Not this time/)).toBeTruthy();
+    expect(screen.getByText(/Not this time.*come back/)).toBeTruthy();
+    expect(screen.getByText('Round 1 of 3')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'small' }).className).toContain('right');
     expect(screen.getByRole('button', { name: 'cold' }).className).toContain('wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -64,8 +69,20 @@ describe('game player', () => {
       round: 1,
       answer: true,
     });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    // The wrong one again, at the end.
+    expect(screen.getByText('Let’s try this one again.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'small' }));
+    expect(send).toHaveBeenLastCalledWith('POST', '/games/play/plays/p1/answers', {
+      round: 2,
+      answer: 'a',
+    });
     await userEvent.click(screen.getByRole('button', { name: 'See my score' }));
-    expect(screen.getByText(/You need 75% to clear the level/)).toBeTruthy();
+    expect(screen.getByText(/You need 75% right on the first try/)).toBeTruthy();
+    // No dead end: Keep going asks the server for the next thing to play.
+    vi.mocked(send).mockResolvedValueOnce(ok({ id: 'p2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep going' }));
+    expect(send).toHaveBeenLastCalledWith('POST', '/games/play/topics/t1/next', {});
   });
 
   it('in the quiz shows nothing until the end, then the weak levels', async () => {

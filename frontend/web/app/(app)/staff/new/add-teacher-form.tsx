@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { fieldProblems } from '../../../../lib/client';
 import { DateInput } from '../../../date-input';
-import { CampusChoice } from '../../kit';
+import { customFormFields, type Def } from '../../custom-values';
+import { CampusChoice, FieldInput } from '../../kit';
 import { CredentialsCard, PrintButton } from '../../people-ui';
 
 /** What the form calls each field, for "Please check Phone: ..." messages. */
@@ -29,7 +30,7 @@ const MESSAGES: Record<string, string> = {
   CAMPUS_NOT_ALLOWED: 'You do not have access to that campus.',
   PEOPLE_EMAIL_IN_USE: 'That email already belongs to another Edura account.',
   PLAN_TEACHER_LIMIT:
-    'Your plan allows no more teachers. Archive teachers who have left, or ask for a bigger plan under Admin, Upgrade Plan.',
+    'Your plan allows no more teachers. Archive teachers who have left, or ask for a bigger plan under Finance, Upgrade Plan.',
   VALIDATION_FAILED:
     'Please check the details: a full name, a valid email, the monthly salary, and (if given) a Pakistani mobile number like 0300 1234567.',
   CAMPUS_SHARED_OWNER_ONLY:
@@ -42,10 +43,13 @@ const MESSAGES: Record<string, string> = {
 export function AddTeacherForm({
   customRoles,
   subjects,
+  fields,
 }: {
   customRoles: { key: string; name: string }[];
   /** Subjects to choose from for "Subjects they will teach". */
   subjects: { id: string; name: string; code: string | null }[];
+  /** The school's own staff fields. */
+  fields: Def[];
 }) {
   const router = useRouter();
   const [created, setCreated] = useState<{
@@ -74,6 +78,12 @@ export function AddTeacherForm({
       joinedOn: text('joinedOn'),
       salaryMinor: salary === undefined ? undefined : Math.round(Number(salary) * 100),
       subjectIds: f.getAll('subjectIds').map(String),
+      custom: Object.fromEntries(
+        fields.flatMap((d) => {
+          const v = text(`custom.${d.key}`);
+          return v === undefined ? [] : [[d.key, v]];
+        }),
+      ),
     };
     try {
       const res = await fetch('/api/people/staff', {
@@ -105,7 +115,10 @@ export function AddTeacherForm({
         router.refresh();
       } else {
         setError(
-          fieldProblems(body, LABELS) ??
+          fieldProblems(body, {
+            ...LABELS,
+            ...Object.fromEntries(fields.map((d) => [d.key, d.label])),
+          }) ??
             MESSAGES[body.code ?? ''] ??
             'Could not add the staff member. Please try again.',
         );
@@ -235,6 +248,9 @@ export function AddTeacherForm({
         <input name="salary" type="number" min={0} step="0.01" placeholder="e.g. 45000" required />
         <span className="hint">Only people who manage staff can see it.</span>
       </label>
+      {customFormFields(fields).map((fd) => (
+        <FieldInput key={fd.name} fd={fd} />
+      ))}
       {error && (
         <p role="alert" className="alert">
           {error}

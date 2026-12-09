@@ -151,8 +151,9 @@ export function SignupForm({
             ))}
           </select>
           <span className="hint">
-            You start with a 14-day free trial on Basic. If you pick a bigger plan, Edura moves you
-            to it once your payment is confirmed.
+            Free stays free while you have up to 50 students and 5 teachers. Other plans start with
+            a 14-day free trial on Basic; if you pick a bigger plan, Edura moves you to it once your
+            payment is confirmed.
           </span>
         </label>
       )}

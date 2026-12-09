@@ -439,7 +439,10 @@ describe('time, attempts and interruptions', () => {
   it('lets two simultaneous starts create exactly one attempt', async () => {
     const aid = await W.newAssessment('Double click');
     const { quizId } = await openQuiz(h, W, aid, {}, AUTO);
-    const ids = await Promise.all([1, 2, 3].map(() => startAttempt(h, W.s1.cookie, quizId)));
+    // Ten at once: a click that lands while another one commits must resume, never be refused.
+    const ids = await Promise.all(
+      Array.from({ length: 10 }, () => startAttempt(h, W.s1.cookie, quizId)),
+    );
     expect(new Set(ids).size).toBe(1);
     const n = await asPlatform<{ rows: { n: number }[] }>((tx) =>
       tx.execute(sql`select count(*)::int as n from quiz_attempts where quiz_id = ${quizId}`),

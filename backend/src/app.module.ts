@@ -5,6 +5,7 @@ import { CalendarService } from './modules/academics/application/calendar.servic
 import { PromotionsService } from './modules/academics/application/promotions.service.js';
 import { TimetableService } from './modules/academics/application/timetable.service.js';
 import { AcademicsController } from './modules/academics/http/academics.controller.js';
+import { BrandingController } from './modules/academics/http/branding.controller.js';
 import { CalendarController } from './modules/academics/http/calendar.controller.js';
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
 import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
@@ -25,6 +26,8 @@ import {
 } from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
+import { CertificatesService } from './modules/certificates/application/certificates.service.js';
+import { CertificatesController } from './modules/certificates/http/certificates.controller.js';
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
 import { CommunicationsController } from './modules/communications/http/communications.controller.js';
 import { ContentService } from './modules/content/application/content.service.js';
@@ -52,15 +55,25 @@ import { AccessCache, SessionService } from './modules/identity/application/sess
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { IncidentsService } from './modules/incidents/application/incidents.service.js';
 import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
+import { IntegrationsService } from './modules/integrations/application/integrations.service.js';
+import { WebhookWorker } from './modules/integrations/application/webhook-worker.js';
+import { IntegrationsController } from './modules/integrations/http/integrations.controller.js';
+import { PublicApiController } from './modules/integrations/http/public-api.controller.js';
 import { AnalyticsService } from './modules/learning/application/analytics.service.js';
 import { LearningService } from './modules/learning/application/learning.service.js';
 import { LearningController } from './modules/learning/http/learning.controller.js';
+import { LettersService } from './modules/letters/application/letters.service.js';
+import { LettersController } from './modules/letters/http/letters.controller.js';
 import { LibraryService } from './modules/library/application/library.service.js';
 import { LibraryController } from './modules/library/http/library.controller.js';
 import { LiteracyService } from './modules/literacy/application/literacy.service.js';
 import { LiteracyController } from './modules/literacy/http/literacy.controller.js';
 import { MCP_CONTROLLERS, MCP_PROVIDERS } from './modules/mcp/mcp.module.js';
 import { MeController } from './modules/me/http/me.controller.js';
+import { MeetingsService } from './modules/meetings/application/meetings.service.js';
+import { RecordingsService } from './modules/meetings/application/recordings.service.js';
+import { Sfu } from './modules/meetings/application/sfu.js';
+import { MeetingsController } from './modules/meetings/http/meetings.controller.js';
 import { MessageEvents } from './modules/messages/application/live.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
 import { MessagesController } from './modules/messages/http/messages.controller.js';
@@ -71,6 +84,7 @@ import { PathwaysController } from './modules/pathways/http/pathways.controller.
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
+import { CustomFieldsController } from './modules/people/http/custom-fields.controller.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
 import { PeopleToolsController } from './modules/people/http/people-tools.controller.js';
@@ -81,8 +95,10 @@ import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
 import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
+import { LeaderboardService } from './modules/results/application/leaderboard.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
+import { LeaderboardController } from './modules/results/http/leaderboard.controller.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
 import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
@@ -102,7 +118,12 @@ import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
-import { createStore, FILE_STORE } from './platform/storage/storage.js';
+import {
+  createRecordingStore,
+  createStore,
+  FILE_STORE,
+  RECORDING_STORE,
+} from './platform/storage/storage.js';
 
 @Module({})
 // biome-ignore lint/complexity/noStaticOnlyClass: NestJS dynamic modules are classes with a static forRoot
@@ -123,6 +144,7 @@ export class AppModule {
         MeController,
         RolesController,
         AcademicsController,
+        BrandingController,
         TimetableController,
         CalendarController,
         PromotionsController,
@@ -147,12 +169,19 @@ export class AppModule {
         FilesController,
         ContentController,
         PathwaysController,
+        CertificatesController,
+        LeaderboardController,
         LearningController,
         PeopleToolsController,
+        CustomFieldsController,
         DiscussionsController,
         MessagesController,
+        MeetingsController,
         LiteracyController,
         GamesController,
+        IntegrationsController,
+        PublicApiController,
+        LettersController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -175,15 +204,22 @@ export class AppModule {
         FilesService,
         ContentService,
         PathwaysService,
+        CertificatesService,
+        LeaderboardService,
         LearningService,
         AnalyticsService,
         PeopleToolsService,
         DiscussionsService,
         MessagesService,
         MessageEvents,
+        MeetingsService,
+        Sfu,
+        RecordingsService,
         LiteracyService,
         GamesService,
+        LettersService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
+        { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {
           provide: FACE_ENGINE,
           useFactory: () =>
@@ -223,6 +259,8 @@ export class AppModule {
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
         { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
+        IntegrationsService,
+        WebhookWorker,
         ...MCP_PROVIDERS,
       ],
       exports: [Db, TenancyService, SessionService],

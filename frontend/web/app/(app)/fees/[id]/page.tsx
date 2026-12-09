@@ -2,14 +2,23 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
-import { DataForm } from '../../kit';
+import { HistoryPanel } from '../../history-panel';
+import { ActionButton, DataForm } from '../../kit';
 import { ActionLink } from '../../ui';
-import { FEE_STATUS, type Voucher } from '../shared';
+import {
+  classLabel,
+  FEE_STATUS,
+  type FeeStudent,
+  lateRule,
+  type Voucher,
+  voucherLines,
+} from '../shared';
 import { PaymentForm } from './payment-form';
 
 export const metadata = { title: 'Voucher' };
 
 type Detail = Voucher & {
+  student: FeeStudent | null;
   payments: {
     id: string;
     amountMinor: number;
@@ -40,15 +49,35 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
     [];
   return (
     <div className="stack">
-      <div className="page-head">
-        <p>
-          <Link href="/fees">← All vouchers</Link>
-        </p>
-        <h1>{v.title}</h1>
-        <p>
-          {v.studentName} · due {fmtDate(v.dueOn)} ·{' '}
-          <span className={`status ${tone}`}>{label}</span>
-        </p>
+      <div className="page-head-row">
+        <div className="page-head">
+          <p>
+            <Link href="/fees">← All vouchers</Link>
+          </p>
+          <h1>{v.title}</h1>
+          <p>
+            Voucher {v.voucherNo} · {v.studentName}
+            {v.student && classLabel(v.student) ? ` · ${classLabel(v.student)}` : ''}
+            {v.student?.rollNo ? ` · Roll ${v.student.rollNo}` : ''} · due {fmtDate(v.dueOn)} ·{' '}
+            <span className={`status ${tone}`}>{label}</span>
+          </p>
+        </div>
+        <div className="row">
+          <a className="btn secondary small" href={`/api/fees/vouchers/${v.id}/pdf`} download>
+            Download PDF
+          </a>
+          {/* Only a voucher with nothing recorded against it; the server checks again. */}
+          {can(session, 'fees:manage') && !v.paidMinor && !v.adjustmentsMinor && (
+            <ActionButton
+              label="Delete voucher"
+              endpoint={`/fees/vouchers/${v.id}`}
+              method="DELETE"
+              tone="danger"
+              confirm={`Delete this voucher for ${v.studentName}? This cannot be undone.`}
+              redirectTo="/fees"
+            />
+          )}
+        </div>
       </div>
       <dl className="stats">
         <div className="stat">
@@ -64,6 +93,31 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           <dd>{pkr(v.balanceMinor)}</dd>
         </div>
       </dl>
+
+      <section className="card">
+        <header>
+          <h2>What this voucher is for</h2>
+        </header>
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {voucherLines(v).map(([label, amount]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td>{pkr(amount)}</td>
+                </tr>
+              ))}
+              <tr>
+                <th>Total</th>
+                <th>{pkr(v.amountMinor)}</th>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {v.lateFee && (
+          <p className="muted card-body">Late fee: {lateRule(v.lateFee)}, until paid in full.</p>
+        )}
+      </section>
 
       <section className="card">
         <header>
@@ -177,6 +231,8 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
       {can(session, 'fees:manage') && v.balanceMinor > 0 && (
         <PaymentForm id={v.id} balanceMinor={v.balanceMinor} today={todayPk()} />
       )}
+
+      {can(session, 'audit:read') && <HistoryPanel type="fee_voucher" id={v.id} />}
     </div>
   );
 }

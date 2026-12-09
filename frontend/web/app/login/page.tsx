@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { schoolForSignIn } from '../../lib/school-brand';
 import { getSession } from '../../lib/session';
 import { Icon } from '../icons';
 import { SiteShell } from '../site-shell';
 import { ROLES } from './roles';
+import { SchoolHead } from './school-head';
 
 export const metadata = {
   title: 'Sign in',
@@ -13,11 +15,13 @@ export const metadata = {
 
 export default async function LoginChooser() {
   if (await getSession()) redirect('/dashboard');
+  const brand = await schoolForSignIn();
   return (
     <SiteShell>
       <section className="container section narrow">
         <div className="section-head center">
-          <h1>Sign in to Edura</h1>
+          {brand && <SchoolHead brand={brand} />}
+          <h1>Sign in to {brand?.name ?? 'Edura'}</h1>
           <p>Who are you signing in as?</p>
         </div>
         <ul className="doors">
@@ -36,9 +40,11 @@ export default async function LoginChooser() {
             </li>
           ))}
         </ul>
-        <p className="center muted">
-          New school? <Link href="/signup">Register your organization</Link>
-        </p>
+        {!brand && (
+          <p className="center muted">
+            New school? <Link href="/signup">Register your organization</Link>
+          </p>
+        )}
       </section>
     </SiteShell>
   );

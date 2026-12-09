@@ -113,9 +113,23 @@ export class AcademicsService extends TenantService {
         brandColor: row?.brandColor ?? null,
         passingPercent: row?.passingPercent ?? 40,
         workingDays: row?.workingDays ?? [1, 2, 3, 4, 5, 6],
+        hasLogo: Boolean(row?.logo),
+        bankName: row?.bankName ?? null,
+        bankAccountTitle: row?.bankAccountTitle ?? null,
+        bankAccountNo: row?.bankAccountNo ?? null,
+        bankIban: row?.bankIban ?? null,
         configured: Boolean(row),
       };
     });
+  }
+
+  async logo(a: Actor) {
+    const [row] = await this.tenant(a, (tx) =>
+      tx
+        .select({ bytes: institutionSettings.logo, type: institutionSettings.logoType })
+        .from(institutionSettings),
+    );
+    return row?.bytes && row.type ? { bytes: row.bytes, type: row.type } : null;
   }
 
   updateSettings(a: Actor, input: Partial<typeof institutionSettings.$inferInsert>) {
@@ -261,9 +275,12 @@ export class AcademicsService extends TenantService {
 
   deleteSection(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
-      const r = await tx.delete(sections).where(eq(sections.id, id)).returning({ id: sections.id }); // FK blocks it while classes exist
+      const r = await tx
+        .delete(sections)
+        .where(eq(sections.id, id))
+        .returning({ id: sections.id, name: sections.name }); // FK blocks it while classes exist
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'section.deleted', 'section', id);
+      await this.audit(tx, a, 'section.deleted', 'section', id, { name: r[0]?.name });
     });
   }
 
@@ -282,9 +299,12 @@ export class AcademicsService extends TenantService {
         ).rows;
         if (row?.n) throw new AppError('ACADEMICS_CLASS_HAS_STUDENTS');
         await tx.delete(classSubjects).where(eq(classSubjects.classId, id));
-        const r = await tx.delete(classes).where(eq(classes.id, id)).returning({ id: classes.id });
+        const r = await tx
+          .delete(classes)
+          .where(eq(classes.id, id))
+          .returning({ id: classes.id, name: classes.name });
         if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-        await this.audit(tx, a, 'class.deleted', 'class', id);
+        await this.audit(tx, a, 'class.deleted', 'class', id, { name: r[0]?.name });
       });
     } catch (e) {
       // the transaction has already rolled back here

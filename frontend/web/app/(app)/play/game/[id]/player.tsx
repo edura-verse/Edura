@@ -15,7 +15,14 @@ export type RoundView = (
   | { type: 'sort'; baskets: Opt[]; things: Opt[] }
   | { type: 'order'; name: string; steps: Opt[] }
   | { type: 'word'; hint: string | null; tiles: string[]; say: string | null }
-) & { answered: boolean; earned?: number; possible?: number; solution?: unknown; answer?: unknown };
+) & {
+  answered: boolean;
+  retry?: boolean;
+  earned?: number;
+  possible?: number;
+  solution?: unknown;
+  answer?: unknown;
+};
 interface GameSummary {
   score: number;
   total: number;
@@ -43,6 +50,7 @@ interface Feedback {
   possible: number;
   solution: unknown;
   answer: unknown;
+  again?: boolean;
 }
 
 /** Reads text aloud with the browser's own voice (free and offline; no outside service). */
@@ -70,21 +78,25 @@ const QUIZ = 'quiz_final';
 
 /**
  * Plays one game (or the topic quiz) round by round. Each answer goes to the server, which marks
- * it; in a game the right answer is shown at once, in the quiz only at the end.
+ * it; in a game the right answer is shown at once, in the quiz only at the end. A game round
+ * answered wrong comes back at the end, so a game ends only when every round has been right.
  */
 export function Player({ play }: { play: PlayView }) {
   const quiz = play.game === QUIZ;
-  const firstOpen = play.rounds.findIndex((r) => !r.answered);
-  const [at, setAt] = useState(firstOpen < 0 ? play.rounds.length : firstOpen);
+  const [rounds, setRounds] = useState(play.rounds);
+  const firstOpen = rounds.findIndex((r) => !r.answered);
+  const [at, setAt] = useState(firstOpen < 0 ? rounds.length : firstOpen);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [summary, setSummary] = useState<GameSummary | null>(play.summary ?? null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [score, setScore] = useState(() => play.rounds.reduce((n, r) => n + (r.earned ?? 0), 0));
+  const [score, setScore] = useState(() =>
+    play.rounds.reduce((n, r) => n + (r.retry ? 0 : (r.earned ?? 0)), 0),
+  );
   const [pendingSummary, setPendingSummary] = useState<GameSummary | null>(null);
 
   if (summary) return <Summary play={play} s={summary} />;
-  const round = play.rounds[at];
+  const round = rounds[at];
   if (!round) return <p className="muted">Loading…</p>;
 
   async function submit(answer: unknown) {
@@ -102,13 +114,16 @@ export function Player({ play }: { play: PlayView }) {
       else setAt(at + 1);
       return;
     }
+    const more = data.more as RoundView | undefined;
+    if (more) setRounds((rs) => [...rs, more]);
     const f = {
       earned: data.earned as number,
       possible: data.possible as number,
       solution: data.solution,
       answer,
+      again: more !== undefined,
     };
-    setScore((s) => s + f.earned);
+    if (!round?.retry) setScore((s) => s + f.earned);
     if (round?.type === 'memory' && done) return setSummary(done);
     setFeedback(f);
     if (done) setPendingSummary(done);
@@ -124,7 +139,7 @@ export function Player({ play }: { play: PlayView }) {
       <div className="card-body stack">
         <div className="row game-progress">
           <span className="muted" role="status">
-            {quiz ? 'Question' : 'Round'} {at + 1} of {play.rounds.length}
+            {quiz ? 'Question' : 'Round'} {at + 1} of {rounds.length}
           </span>
           {!quiz && (
             <span className="level-title" role="img" aria-label={`${score} points`}>
@@ -132,6 +147,11 @@ export function Player({ play }: { play: PlayView }) {
             </span>
           )}
         </div>
+        {round.retry && !feedback && (
+          <p className="status big" role="status">
+            Let’s try this one again.
+          </p>
+        )}
         <RoundBody key={at} round={round} feedback={feedback} busy={busy} onAnswer={submit} />
         {feedback && (
           <div className="stack-sm">
@@ -143,9 +163,11 @@ export function Player({ play }: { play: PlayView }) {
             >
               {feedback.earned === feedback.possible
                 ? 'Well done'
-                : feedback.earned > 0
-                  ? `${feedback.earned} of ${feedback.possible} right. The right answers are shown.`
-                  : 'Not this time. The right answer is shown.'}
+                : `${
+                    feedback.earned > 0
+                      ? `${feedback.earned} of ${feedback.possible} right. The right answers are shown.`
+                      : 'Not this time. The right answer is shown.'
+                  }${feedback.again ? ' It will come back so you can try again.' : ''}`}
             </p>
             <button type="button" className="btn" onClick={next}>
               {pendingSummary ? 'See my score' : 'Next'}
@@ -599,6 +621,13 @@ function Memory({
 
 function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
   const back = `/play/topic/${play.topicId}`;
+  const keepGoing = (
+    <StartButton
+      path={`/games/play/topics/${play.topicId}/next`}
+      label="Keep going"
+      doneHref={back}
+    />
+  );
   if (play.game !== QUIZ)
     return (
       <section className="card game">
@@ -613,18 +642,11 @@ function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
                 : s.quizOpen
                   ? 'Level cleared. The quiz is open now.'
                   : 'Level cleared'
-              : 'You need 75% to clear the level. Try again.'}
+              : 'You need 75% right on the first try to clear the level. Keep going to practise it again.'}
           </p>
           <div className="row">
-            {play.levelId && (
-              <StartButton
-                path={`/games/play/levels/${play.levelId}/start`}
-                body={{ game: play.game }}
-                label="Play again"
-                secondary
-              />
-            )}
-            <Link className="btn" href={back}>
+            {keepGoing}
+            <Link className="btn secondary" href={back}>
               Back to levels
             </Link>
           </div>
@@ -643,7 +665,7 @@ function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
           <p>
             Let’s practise{' '}
             {(s.weak ?? []).map((w) => `“${w.title}”`).join(' and ') || 'a little more'} again, then
-            try the quiz once more.
+            try the quiz once more. Keep going takes you there.
           </p>
         )}
         {s.review && (
@@ -666,9 +688,12 @@ function Summary({ play, s }: { play: PlayView; s: GameSummary }) {
             </ol>
           </details>
         )}
-        <Link className="btn" href={back}>
-          Back to levels
-        </Link>
+        <div className="row">
+          {!s.passed && keepGoing}
+          <Link className={s.passed ? 'btn' : 'btn secondary'} href={back}>
+            Back to levels
+          </Link>
+        </div>
       </div>
     </section>
   );

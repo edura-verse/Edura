@@ -44,7 +44,8 @@ export default async function Adjustments() {
         <Card title="Charge late fees">
           <p className="muted">
             Adds the fee once to every overdue voucher that still has a balance and has not been
-            charged one.
+            charged one. Vouchers made with their own late-fee rule charge it by themselves and are
+            skipped.
           </p>
           <DataForm
             endpoint="/finance/late-fees"

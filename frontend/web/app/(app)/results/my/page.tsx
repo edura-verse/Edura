@@ -1,4 +1,4 @@
-import { apiGet, requireSession } from '../../../../lib/session';
+import { apiGet, brandOf, requireSession } from '../../../../lib/session';
 import { PrintButton } from '../../people-ui';
 import { PageHead } from '../../ui';
 import { type Card, ReportCard } from '../report-card';
@@ -6,7 +6,7 @@ import { type Card, ReportCard } from '../report-card';
 export const metadata = { title: 'My results' };
 
 export default async function MyResults() {
-  await requireSession();
+  const session = await requireSession();
   const cards = (await apiGet<(Card & { studentUserId: string })[]>('/me/exam-results')) ?? [];
   return (
     <div className="stack">
@@ -19,7 +19,7 @@ export default async function MyResults() {
         <p className="empty-state card">No results have been published yet.</p>
       )}
       {cards.map((c) => (
-        <ReportCard key={`${c.studentUserId}${c.exam.name}`} c={c} />
+        <ReportCard key={`${c.studentUserId}${c.exam.name}`} c={c} brand={brandOf(session)} />
       ))}
     </div>
   );

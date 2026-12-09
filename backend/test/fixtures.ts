@@ -23,6 +23,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     // Suites script many changes per user; the write ceiling itself is tested in security.test.ts.
     RATE_LIMIT_USER_WRITES_PER_MINUTE: '100000',
     FACE_ENGINE: 'fake',
+    WEBHOOK_WORKER: 'off',
     ...overrides,
   });
 }
@@ -53,7 +54,7 @@ export interface Tenant {
 export async function seedTenant(
   db: Db,
   label: string,
-  opts: { keepMfa?: boolean; plan?: 'basic' | 'standard' | 'enterprise' } = {},
+  opts: { keepMfa?: boolean; plan?: 'free' | 'basic' | 'standard' | 'enterprise' } = {},
 ): Promise<Tenant> {
   const slug = `${label}-${rand()}`;
   const ownerEmail = `owner-${slug}@example.test`;

@@ -52,12 +52,16 @@ const schema = z.object({
   R2_ACCESS_KEY_ID: z.string().min(1).optional(),
   R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   R2_BUCKET: z.string().min(1).default('edura-files'),
+  /** Meeting recordings (spec 2026-12-09): browsers upload to and play from this bucket directly. */
+  R2_RECORDINGS_BUCKET: z.string().min(1).default('edura-recordings'),
   /** Overrides https://<account>.r2.cloudflarestorage.com (tests point it at a local server). */
   R2_ENDPOINT: z.string().url().optional(),
   STORAGE_LOCAL_DIR: z.string().default('.data/files'),
   // Face check-in models (backend/scripts/fetch-face-models.mjs). `fake` is for tests only.
   FACE_MODELS_DIR: z.string().default('models'),
   FACE_ENGINE: z.enum(['onnx', 'fake']).default('onnx'),
+  // The webhook sender (modules/integrations). Tests turn it off and drive it by hand.
+  WEBHOOK_WORKER: z.enum(['on', 'off']).default('on'),
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
   AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),
@@ -84,6 +88,33 @@ const schema = z.object({
       .string()
       .regex(/^\d+(\.\d+)?,\d+(\.\d+)?$/)
       .transform((v) => v.split(',').map(Number) as [number, number])
+      .optional(),
+  ),
+  // Live Meetings video (Cloudflare Realtime SFU). Backend only. Unset = meetings without video.
+  CF_REALTIME_APP_ID: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9]{16,64}$/)
+      .optional(),
+  ),
+  CF_REALTIME_APP_SECRET: z.preprocess(blank, z.string().min(20).optional()),
+  // Optional Cloudflare TURN key, for students on networks that block UDP.
+  CF_TURN_KEY_ID: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9]{16,64}$/)
+      .optional(),
+  ),
+  CF_TURN_KEY_SECRET: z.preprocess(blank, z.string().min(20).optional()),
+  // The product domain (edura.com, edura.ai, ...): <school-code>.<SITE_DOMAIN> is a school's own
+  // address. Empty = school addresses off. Filled by up.sh from /edura/site-url on Domain day.
+  SITE_DOMAIN: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$|^localhost$/)
       .optional(),
   ),
   WEB_ORIGINS: z

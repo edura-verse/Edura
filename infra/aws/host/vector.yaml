@@ -1,0 +1,70 @@
+# Ships the containers' useful log lines to Axiom (compose service "logs", started by up.sh only
+# while /edura/axiom-token exists). Reads Docker's json-file logs read-only: no Docker socket.
+# Kept small on purpose: startup chatter and tunnel info lines are dropped, each event is only
+# _time/service/level/ctx/message, long lines are cut, and one message repeating is capped.
+data_dir: /var/lib/vector
+
+sources:
+  docker:
+    type: file
+    include: [/var/lib/docker/containers/*/*-json.log]
+
+transforms:
+  parse:
+    type: remap
+    inputs: [docker]
+    drop_on_error: true
+    drop_on_abort: true
+    source: |
+      d = object!(parse_json!(.message))
+      line = strip_ansi_escape_codes(strip_whitespace(string!(d.log)))
+      if line == "" { abort }
+      service = string(d.attrs."com.docker.compose.service") ?? "unknown"
+      level = if d.stream == "stderr" { "error" } else { "info" }
+      ctx = null
+
+      # Nest: "[Nest] 1  - 12/09/2026, 10:00:00 AM     WARN [http] slow GET /v1/x 200 900ms"
+      nest, err = parse_regex(line, r'^\[Nest\] \d+\s+-\s+.*?\s+(?P<lvl>LOG|WARN|ERROR|DEBUG|VERBOSE|FATAL) \[(?P<ctx>[^\]]+)\] (?P<msg>.*)$')
+      if err == null {
+        # Every start lists every module and route: about 100 lines that never help.
+        if nest.lvl == "LOG" && includes(["InstanceLoader", "RoutesResolver", "RouterExplorer"], nest.ctx) { abort }
+        level = if nest.lvl == "LOG" { "info" } else { downcase!(nest.lvl) }
+        ctx = string!(nest.ctx)
+        line = string!(nest.msg)
+      }
+
+      # cloudflared: "2026-12-09T10:00:00Z INF Registered tunnel connection ..."; keep WRN and up.
+      cf, err = parse_regex(line, r'^\S+ (?P<lvl>DBG|INF|WRN|ERR|FTL) (?P<msg>.*)$')
+      if err == null {
+        if includes(["DBG", "INF"], cf.lvl) { abort }
+        level = if cf.lvl == "WRN" { "warn" } else { "error" }
+        line = string!(cf.msg)
+      }
+
+      # The shipper itself: only its warnings and errors.
+      if service == "logs" && !match(line, r'(?i)\b(WARN|ERROR)\b') { abort }
+
+      . = compact({
+        "_time": d.time,
+        "service": service,
+        "level": level,
+        "ctx": ctx,
+        "message": truncate(line, 1000, suffix: "…"),
+      })
+
+  # The same message more than 5 times a minute is dropped until the minute is over.
+  cap_repeats:
+    type: throttle
+    inputs: [parse]
+    key_field: "{{ service }}:{{ message }}"
+    threshold: 5
+    window_secs: 60
+
+sinks:
+  axiom:
+    type: axiom
+    inputs: [cap_repeats]
+    dataset: ${AXIOM_DATASET:-edura}
+    token: ${AXIOM_TOKEN}
+    compression: zstd
+    batch: { timeout_secs: 10 }

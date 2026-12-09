@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Lite } from '../../../../../lib/markdown';
+import { Lite, plain } from '../../../../../lib/markdown';
 import { apiGet, requireStudent } from '../../../../../lib/session';
 import { Media } from '../../../media';
+import { ReadAloud } from '../../../read-aloud';
 import { PageHead } from '../../../ui';
 import { LessonActions } from './lesson-actions';
 
@@ -33,7 +34,23 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           <Link href={`/learn/course/${l.node.courseId}`}>← Back to the course</Link>
         </p>
       </div>
-      <PageHead title={l.node.title} sub={l.node.description ?? undefined} />
+      <PageHead
+        title={l.node.title}
+        sub={l.node.description ?? undefined}
+        actions={
+          <ReadAloud
+            text={[
+              l.node.title,
+              l.node.description,
+              ...l.blocks
+                .filter((b) => b.kind === 'text' && b.body)
+                .map((b) => plain(b.body ?? '')),
+            ]
+              .filter(Boolean)
+              .join('\n')}
+          />
+        }
+      />
       {l.blocks.map((b) => (
         <section key={b.id} className="card">
           <div className="card-body stack-sm">

@@ -62,6 +62,10 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That email address already belongs to another account',
   },
+  LETTER_TEMPLATE_INVALID: {
+    status: 400,
+    title: 'The letter template uses an unknown placeholder',
+  },
 
   // ── Courses, attendance, assessments, fees ───────────────────────────────
   STUDENT_NOT_ACTIVE: {
@@ -76,6 +80,10 @@ export const ERROR_CATALOG = {
   ASSESSMENT_PUBLISHED: { status: 409, title: 'Published results can no longer be changed' },
   RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
   FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
+  VOUCHER_HAS_RECORDS: {
+    status: 409,
+    title: 'Payments or adjustments are recorded on this voucher, so it cannot be deleted',
+  },
 
   STORAGE_NOT_CONFIGURED: { status: 503, title: 'File storage is not set up yet' },
 
@@ -225,6 +233,28 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'Only the Enterprise plan has more than one institute in an organization',
   },
+  INTEGRATION_LIMIT: {
+    status: 409,
+    title: 'The organization already has the most API keys or webhooks allowed',
+  },
+  WEBHOOK_URL_NOT_ALLOWED: { status: 400, title: 'The webhook address is not allowed' },
+
+  // ── Live meetings ────────────────────────────────────────────────────────
+  MEETING_NOT_LIVE: { status: 409, title: 'The meeting has not started or has already ended' },
+  MEETING_BANNED: { status: 403, title: 'The teacher has removed you from this meeting' },
+  MEETING_LOCKED: { status: 403, title: 'The teacher has locked this meeting' },
+  MEETING_NOT_IN_ROOM: { status: 409, title: 'Join the meeting before doing this' },
+  MEETING_SCREEN_BUSY: { status: 409, title: 'Someone else is already sharing their screen' },
+  MEETING_NO_STUDENTS: { status: 400, title: 'Choose at least one student for the meeting' },
+  MEETING_VIDEO_NOT_CONFIGURED: {
+    status: 503,
+    title: 'Video is not set up for Edura yet; the whiteboard and chat still work',
+  },
+  RECORDING_NOT_CONFIGURED: { status: 503, title: 'Recording is not set up for Edura yet' },
+  RECORDING_BUSY: { status: 409, title: 'This meeting is already being recorded' },
+  RECORDING_NOT_RUNNING: { status: 409, title: 'Nothing is being recorded right now' },
+  RECORDING_NOT_READY: { status: 409, title: 'This recording is still being made' },
+  RECORDING_EXPIRED: { status: 410, title: 'This recording was deleted after 72 hours' },
 
   // ── Organizations ────────────────────────────────────────────────────────
   ORG_SUPER_ADMIN_ONLY: {
@@ -288,3 +318,64 @@ export const ERROR_CATALOG = {
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;
+
+/** Google's standard error codes (google.rpc.Code, AIP-193). Sent beside `code` as `canonicalCode`. */
+export type CanonicalCode =
+  | 'CANCELLED'
+  | 'UNKNOWN'
+  | 'INVALID_ARGUMENT'
+  | 'DEADLINE_EXCEEDED'
+  | 'NOT_FOUND'
+  | 'ALREADY_EXISTS'
+  | 'PERMISSION_DENIED'
+  | 'RESOURCE_EXHAUSTED'
+  | 'FAILED_PRECONDITION'
+  | 'ABORTED'
+  | 'OUT_OF_RANGE'
+  | 'UNIMPLEMENTED'
+  | 'INTERNAL'
+  | 'UNAVAILABLE'
+  | 'DATA_LOSS'
+  | 'UNAUTHENTICATED';
+
+/** By HTTP status. Our 409s are mostly "not in the right state", which Google calls FAILED_PRECONDITION. */
+const CANONICAL_BY_STATUS: Record<number, CanonicalCode> = {
+  400: 'INVALID_ARGUMENT',
+  401: 'UNAUTHENTICATED',
+  403: 'PERMISSION_DENIED',
+  404: 'NOT_FOUND',
+  405: 'UNIMPLEMENTED',
+  409: 'FAILED_PRECONDITION',
+  413: 'INVALID_ARGUMENT',
+  415: 'INVALID_ARGUMENT',
+  422: 'INVALID_ARGUMENT',
+  429: 'RESOURCE_EXHAUSTED',
+  500: 'INTERNAL',
+  503: 'UNAVAILABLE',
+};
+
+/** Codes whose Google meaning differs from what their HTTP status suggests. */
+const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
+  AUTH_MFA_ALREADY_ENABLED: 'ALREADY_EXISTS',
+  PEOPLE_USERNAME_TAKEN: 'ALREADY_EXISTS',
+  PEOPLE_EMAIL_IN_USE: 'ALREADY_EXISTS',
+  ACADEMICS_ROLL_NO_TAKEN: 'ALREADY_EXISTS',
+  ACADEMICS_ALREADY_ENROLLED: 'ALREADY_EXISTS',
+  FACE_ALREADY_ENROLLED: 'ALREADY_EXISTS',
+  CAMPUS_CODE_TAKEN: 'ALREADY_EXISTS',
+  CAMPUS_KEY_CLASH: 'ALREADY_EXISTS',
+  MCP_CONNECTION_LIMIT: 'RESOURCE_EXHAUSTED',
+  QUIZ_NO_ATTEMPTS_LEFT: 'RESOURCE_EXHAUSTED',
+  PLAN_CAMPUS_LIMIT: 'RESOURCE_EXHAUSTED',
+  PLAN_STUDENT_LIMIT: 'RESOURCE_EXHAUSTED',
+  PLAN_TEACHER_LIMIT: 'RESOURCE_EXHAUSTED',
+  PLAN_INSTITUTE_LIMIT: 'RESOURCE_EXHAUSTED',
+  AUTH_PASSWORD_CHANGE_REQUIRED: 'FAILED_PRECONDITION',
+  TENANT_NOT_SELECTED: 'FAILED_PRECONDITION',
+  CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
+  STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',
+  RECORDING_EXPIRED: 'NOT_FOUND',
+};
+
+export const canonicalCode = (code: ErrorCode): CanonicalCode =>
+  CANONICAL_OVERRIDES[code] ?? CANONICAL_BY_STATUS[ERROR_CATALOG[code].status] ?? 'UNKNOWN';

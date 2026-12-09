@@ -35,7 +35,10 @@ it('offers Document, Photos & videos and Audio from the paperclip', async () => 
 it('flags a file that is too big or not allowed before uploading anything', async () => {
   const xhr = vi.fn();
   vi.stubGlobal('XMLHttpRequest', xhr);
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }));
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }),
+  );
   render(<Composer id="t1" />);
   fireEvent.change(screen.getByLabelText('Photos & videos'), {
     target: { files: [file('long.mp4', 'video/mp4', 25 * 1024 * 1024)] },

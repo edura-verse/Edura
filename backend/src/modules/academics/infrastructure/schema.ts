@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -28,6 +29,8 @@ import {
 } from '../../../platform/db/columns.js';
 import { institutions } from '../../tenancy/infrastructure/schema.js';
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
 /** One row per institution: profile and academic/locale configuration. */
 export const institutionSettings = pgTable('institution_settings', {
   institutionId: uuid('institution_id')
@@ -41,10 +44,25 @@ export const institutionSettings = pgTable('institution_settings', {
   currency: text('currency').notNull().default('PKR'),
   locale: text('locale').notNull().default('en'),
   brandColor: text('brand_color'),
+  // Printed on fee vouchers. The logo is a PNG or JPEG of at most 500 KB (checked on upload).
+  logo: bytea('logo'),
+  logoType: text('logo_type'),
+  bankName: text('bank_name'),
+  bankAccountTitle: text('bank_account_title'),
+  bankAccountNo: text('bank_account_no'),
+  bankIban: text('bank_iban'),
   passingPercent: integer('passing_percent').notNull().default(40),
   libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
   /** ISO weekdays 1 = Monday ... 7 = Sunday. */
   workingDays: smallint('working_days').array().notNull().default(sql`'{1,2,3,4,5,6}'`),
+  /** Class leaderboard weights per part (spec 2026-12-08); the parts a class has no data for drop out. */
+  leaderboardWeights: jsonb('leaderboard_weights')
+    .notNull()
+    .default(
+      sql`'{"exams":30,"tests":20,"quizzes":15,"attendance":15,"homework":10,"behaviour":10}'::jsonb`,
+    ),
+  /** The built-in template pathway certificates print with. */
+  certificateTemplate: text('certificate_template').notNull().default('classic-navy'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

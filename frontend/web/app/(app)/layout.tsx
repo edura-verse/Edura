@@ -2,7 +2,7 @@ import { adGapMs } from '@edura/ads/rules';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { todayPk } from '../../lib/format';
-import { apiGet, hasFeature, requireSession } from '../../lib/session';
+import { apiGet, brandOf, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
 import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
@@ -57,6 +57,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         canOrgLevel={session.canOrgLevel}
         institutionId={session.institutionId}
         institutes={session.institutes ?? []}
+        brand={brandOf(session) ?? null}
         ad={ad}
       />
       {days !== null && <TrialBand days={days} />}

@@ -4,6 +4,7 @@ import {
   date,
   foreignKey,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -25,6 +26,9 @@ export const feeVouchers = pgTable(
       .references(() => institutions.id),
     campusId: campusCol(),
     id: uuid('id').notNull().default(sql`uuidv7()`),
+    // The number a family reads out at the counter. Unique across Edura (vouchers are campus-scoped,
+    // so a per-school "max + 1" could not see every campus); never reused or edited.
+    voucherNo: integer('voucher_no').notNull().generatedAlwaysAsIdentity({ startWith: 100001 }),
     studentUserId: uuid('student_user_id').notNull(),
     title: text('title').notNull(),
     amountMinor: integer('amount_minor').notNull(),
@@ -33,6 +37,14 @@ export const feeVouchers = pgTable(
     // Set when generated from a fee structure; one voucher per structure, student and period.
     structureId: uuid('structure_id'),
     period: text('period'),
+    // Extra charges itemised on the voucher (e.g. air conditioning). amount_minor already includes them.
+    charges: jsonb('charges')
+      .$type<{ label: string; amountMinor: number }[]>()
+      .notNull()
+      .default([]),
+    // Late fee rule: lateFeeMinor once, or per day / week / month late, until the voucher is paid.
+    lateFeeMode: text('late_fee_mode'),
+    lateFeeMinor: integer('late_fee_minor'),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -40,7 +52,13 @@ export const feeVouchers = pgTable(
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('fee_vouchers_tenant_id_key').on(t.institutionId, t.id),
+    unique('fee_vouchers_voucher_no_key').on(t.voucherNo),
     check('fee_vouchers_amount_positive', sql`${t.amountMinor} > 0`),
+    check('fee_vouchers_charges_array', sql`jsonb_typeof(${t.charges}) = 'array'`),
+    check(
+      'fee_vouchers_late_fee',
+      sql`(${t.lateFeeMode} is null and ${t.lateFeeMinor} is null) or (${t.lateFeeMode} in ('once', 'day', 'week', 'month') and ${t.lateFeeMinor} > 0)`,
+    ),
     uniqueIndex('fee_vouchers_structure_period')
       .on(t.institutionId, t.structureId, t.studentUserId, t.period)
       .where(sql`${t.structureId} is not null`),
