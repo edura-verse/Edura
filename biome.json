@@ -14,7 +14,8 @@
       "!database/migrations/meta",
       "!frontend/android/android/app/src/main/assets",
       "!frontend/android/android/**/build",
-      "!frontend/android/android/.gradle"
+      "!frontend/android/android/.gradle",
+      "!frontend/mobile"
     ]
   },
   "formatter": {
