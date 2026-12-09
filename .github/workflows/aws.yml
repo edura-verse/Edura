@@ -210,6 +210,13 @@ jobs:
           APP: ${{ matrix.app }}
         run: |
           set -euo pipefail
+          # Tags are immutable and one commit always builds the same image: if this commit was
+          # already built (say for dev, then released to prod), reuse it. Any failure here (not
+          # found, no permission yet) just means: build it.
+          if aws ecr describe-images --repository-name "edura-$APP" --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "### edura-$APP:${GITHUB_SHA::7} already built and scanned: reused" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           file=$([ "$APP" = api ] && echo backend/Dockerfile || echo frontend/web/Dockerfile)
           image="$REGISTRY/edura-$APP:$GITHUB_SHA"
           docker build -f "$file" -t "$image" .
