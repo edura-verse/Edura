@@ -21,7 +21,10 @@ const DESCRIPTION =
 const SITE_URL = process.env.SITE_URL;
 
 export const metadata: Metadata = {
-  title: { default: 'Edura · School, academy and college management for Pakistan', template: '%s · Edura' },
+  title: {
+    default: 'Edura · School, academy and college management for Pakistan',
+    template: '%s · Edura',
+  },
   description: DESCRIPTION,
   applicationName: 'Edura',
   // Signed out, every public page is shown at "/" (the URL mask, proxy.ts), so "/" is canonical.

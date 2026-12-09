@@ -8,7 +8,12 @@ import { SiteShell } from './site-shell';
 /** The five sign-in doors, owner first. Slugs match login/roles.ts. */
 const DOORS: { slug: string; label: string; icon: IconName; blurb: string }[] = [
   { slug: 'owner', label: 'Owner', icon: 'shield', blurb: 'Manage your organization' },
-  { slug: 'administrator', label: 'Administrator', icon: 'grid', blurb: 'Keep the organization running' },
+  {
+    slug: 'administrator',
+    label: 'Administrator',
+    icon: 'grid',
+    blurb: 'Keep the organization running',
+  },
   { slug: 'teacher', label: 'Teacher', icon: 'book', blurb: 'Make room for teaching' },
   { slug: 'student', label: 'Student', icon: 'cap', blurb: 'See what’s next to learn' },
   { slug: 'guardian', label: 'Guardian', icon: 'user', blurb: 'Stay close to their progress' },

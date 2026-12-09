@@ -294,8 +294,8 @@ export default function HowItWorks() {
           One calm system for the <mark>whole organization</mark>.
         </h1>
         <p className="lead">
-          Edura is a management system for schools, academies and colleges in Pakistan.
-          Students, staff, courses, attendance, assessments and fees live in one place, and every
+          Edura is a management system for schools, academies and colleges in Pakistan. Students,
+          staff, courses, attendance, assessments and fees live in one place, and every
           administrator, teacher, student and guardian signs in to see their own part of it.
         </p>
         <div className="row center-row">
