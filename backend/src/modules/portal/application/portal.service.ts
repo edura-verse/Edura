@@ -409,6 +409,57 @@ export class PortalService {
     return q;
   }
 
+  /**
+   * Every registered organization, newest first: what was given at registration (owner request
+   * 2026-12-09) plus its current plan. The owner is whoever registered it (the signed_up event).
+   * Organizations from before 2026-12-09 have no city, and may have no address, phone or email.
+   */
+  registrations(staff: Staff) {
+    return this.as(
+      staff,
+      'portal.registrations_listed',
+      async (tx) =>
+        (
+          await tx.execute<{
+            institutionId: string;
+            name: string;
+            type: string;
+            schoolCode: string;
+            status: string;
+            registeredAt: string;
+            plan: string | null;
+            planPicked: string | null;
+            city: string | null;
+            address: string | null;
+            phone: string | null;
+            email: string | null;
+            students: number | null;
+            teachers: number | null;
+            ownerName: string | null;
+            ownerEmail: string | null;
+          }>(sql`
+          select i.id as "institutionId", i.legal_name as name, i.type, i.slug as "schoolCode",
+            i.status, i.created_at::text as "registeredAt", p.name as plan,
+            e.detail->>'plan' as "planPicked",
+            st.city, st.address, st.phone, st.email,
+            (e.detail->'headcount'->>'students')::int as students,
+            (e.detail->'headcount'->>'teachers')::int as teachers,
+            u.display_name as "ownerName", u.email as "ownerEmail"
+          from institutions i
+          left join institution_settings st on st.institution_id = i.id
+          left join subscriptions s on s.institution_id = i.id
+          left join plans p on p.id = s.plan_id
+          left join lateral (
+            select se.detail, se.actor from subscription_events se
+            where se.institution_id = i.id and se.event = 'signed_up' order by se.at limit 1
+          ) e on true
+          left join users u on u.id::text = e.actor
+          order by i.created_at desc
+          limit 1000`)
+        ).rows,
+    );
+  }
+
   /** Schools waiting for a bigger plan (owner rule 2026-11-26: upgrades need Edura's approval). */
   planRequests(staff: Staff) {
     return this.as(

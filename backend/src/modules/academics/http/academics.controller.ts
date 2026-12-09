@@ -81,6 +81,7 @@ const room = z.object({ name, capacity: z.number().int().min(1).max(1000).option
 const settings = z.object({
   displayName: name.nullable().optional(),
   address: text().nullable().optional(),
+  city: text(100).nullable().optional(),
   phone: phone.nullable().optional(),
   email: z.string().trim().email().max(254).nullable().optional(),
   timezone: z

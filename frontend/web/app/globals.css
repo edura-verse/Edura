@@ -111,6 +111,56 @@ mark {
   display: grid;
   gap: 16px;
 }
+/* Registration steps (signup-form.tsx): each step is a fieldset laid out like the form itself. */
+.signup-steps {
+  margin-inline: auto;
+}
+.signup-steps fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.signup-steps[hidden],
+.signup-steps fieldset[hidden] {
+  display: none;
+}
+.signup-steps textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+.signup-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.signup-nav > :only-child {
+  margin-inline-start: auto;
+}
+.register-cta {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 label {
   display: grid;
   gap: 6px;

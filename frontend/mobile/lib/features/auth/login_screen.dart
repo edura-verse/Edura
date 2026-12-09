@@ -159,6 +159,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ),
   );
 
+  /// Registering an organization (plan, details, login) happens on the website (2026-12-09).
+  void _register() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Register your organization', style: Theme.of(context).textTheme.titleMedium),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Registration is on the Edura website: choose a plan, add your organization\'s details '
+            'and create your Owner login. Then sign in here with that email and password.',
+          ),
+          const SizedBox(height: 12),
+          SelectableText('$siteUrl/signup', style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
@@ -360,6 +381,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ],
             const SizedBox(height: 16),
             FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Signing in…' : 'Sign in')),
+            const SizedBox(height: 8),
+            TextButton(onPressed: _register, child: const Text('New organization? Register')),
           ],
         ),
       ),

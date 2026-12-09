@@ -256,6 +256,22 @@ export class TenancyService {
     }
   }
 
+  /** Registration's address, city, phone and contact email, kept as the school's settings. */
+  saveContact(
+    institutionId: string,
+    userId: string,
+    c: { address: string; city: string; phone: string; email: string },
+  ) {
+    const ctx = { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES };
+    return this.db.withTenant(ctx, (tx) =>
+      tx.execute(sql`
+        insert into institution_settings (institution_id, address, city, phone, email)
+        values (${institutionId}, ${c.address}, ${c.city}, ${c.phone}, ${c.email})
+        on conflict (institution_id) do update set address = excluded.address, city = excluded.city,
+          phone = excluded.phone, email = excluded.email, updated_at = now()`),
+    );
+  }
+
   /** A user's own active memberships in active institutions (RLS own_memberships policy). */
   listActiveMemberships(userId: string): Promise<MembershipSummary[]> {
     return this.db.withUser(userId, (tx) =>

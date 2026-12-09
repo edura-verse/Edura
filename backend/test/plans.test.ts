@@ -39,9 +39,14 @@ const fill = (institutionId: string, role: 'student' | 'teacher', n: number) =>
       select ${institutionId}, m.id, r.id from m join roles r on r.institution_id = ${institutionId} and r.key = ${role}`);
   });
 
-async function signUp(planKey: string, headcount: { students: number; teachers: number }) {
+async function signUp(
+  planKey: string,
+  headcount: { students: number; teachers: number },
+  ip?: string, // its own address, so it does not count against the other tests' sign-up limit
+) {
   const slug = `plan-${uniq()}`;
   const r = await h.app.inject({
+    ...(ip ? { remoteAddress: ip } : {}),
     method: 'POST',
     url: '/v1/signup',
     headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
@@ -49,6 +54,10 @@ async function signUp(planKey: string, headcount: { students: number; teachers: 
       organizationName: 'Plan Test School',
       type: 'school',
       schoolCode: slug,
+      address: '1 Test Road',
+      city: 'Lahore',
+      phone: '0300 1234567',
+      contactEmail: 'office@school.test',
       adminName: 'Plan Admin',
       email: `${slug}@example.test`,
       password: 'a long enough password',
@@ -242,6 +251,69 @@ describe('pricing plans', () => {
         (await tx.execute(sql`select 1 from institutions where slug = ${big.slug}`)).rows,
     );
     expect(none).toEqual([]);
+  });
+
+  it('registration keeps the address, city, phone and email, and lists it in the portal', async () => {
+    const { r, slug } = await signUp('standard', { students: 300, teachers: 20 }, '198.51.100.7');
+    expect(r.statusCode).toBe(201);
+    // The school's settings start with what was given at registration (phone stored as +92...).
+    const [settings] = await asPlatform<Record<string, unknown>[]>(
+      async (tx) =>
+        (
+          await tx.execute(sql`select st.address, st.city, st.phone, st.email
+            from institution_settings st join institutions i on i.id = st.institution_id
+            where i.slug = ${slug}`)
+        ).rows,
+    );
+    expect(settings).toEqual({
+      address: '1 Test Road',
+      city: 'Lahore',
+      phone: '+923001234567',
+      email: 'office@school.test',
+    });
+    // Edura's portal: one row per organization, with the plan picked and who registered it.
+    const rows = await portal.registrations(staff);
+    expect(rows.find((x) => x.schoolCode === slug)).toMatchObject({
+      name: 'Plan Test School',
+      type: 'school',
+      plan: 'Basic',
+      planPicked: 'standard',
+      city: 'Lahore',
+      address: '1 Test Road',
+      phone: '+923001234567',
+      email: 'office@school.test',
+      students: 300,
+      teachers: 20,
+      ownerName: 'Plan Admin',
+      ownerEmail: `${slug}@example.test`,
+    });
+
+    // Each of the new details is required: missing one creates nothing.
+    for (const missing of ['address', 'city', 'phone', 'contactEmail']) {
+      const bad = `plan-${uniq()}`;
+      const payload: Record<string, unknown> = {
+        organizationName: 'Missing Field School',
+        type: 'school',
+        schoolCode: bad,
+        address: '1 Test Road',
+        city: 'Lahore',
+        phone: '0300 1234567',
+        contactEmail: 'office@school.test',
+        adminName: 'Plan Admin',
+        email: `${bad}@example.test`,
+        password: 'a long enough password',
+        planKey: 'basic',
+        ...few,
+      };
+      delete payload[missing];
+      const res = await h.app.inject({
+        method: 'POST',
+        url: '/v1/signup',
+        headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
+        payload,
+      });
+      expect([missing, res.statusCode]).toEqual([missing, 400]);
+    }
   });
 
   it('caps students and teachers on every way in, and blocks a downgrade that would not fit', async () => {

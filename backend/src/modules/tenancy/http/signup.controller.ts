@@ -7,6 +7,7 @@ import { ENV } from '../../../platform/config/tokens.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { phone } from '../../academics/http/schemas.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { headcount, planKey } from '../../billing/http/billing.controller.js';
 import { AuthService } from '../../identity/application/auth.service.js';
@@ -85,6 +86,12 @@ const signupBody = z
       .toLowerCase()
       .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/)
       .refine((c) => !RESERVED.has(c), 'reserved'),
+    // Where the organization is and how to reach it (owner request 2026-12-09): Edura has these
+    // before anyone gets in. Saved as the school's settings, which the school can edit later.
+    address: z.string().trim().min(5).max(500),
+    city: z.string().trim().min(2).max(100),
+    phone,
+    contactEmail: z.string().trim().email().max(254),
     adminName: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     password: z.string().min(10).max(256),
@@ -130,6 +137,12 @@ export class SignupController {
       legalName: body.organizationName,
       type: body.type,
       owner: { email: body.email, displayName: body.adminName, password: body.password },
+    });
+    await this.tenancy.saveContact(org.institutionId, org.userId, {
+      address: body.address,
+      city: body.city,
+      phone: body.phone,
+      email: body.contactEmail.toLowerCase(),
     });
     await this.billing.signUp(org.institutionId, org.userId, body.planKey, count);
     const r = await this.auth.login(
