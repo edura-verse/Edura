@@ -17,6 +17,8 @@ import { MeetingsService } from './meetings.service.js';
 export const PART_BYTES = 5 * 1024 * 1024;
 /** Signed links (part uploads, playback, downloads) last this long. */
 export const LINK_S = 300;
+/** Each person's subtitle sentences per minute (speech gives one every few seconds). */
+const CAPTIONS_PER_MIN = 30;
 
 export type RecRow = {
   id: string;
@@ -44,6 +46,8 @@ export class RecordingsService implements OnApplicationBootstrap, OnModuleDestro
   private timer?: NodeJS.Timeout;
   /** Meetings whose recording is being started (between the two awaits in start()). */
   private readonly starting = new Set<string>();
+  // ponytail: in-process window per (meeting, person), like the rooms; cleared when the recording stops.
+  private readonly said = new Map<string, { at: number; n: number }>();
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -173,11 +177,36 @@ export class RecordingsService implements OnApplicationBootstrap, OnModuleDestro
     return status;
   }
 
+  /**
+   * One finished sentence from a participant's speech recognition. The name comes from the
+   * session (the room), the time from the server clock; the text is shown to everyone at once.
+   */
+  async caption(a: Actor, id: string, text: string) {
+    const { room, p } = this.meetings.present(id, a.userId);
+    const rec = room.recording;
+    if (!rec) throw new AppError('RECORDING_NOT_RUNNING');
+    if (!p.tracks.audio) throw new AppError('AUTHZ_PERMISSION_DENIED');
+    const k = `${id}:${a.userId}`;
+    const now = Date.now();
+    const w = this.said.get(k);
+    if (w && now - w.at < 60_000) {
+      if (++w.n > CAPTIONS_PER_MIN) throw new AppError('RATE_LIMITED');
+    } else this.said.set(k, { at: now, n: 1 });
+    await this.tenant(a, (tx) =>
+      tx.execute(sql`
+        insert into meeting_captions (institution_id, campus_id, recording_id, at_ms, user_id, name, text)
+        values (${room.institutionId}, ${room.campusId}, ${rec.id}, ${Math.max(0, now - rec.startedAt)},
+          ${a.userId}, ${p.name}, ${text})`),
+    );
+    this.meetings.rooms.broadcast(room, { type: 'caption', userId: a.userId, name: p.name, text });
+  }
+
   /** The room stops showing "Recording" (if it is still showing this one). */
   private cleared(id: string, rid: string) {
     const room = this.meetings.rooms.all.get(id);
     if (room?.recording?.id !== rid) return;
     room.recording = null;
+    for (const k of this.said.keys()) if (k.startsWith(`${id}:`)) this.said.delete(k);
     this.meetings.rooms.changed(room);
   }
 }

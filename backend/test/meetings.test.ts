@@ -765,6 +765,65 @@ describe('recording', () => {
     t.leave();
   });
 
+  it('subtitles a speaker under their own name, only while recording and unmuted', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    const s = await enter(W.s1.cookie, m.id);
+    await s.waitFor((e) => e.type === 'room');
+    const say = (cookie: string, body: Record<string, unknown>) =>
+      h.call('POST', `/meetings/${m.id}/captions`, cookie, body);
+    // not recording yet
+    expect((await say(W.s1.cookie, { text: 'Hello' })).json().code).toBe('RECORDING_NOT_RUNNING');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    // muted (no microphone track published): nothing to subtitle
+    expect((await say(W.s1.cookie, { text: 'Hello' })).statusCode).toBe(403);
+    await made(h.call('POST', `/meetings/${m.id}/rtc/session`, W.s1.cookie));
+    await made(
+      h.call('POST', `/meetings/${m.id}/rtc/push`, W.s1.cookie, {
+        offer: { type: 'offer', sdp: 'v=0 local offer' },
+        tracks: [{ mid: '0', kind: 'audio' }],
+      }),
+    );
+    // a made-up name and a multi-line text: the name is ignored, the text becomes one line
+    expect(
+      (await say(W.s1.cookie, { text: '  The answer\n\n is  12 ', name: 'Principal' })).statusCode,
+    ).toBe(204);
+    const [me] = await asPlatform<{ name: string }[]>(
+      async (tx) =>
+        (await tx.execute(sql`select display_name as name from users where id = ${W.s1.userId}`))
+          .rows,
+    );
+    const ev = await t.waitFor((e) => e.type === 'caption');
+    expect(ev).toEqual({
+      type: 'caption',
+      userId: W.s1.userId,
+      name: me?.name,
+      text: 'The answer is 12',
+    });
+    const [row] = await asPlatform<{ name: string; at_ms: number; text: string }[]>(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select name, at_ms, text from meeting_captions where recording_id = ${rid}`,
+          )
+        ).rows,
+    );
+    expect(row?.name).toBe(me?.name);
+    expect(row?.text).toBe('The answer is 12');
+    expect(row?.at_ms).toBeGreaterThanOrEqual(0);
+    // too long, or empty after trimming
+    expect((await say(W.s1.cookie, { text: 'x'.repeat(501) })).statusCode).toBe(400);
+    expect((await say(W.s1.cookie, { text: ' \n ' })).statusCode).toBe(400);
+    // someone not in the room
+    expect((await say(W.s2.cookie, { text: 'Hi' })).json().code).toBe('MEETING_NOT_IN_ROOM');
+    // 30 a minute each
+    const codes: number[] = [];
+    for (let i = 0; i < 31; i++) codes.push((await say(W.s1.cookie, { text: `n${i}` })).statusCode);
+    expect(codes.filter((c) => c === 429)).toHaveLength(2); // the first one above counted too
+    t.leave();
+    s.leave();
+  });
+
   it('says on join whether recording is available', async () => {
     const m = await live();
     const j = await made<{ recording: boolean }>(

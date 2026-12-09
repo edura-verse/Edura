@@ -344,4 +344,22 @@ export class MeetingsController {
     this.who(a);
     return this.rec.complete(actorOf(a), id.parse(mid_), id.parse(rid));
   }
+
+  @SessionOnly()
+  @LiveWrites()
+  @Post(':id/captions')
+  @HttpCode(204)
+  async caption(@Auth() a: AuthContext, @Param('id') mid_: string, @Body() raw: unknown) {
+    this.who(a);
+    const text = z
+      .object({
+        text: z
+          .string()
+          .max(2000)
+          .transform((s) => s.replace(/\s+/g, ' ').trim())
+          .pipe(z.string().min(1).max(500)),
+      })
+      .parse(raw).text;
+    await this.rec.caption(actorOf(a), id.parse(mid_), text);
+  }
 }
