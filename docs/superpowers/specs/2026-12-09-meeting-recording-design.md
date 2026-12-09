@@ -164,3 +164,24 @@ Manual check in Chrome: record a short meeting with two people, read the live su
 
 - Update the user guide in `docs/user-guide/build.py` (recording, subtitles, 72 hours, downloads, the Google speech note). Rebuild the PDF and run `export-assistant.py`.
 - Android: none. The shell was dropped.
+
+## Changes after approval (2026-12-09, while planning)
+
+1. **Cameras in the recording (owner, 2026-12-09).** This replaces "the camera of the person who spoke last" in section 1:
+   - **Something is shared** (screen or whiteboard): it fills the frame. The presenter's camera appears in a corner box, when it's on. The presenter is the screen sharer, or the host for the whiteboard.
+   - **Nothing is shared:** a grid of up to 9 cameras that are on, each with the person's name.
+   - **No camera on:** the title card.
+2. **MP4 only.** A headless Chrome test on 2026-12-09 recorded the same canvas both ways:
+   - `video/mp4;codecs=avc1,opus` had a known length and could be jumped around in;
+   - WebM had no length and could not.
+
+   So recording uses MP4 only, preferring `avc1,mp4a.40.2` and then `avc1,opus`. Where neither is supported (Firefox), Record says "Recording needs Chrome or Edge". Risk 1 is closed: no WebM index repair is needed.
+3. **The recordings get their own page.** The meeting history page (`/meetings/[id]`) is staff-only, so recordings live on a new `/meetings/[id]/recordings` page that invited students can also open. The history page and the meetings list link to it.
+4. **`expires_at` is a column, set in three places:**
+   - when a recording stops: the stop time + 72 h;
+   - when the meeting ends: `ended_at` + 72 h, for every recording of the meeting;
+   - when the cleanup job finishes a crashed upload: the meeting's `ended_at` or the last piece's time, + 72 h.
+
+   A recording in progress has none and can't be watched yet.
+5. **Watch links refresh themselves.** The player asks for a fresh 5-minute link whenever the old one stops working, and resumes at the same second. That way a 45-minute watch keeps working.
+6. **Subtitle timing lives on the server.** It is the only place cue times are worked out. `captions?format=json|vtt|srt` all come from one function, and the "with subtitles" download uses the JSON form.
