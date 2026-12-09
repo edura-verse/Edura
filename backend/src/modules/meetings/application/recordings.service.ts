@@ -8,7 +8,7 @@ import {
 import { type SQL, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
-import { Db, type TenantContext, type Tx } from '../../../platform/db/db.js';
+import { ALL_CAMPUSES, Db, type TenantContext, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { type R2Store, RECORDING_STORE } from '../../../platform/storage/storage.js';
 import type { Who } from './meetings.service.js';
@@ -57,7 +57,11 @@ export class RecordingsService implements OnApplicationBootstrap, OnModuleDestro
     @Inject(MeetingsService) private readonly meetings: MeetingsService,
   ) {}
 
-  onApplicationBootstrap() {}
+  onApplicationBootstrap() {
+    void this.sweep().catch(() => undefined);
+    this.timer = setInterval(() => void this.sweep().catch(() => undefined), 3600_000);
+    this.timer.unref();
+  }
 
   onModuleDestroy() {
     clearInterval(this.timer);
@@ -287,6 +291,65 @@ export class RecordingsService implements OnApplicationBootstrap, OnModuleDestro
         format === 'json' ? list : format === 'vtt' ? toVtt(list) : toSrt(list);
       return { body, name: fileName(m.title, new Date(rec.started_at), 'srt') };
     });
+  }
+
+  private sweeping?: Promise<{ deleted: number; finished: number }>;
+
+  /**
+   * At start-up and hourly: deletes recordings past their 72 hours (R2 object and subtitles; the
+   * row stays as a record), and finishes uploads with no new part for 10 minutes whose host is not
+   * in the room (their tab closed). R2's lifecycle rule (4 days) covers a server that was off.
+   */
+  sweep(): Promise<{ deleted: number; finished: number }> {
+    this.sweeping ??= this.sweepOnce().finally(() => {
+      this.sweeping = undefined;
+    });
+    return this.sweeping;
+  }
+
+  private async sweepOnce() {
+    const done = { deleted: 0, finished: 0 };
+    const store = this.store;
+    if (!store) return done;
+    const due = (
+      await this.db.global((tx) =>
+        tx.execute<{ o_institution_id: string }>(sql`select * from recording_due_institutions()`),
+      )
+    ).rows;
+    for (const { o_institution_id: tenantId } of due) {
+      const ctx: TenantContext = { tenantId, campus: ALL_CAMPUSES };
+      const rows = (
+        await this.db.withTenant(ctx, (tx) =>
+          tx.execute<RecRow & { expired: boolean }>(sql`
+            select *, status = 'ready' as expired from meeting_recordings
+            where (status = 'ready' and expires_at <= now())
+               or (status = 'recording' and coalesce(last_part_at, started_at) < now() - interval '10 minutes')`),
+        )
+      ).rows;
+      for (const r of rows) {
+        try {
+          if (r.expired) {
+            await store.delete(r.object_key);
+            await this.db.withTenant(ctx, async (tx) => {
+              await tx.execute(sql`delete from meeting_captions where recording_id = ${r.id}`);
+              await tx.execute(
+                sql`update meeting_recordings set status = 'deleted' where id = ${r.id}`,
+              );
+            });
+            done.deleted++;
+            continue;
+          }
+          const room = this.meetings.rooms.all.get(r.meeting_id);
+          if (room?.recording?.id === r.id && room.people.get(room.hostId)?.streams.size) continue;
+          await this.finish(ctx, r, sql`coalesce(r.last_part_at, r.started_at)`);
+          this.cleared(r.meeting_id, r.id);
+          done.finished++;
+        } catch {
+          // R2 or the database failed for this one: the next hour tries again.
+        }
+      }
+    }
+    return done;
   }
 
   /** The room stops showing "Recording" (if it is still showing this one). */

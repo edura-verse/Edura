@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MeetingsService } from '../src/modules/meetings/application/meetings.service.js';
+import { RecordingsService } from '../src/modules/meetings/application/recordings.service.js';
 import { Sfu } from '../src/modules/meetings/application/sfu.js';
 import { PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
@@ -920,6 +921,63 @@ describe('recording', () => {
       h.call('GET', `/meetings/join/${m.joinCode}`, W.teacher.cookie),
     );
     expect(j.recording).toBe(true);
+  });
+});
+
+describe('recording clean-up', () => {
+  const sweep = () => h.app.get(RecordingsService).sweep();
+  const age = (rid: string, col: 'expires_at' | 'last_part_at', by: string) =>
+    asPlatform(async (tx) =>
+      tx.execute(
+        sql`update meeting_recordings set ${sql.raw(col)} = now() - ${by}::interval where id = ${rid}`,
+      ),
+    );
+
+  it('deletes an expired recording from R2 with its subtitles, keeping a small record', async () => {
+    const { m, rid, t } = await recorded();
+    await asPlatform(async (tx) =>
+      tx.execute(sql`
+        insert into meeting_captions (institution_id, campus_id, recording_id, at_ms, user_id, name, text)
+        select institution_id, campus_id, id, 1000, ${W.teacher.userId}, 'T', 'hello'
+        from meeting_recordings where id = ${rid}`),
+    );
+    const key = `/edura-recordings/${(await recRow(rid))?.object_key}`;
+    expect(s3.objects.has(key)).toBe(true);
+    await age(rid, 'expires_at', '1 minute');
+    expect((await sweep()).deleted).toBeGreaterThanOrEqual(1);
+    expect(s3.objects.has(key)).toBe(false);
+    expect((await recRow(rid))?.status).toBe('deleted');
+    const [n] = await asPlatform<{ n: number }[]>(
+      async (tx) =>
+        (
+          await tx.execute(
+            sql`select count(*)::int as n from meeting_captions where recording_id = ${rid}`,
+          )
+        ).rows,
+    );
+    expect(n?.n).toBe(0);
+    const r = await h.call('GET', `/meetings/${m.id}/recordings/${rid}/video`, W.s1.cookie);
+    expect(r.json().code).toBe('RECORDING_EXPIRED');
+    t.leave();
+  });
+
+  it('finishes an upload whose host has gone, but leaves a quiet one whose host is still here', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    await t.waitFor((e) => e.type === 'room');
+    const { id: rid } = await made<{ id: string }>(startRec(W.teacher.cookie, m.id));
+    await putPart(W.teacher.cookie, m.id, rid, 1, Buffer.alloc(MiB5, 9));
+    await age(rid, 'last_part_at', '11 minutes');
+    // the host is in the room: a title card can take more than 10 minutes to fill 5 MiB
+    await sweep();
+    expect((await recRow(rid))?.status).toBe('recording');
+    t.leave();
+    await sleep(500); // past the 300 ms test grace: the host has left the room
+    await sweep();
+    const row = await recRow(rid);
+    expect(row?.status).toBe('ready');
+    expect(Number(row?.bytes)).toBe(MiB5);
+    expect(row?.expires_at).not.toBeNull();
   });
 });
 
