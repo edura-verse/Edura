@@ -151,6 +151,12 @@ export function DataForm({
                 : raw;
       }
     }
+    // School-defined fields are named `custom.<key>`; they travel as one `custom` object.
+    for (const k of Object.keys(body)) {
+      if (!k.startsWith('custom.')) continue;
+      body.custom = { ...(body.custom as object), [k.slice(7)]: body[k] };
+      delete body[k];
+    }
     // `{name}` in the endpoint is filled from the form (and kept out of the JSON body).
     const path = endpoint.replace(/\{(\w+)\}/g, (_, k: string) => {
       const v = encodeURIComponent(String(body[k] ?? ''));
@@ -167,7 +173,9 @@ export function DataForm({
       if (goto) router.push(goto.replace('{id}', String(res.data.id ?? '')));
       else router.refresh();
     } else {
-      const labels = Object.fromEntries(fields.map((fd) => [fd.name, fd.label]));
+      const labels = Object.fromEntries(
+        fields.map((fd) => [fd.name.replace(/^custom\./, ''), fd.label]),
+      );
       setMsg({
         ok: false,
         text: fieldProblems(res.data, labels) ?? messageFor(res.data.code),
@@ -199,7 +207,7 @@ export function DataForm({
   );
 }
 
-function FieldInput({ fd }: { fd: Field }) {
+export function FieldInput({ fd }: { fd: Field }) {
   const t = fd.type ?? 'text';
   const hint = fd.hint && <span className="hint">{fd.hint}</span>;
   if (t === 'checkbox')

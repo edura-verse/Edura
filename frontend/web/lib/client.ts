@@ -14,6 +14,10 @@ const COMMON: Record<string, string> = {
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
+  LETTER_TEMPLATE_INVALID:
+    'The template uses a placeholder Edura does not know. Check the spelling inside {{ }}.',
+  WEBHOOK_URL_NOT_ALLOWED: 'That address cannot receive webhooks. Use a public https:// address.',
+  INTEGRATION_LIMIT: 'You already have the most allowed. Revoke or delete one first.',
   AUTH_CURRENT_PASSWORD_INCORRECT: 'That password is not right.',
   AUTH_MFA_CODE_REQUIRED: 'Enter the 6-digit code from your authenticator app.',
   AUTH_MFA_INVALID_CODE:

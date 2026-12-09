@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { CustomValues, customFormFields, type Def } from '../../custom-values';
+import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
 import { AwardForm } from '../../learning/award-form';
+import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
 import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
 import { PendingStudent } from '../pending-actions';
 import { type Family, FamilyPanel } from './family-panel';
@@ -26,6 +29,7 @@ interface S {
   rollNo: string | null;
   quote: { id: string; label: string } | null;
   guardians: { name: string; email: string | null; phone: string }[];
+  custom: Record<string, unknown>;
 }
 
 interface Enrolment {
@@ -60,7 +64,11 @@ const ACCOUNT: Record<string, [string, 'ok' | 'warn']> = {
 export default async function StudentPage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const s = await requirePermission('people:read');
-  const all = (await apiGet<S[]>('/people/students')) ?? [];
+  const [students, defs] = await Promise.all([
+    apiGet<S[]>('/people/students'),
+    apiGet<Def[]>('/custom-fields?audience=student'),
+  ]);
+  const all = students ?? [];
   const x = all.find((r) => r.userId === userId);
   if (!x) notFound();
   const manage = can(s, 'people:manage');
@@ -70,6 +78,13 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
   const family = await apiGet<Family>(`/student-tools/students/${userId}/family`);
   const notes = manage
     ? ((await apiGet<Note[]>(`/student-tools/students/${userId}/notes`)) ?? [])
+    : null;
+  const issuer = can(s, 'letters:issue');
+  const letters = issuer
+    ? {
+        list: (await apiGet<LetterRow[]>(`/letters?userId=${userId}`)) ?? [],
+        templates: (await apiGet<LetterTemplate[]>('/letters/templates')) ?? [],
+      }
     : null;
   const [accountLabel, accountTone] = ACCOUNT[x.status] ?? [x.status, 'warn' as const];
   return (
@@ -184,11 +199,13 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
                   type: 'tel',
                   defaultValue: x.emergencyPhone ?? '',
                 },
+                ...customFormFields(defs ?? [], x.custom, { edit: true }),
               ]}
             />
           </Card>
         )}
       </div>
+      {!manage && <CustomValues defs={defs ?? []} values={x.custom} />}
       <div className="grid-2">
         {family && (
           <Card title="Family">
@@ -201,6 +218,16 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           </Card>
         )}
       </div>
+      {letters && (
+        <Card title="Letters">
+          <LettersPanel
+            userId={userId}
+            audience="student"
+            letters={letters.list}
+            templates={letters.templates}
+          />
+        </Card>
+      )}
       {x.status === 'active' && can(s, 'assessments:manage') && <AwardForm studentId={userId} />}
       {can(s, 'academics:read') && (
         <section className="stack-sm">
@@ -235,6 +262,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           />
         </section>
       )}
+      {can(s, 'audit:read') && <HistoryPanel type="user" id={userId} />}
     </div>
   );
 }

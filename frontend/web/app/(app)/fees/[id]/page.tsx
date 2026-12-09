@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
 import { ActionLink } from '../../ui';
 import {
@@ -230,6 +231,8 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
       {can(session, 'fees:manage') && v.balanceMinor > 0 && (
         <PaymentForm id={v.id} balanceMinor={v.balanceMinor} today={todayPk()} />
       )}
+
+      {can(session, 'audit:read') && <HistoryPanel type="fee_voucher" id={v.id} />}
     </div>
   );
 }

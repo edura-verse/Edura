@@ -71,8 +71,8 @@ const signupBody = z
     adminName: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     password: z.string().min(10).max(256),
-    // The plan picked on the pricing page. The trial always starts on Basic; a bigger plan becomes
-    // an upgrade request Edura approves (owner rule 2026-11-26).
+    // The plan picked on the pricing page. Free starts on Free; any other pick starts the Basic
+    // trial, and a bigger plan becomes an upgrade request Edura approves (owner rule 2026-11-26).
     planKey: planKey.default('basic'),
     // How many students and teachers the school has; must fit the plan picked.
     ...headcount.shape,

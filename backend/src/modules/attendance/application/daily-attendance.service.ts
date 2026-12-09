@@ -11,6 +11,7 @@ import {
   staffAttendance,
 } from '../../academics/infrastructure/schema.js';
 import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import { percent } from './attendance.service.js';
 import { evaluatePhoneAlerts } from './phone-alerts.service.js';
 
@@ -185,6 +186,11 @@ export class DailyAttendanceService extends TenantService {
         input.classId,
         { date: input.date, count: input.marks.length, finalized: Boolean(input.finalize) },
       );
+      await emitEvent(tx, s.institutionId, 'attendance.marked', {
+        classId: input.classId,
+        date: input.date,
+        count: input.marks.length,
+      });
       return { saved: input.marks.length, finalized: fin || Boolean(input.finalize) };
     });
   }

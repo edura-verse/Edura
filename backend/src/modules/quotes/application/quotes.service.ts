@@ -240,8 +240,12 @@ export class QuotesService extends TenantService {
       await this.editable(tx, id);
       for (const l of await quoteLinesOf(tx, id))
         await deletePendingStudent(tx, a.institutionId, l.userId);
-      await tx.execute(sql`delete from quotes where id = ${id}`);
-      await this.audit(tx, a, 'quote.deleted', 'quote', id);
+      const [gone] = (
+        await tx.execute<{ number: number }>(
+          sql`delete from quotes where id = ${id} returning number`,
+        )
+      ).rows;
+      await this.audit(tx, a, 'quote.deleted', 'quote', id, { name: `Q-${gone?.number}` });
     });
   }
 
@@ -358,9 +362,19 @@ export class QuotesService extends TenantService {
           .values({ institutionId: a.institutionId, quoteId, studentUserId: s.userId });
         added.push({ name: form.name, ...s });
       } catch (e) {
-        // Say which form failed: "Student 7: username taken".
-        if (e instanceof AppError)
-          throw new AppError(e.code, [{ path: `students.${i}`, message: e.code }]);
+        // Say which form failed: "Student 7: username taken", and which field when the error names one.
+        if (e instanceof AppError) {
+          const named = (Array.isArray(e.detail) ? e.detail : []).filter(
+            (d): d is { path: string; message: string } =>
+              typeof d?.path === 'string' && typeof d.message === 'string',
+          );
+          throw new AppError(
+            e.code,
+            named.length
+              ? named.map((d) => ({ path: `students.${i}.${d.path}`, message: d.message }))
+              : [{ path: `students.${i}`, message: e.code }],
+          );
+        }
         throw e;
       }
     }

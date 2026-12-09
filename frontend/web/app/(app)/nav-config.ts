@@ -136,6 +136,7 @@ export const NAV: NavGroup[] = [
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
+      { label: 'Letter Templates', href: '/people/letter-templates', perm: 'letters:manage' },
     ],
   },
   {
@@ -190,6 +191,7 @@ export const NAV: NavGroup[] = [
     label: 'Admin',
     items: [
       { label: 'Settings', href: '/admin/settings', perm: 'settings:read' },
+      { label: 'Custom Fields', href: '/admin/custom-fields', perm: 'settings:manage' },
       { label: 'Organization', href: '/admin/organization', perm: 'billing:manage' },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
       { label: 'Upgrade Plan', href: '/admin/subscription', perm: 'settings:read' },
@@ -200,6 +202,12 @@ export const NAV: NavGroup[] = [
         perm: 'incidents:report',
       },
       { label: 'Audit Log', href: '/admin/audit', perm: 'audit:read' },
+      {
+        label: 'Integrations',
+        href: '/admin/integrations',
+        feature: 'integrations',
+        perm: 'integrations:manage',
+      },
       {
         label: 'Requisitions',
         href: '/requisitions',
