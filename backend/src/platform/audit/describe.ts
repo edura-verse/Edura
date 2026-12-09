@@ -297,7 +297,12 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'incident.status': (m) =>
     `moved an incident${s(m, 'from') ? ` from ${words(s(m, 'from'))}` : ''}${s(m, 'to') ? ` to ${words(s(m, 'to'))}` : ''}`,
   'institution.created': () => 'created the school',
-  'integrations.key_created': (m) => `created the API key ${s(m, 'label')}`,
+  'integrations.key_created': (m) =>
+    `created the API key ${s(m, 'label')}${
+      Array.isArray(m.scopes) && m.scopes.length
+        ? ` (reads ${m.scopes.map((x) => String(x).replace('_', ' ')).join(', ')})`
+        : ''
+    }`,
   'integrations.key_revoked': (m) => `revoked the API key ${s(m, 'label')}`,
   'integrations.webhook_deleted': (m) => `deleted the webhook ${s(m, 'origin') || s(m, 'url')}`,
   'integrations.webhook_saved': (m) => `saved the webhook ${s(m, 'origin') || s(m, 'url')}`,

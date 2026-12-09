@@ -215,6 +215,16 @@ describe('describeEntry', () => {
       'Ayesha Khan applied a late fee of PKR 200 to 2 vouchers',
     );
   });
+  it('names the lists an API key may read (older rows have none)', () => {
+    expect(
+      describeEntry(
+        e('integrations.key_created', { label: 'ERP', scopes: ['fee_vouchers', 'payments'] }),
+      ),
+    ).toBe('Ayesha Khan created the API key ERP (reads fee vouchers, payments)');
+    expect(describeEntry(e('integrations.key_created', { label: 'ERP' }))).toBe(
+      'Ayesha Khan created the API key ERP',
+    );
+  });
   it('names a webhook by its origin (older rows kept a url), never the question a student asked', () => {
     expect(
       describeEntry(e('integrations.webhook_saved', { origin: 'https://hooks.example.com' })),

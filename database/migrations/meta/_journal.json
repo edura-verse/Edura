@@ -385,6 +385,13 @@
       "version": "7",
       "when": 1796812001609,
       "tag": "0054_m46_meeting_recordings",
+        "breakpoints": true
+      },
+      {
+      "idx": 55,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0055_m47_api_scopes_usage",
       "breakpoints": true
     }
   ]

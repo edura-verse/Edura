@@ -126,7 +126,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/integrations#how-to-use-a-key',
     perm: 'integrations:manage',
     about:
-      "The read-only API is six lists of your school's records, returned as JSON: students, staff, classes, attendance, fee vouchers and payments.",
+      "The read-only API is eight lists of your school's records, returned as JSON: students, staff, classes, attendance, fee vouchers, payments, published exams and exam results.",
   },
   {
     title: 'Integrations: webhooks',

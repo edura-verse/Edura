@@ -9,3 +9,15 @@ export function newApiKey() {
   const key = API_KEY_PREFIX + randomBytes(32).toString('base64url');
   return { key, hash: hashKey(key), prefix: key.slice(0, 12) };
 }
+
+/** The lists a key may read (plan 2026-12-09 D1). `exams` covers /exams and /exam-results. */
+export const API_SCOPES = [
+  'students',
+  'staff',
+  'classes',
+  'attendance',
+  'fee_vouchers',
+  'payments',
+  'exams',
+] as const;
+export type ApiScope = (typeof API_SCOPES)[number];

@@ -174,9 +174,9 @@ describe('migration 0051', () => {
       await c.query('begin');
       await s.tenant();
       await c.query(
-        `insert into api_keys (institution_id, label, key_hash, prefix, created_by)
-         values ($1, 'live', 'gaps-live', 'edk_live', gen_random_uuid()),
-                ($1, 'gone', 'gaps-gone', 'edk_gone', gen_random_uuid())`,
+        `insert into api_keys (institution_id, label, key_hash, prefix, created_by, scopes)
+         values ($1, 'live', 'gaps-live', 'edk_live', gen_random_uuid(), '{students}'),
+                ($1, 'gone', 'gaps-gone', 'edk_gone', gen_random_uuid(), '{students}')`,
         [s.id],
       );
       await c.query(`update api_keys set revoked_at = now() where key_hash = 'gaps-gone'`);
@@ -186,7 +186,12 @@ describe('migration 0051', () => {
       // ...but the function resolves a live key, refuses a revoked one and an unknown one.
       const hit = await rt.query('select * from api_key_resolve($1)', ['gaps-live']);
       expect(hit.rows).toEqual([
-        { o_institution_id: s.id, o_key_id: expect.any(String), o_created_by: expect.any(String) },
+        {
+          o_institution_id: s.id,
+          o_key_id: expect.any(String),
+          o_created_by: expect.any(String),
+          o_scopes: ['students'],
+        },
       ]);
       expect((await rt.query('select * from api_key_resolve($1)', ['gaps-gone'])).rowCount).toBe(0);
       expect((await rt.query('select * from api_key_resolve($1)', ['nope'])).rowCount).toBe(0);

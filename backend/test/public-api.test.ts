@@ -4,6 +4,7 @@ import { hashKey, newApiKey } from '../src/modules/integrations/application/api-
 import { addCampus, addMember, PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
 
+const OLD_SCOPES = ['students', 'staff', 'classes', 'attendance', 'fee_vouchers', 'payments'];
 let h: Awaited<ReturnType<typeof harness>>;
 beforeAll(async () => {
   h = await harness();
@@ -34,7 +35,7 @@ describe('public API', () => {
     await h.student(h.adminA);
     const sB = await h.student(h.adminB);
     const { key, id } = await h.ok<{ key: string; id: string }>(
-      h.call('POST', '/integrations/keys', h.adminA, { label: 'ERP' }),
+      h.call('POST', '/integrations/keys', h.adminA, { label: 'ERP', scopes: OLD_SCOPES }),
       201,
     );
     const list = await h.ok<{ prefix: string }[]>(h.call('GET', '/integrations/keys', h.adminA));
@@ -70,9 +71,10 @@ describe('public API', () => {
     const owner = (
       await h.login({ email: basic.ownerEmail, password: 'correct horse battery staple' })
     ).cookie;
-    expect((await h.call('POST', '/integrations/keys', owner, { label: 'x' })).statusCode).toBe(
-      403,
-    );
+    expect(
+      (await h.call('POST', '/integrations/keys', owner, { label: 'x', scopes: OLD_SCOPES }))
+        .statusCode,
+    ).toBe(403);
   }, 60_000);
 
   it('stops answering when the school leaves Enterprise', async () => {
@@ -80,7 +82,7 @@ describe('public API', () => {
     const owner = (await h.login({ email: t.ownerEmail, password: 'correct horse battery staple' }))
       .cookie;
     const { key } = await h.ok<{ key: string }>(
-      h.call('POST', '/integrations/keys', owner, { label: 'ERP' }),
+      h.call('POST', '/integrations/keys', owner, { label: 'ERP', scopes: OLD_SCOPES }),
       201,
     );
     expect((await get('/students', key)).statusCode).toBe(200);
@@ -99,7 +101,7 @@ describe('public API', () => {
     const owner = (await h.login({ email: t.ownerEmail, password: 'correct horse battery staple' }))
       .cookie;
     const { key } = await h.ok<{ key: string }>(
-      h.call('POST', '/integrations/keys', owner, { label: 'ERP' }),
+      h.call('POST', '/integrations/keys', owner, { label: 'ERP', scopes: OLD_SCOPES }),
       201,
     );
     const [k] = await h.ok<{ createdBy: string }[]>(h.call('GET', '/integrations/keys', owner));
@@ -120,7 +122,7 @@ describe('public API', () => {
     const cookie = async () => (await h.login({ email: m.email, password: PASSWORD })).cookie;
     // Organization-wide: the key works.
     const { key } = await h.ok<{ key: string }>(
-      h.call('POST', '/integrations/keys', await cookie(), { label: 'ERP' }),
+      h.call('POST', '/integrations/keys', await cookie(), { label: 'ERP', scopes: OLD_SCOPES }),
       201,
     );
     expect((await get('/students', key)).statusCode).toBe(200);
@@ -131,7 +133,10 @@ describe('public API', () => {
       ),
     );
     const scoped = await cookie();
-    const made = await h.call('POST', '/integrations/keys', scoped, { label: 'again' });
+    const made = await h.call('POST', '/integrations/keys', scoped, {
+      label: 'again',
+      scopes: OLD_SCOPES,
+    });
     expect(made.statusCode).toBe(403);
     expect(made.json().code).toBe('AUTHZ_PERMISSION_DENIED');
     const hook = await h.call('POST', '/integrations/webhooks', scoped, {
@@ -144,7 +149,7 @@ describe('public API', () => {
 
   it('validates the attendance date', async () => {
     const { key } = await h.ok<{ key: string }>(
-      h.call('POST', '/integrations/keys', h.adminA, { label: 'att' }),
+      h.call('POST', '/integrations/keys', h.adminA, { label: 'att', scopes: OLD_SCOPES }),
       201,
     );
     expect((await get('/attendance', key)).statusCode).toBe(400);
@@ -156,8 +161,14 @@ describe('public API', () => {
     const owner = (await h.login({ email: t.ownerEmail, password: 'correct horse battery staple' }))
       .cookie;
     for (let i = 0; i < 10; i++)
-      await h.ok(h.call('POST', '/integrations/keys', owner, { label: `k${i}` }), 201);
-    const r = await h.call('POST', '/integrations/keys', owner, { label: 'one too many' });
+      await h.ok(
+        h.call('POST', '/integrations/keys', owner, { label: `k${i}`, scopes: OLD_SCOPES }),
+        201,
+      );
+    const r = await h.call('POST', '/integrations/keys', owner, {
+      label: 'one too many',
+      scopes: OLD_SCOPES,
+    });
     expect(r.json().code).toBe('INTEGRATION_LIMIT');
   }, 60_000);
 });

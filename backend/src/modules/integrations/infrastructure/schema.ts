@@ -1,9 +1,13 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -13,18 +17,44 @@ import {
 import { createdAt, idCol, tenantCol, tenantFk } from '../../../platform/db/columns.js';
 
 /** Read-only API keys (spec §6). Only the sha256 of the key is stored. Organization level. */
-export const apiKeys = pgTable('api_keys', {
-  institutionId: tenantCol(),
-  id: idCol().primaryKey(),
-  label: text('label').notNull(),
-  keyHash: text('key_hash').notNull().unique(),
-  /** First 12 characters, shown in the list so a key can be recognised. */
-  prefix: text('prefix').notNull(),
-  createdBy: uuid('created_by').notNull(),
-  createdAt: createdAt(),
-  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
-  revokedAt: timestamp('revoked_at', { withTimezone: true }),
-});
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    institutionId: tenantCol(),
+    id: idCol().primaryKey(),
+    label: text('label').notNull(),
+    keyHash: text('key_hash').notNull().unique(),
+    /** First 12 characters, shown in the list so a key can be recognised. */
+    prefix: text('prefix').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** The lists this key may read (API_SCOPES); fixed at creation. */
+    scopes: text('scopes').array().notNull(),
+  },
+  (t) => [
+    check(
+      'api_keys_scopes_check',
+      sql`cardinality(${t.scopes}) >= 1 AND ${t.scopes} <@ ARRAY['students','staff','classes','attendance','fee_vouchers','payments','exams']::text[]`,
+    ),
+  ],
+);
+
+/** Calls per key, endpoint and day (shown on Admin -> Integrations). */
+export const apiKeyUsage = pgTable(
+  'api_key_usage',
+  {
+    institutionId: tenantCol(),
+    keyId: uuid('key_id')
+      .notNull()
+      .references(() => apiKeys.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    endpoint: text('endpoint').notNull(),
+    calls: integer('calls').notNull().default(0),
+  },
+  (t) => [primaryKey({ name: 'api_key_usage_pk', columns: [t.keyId, t.day, t.endpoint] })],
+);
 
 export const webhookEndpoints = pgTable(
   'webhook_endpoints',

@@ -13,6 +13,83 @@ export interface ApiKey {
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  /** The lists this key may read (fixed at creation). */
+  scopes: string[];
+}
+
+/** What a key may read, in the order the API lists them. Exam results are opt-in. */
+const SCOPES = [
+  ['students', 'Students'],
+  ['staff', 'Staff'],
+  ['classes', 'Classes'],
+  ['attendance', 'Attendance'],
+  ['fee_vouchers', 'Fee vouchers'],
+  ['payments', 'Payments'],
+  ['exams', 'Exam results'],
+] as const;
+const SCOPE_NAME = new Map<string, string>(SCOPES);
+const ENDPOINT_NAME: Record<string, string> = {
+  'fee-vouchers': 'Fee vouchers',
+  exams: 'Exams',
+  'exam-results': 'Exam results',
+};
+const DEFAULT_SCOPES = SCOPES.map(([k]) => k).filter((k) => k !== 'exams');
+
+interface Usage {
+  day: string;
+  endpoint: string;
+  calls: number;
+}
+
+/** A key's calls per list per day (UTC), last 30 days, opened under the key list. */
+function KeyUsage({ k, onClose }: { k: ApiKey; onClose: () => void }) {
+  const [rows, setRows] = useState<Usage[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch(`/api/integrations/keys/${k.id}/usage`, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? (r.json() as Promise<Usage[]>) : Promise.reject()))
+      .then(setRows, () => setFailed(true));
+  }, [k.id]);
+  return (
+    <section className="card card-body">
+      <h2>Calls by {k.label}</h2>
+      <p className="hint">Each day is a UTC day. Refused calls are not counted.</p>
+      {failed && (
+        <p role="alert" className="alert">
+          Could not load the calls. Try again.
+        </p>
+      )}
+      {rows && rows.length === 0 && <p>No calls in the last 30 days.</p>}
+      {rows && rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="table" aria-label={`Calls by ${k.label}`}>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>List</th>
+                <th className="right">Calls</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.day}${r.endpoint}`}>
+                  <td>{r.day}</td>
+                  <td>
+                    {ENDPOINT_NAME[r.endpoint] ??
+                      r.endpoint.charAt(0).toUpperCase() + r.endpoint.slice(1)}
+                  </td>
+                  <td className="right">{r.calls}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <button className="btn secondary" type="button" onClick={onClose}>
+        Close
+      </button>
+    </section>
+  );
 }
 
 export const OWN_ERRORS = {
@@ -47,6 +124,8 @@ const ENDPOINTS = [
     'Fee vouchers (status open, paid or all; from and to on the due date)',
   ],
   ['payments?from=2026-12-01', 'Payments (from and to on the paid date)'],
+  ['exams', 'Published exams (sessionId to filter by year)'],
+  ['exam-results?examId=…', 'Marks for one published exam: one row per student with every subject'],
 ] as const;
 
 /** Copies a value; when the clipboard is unavailable the value stays visible and selectable. */
@@ -96,6 +175,8 @@ export function OnceSecret({
 export function Keys({ initial }: { initial: ApiKey[] }) {
   const [list, setList] = useState(initial);
   const [label, setLabel] = useState('');
+  const [scopes, setScopes] = useState<string[]>(DEFAULT_SCOPES);
+  const [usageOf, setUsageOf] = useState<ApiKey | null>(null);
   const [made, setMade] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -107,7 +188,8 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const r = await send('POST', '/integrations/keys', { label });
+    const chosen = SCOPES.map(([k]) => k).filter((k) => scopes.includes(k));
+    const r = await send('POST', '/integrations/keys', { label, scopes: chosen });
     setBusy(false);
     if (!r.ok) return setError(messageFor(r.data.code, OWN_ERRORS));
     const key = String(r.data.key);
@@ -121,6 +203,7 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
         createdAt: new Date().toISOString(),
         lastUsedAt: null,
         revokedAt: null,
+        scopes: chosen,
       },
       ...l,
     ]);
@@ -143,9 +226,9 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
       <section className="card card-body">
         <h2>API keys</h2>
         <p className="hint">
-          A key reads your organization's data (every campus) and cannot change anything. Keep it on
-          a server, never in a web page or an app. A key stops working if the person who created it
-          leaves or can no longer manage integrations.
+          A key reads only the lists you tick, for your whole organization (every campus), and
+          cannot change anything. Keep it on a server, never in a web page or an app. A key stops
+          working if the person who created it leaves or can no longer manage integrations.
         </p>
         <form className="inline-form form" onSubmit={create}>
           <label>
@@ -158,7 +241,29 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
               placeholder="Accounts system"
             />
           </label>
-          <button className="btn" type="submit" disabled={busy || active >= 10}>
+          <fieldset>
+            <legend>What this key can read</legend>
+            {SCOPES.map(([k, name]) => (
+              <label key={k} className="check">
+                <input
+                  type="checkbox"
+                  checked={scopes.includes(k)}
+                  onChange={(e) =>
+                    setScopes((s) => (e.target.checked ? [...s, k] : s.filter((x) => x !== k)))
+                  }
+                />
+                {name}
+              </label>
+            ))}
+            <p className="hint">
+              To change what a key reads, create a new key and revoke the old one.
+            </p>
+          </fieldset>
+          <button
+            className="btn"
+            type="submit"
+            disabled={busy || active >= 10 || scopes.length === 0}
+          >
             {busy ? 'Creating…' : 'Create key'}
           </button>
         </form>
@@ -183,6 +288,10 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
         cols={[
           { h: 'Name', r: (k) => k.label },
           { h: 'Starts with', r: (k) => <code>{k.prefix}…</code> },
+          {
+            h: 'Reads',
+            r: (k) => (k.scopes ?? []).map((x) => SCOPE_NAME.get(x) ?? x).join(', '),
+          },
           { h: 'Created by', r: (k) => k.createdBy },
           { h: 'Created', r: (k) => when(k.createdAt) },
           { h: 'Last used', r: (k) => when(k.lastUsedAt) },
@@ -196,17 +305,28 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
             right: true,
             r: (k) =>
               k.revokedAt ? null : (
-                <button
-                  className="btn small secondary danger-text"
-                  type="button"
-                  onClick={() => revoke(k)}
-                >
-                  Revoke
-                </button>
+                <div className="row">
+                  <button
+                    className="btn small secondary"
+                    type="button"
+                    onClick={() => setUsageOf(k)}
+                  >
+                    Usage
+                  </button>
+                  <button
+                    className="btn small secondary danger-text"
+                    type="button"
+                    onClick={() => revoke(k)}
+                  >
+                    Revoke
+                  </button>
+                </div>
               ),
           },
         ]}
       />
+
+      {usageOf && <KeyUsage key={usageOf.id} k={usageOf} onClose={() => setUsageOf(null)} />}
 
       <details className="card card-body">
         <summary>How to use a key</summary>
@@ -222,7 +342,8 @@ export function Keys({ initial }: { initial: ApiKey[] }) {
         <p className="hint">
           Each answer is <code>{'{ "data": [...], "next": "…" }'}</code>, at most 100 rows (add{' '}
           <code>&limit=</code> up to 200). When <code>next</code> is not null, ask again with{' '}
-          <code>?after=</code> set to it for the next page. A key may make 600 requests a minute.
+          <code>?after=</code> set to it for the next page. A key may make 600 requests a minute. A
+          key asking for a list it was not given gets <code>403</code>.
         </p>
       </details>
     </>
