@@ -374,7 +374,7 @@ export const FEATURES: Feature[] = [
     href: '/fees',
     perm: 'fees:read',
     about:
-      'A printable A4 fee voucher with three copies on one page: Student copy, Office copy and Bank copy.',
+      'A printable A4 (landscape) fee voucher with three copies side by side: Bank Copy, Accounts Copy and Student Copy.',
   },
   {
     title: 'Report settings and grading scale',
