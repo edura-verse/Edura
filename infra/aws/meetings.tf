@@ -32,8 +32,8 @@ locals {
 }
 
 resource "aws_ssm_parameter" "meetings" {
-  # nonsensitive: only the names decide which parameters exist; the values stay secret.
-  for_each    = toset([for k, v in nonsensitive(local.meeting_params) : k if v != ""])
+  # Only whether a value is set decides which parameters exist; the values stay secret.
+  for_each    = toset([for k, v in local.meeting_params : k if nonsensitive(v != "")])
   name        = "/edura/${each.key}"
   description = "Live Meetings (Cloudflare Realtime), read by up.sh. Made by Terraform from GitHub secrets."
   type        = "SecureString"
