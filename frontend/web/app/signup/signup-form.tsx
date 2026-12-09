@@ -168,13 +168,14 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             action={(p) => (
               <button
                 type="button"
+                aria-label={`Claim free trial of ${p.name}`}
                 className={p.key === planKey ? 'btn' : 'btn secondary'}
                 onClick={() => {
                   setPlanKey(p.key);
                   go(2);
                 }}
               >
-                Choose {p.name}
+                Claim free trial
               </button>
             )}
           />
