@@ -2,7 +2,12 @@ name: AWS
 
 # Infrastructure (Terraform) + release. Runs on every push to the feature branch that touches the
 # app or infra/aws; workflow_dispatch works once this file is on main.
-#   infra   : scan + terraform apply (state in R2)
+# environment (Run workflow input; a push means dev):
+#   dev  : build + release to the dev/staging server (edura-dev). Never runs Terraform, so any
+#          branch can be tried on dev without touching the infrastructure.
+#   prod : Terraform for everything (production and dev/staging), then build + release to
+#          production (edura-host). Run it from main.
+#   infra   : scan + terraform apply (state in R2); prod only
 #   build   : arm64 images built natively, scanned, pushed to ECR
 #   release : record the release; if the server is on, roll it out now and smoke-test it.
 #             If the server is off, it starts on this release at its next power-on.
@@ -16,6 +21,11 @@ name: AWS
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: Where to release. dev = the dev/staging server (no Terraform); prod = Terraform + production
+        type: choice
+        options: [dev, prod]
+        default: dev
       allow_destroy:
         description: Let Terraform delete or replace resources (the run stops on any delete otherwise)
         type: boolean
@@ -43,10 +53,12 @@ concurrency:
 
 env:
   AWS_REGION: ap-southeast-2
+  TARGET: ${{ inputs.environment || 'dev' }}
   TRIVY: aquasec/trivy:0.76.2
 
 jobs:
   infra:
+    if: (inputs.environment || 'dev') == 'prod'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -106,6 +118,8 @@ jobs:
           # The database moved to Sydney on 2026-11-26; SUPABASE_URL is the old,
           # read-only Seoul project, kept only as that workflow's source.
           TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
+          # The dev/staging server's own Supabase project (infra/aws/dev.tf); empty = left alone.
+          TF_VAR_dev_supabase_url: ${{ secrets.SUPABASE_URL_DEV }}
           # "true" makes the Bedrock API key for Rahbar (infra/aws/ai.tf); anything else = no AI.
           TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}
           # Live Meetings video (infra/aws/meetings.tf); empty = meetings without video.
@@ -171,6 +185,8 @@ jobs:
 
   build:
     needs: infra
+    # infra is skipped on dev releases; build still runs then, but never after a failed infra.
+    if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
     runs-on: ubuntu-24.04-arm # the server is ARM (Graviton): build natively, no emulation
     timeout-minutes: 30
     strategy:
@@ -204,6 +220,7 @@ jobs:
 
   release:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -217,13 +234,22 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Pick the server
+        run: |
+          if [ "$TARGET" = prod ]; then
+            printf 'HOST_NAME=edura-host\nPARAMS=/edura\n' >>"$GITHUB_ENV"
+          else
+            printf 'HOST_NAME=edura-dev\nPARAMS=/edura-dev\n' >>"$GITHUB_ENV"
+          fi
+
       - name: Roll out
         id: rollout
         run: |
           set -euo pipefail
-          aws ssm put-parameter --name /edura/image-tag --type String --value "$GITHUB_SHA" --overwrite >/dev/null
+          echo "### Release ${GITHUB_SHA::7} to $TARGET ($HOST_NAME)" >> "$GITHUB_STEP_SUMMARY"
+          aws ssm put-parameter --name "$PARAMS/image-tag" --type String --value "$GITHUB_SHA" --overwrite >/dev/null
           read -r id state < <(aws ec2 describe-instances \
-            --filters Name=tag:Name,Values=edura-host Name=instance-state-name,Values=pending,running,stopping,stopped \
+            --filters Name=tag:Name,Values="$HOST_NAME" Name=instance-state-name,Values=pending,running,stopping,stopped \
             --query 'Reservations[0].Instances[0].[InstanceId,State.Name]' --output text)
           echo "server $id is $state"
           if [ "$state" != running ] && [ "$state" != pending ]; then
@@ -252,6 +278,6 @@ jobs:
         if: steps.rollout.outputs.live == 'yes'
         run: |
           set -euo pipefail
-          url=$(aws ssm get-parameter --name /edura/public-url --query Parameter.Value --output text 2>/dev/null || true)
-          echo "### Test site: $url" >> "$GITHUB_STEP_SUMMARY"
+          url=$(aws ssm get-parameter --name "$PARAMS/public-url" --query Parameter.Value --output text 2>/dev/null || true)
+          echo "### Site ($TARGET): $url" >> "$GITHUB_STEP_SUMMARY"
           bash .github/scripts/smoke.sh "$url"

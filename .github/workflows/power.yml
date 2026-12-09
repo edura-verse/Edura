@@ -2,10 +2,16 @@ name: Power
 
 # Turn the server on or off by hand, or see its state. GitHub shows the "Run workflow" button once
 # this file is on main; until then use the EC2 console (Instances > edura-host > Instance state).
-# However it is started, the server switches itself off 3.5 h later (infra/aws/power.tf).
+# However it is started, a server switches itself off later: production 3.5 h, dev/staging 3 h
+# (auto_off_minutes, dev_auto_off_minutes in infra/aws).
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: Which server. dev = dev/staging (edura-dev), prod = production (edura-host)
+        type: choice
+        options: [dev, prod]
+        default: dev
       action:
         description: on, off or status
         type: choice
@@ -33,9 +39,15 @@ jobs:
       - name: ${{ inputs.action }}
         env:
           ACTION: ${{ inputs.action }}
+          TARGET: ${{ inputs.environment }}
         run: |
           set -euo pipefail
-          id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=edura-host \
+          if [ "$TARGET" = prod ]; then
+            name=edura-host params=/edura off_after="3.5 h"
+          else
+            name=edura-dev params=/edura-dev off_after="3 h"
+          fi
+          id=$(aws ec2 describe-instances --filters Name=tag:Name,Values="$name" \
             Name=instance-state-name,Values=pending,running,stopping,stopped \
             --query 'Reservations[0].Instances[0].InstanceId' --output text)
           case "$ACTION" in
@@ -45,7 +57,7 @@ jobs:
               aws ec2 wait instance-running --instance-ids "$id"
               echo "server is running; waiting for the app to come up (new address on every start)"
               for _ in $(seq 60); do
-                changed=$(aws ssm get-parameter --name /edura/public-url --query 'Parameter.LastModifiedDate' --output text 2>/dev/null || true)
+                changed=$(aws ssm get-parameter --name "$params/public-url" --query 'Parameter.LastModifiedDate' --output text 2>/dev/null || true)
                 [ -n "$changed" ] && [ "$(date -d "$changed" +%s)" -ge "$before" ] && break
                 sleep 10
               done ;;
@@ -55,11 +67,11 @@ jobs:
           esac
           read -r state launched < <(aws ec2 describe-instances --instance-ids "$id" \
             --query 'Reservations[0].Instances[0].[State.Name,LaunchTime]' --output text)
-          url=$(aws ssm get-parameter --name /edura/public-url --query Parameter.Value --output text 2>/dev/null || echo none)
+          url=$(aws ssm get-parameter --name "$params/public-url" --query Parameter.Value --output text 2>/dev/null || echo none)
           {
-            echo "### Server: $state"
+            echo "### Server $name ($TARGET): $state"
             if [ "$state" = running ]; then
               echo "- Site: $url"
-              echo "- Started: $(TZ=Asia/Karachi date -d "$launched" '+%H:%M %Z'), switches itself off 3.5 h later"
+              echo "- Started: $(TZ=Asia/Karachi date -d "$launched" '+%H:%M %Z'), switches itself off $off_after later"
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"

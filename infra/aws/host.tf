@@ -15,9 +15,11 @@ resource "aws_ecr_lifecycle_policy" "app" {
   policy = jsonencode({
     rules = [{
       rulePriority = 1
-      description  = "keep the 3 newest images (current + 2 for rollback)"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 3 }
-      action       = { type = "expire" }
+      # Shared by production and dev/staging (dev.tf). Dev deploys more often, so keep enough that
+      # production's running release is never expired under it (its next boot would fail to pull).
+      description = "keep the 10 newest images (production + dev releases and rollbacks)"
+      selection   = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 10 }
+      action      = { type = "expire" }
     }]
   })
 }
@@ -61,6 +63,7 @@ resource "aws_s3_object" "host_env" {
     REGISTRY=${split("/", aws_ecr_repository.app["api"].repository_url)[0]}
     DATA_VOLUME=${aws_ebs_volume.data.id}
     AUTO_OFF_MINUTES=${var.auto_off_minutes}
+    PARAMS=/edura
   EOT
 }
 
@@ -140,6 +143,7 @@ resource "aws_instance" "host" {
 
   user_data = templatefile("${path.module}/cloud-init.sh", {
     bucket = aws_s3_bucket.host.bucket
+    prefix = "host"
     region = var.region
   })
 
