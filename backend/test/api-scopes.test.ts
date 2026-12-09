@@ -84,7 +84,7 @@ describe('api key scopes', () => {
       h.call('POST', '/integrations/keys', h.adminA, { label: 'Old ERP', scopes: ['students'] }),
       201,
     );
-    // Simulate a pre-migration key: what 0054 gives existing rows.
+    // Simulate a pre-migration key: what 0055 gives existing rows.
     // api_keys forces row-level security: write it inside the school's tenant.
     await h.db.withTenant({ tenantId: h.A.institutionId, campus: ALL_CAMPUSES }, (tx) =>
       tx.execute(
