@@ -52,6 +52,8 @@ const schema = z.object({
   R2_ACCESS_KEY_ID: z.string().min(1).optional(),
   R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   R2_BUCKET: z.string().min(1).default('edura-files'),
+  /** Meeting recordings (spec 2026-12-09): browsers upload to and play from this bucket directly. */
+  R2_RECORDINGS_BUCKET: z.string().min(1).default('edura-recordings'),
   /** Overrides https://<account>.r2.cloudflarestorage.com (tests point it at a local server). */
   R2_ENDPOINT: z.string().url().optional(),
   STORAGE_LOCAL_DIR: z.string().default('.data/files'),
