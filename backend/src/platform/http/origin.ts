@@ -6,5 +6,6 @@ export function originAllowed(origin: string, list: string[], siteDomain: string
   if (!siteDomain) return false;
   const suffix = `.${siteDomain}`;
   if (!origin.startsWith('https://') || !origin.endsWith(suffix)) return false;
-  return CODE.test(origin.slice('https://'.length, -suffix.length));
+  const code = origin.slice('https://'.length, -suffix.length);
+  return code !== 'www' && CODE.test(code);
 }

@@ -32,6 +32,14 @@ describe('proxy on a school address', () => {
     expect(main.status).not.toBe(404);
   });
 
+  it('never serves the owner portal on any host but the main domain (www, non-school names)', async () => {
+    const { proxy } = await import('../proxy');
+    for (const host of ['www.edura.ai', 'ab.edura.ai', 'a.b.edura.ai'])
+      expect((await proxy(page(`https://${host}/_hidden-portal-xyz/login`))).status, host).toBe(
+        404,
+      );
+  });
+
   it('masks to / and opens the sign-in page for a signed-out visitor', async () => {
     const { proxy } = await import('../proxy');
     const r = await proxy(page('https://beacon.edura.ai/'));
@@ -59,5 +67,13 @@ describe('proxy on a school address', () => {
     expect(api.headers.get('x-middleware-request-x-edura-school')).toBeNull();
     // the main domain's signed-out home stays the public home page
     expect(r.headers.get('x-middleware-rewrite')).toMatch(/edura\.ai\/$/);
+  });
+});
+
+describe('proxy on other names under the domain', () => {
+  it('sends www and non-school names to the main domain', async () => {
+    const { proxy } = await import('../proxy');
+    const r = await proxy(page('https://www.edura.ai/pricing?x=1'));
+    expect(r.headers.get('location')).toBe('https://edura.ai/pricing?x=1');
   });
 });

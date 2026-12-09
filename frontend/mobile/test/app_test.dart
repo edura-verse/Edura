@@ -283,6 +283,9 @@ void main() {
     await openMenu({'brandColor': '#AA3366', 'hasLogo': true});
     expect(band(), const Color(0xFFAA3366));
     expect(find.byKey(const Key('school-logo')), findsOneWidget);
+    // A wide banner logo is boxed, so the school name beside it keeps its room.
+    final logo = tester.widget<Image>(find.byKey(const Key('school-logo')));
+    expect((logo.width, logo.fit), (44.0, BoxFit.contain));
 
     await openMenu({'brandColor': 'red', 'hasLogo': false});
     expect(band(), Edu.primary);

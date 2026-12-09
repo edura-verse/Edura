@@ -173,7 +173,8 @@ else
 fi
 if [ -n "$TOKEN" ]; then
   # School addresses <code>.<domain> exist only with the real domain (never on a quick tunnel).
-  SITE_DOMAIN=$(printf '%s' "$PUBLIC_URL" | sed -E 's#^https://##; s#/.*$##')
+  # Host only, lower case, no port: the API refuses to start on anything else.
+  SITE_DOMAIN=$(printf '%s' "$PUBLIC_URL" | sed -E 's#^https?://##; s#[/?].*$##; s#:[0-9]+$##' | tr 'A-Z' 'a-z')
 else
   SITE_DOMAIN=""
 fi

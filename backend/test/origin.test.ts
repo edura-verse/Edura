@@ -15,6 +15,7 @@ describe('originAllowed', () => {
       'https://evil-edura.ai',
       'https://bad_code.edura.ai',
       'https://beacon.edura.ai:8443',
+      'https://www.edura.ai', // www is not a school: only the listed main origin
     ])
       expect(originAllowed(o, list, 'edura.ai'), o).toBe(false);
     expect(originAllowed('https://beacon.edura.ai', list, undefined)).toBe(false);

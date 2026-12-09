@@ -373,7 +373,10 @@ select:focus-visible {
   display: block;
   margin: 0 auto 12px;
   max-height: 56px;
+  /* A wide banner logo must never push the card or the sign-in column sideways. */
+  max-width: min(100%, 240px);
   width: auto;
+  object-fit: contain;
 }
 .auth-head {
   display: grid;

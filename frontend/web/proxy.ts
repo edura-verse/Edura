@@ -123,12 +123,28 @@ function allowed(raw: string | undefined, me: Me | null): string | null {
   return u.pathname === '/' || PAGES.has(u.pathname.split('/')[1]) ? u.pathname + u.search : null;
 }
 
+/** The same path on the main domain (https in production; dev keeps its protocol and port). */
+function toMain(req: NextRequest) {
+  const main = req.nextUrl.clone();
+  main.hostname = SITE_DOMAIN as string;
+  if (process.env.NODE_ENV === 'production') {
+    main.protocol = 'https:';
+    main.port = '';
+  }
+  return main;
+}
+
 export async function proxy(req: NextRequest) {
   // Every request to the API (the /api rewrite and server-side fetches) carries the visitor's real
   // IP in x-forwarded-for, replacing anything the visitor sent; the API trusts it from this server.
   const ip = clientIp(req.headers);
   // A school's own address: <code>.<SITE_DOMAIN> (null on the main domain or when SITE_DOMAIN is unset).
-  const school = schoolFromHost(req.headers.get('host') || req.nextUrl.host, SITE_DOMAIN);
+  const host = req.headers.get('host') || req.nextUrl.host;
+  const school = schoolFromHost(host, SITE_DOMAIN);
+  // Any other name under the domain (www, a name that is not a school code): the tunnel's wildcard
+  // route sends it here too. It is never a school and never the owner portal.
+  const otherSub =
+    !school && !!SITE_DOMAIN && host.toLowerCase().replace(/:\d+$/, '').endsWith(`.${SITE_DOMAIN}`);
   // ENTERPRISE_ONLY_ADDRESS: to limit addresses to Enterprise, look the plan up here and treat
   // `school` as null otherwise. Owner decision 2026-12-09: every plan (it costs nothing to run).
   if (req.nextUrl.pathname.startsWith('/api/')) {
@@ -141,7 +157,9 @@ export async function proxy(req: NextRequest) {
   // The internal portal (hidden path) has its own sign-in and no URL mask: pass it straight through,
   // after the page rate limit, marked so the mask stays off on its pages.
   // Cloudflare Access guards the owner portal on the main host only: never serve it elsewhere.
-  if (school && isPortalPath(req.nextUrl.pathname)) return new NextResponse(null, { status: 404 });
+  if ((school || otherSub) && isPortalPath(req.nextUrl.pathname))
+    return new NextResponse(null, { status: 404 });
+  if (otherSub) return NextResponse.redirect(toMain(req));
   if (isPortalPath(req.nextUrl.pathname)) {
     const wait = pageLimited(ip);
     if (wait !== null) return tooMany(wait);
@@ -161,12 +179,7 @@ export async function proxy(req: NextRequest) {
   // replace the first run's. The request already carries our headers.
   if (rewritten) return NextResponse.next();
 
-  if (school && MAIN_ONLY.test(req.nextUrl.pathname)) {
-    const main = req.nextUrl.clone();
-    main.host = SITE_DOMAIN as string;
-    if (process.env.NODE_ENV === 'production') main.protocol = 'https:';
-    return NextResponse.redirect(main);
-  }
+  if (school && MAIN_ONLY.test(req.nextUrl.pathname)) return NextResponse.redirect(toMain(req));
 
   const cookie = req.headers.get('cookie');
   const me = cookie

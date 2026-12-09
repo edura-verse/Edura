@@ -199,6 +199,8 @@ class _Menu extends ConsumerWidget {
                       '$siteUrl/api/branding/${s.slug}/logo',
                       key: const Key('school-logo'),
                       height: 32,
+                      width: 44,
+                      fit: BoxFit.contain,
                       errorBuilder: (_, _, _) => const EduMark(size: 36),
                     )
                   else
