@@ -28,7 +28,7 @@ resource "aws_iam_user_policy" "app" {
         Effect = "Allow"
         Action = [
           "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart",
-          "ecr:CompleteLayerUpload", "ecr:PutImage",
+          "ecr:CompleteLayerUpload", "ecr:PutImage", "ecr:DescribeImages",
         ]
         Resource = [for r in aws_ecr_repository.app : r.arn]
       },
