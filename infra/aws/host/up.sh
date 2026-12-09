@@ -171,7 +171,13 @@ else
   [ -n "$host" ] || { log "the tunnel did not report an address"; exit 1; }
   PUBLIC_URL="https://$host"
 fi
-echo "WEB_ORIGINS=$PUBLIC_URL" >"$R/origin.env"
+if [ -n "$TOKEN" ]; then
+  # School addresses <code>.<domain> exist only with the real domain (never on a quick tunnel).
+  SITE_DOMAIN=$(printf '%s' "$PUBLIC_URL" | sed -E 's#^https://##; s#/.*$##')
+else
+  SITE_DOMAIN=""
+fi
+printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
 dc up -d --wait --remove-orphans api web
 aws ssm put-parameter --name /edura/public-url --type String --value "$PUBLIC_URL" --overwrite >/dev/null
 docker image prune -af --filter until=72h >/dev/null 2>&1 || true
