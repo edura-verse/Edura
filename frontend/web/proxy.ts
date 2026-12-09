@@ -22,9 +22,9 @@ const MASK = 'edura_mask';
 /** A page asked for while signed out (a meeting link), opened once right after signing in. */
 const NEXT = 'edura_next';
 /** Pages that exist while signed out. */
-const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing)?$/;
+const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing|download)?$/;
 /** Public pages that still make sense while signed in. */
-const INFO = new Set(['/', '/home', '/how-it-works', '/pricing']);
+const INFO = new Set(['/', '/home', '/how-it-works', '/pricing', '/download']);
 /** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
 const PAGES = new Set([
   'academics',
@@ -36,6 +36,7 @@ const PAGES = new Set([
   'communications',
   'courses',
   'dashboard',
+  'download',
   'fees',
   'finance',
   'home',

@@ -4,27 +4,40 @@ import { recordAudit } from '../../../platform/audit/audit.js';
 import { tenantCtx } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { emitEvent } from '../../integrations/application/webhooks.js';
 import type { Actor } from '../../people/application/people.service.js';
 import { feePayments, feeVouchers } from '../infrastructure/schema.js';
+import { accrueLateFees, type LateFeeMode, MAX_MINOR } from './late-fees.js';
+import { money, renderVouchers, type VoucherDoc } from './voucher-pdf.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
 
-// Voucher rows from the fee_voucher_balances view (price + adjustments - payments) with a derived
-// status. Status is never stored: it follows from the append-only records and today's date.
-const VOUCHERS = sql`
-  select b.id, b.title, b.net_minor as amount_minor, b.gross_minor, b.adjustments_minor, b.due_on::text as due_on,
-    b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
-    case
+/** A voucher's status from fee_voucher_balances as `b` (also used by the public API). */
+export const VOUCHER_STATUS = sql`case
       when b.paid_minor >= b.net_minor then 'paid'
       when b.due_on < (now() at time zone 'Asia/Karachi')::date then 'overdue'
       when b.paid_minor > 0 then 'partial'
       else 'unpaid'
-    end as status
+    end`;
+
+// Voucher rows from the fee_voucher_balances view (price + adjustments - payments) with a derived
+// status. Status is never stored: it follows from the append-only records and today's date.
+const VOUCHERS = sql`
+  select b.id, v.voucher_no, (v.created_at at time zone 'Asia/Karachi')::date::text as issued_on,
+    b.title, b.net_minor as amount_minor, b.gross_minor, b.adjustments_minor, b.due_on::text as due_on,
+    b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
+    v.charges, v.late_fee_mode, v.late_fee_minor,
+    (select coalesce(sum(j.amount_minor), 0)::int from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee') as late_minor,
+    ${VOUCHER_STATUS} as status
   from fee_voucher_balances b
+  join fee_vouchers v on v.id = b.id
   join users su on su.id = b.student_user_id`;
 
 type VoucherRow = {
   id: string;
+  voucher_no: number;
+  issued_on: string;
   title: string;
   amount_minor: number;
   gross_minor: number;
@@ -34,9 +47,16 @@ type VoucherRow = {
   student_name: string;
   paid: number;
   status: FeeStatus;
+  charges: Charge[];
+  late_fee_mode: LateFeeMode | null;
+  late_fee_minor: number | null;
+  late_minor: number;
 };
+type Charge = { label: string; amountMinor: number };
 const shape = (x: VoucherRow) => ({
   id: x.id,
+  voucherNo: x.voucher_no,
+  issuedOn: x.issued_on,
   title: x.title,
   amountMinor: x.amount_minor,
   grossMinor: x.gross_minor,
@@ -47,7 +67,79 @@ const shape = (x: VoucherRow) => ({
   studentUserId: x.student_user_id,
   studentName: x.student_name,
   status: x.status,
+  // The voucher's own amount, before the itemised extra charges.
+  baseMinor: x.gross_minor - x.charges.reduce((n, c) => n + c.amountMinor, 0),
+  charges: x.charges,
+  lateFee: x.late_fee_mode ? { mode: x.late_fee_mode, amountMinor: x.late_fee_minor } : null,
+  lateFeeChargedMinor: x.late_minor,
 });
+
+// A student's class, section and roll number this year (or their placement), admission number and
+// first guardian (a father first). Needs the students table as `s`.
+const STUDENT = sql`
+  coalesce(
+    (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
+       join classes c on c.id = e.class_id where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
+    (select c.name from classes c where c.id = s.placement_class_id)) as class_name,
+  coalesce(
+    (select sec.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
+       join classes c on c.id = e.class_id join sections sec on sec.id = c.section_id
+       where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
+    (select sec.name from classes c join sections sec on sec.id = c.section_id where c.id = s.placement_class_id)) as section_name,
+  coalesce(
+    (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
+       where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
+    s.placement_roll_no) as roll_no,
+  s.admission_no,
+  (select gu.display_name from guardian_links gl join users gu on gu.id = gl.guardian_user_id
+     where gl.student_user_id = s.user_id order by (gl.relationship = 'father') desc, gu.display_name limit 1) as guardian`;
+type StudentRow = {
+  user_id: string;
+  name: string;
+  class_name: string | null;
+  section_name: string | null;
+  roll_no: string | null;
+  admission_no: string | null;
+  guardian: string | null;
+};
+const student = (x: StudentRow) => ({
+  userId: x.user_id,
+  name: x.name,
+  className: x.class_name,
+  sectionName: x.section_name,
+  rollNo: x.roll_no,
+  admissionNo: x.admission_no,
+  guardian: x.guardian,
+});
+
+const lateRule = (mode: LateFeeMode, minor: number) =>
+  mode === 'once'
+    ? `${money(minor)} once, if paid after the due date`
+    : `${money(minor)} per ${mode} late`;
+
+const dayMonth = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+/** Tells each billed student and their active guardians that a voucher is waiting in Fees. */
+export async function notifyVouchersIssued(
+  tx: Tx,
+  institutionId: string,
+  studentIds: string[],
+  v: { title: string; amountMinor: number; dueOn: string },
+) {
+  if (!studentIds.length) return;
+  await notifyUsers(tx, institutionId, [...studentIds, ...(await guardiansOf(tx, studentIds))], {
+    kind: 'fee_voucher',
+    title: 'New fee voucher',
+    body: `${v.title}: ${money(v.amountMinor)}, due ${dayMonth(v.dueOn)}. Download it from Fees.`,
+    link: '/fees',
+  });
+}
 
 @Injectable()
 export class FeesService {
@@ -58,11 +150,12 @@ export class FeesService {
   }
 
   list(a: Actor) {
-    return this.tenant(a, async (tx) =>
-      (
+    return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx);
+      return (
         await tx.execute<VoucherRow>(sql`${VOUCHERS} order by b.due_on desc, su.display_name`)
-      ).rows.map(shape),
-    );
+      ).rows.map(shape);
+    });
   }
 
   /** One voucher per student. Only active students can be billed. */
@@ -74,8 +167,16 @@ export class FeesService {
       dueOn: string;
       studentUserIds?: string[];
       allActive?: boolean;
+      charges?: Charge[];
+      lateFee?: { mode: LateFeeMode; amountMinor: number };
     },
   ) {
+    const charges = input.charges ?? [];
+    const total = input.amountMinor + charges.reduce((n, c) => n + c.amountMinor, 0);
+    if (total > MAX_MINOR)
+      throw new AppError('VALIDATION_FAILED', [
+        { path: 'charges', message: 'the voucher would be above PKR 21,474,836.47' },
+      ]);
     return this.tenant(a, async (tx) => {
       const active = (
         await tx.execute<{ user_id: string }>(sql`
@@ -86,21 +187,37 @@ export class FeesService {
       if (!ids.length) throw new AppError('STUDENT_NOT_ACTIVE');
       const activeSet = new Set(active);
       if (ids.some((i) => !activeSet.has(i))) throw new AppError('STUDENT_NOT_ACTIVE');
-      await tx.insert(feeVouchers).values(
-        ids.map((studentUserId) => ({
-          institutionId: a.institutionId,
-          studentUserId,
-          title: input.title,
-          amountMinor: input.amountMinor,
-          dueOn: input.dueOn,
-          createdBy: a.userId,
-        })),
-      );
+      const made = await tx
+        .insert(feeVouchers)
+        .values(
+          ids.map((studentUserId) => ({
+            institutionId: a.institutionId,
+            studentUserId,
+            title: input.title,
+            amountMinor: total,
+            dueOn: input.dueOn,
+            charges,
+            lateFeeMode: input.lateFee?.mode ?? null,
+            lateFeeMinor: input.lateFee?.amountMinor ?? null,
+            createdBy: a.userId,
+          })),
+        )
+        .returning({ id: feeVouchers.id });
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
         action: 'fees.vouchers_created',
-        meta: { count: ids.length, title: input.title, amountMinor: input.amountMinor },
+        meta: { count: ids.length, title: input.title, amountMinor: total, lateFee: input.lateFee },
+      });
+      await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
+        voucherIds: made.map((v) => v.id),
+        studentIds: ids,
+        count: ids.length,
+      });
+      await notifyVouchersIssued(tx, a.institutionId, ids, {
+        title: input.title,
+        amountMinor: total,
+        dueOn: input.dueOn,
       });
       return { created: ids.length };
     });
@@ -108,6 +225,7 @@ export class FeesService {
 
   get(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx, sql`and v.id = ${id}`);
       const [v] = (await tx.execute<VoucherRow>(sql`${VOUCHERS} where b.id = ${id}`)).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
       const p = await tx.execute<{
@@ -121,8 +239,14 @@ export class FeesService {
         select p.id, p.amount_minor, p.received_on::text as received_on, p.method, p.reference, u.display_name as recorded_by
         from fee_payments p join users u on u.id = p.recorded_by
         where p.voucher_id = ${id} order by p.received_on, p.recorded_at`);
+      const [st] = (
+        await tx.execute<StudentRow>(sql`
+          select s.user_id, u.display_name as name, ${STUDENT}
+          from students s join users u on u.id = s.user_id where s.user_id = ${v.student_user_id}`)
+      ).rows;
       return {
         ...shape(v),
+        student: st ? student(st) : null,
         payments: p.rows.map((x) => ({
           id: x.id,
           amountMinor: x.amount_minor,
@@ -133,6 +257,58 @@ export class FeesService {
         })),
       };
     });
+  }
+
+  /**
+   * Deletes vouchers made by mistake. Only those with nothing recorded against them: payments and
+   * adjustments are permanent, so a voucher with either is kept (settle it with a waiver instead).
+   */
+  removeMany(a: Actor, ids: string[]) {
+    const list = sql.join(
+      ids.map((i) => sql`${i}`),
+      sql`, `,
+    );
+    return this.tenant(a, async (tx) => {
+      // Same lock as payments and adjustments, so neither can land on a voucher being deleted.
+      const found = (
+        await tx.execute(sql`select 1 from fee_vouchers where id in (${list}) for update`)
+      ).rows.length;
+      const gone = (
+        await tx.execute<{
+          id: string;
+          title: string;
+          student_user_id: string;
+          amount_minor: number;
+        }>(sql`
+          delete from fee_vouchers v where v.id in (${list})
+            and not exists (select 1 from fee_payments p where p.voucher_id = v.id)
+            and not exists (select 1 from fee_adjustments j where j.voucher_id = v.id)
+          returning v.id, v.title, v.student_user_id, v.amount_minor`)
+      ).rows;
+      if (gone.length)
+        await recordAudit(tx, {
+          institutionId: a.institutionId,
+          actorUserId: a.userId,
+          action: 'fees.vouchers_deleted',
+          ...(gone.length === 1 && { entityType: 'fee_voucher', entityId: gone[0]?.id }),
+          meta: {
+            count: gone.length,
+            vouchers: gone.map((v) => ({
+              id: v.id,
+              title: v.title,
+              studentUserId: v.student_user_id,
+              amountMinor: v.amount_minor,
+            })),
+          },
+        });
+      return { deleted: gone.length, kept: found - gone.length };
+    });
+  }
+
+  async remove(a: Actor, id: string) {
+    const r = await this.removeMany(a, [id]);
+    if (r.kept) throw new AppError('VOUCHER_HAS_RECORDS');
+    if (!r.deleted) throw new AppError('RESOURCE_NOT_FOUND');
   }
 
   /** Records money received. Append-only: a mistake is corrected by the school, never edited away. */
@@ -174,24 +350,236 @@ export class FeesService {
         action: 'fees.payment_recorded',
         entityType: 'fee_voucher',
         entityId: id,
-        meta: { amountMinor: input.amountMinor, method: input.method },
+        meta: {
+          amountMinor: input.amountMinor,
+          method: input.method,
+          voucherNo: (
+            await tx.execute<{ no: number }>(
+              sql`select voucher_no as no from fee_vouchers where id = ${id}`,
+            )
+          ).rows[0]?.no,
+        },
+      });
+      await emitEvent(tx, a.institutionId, 'payment.recorded', {
+        id: row?.id,
+        voucherId: id,
+        amountMinor: input.amountMinor,
       });
       return { id: row?.id, balanceMinor: v.amount_minor - paid - input.amountMinor };
     });
   }
 
-  forStudents(a: Actor, studentIds: string[]) {
-    if (!studentIds.length) return Promise.resolve([]);
+  /** The voucher a family reads out at the counter. */
+  async byNumber(a: Actor, no: number) {
+    const [row] = await this.tenant(
+      a,
+      async (tx) =>
+        (
+          await tx.execute<{ id: string }>(
+            sql`select id from fee_vouchers where voucher_no = ${no}`,
+          )
+        ).rows,
+    );
+    if (!row) throw new AppError('RESOURCE_NOT_FOUND');
+    return this.get(a, row.id);
+  }
+
+  /** Students matching a roll number, admission number or part of a name (a roll number repeats across classes). */
+  findStudents(a: Actor, q: string) {
+    const needle = q.trim().toLowerCase();
     return this.tenant(a, async (tx) =>
       (
-        await tx.execute<VoucherRow>(sql`
-          ${VOUCHERS}
-          where b.student_user_id in (${sql.join(
-            studentIds.map((i) => sql`${i}`),
-            sql`, `,
-          )})
-          order by b.due_on desc`)
-      ).rows.map(shape),
+        await tx.execute<StudentRow>(sql`
+          select * from (
+            select s.user_id, u.display_name as name, ${STUDENT}
+            from students s join users u on u.id = s.user_id) x
+          where lower(x.roll_no) = ${needle} or lower(x.admission_no) = ${needle}
+            or position(${needle} in lower(x.name)) > 0
+          order by (lower(x.roll_no) = ${needle}) desc nulls last, x.name limit 50`)
+      ).rows.map(student),
     );
+  }
+
+  /** Everything a student was billed, paid and allowed, for the Student Fee Record. */
+  studentRecord(a: Actor, userId: string) {
+    return this.tenant(a, async (tx) => {
+      const [st] = (
+        await tx.execute<StudentRow>(sql`
+          select s.user_id, u.display_name as name, ${STUDENT}
+          from students s join users u on u.id = s.user_id where s.user_id = ${userId}`)
+      ).rows;
+      if (!st) throw new AppError('RESOURCE_NOT_FOUND');
+      await accrueLateFees(tx, sql`and v.student_user_id = ${userId}`);
+      const vouchers = (
+        await tx.execute<VoucherRow>(
+          sql`${VOUCHERS} where b.student_user_id = ${userId} order by b.due_on desc, v.voucher_no desc`,
+        )
+      ).rows.map(shape);
+      const payments = (
+        await tx.execute<{
+          id: string;
+          voucher_id: string;
+          voucher_no: number;
+          title: string;
+          amount_minor: number;
+          received_on: string;
+          method: string;
+          reference: string | null;
+          recorded_by: string;
+        }>(sql`
+          select p.id, v.id as voucher_id, v.voucher_no, v.title, p.amount_minor, p.received_on::text as received_on,
+            p.method, p.reference, u.display_name as recorded_by
+          from fee_payments p join fee_vouchers v on v.id = p.voucher_id join users u on u.id = p.recorded_by
+          where v.student_user_id = ${userId} order by p.received_on desc, p.recorded_at desc`)
+      ).rows.map((x) => ({
+        id: x.id,
+        voucherId: x.voucher_id,
+        voucherNo: x.voucher_no,
+        voucherTitle: x.title,
+        amountMinor: x.amount_minor,
+        receivedOn: x.received_on,
+        method: x.method,
+        reference: x.reference,
+        recordedBy: x.recorded_by,
+      }));
+      const adjustments = (
+        await tx.execute<{
+          id: string;
+          voucher_id: string;
+          voucher_no: number;
+          kind: string;
+          amount_minor: number;
+          reason: string;
+          authorized_by: string;
+          on_date: string;
+        }>(sql`
+          select j.id, v.id as voucher_id, v.voucher_no, j.kind, j.amount_minor, j.reason,
+            u.display_name as authorized_by, (j.created_at at time zone 'Asia/Karachi')::date::text as on_date
+          from fee_adjustments j join fee_vouchers v on v.id = j.voucher_id join users u on u.id = j.authorized_by
+          where v.student_user_id = ${userId} order by j.created_at desc`)
+      ).rows.map((x) => ({
+        id: x.id,
+        voucherId: x.voucher_id,
+        voucherNo: x.voucher_no,
+        kind: x.kind,
+        amountMinor: x.amount_minor,
+        reason: x.reason,
+        authorizedBy: x.authorized_by,
+        onDate: x.on_date,
+      }));
+      return {
+        student: student(st),
+        totals: {
+          billedMinor: vouchers.reduce((n, v) => n + v.amountMinor, 0),
+          paidMinor: vouchers.reduce((n, v) => n + v.paidMinor, 0),
+          dueMinor: vouchers.reduce((n, v) => n + v.balanceMinor, 0),
+          overdue: vouchers.filter((v) => v.status === 'overdue').length,
+        },
+        vouchers,
+        payments,
+        adjustments,
+      };
+    });
+  }
+
+  /**
+   * The printable voucher: one A4 page per voucher, three copies each. `onlyStudents` limits a
+   * family to their own children's vouchers.
+   */
+  pdf(a: Actor, ids: string[], onlyStudents?: string[]) {
+    if (onlyStudents && !onlyStudents.length) throw new AppError('RESOURCE_NOT_FOUND');
+    const join = (xs: string[]) =>
+      sql.join(
+        xs.map((i) => sql`${i}`),
+        sql`, `,
+      );
+    return this.tenant(a, async (tx) => {
+      const own = onlyStudents ? sql`and v.student_user_id in (${join(onlyStudents)})` : sql``;
+      await accrueLateFees(tx, sql`and v.id in (${join(ids)}) ${own}`);
+      const rows = (
+        await tx.execute<VoucherRow & StudentRow>(sql`
+          select x.*, ${STUDENT} from (${VOUCHERS} where b.id in (${join(ids)}) ${own}) x
+          join students s on s.user_id = x.student_user_id order by x.voucher_no`)
+      ).rows;
+      if (!rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+      const [set] = (
+        await tx.execute<{
+          name: string;
+          address: string | null;
+          phone: string | null;
+          email: string | null;
+          brand_color: string | null;
+          logo: Buffer | null;
+          bank_name: string | null;
+          bank_account_title: string | null;
+          bank_account_no: string | null;
+          bank_iban: string | null;
+        }>(sql`
+          select coalesce(st.display_name, i.legal_name) as name, st.address, st.phone, st.email, st.brand_color,
+            st.logo, st.bank_name, st.bank_account_title, st.bank_account_no, st.bank_iban
+          from institutions i left join institution_settings st on st.institution_id = i.id
+          where i.id = ${a.institutionId}`)
+      ).rows;
+      const docs: VoucherDoc[] = rows.map((r) => {
+        const v = shape(r);
+        const other = v.adjustmentsMinor - v.lateFeeChargedMinor;
+        return {
+          voucherNo: v.voucherNo,
+          issuedOn: v.issuedOn,
+          dueOn: v.dueOn,
+          student: { ...student(r), name: v.studentName },
+          lines: [
+            [v.title, v.baseMinor] as [string, number],
+            ...v.charges.map((c) => [c.label, c.amountMinor] as [string, number]),
+            ...(v.lateFeeChargedMinor
+              ? [['Late fee', v.lateFeeChargedMinor] as [string, number]]
+              : []),
+            ...(other
+              ? [['Scholarships, discounts and adjustments', other] as [string, number]]
+              : []),
+          ],
+          totalMinor: v.amountMinor,
+          paidMinor: v.paidMinor,
+          balanceMinor: v.balanceMinor,
+          lateRule: v.lateFee?.amountMinor ? lateRule(v.lateFee.mode, v.lateFee.amountMinor) : null,
+        };
+      });
+      const file = await renderVouchers(
+        {
+          name: set?.name ?? 'School',
+          address: set?.address ?? null,
+          phone: set?.phone ?? null,
+          email: set?.email ?? null,
+          brandColor: set?.brand_color ?? null,
+          logo: set?.logo ?? null,
+          bank: {
+            name: set?.bank_name ?? null,
+            title: set?.bank_account_title ?? null,
+            accountNo: set?.bank_account_no ?? null,
+            iban: set?.bank_iban ?? null,
+          },
+        },
+        docs,
+      );
+      return {
+        file,
+        name: docs.length === 1 ? `voucher-${docs[0]?.voucherNo}.pdf` : 'vouchers.pdf',
+      };
+    });
+  }
+
+  forStudents(a: Actor, studentIds: string[]) {
+    if (!studentIds.length) return Promise.resolve([]);
+    const ids = sql.join(
+      studentIds.map((i) => sql`${i}`),
+      sql`, `,
+    );
+    return this.tenant(a, async (tx) => {
+      await accrueLateFees(tx, sql`and v.student_user_id in (${ids})`);
+      return (
+        await tx.execute<VoucherRow>(sql`
+          ${VOUCHERS} where b.student_user_id in (${ids}) order by b.due_on desc`)
+      ).rows.map(shape);
+    });
   }
 }

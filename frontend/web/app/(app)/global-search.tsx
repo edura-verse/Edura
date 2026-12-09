@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { type Key, phoneKeys, search } from '../../lib/search';
 import { Icon } from '../icons';
+import { myFeatures, reveal } from './feature-link';
 import { NAV, visible } from './nav-config';
 
 interface Hit {
@@ -205,6 +206,15 @@ export function GlobalSearch({
     })),
   );
 
+  // Things you can do, from the user guide: found by name or by what they do, shown with their path.
+  const featureHits: Hit[] = myFeatures(permissions, roles, features).map((f) => ({
+    group: 'Features',
+    label: f.title,
+    sub: f.path.replace(/ → /g, ' › '),
+    href: f.href,
+    keys: [f.title, f.path, f.about, 'feature'],
+  }));
+
   const campus: CampusName = (id) =>
     campuses.length > 1
       ? id
@@ -256,7 +266,7 @@ export function GlobalSearch({
   const results: Hit[] = [];
   if (words) {
     const groups = new Map<string, Hit[]>();
-    for (const h of search(words, [...pages, ...data], (h) => h.keys)) {
+    for (const h of search(words, [...featureHits, ...pages, ...data], (h) => h.keys)) {
       const g = groups.get(h.group) ?? [];
       if (g.length < PER_GROUP) g.push(h);
       groups.set(h.group, g);
@@ -270,7 +280,11 @@ export function GlobalSearch({
     dialog.current?.close();
     setQ('');
     router.push(h.href);
+    // A feature inside a page: scroll to it and open it once the page is there.
+    reveal(h.href.includes('#') ? h.href.slice(h.href.indexOf('#')) : '');
   }
+  // Arriving from a feature link (or a shared one): same.
+  useEffect(() => reveal(window.location.hash), []);
 
   return (
     <>
@@ -283,7 +297,7 @@ export function GlobalSearch({
         title="Search (Ctrl+K)"
       >
         <Icon name="search" size={18} />
-        <span>Search</span>
+        <span>Search your workspace…</span>
         <kbd>Ctrl K</kbd>
       </button>
       <dialog
@@ -307,7 +321,7 @@ export function GlobalSearch({
           <input
             ref={input}
             type="search"
-            placeholder="Search students, staff, classes, courses, fees, books, pages…"
+            placeholder="Search features, students, staff, classes, courses, fees, books…"
             aria-label="Search everything"
             aria-controls="search-results"
             aria-activedescendant={results.length ? `sr-${cur}` : undefined}
@@ -319,7 +333,8 @@ export function GlobalSearch({
           />
         </label>
         <p className="muted search-hint">
-          Try a name, roll no., admission no., username, phone, email, employee ID, class or code.
+          Try a feature (“import students”, “fee vouchers”), a name, roll no., admission no.,
+          username, phone, email, employee ID, class or code.
         </p>
         <ul id="search-results" className="search-results">
           {results.map((h, i) => (

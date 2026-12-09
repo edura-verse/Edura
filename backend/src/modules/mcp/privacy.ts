@@ -570,7 +570,17 @@ export const POLICIES: Record<string, Policy> = {
     list(obj({ studentUserId: ID, name: nameOf('studentUserId'), ...COUNTS, percent: K }), []),
   ),
   staff_attendance: coded(
-    list(obj({ userId: ID, name: nameOf('userId'), ...COUNTS, hours: K }), []),
+    list(
+      obj({
+        userId: ID,
+        name: nameOf('userId'),
+        ...COUNTS,
+        hours: K,
+        minutesLate: K,
+        notCheckedIn: K,
+      }),
+      [],
+    ),
   ),
   exams: coded(
     list(

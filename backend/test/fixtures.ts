@@ -6,7 +6,6 @@ import { hashPassword } from '../src/modules/identity/application/password.js';
 import { credentials, users } from '../src/modules/identity/infrastructure/schema.js';
 import { TenancyService } from '../src/modules/tenancy/application/tenancy.service.js';
 import { memberships } from '../src/modules/tenancy/infrastructure/schema.js';
-import type { Actor } from '../src/platform/authz/actor.js';
 import { PERMISSIONS } from '../src/platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../src/platform/authz/schema.js';
 import { type Env, loadEnv } from '../src/platform/config/env.js';
@@ -23,6 +22,8 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     APP_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
     // Suites script many changes per user; the write ceiling itself is tested in security.test.ts.
     RATE_LIMIT_USER_WRITES_PER_MINUTE: '100000',
+    FACE_ENGINE: 'fake',
+    WEBHOOK_WORKER: 'off',
     ...overrides,
   });
 }
@@ -53,7 +54,7 @@ export interface Tenant {
 export async function seedTenant(
   db: Db,
   label: string,
-  opts: { keepMfa?: boolean; plan?: 'basic' | 'standard' | 'enterprise' } = {},
+  opts: { keepMfa?: boolean; plan?: 'free' | 'basic' | 'standard' | 'enterprise' } = {},
 ): Promise<Tenant> {
   const slug = `${label}-${rand()}`;
   const ownerEmail = `owner-${slug}@example.test`;
@@ -128,41 +129,10 @@ export async function addMember(
   );
 }
 
-export const uuidOf = async (db: Db) =>
-  (await db.global((tx) => tx.execute<{ id: string }>(sql`select uuidv7() as id`))).rows[0]
-    ?.id as string;
-
-/** drizzle wraps driver errors; the Postgres message lives in `cause`. */
-export const errText = (e: unknown): string => {
-  const parts: string[] = [];
-  for (let x: unknown = e; x; x = (x as { cause?: unknown }).cause)
-    parts.push(String((x as Error).message ?? x));
-  return parts.join(' | ');
-};
-
-export async function failsWith(p: Promise<unknown>, re: RegExp): Promise<void> {
-  let err: unknown;
-  try {
-    await p;
-  } catch (e) {
-    err = e;
-  }
-  if (err === undefined) throw new Error(`expected rejection matching ${re}, but it resolved`);
-  const text = errText(err);
-  if (!re.test(text)) throw new Error(`expected /${re.source}/ but got: ${text}`);
-}
-
 export function must<T>(v: T | undefined | null, what = 'value'): T {
   if (v === undefined || v === null) throw new Error(`${what} missing`);
   return v;
 }
-
-/** A service-level actor working inside tenant t's Main campus. */
-export const actorFor = (t: Tenant, userId: string = t.ownerUserId): Actor => ({
-  institutionId: t.institutionId,
-  userId,
-  campus: { campusId: t.campusId },
-});
 
 /** Another campus in tenant t, created through the audited platform role. */
 export async function addCampus(db: Db, t: Tenant, name: string): Promise<string> {

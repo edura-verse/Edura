@@ -695,6 +695,7 @@ export class MeetingsService implements OnModuleDestroy {
               action: 'meeting.banned',
               entityType: 'meeting',
               entityId: id,
+              meta: { userId: act.userId },
             });
             return r.rows[0].name;
           });

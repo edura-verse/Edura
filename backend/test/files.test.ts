@@ -40,7 +40,6 @@ beforeAll(async () => {
     R2_ENDPOINT: mock.endpoint,
     R2_ACCESS_KEY_ID: 'R2KEY',
     R2_SECRET_ACCESS_KEY: 'R2SECRET',
-    STORAGE_QUOTA_MB: '1',
     RATE_LIMIT_IP_PER_MINUTE: '1000000',
     RATE_LIMIT_USER_PER_MINUTE: '1000000',
     RATE_LIMIT_TENANT_PER_MINUTE: '1000000',
@@ -100,15 +99,14 @@ describe('uploads go to R2', () => {
     expect(json.statusCode).toBe(415);
   });
 
-  it('enforces the size cap and the organization quota', async () => {
+  it('enforces the size cap, with no storage limit per organization', async () => {
     const big = await upload(W.teacher.cookie, png(5 * 1024 * 1024 + 1));
     expect(big.statusCode).toBe(413);
     expect(code(big)).toBe('PAYLOAD_TOO_LARGE');
-    // The quota in this suite is 1 MB: a few large files fill it, then the next is refused.
     const results: number[] = [];
     for (let i = 0; i < 3; i++)
       results.push((await upload(WB.teacher.cookie, png(400 * 1024))).statusCode);
-    expect(results).toEqual([201, 201, 409]);
+    expect(results).toEqual([201, 201, 201]);
   });
 
   it('lets only staff who manage assessments upload', async () => {

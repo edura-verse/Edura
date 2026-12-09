@@ -5,6 +5,7 @@ import {
   mark,
   quizRounds,
   type Round,
+  retryOf,
   type Stored,
   viewOf,
 } from './rounds.js';
@@ -137,5 +138,41 @@ describe('topic quiz', () => {
     expect(rounds.filter((r) => r.levelId === 'L2').length).toBe(1); // one group: one question
     expect(rounds.length).toBeLessThanOrEqual(20);
     for (const r of rounds) expect(['choice', 'truefalse']).toContain(r.type);
+  });
+});
+
+describe('a round answered wrong comes back', () => {
+  it('shuffled, marked as a repeat, and still marked against the same answer', () => {
+    const plays = [
+      ...buildRounds('quiz', opposites, topic, 3),
+      ...buildRounds('truefalse', opposites, topic, 3),
+      ...buildRounds('match', opposites, topic, 3),
+      ...buildRounds('sort', [animals[0] as Stored], topic, 3),
+      ...buildRounds('order', [cycle], topic, 3),
+      ...buildRounds('word', spell, topic, 3),
+    ];
+    expect(new Set(plays.map((r) => r.type))).toEqual(
+      new Set(['choice', 'truefalse', 'match', 'sort', 'order', 'word']),
+    );
+    for (const r of plays) {
+      const again = retryOf(r, 9) as Round;
+      expect(again.retry).toBe(true);
+      expect(again.type).toBe(r.type);
+      const right = (x: Round) =>
+        x.type === 'choice'
+          ? x.correctId
+          : x.type === 'truefalse'
+            ? x.correct
+            : x.type === 'word'
+              ? x.word
+              : x.type === 'memory'
+                ? null
+                : x.solution;
+      const m = mark(again, right(r));
+      expect(m.earned).toBe(m.possible);
+      if (again.type === 'order') expect(again.steps.map((s) => s.id)).not.toEqual(again.solution);
+      if (again.type === 'word') expect(again.tiles.join('')).not.toBe(again.word);
+    }
+    expect(retryOf(buildRounds('memory', opposites, topic, 3)[0] as Round, 9)).toBeNull();
   });
 });

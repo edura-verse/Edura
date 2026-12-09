@@ -11,7 +11,10 @@
       "!frontend/web/next-env.d.ts",
       "!docs/user-guide/*.html",
       "!**/*.md",
-      "!database/migrations/meta"
+      "!database/migrations/meta",
+      "!frontend/android/android/app/src/main/assets",
+      "!frontend/android/android/**/build",
+      "!frontend/android/android/.gradle"
     ]
   },
   "formatter": {

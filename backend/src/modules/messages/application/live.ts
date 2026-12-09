@@ -5,9 +5,15 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 export const MAX_STREAMS_PER_USER = 5;
 
 /**
- * Tells open chat screens that a conversation changed, so they re-read it through the normal,
- * permission-checked routes. Carries only the conversation id, never message text.
+ * Tells open chat screens that a conversation changed (a message, or one of mine was delivered or
+ * read), so they re-read it through the normal, permission-checked routes; or that the other person
+ * is typing. Carries only the conversation id, never message text.
  */
+export interface LiveEvent {
+  threadId: string;
+  typing?: true;
+}
+
 // ponytail: in-process, correct for the single API node. A second node needs a shared channel:
 // Postgres LISTEN/NOTIFY (pg_notify in deliver) is enough, no Redis.
 @Injectable()
@@ -23,15 +29,20 @@ export class MessageEvents implements OnModuleDestroy {
 
   /** Call AFTER the transaction that wrote the messages has committed. */
   published(senderId: string, threads: { id: string; other: string }[]): void {
-    for (const t of threads) this.bus.emit(t.other, t.id);
+    for (const t of threads) this.tell(t.other, { threadId: t.id });
     // The sender's other tabs: once, however many people a group message reached.
-    if (threads[0]) this.bus.emit(senderId, threads[0].id);
+    if (threads[0]) this.tell(senderId, { threadId: threads[0].id });
+  }
+
+  /** One event to one person's open streams. */
+  tell(userId: string, e: LiveEvent): void {
+    this.bus.emit(userId, e);
   }
 
   /** Listens for one person's conversations; null when they already hold too many streams. */
   subscribe(
     userId: string,
-    onThread: (threadId: string) => void,
+    onThread: (e: LiveEvent) => void,
     end: () => void,
   ): (() => void) | null {
     const n = this.streams.get(userId) ?? 0;

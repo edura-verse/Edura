@@ -2,9 +2,11 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   smallint,
@@ -27,6 +29,8 @@ import {
 } from '../../../platform/db/columns.js';
 import { institutions } from '../../tenancy/infrastructure/schema.js';
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
 /** One row per institution: profile and academic/locale configuration. */
 export const institutionSettings = pgTable('institution_settings', {
   institutionId: uuid('institution_id')
@@ -40,6 +44,13 @@ export const institutionSettings = pgTable('institution_settings', {
   currency: text('currency').notNull().default('PKR'),
   locale: text('locale').notNull().default('en'),
   brandColor: text('brand_color'),
+  // Printed on fee vouchers. The logo is a PNG or JPEG of at most 500 KB (checked on upload).
+  logo: bytea('logo'),
+  logoType: text('logo_type'),
+  bankName: text('bank_name'),
+  bankAccountTitle: text('bank_account_title'),
+  bankAccountNo: text('bank_account_no'),
+  bankIban: text('bank_iban'),
   passingPercent: integer('passing_percent').notNull().default(40),
   libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
   /** ISO weekdays 1 = Monday ... 7 = Sunday. */
@@ -433,10 +444,17 @@ export const staffAttendance = pgTable(
     checkIn: timestamp('check_in', { withTimezone: true }),
     checkOut: timestamp('check_out', { withTimezone: true }),
     recordedBy: uuid('recorded_by').notNull(),
+    // Face check-in (spec 2026-12-05): minutes past arrive-by, how it was recorded, the selfie
+    // (kept 90 days) and what the server saw (wifi, distance_m, accuracy_m, face_score, ip_city_km).
+    minutesLate: integer('minutes_late').notNull().default(0),
+    method: text('method').notNull().default('manual'),
+    photoKey: text('photo_key'),
+    evidence: jsonb('evidence'),
   },
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.userId, t.onDate] }),
+    check('staff_attendance_method', sql`${t.method} in ('face', 'manual')`),
     memberFk(t, t.userId),
     check('staff_attendance_status', sql`${t.status} in ('present', 'absent', 'late', 'leave')`),
     check(

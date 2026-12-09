@@ -231,9 +231,11 @@ export class CalendarService extends TenantService {
       const r = await tx
         .delete(calendarEvents)
         .where(eq(calendarEvents.id, id))
-        .returning({ id: calendarEvents.id });
+        .returning({ id: calendarEvents.id, title: calendarEvents.title });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'calendar.event_deleted', 'calendar_event', id);
+      await this.audit(tx, a, 'calendar.event_deleted', 'calendar_event', id, {
+        title: r[0]?.title,
+      });
     });
   }
 }

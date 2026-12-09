@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { EduBackdrop } from './edu-backdrop';
 import { Icon, Logo } from './icons';
 
 /**
@@ -26,6 +27,7 @@ export function ErrorScreen({
 }) {
   return (
     <main className="error-page">
+      <EduBackdrop quiet />
       <div className="error-card">
         <Link href="/" className="error-logo" aria-label="Edura home">
           <Logo />

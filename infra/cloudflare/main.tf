@@ -38,6 +38,7 @@ locals {
   buckets = {
     "edura-files"   = "uploaded files; private, browsers use short-lived signed URLs"
     "edura-backups" = "encrypted database backups (primary copy)"
+    "edura-app"     = "Android app: APKs and latest.json, public read-only at get.<domain> (edge.tf)"
   }
 }
 

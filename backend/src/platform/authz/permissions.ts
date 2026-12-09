@@ -43,6 +43,14 @@ export const PERMISSIONS = [
   'billing:manage',
   // Run live online classes (Live Meetings): invite own classes' students, host the room.
   'meetings:host',
+  // Grant a staff member one face re-scan, or delete their face data. Owner (Super Admin) only.
+  'faces:manage',
+  // Issue, list, download and revoke letters (leaving, character, fee certificates...).
+  'letters:issue',
+  // Edit letter templates.
+  'letters:manage',
+  // API keys and webhooks (Enterprise). Owner and Institute Administrator only.
+  'integrations:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -82,7 +90,15 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'administrator',
     name: 'School Administrator',
     permissions: PERMISSIONS.filter(
-      (p) => !['roles:manage', 'settings:manage', 'campuses:manage', 'billing:manage'].includes(p),
+      (p) =>
+        ![
+          'roles:manage',
+          'settings:manage',
+          'campuses:manage',
+          'billing:manage',
+          'faces:manage',
+          'integrations:manage',
+        ].includes(p),
     ),
   },
   {
@@ -91,7 +107,14 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'campus_admin',
     name: 'Campus Administrator',
     permissions: PERMISSIONS.filter(
-      (p) => !['campuses:manage', 'settings:manage', 'billing:manage'].includes(p),
+      (p) =>
+        ![
+          'campuses:manage',
+          'settings:manage',
+          'billing:manage',
+          'faces:manage',
+          'integrations:manage',
+        ].includes(p),
     ),
   },
   {
@@ -117,6 +140,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
       'settings:read',
       'audit:read',
       'library:read',
+      'letters:issue',
     ],
   },
   {

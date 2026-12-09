@@ -1,5 +1,7 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
+  PLAN_FEATURE_NOT_INCLUDED:
+    'Your plan does not include this feature. The super admin can upgrade under Admin → Upgrade Plan.',
   PLAN_CAMPUS_LIMIT:
     'Your plan allows fewer campuses. Archive a campus, or ask for a bigger plan under Admin, Upgrade Plan.',
   PLAN_STUDENT_LIMIT:
@@ -12,6 +14,10 @@ const COMMON: Record<string, string> = {
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
+  LETTER_TEMPLATE_INVALID:
+    'The template uses a placeholder Edura does not know. Check the spelling inside {{ }}.',
+  WEBHOOK_URL_NOT_ALLOWED: 'That address cannot receive webhooks. Use a public https:// address.',
+  INTEGRATION_LIMIT: 'You already have the most allowed. Revoke or delete one first.',
   AUTH_CURRENT_PASSWORD_INCORRECT: 'That password is not right.',
   AUTH_MFA_CODE_REQUIRED: 'Enter the 6-digit code from your authenticator app.',
   AUTH_MFA_INVALID_CODE:
@@ -41,6 +47,8 @@ const COMMON: Record<string, string> = {
   LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
   LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
+  VOUCHER_HAS_RECORDS:
+    'A payment or adjustment is recorded on this voucher, so it cannot be deleted. To cancel what is still owed, add a waiver in Fee Adjustments.',
   FEE_ADJUSTMENT_EXCEEDS:
     'That adjustment would take the fee below zero or below what is already paid.',
   RESULTS_LOCKED: 'These results are no longer in draft, so marks cannot be changed.',
@@ -56,6 +64,23 @@ const COMMON: Record<string, string> = {
   ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
   ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
   STUDENT_NOT_IN_CLASS: 'That student is not in this class.',
+  FACE_NOT_ENROLLED: 'Set up face check-in first.',
+  FACE_ALREADY_ENROLLED:
+    'Your face is already set up. Ask the Owner to allow a re-scan if you need to change it.',
+  FACE_NOT_FOUND:
+    'We could not see exactly one clear face in every photo. Face the camera in good light and try again.',
+  FACE_NOT_MATCHED: 'Your face did not match the one on file. Try again in better light.',
+  LIVENESS_FAILED:
+    'The head turns did not follow the instructions. Try again, turning a little more.',
+  LOCATION_OUTSIDE_SCHOOL:
+    'You are not at school. Check in from the school, or connect to the school Wi-Fi.',
+  LOCATION_TOO_IMPRECISE:
+    'Your location is not precise enough. Turn on precise location (GPS) or use the school Wi-Fi.',
+  SCHOOL_WIFI_REQUIRED: 'Your school asks you to check in on the school Wi-Fi.',
+  FACE_CHECK_IN_REQUIRED: 'Your school checks staff in with face and location. Use Check in now.',
+  CHECK_IN_CHALLENGE_INVALID: 'That took too long. Start the check-in again.',
+  FACE_ENGINE_UNAVAILABLE:
+    'Face check-in is not available right now. Ask an administrator to record your attendance.',
   RESOURCE_CONFLICT:
     'That conflicts with something that already exists (a duplicate name or number, or it is still in use).',
   PEOPLE_EMAIL_IN_USE: 'That email address already belongs to another account.',
@@ -87,7 +112,6 @@ const COMMON: Record<string, string> = {
   PATHWAY_NOT_ELIGIBLE:
     'The pathway is not finished yet: complete every lesson and reach the pass mark first.',
   STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this school yet.',
-  FILE_QUOTA_EXCEEDED: 'Your school has used all of its file storage.',
   UNSUPPORTED_MEDIA_TYPE: 'That file type is not allowed.',
   PAYLOAD_TOO_LARGE: 'That is too large.',
   NETWORK: 'Could not reach the server. Please try again.',

@@ -1,0 +1,88 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+
+// Everything that differs between a local debug build, a test APK and a release comes from the
+// environment (scripts/sync.mjs and .github/workflows/android*.yml set it). Plan: Task 9.
+def env = System.getenv()
+def serverUrl = env.EDURA_SERVER_URL ?: 'http://localhost:3000'
+def updateBase = env.EDURA_UPDATE_BASE ?: ''
+if (!(serverUrl ==~ /^https:\/\/[a-z0-9.-]+$/ || serverUrl == 'http://localhost:3000'))
+    throw new GradleException("EDURA_SERVER_URL must be https://<host> (got ${serverUrl})")
+if (!(updateBase.isEmpty() || updateBase ==~ /^https:\/\/get\.[a-z0-9.-]+\/android(-test)?\/$/))
+    throw new GradleException("EDURA_UPDATE_BASE must be https://get.<domain>/android/ (got ${updateBase})")
+// The production domain reversed plus ".app" (edura.pk -> pk.edura.app), set on Domain day (plan
+// Task 0 step 2). NEVER change it after the first release: a new id is a different app.
+def appId = 'app.edura.android'
+if (env.EDURA_KEYSTORE && appId == 'app.edura.android')
+    throw new GradleException('Set appId to the reversed production domain + ".app" before the first signed release')
+
+android {
+    namespace = "app.edura.android" // the Java package; never the applicationId
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId appId
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode((env.EDURA_VERSION_CODE ?: '1') as int)
+        versionName env.EDURA_VERSION_NAME ?: '0.0.0-dev'
+        buildConfigField 'String', 'SERVER_ORIGIN', "\"${serverUrl}\""
+        buildConfigField 'String', 'UPDATE_BASE', "\"${updateBase}\""
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            if (env.EDURA_KEYSTORE) {
+                storeFile file(env.EDURA_KEYSTORE)
+                storeType 'pkcs12'
+                storePassword env.EDURA_KEYSTORE_PASSWORD
+                keyAlias 'edura'
+                keyPassword env.EDURA_KEYSTORE_PASSWORD
+                enableV1Signing true // lets Android 8.x report a downloaded update's signer (AppUpdater)
+                enableV2Signing true
+                enableV3Signing true // key rotation possible later
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig env.EDURA_KEYSTORE ? signingConfigs.release : null
+        }
+        debug {
+            applicationIdSuffix '.debug' // a test build and the real app can sit side by side
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation "androidx.webkit:webkit:$rootProject.ext.androidxWebkitVersion"
+    implementation "androidx.biometric:biometric:1.4.0" // app lock (plan Task 14)
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20260814" // Android's org.json is a stub in JVM tests
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

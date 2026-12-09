@@ -17,6 +17,9 @@ const PATHS = {
   building: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6',
   key: 'M2 18v3h4l7.5-7.5M15 3a6 6 0 1 0 0 12 6 6 0 1 0 0-12M16.5 7.5h.01',
   check: 'M20 6 9 17l-5-5',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  help: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
+  external: 'M7 17 17 7M8 7h9v9',
   teacher: 'M3 4h18v12H3zM8 20l4-4 4 4M7 8h6M7 11h4',
   arrow: 'M5 12h14M13 6l6 6-6 6',
   print:
@@ -34,7 +37,7 @@ const PATHS = {
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   calendar:
     'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM9 7h7M9 11h5',
+  book: 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
   megaphone: 'M3 11v2a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1zM19 9a4 4 0 0 1 0 6',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
@@ -57,6 +60,7 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
     <svg
       aria-hidden="true"
+      data-icon={name}
       width={size}
       height={size}
       viewBox="0 0 24 24"
@@ -95,12 +99,5 @@ export function Stars({ n, of = 3 }: { n: number; of?: number }) {
 }
 
 export function Logo() {
-  return (
-    <span className="logo">
-      <span className="logo-mark">
-        <Icon name="cap" size={18} />
-      </span>
-      Edura
-    </span>
-  );
+  return <span className="logo">edura</span>;
 }

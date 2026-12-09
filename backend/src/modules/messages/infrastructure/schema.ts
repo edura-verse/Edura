@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -36,6 +37,37 @@ export const dmThreads = pgTable(
   ],
 );
 
+/**
+ * Files sent in chats. An organization table like the conversations (a chat can span campuses);
+ * the migration lets only the uploader, the people who can see a message carrying the file, and
+ * super-admin review read a row. The bytes live in the file store under `storage_key`.
+ */
+export const dmFiles = pgTable(
+  'dm_files',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    uploadedBy: uuid('uploaded_by').notNull(),
+    /** Decided from the file's own bytes, never from its name. */
+    kind: text('kind').notNull(),
+    contentType: text('content_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    originalName: text('original_name').notNull(),
+    storageKey: text('storage_key').notNull(),
+    /** Voice messages: length in seconds, as measured by the recording browser. */
+    durationS: integer('duration_s'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('dm_files_tenant_id_key').on(t.institutionId, t.id),
+    memberFk(t, t.uploadedBy),
+    check('dm_files_kind', sql`${t.kind} in ('image', 'video', 'audio', 'voice', 'doc')`),
+    check('dm_files_size', sql`${t.sizeBytes} > 0`),
+    check('dm_files_duration', sql`${t.durationS} is null or ${t.durationS} between 0 and 300`),
+  ],
+);
+
 export const dmMessages = pgTable(
   'dm_messages',
   {
@@ -43,7 +75,9 @@ export const dmMessages = pgTable(
     id: idCol(),
     threadId: uuid('thread_id').notNull(),
     senderUserId: uuid('sender_user_id').notNull(),
+    /** The caption when the message carries a file (may then be empty). */
     body: text('body').notNull(),
+    fileId: uuid('file_id'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -51,7 +85,9 @@ export const dmMessages = pgTable(
     index('dm_messages_thread_idx').on(t.threadId, t.createdAt),
     tenantFk(t, t.threadId, dmThreads),
     memberFk(t, t.senderUserId),
-    check('dm_messages_body', sql`length(btrim(${t.body})) > 0`),
+    tenantFk(t, t.fileId, dmFiles),
+    unique('dm_messages_file').on(t.fileId),
+    check('dm_messages_body', sql`length(btrim(${t.body})) > 0 or ${t.fileId} is not null`),
   ],
 );
 
@@ -62,6 +98,10 @@ export const dmReads = pgTable(
     threadId: uuid('thread_id').notNull(),
     userId: uuid('user_id').notNull(),
     lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Up to when this person's Edura has received the conversation (the grey double tick). */
+    lastDeliveredAt: timestamp('last_delivered_at', { withTimezone: true })
+      .notNull()
+      .default(sql`'epoch'`),
   },
   (t) => [
     primaryKey({ columns: [t.threadId, t.userId] }),

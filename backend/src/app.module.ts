@@ -15,8 +15,14 @@ import { AssistantController } from './modules/assistant/assistant.controller.js
 import { AssistantService } from './modules/assistant/assistant.service.js';
 import { AttendanceService } from './modules/attendance/application/attendance.service.js';
 import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
+import { FaceCheckInService } from './modules/attendance/application/face-check-in.service.js';
+import { PhoneAlertsService } from './modules/attendance/application/phone-alerts.service.js';
 import { AttendanceController } from './modules/attendance/http/attendance.controller.js';
 import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
+import {
+  PhoneSightingInterceptor,
+  PhonesController,
+} from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
@@ -46,9 +52,15 @@ import { AccessCache, SessionService } from './modules/identity/application/sess
 import { AuthController } from './modules/identity/http/auth.controller.js';
 import { IncidentsService } from './modules/incidents/application/incidents.service.js';
 import { IncidentsController } from './modules/incidents/http/incidents.controller.js';
+import { IntegrationsService } from './modules/integrations/application/integrations.service.js';
+import { WebhookWorker } from './modules/integrations/application/webhook-worker.js';
+import { IntegrationsController } from './modules/integrations/http/integrations.controller.js';
+import { PublicApiController } from './modules/integrations/http/public-api.controller.js';
 import { AnalyticsService } from './modules/learning/application/analytics.service.js';
 import { LearningService } from './modules/learning/application/learning.service.js';
 import { LearningController } from './modules/learning/http/learning.controller.js';
+import { LettersService } from './modules/letters/application/letters.service.js';
+import { LettersController } from './modules/letters/http/letters.controller.js';
 import { LibraryService } from './modules/library/application/library.service.js';
 import { LibraryController } from './modules/library/http/library.controller.js';
 import { LiteracyService } from './modules/literacy/application/literacy.service.js';
@@ -68,6 +80,7 @@ import { PathwaysController } from './modules/pathways/http/pathways.controller.
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
+import { CustomFieldsController } from './modules/people/http/custom-fields.controller.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
 import { PeopleToolsController } from './modules/people/http/people-tools.controller.js';
@@ -94,6 +107,9 @@ import type { Env } from './platform/config/env.js';
 import { ENV } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
+import { FACE_ENGINE } from './platform/faces/engine.js';
+import { FakeFaceEngine } from './platform/faces/fake-engine.js';
+import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 import { createStore, FILE_STORE } from './platform/storage/storage.js';
@@ -121,6 +137,7 @@ export class AppModule {
         CalendarController,
         PromotionsController,
         DailyAttendanceController,
+        PhonesController,
         MembersController,
         DashboardController,
         FinanceController,
@@ -142,11 +159,15 @@ export class AppModule {
         PathwaysController,
         LearningController,
         PeopleToolsController,
+        CustomFieldsController,
         DiscussionsController,
         MessagesController,
         MeetingsController,
         LiteracyController,
         GamesController,
+        IntegrationsController,
+        PublicApiController,
+        LettersController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -179,13 +200,23 @@ export class AppModule {
         Sfu,
         LiteracyService,
         GamesService,
+        LettersService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
+        {
+          provide: FACE_ENGINE,
+          useFactory: () =>
+            env.FACE_ENGINE === 'fake'
+              ? new FakeFaceEngine()
+              : new OnnxFaceEngine(env.FACE_MODELS_DIR),
+        },
         FeesService,
         AcademicsService,
         TimetableService,
         CalendarService,
         PromotionsService,
         DailyAttendanceService,
+        FaceCheckInService,
+        PhoneAlertsService,
         MembersService,
         DashboardService,
         FinanceService,
@@ -208,7 +239,10 @@ export class AppModule {
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
+        IntegrationsService,
+        WebhookWorker,
         ...MCP_PROVIDERS,
       ],
       exports: [Db, TenancyService, SessionService],

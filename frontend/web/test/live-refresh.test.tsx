@@ -14,7 +14,7 @@ class FakeSource {
   static last: FakeSource;
   readyState = FakeSource.CONNECTING;
   onopen: (() => void) | null = null;
-  onmessage: (() => void) | null = null;
+  onmessage: ((m?: { data: string }) => void) | null = null;
   constructor(readonly url: string) {
     FakeSource.last = this;
   }
@@ -48,6 +48,19 @@ it('refreshes once per burst of events, and not on the first connect', () => {
     vi.advanceTimersByTime(200);
   });
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('passes "typing" on to the page without re-reading it', () => {
+  render(<LiveRefresh seconds={8} />);
+  act(() => FakeSource.last.open());
+  const seen = vi.fn();
+  window.addEventListener('edura:live', (e) => seen((e as CustomEvent).detail));
+  act(() => {
+    FakeSource.last.onmessage?.({ data: JSON.stringify({ threadId: 't1', typing: true }) });
+    vi.advanceTimersByTime(200);
+  });
+  expect(seen).toHaveBeenCalledWith({ threadId: 't1', typing: true });
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 it('while the stream is open, only the 60 s safety refresh runs', () => {

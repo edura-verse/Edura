@@ -25,8 +25,12 @@ export type Feature =
   | 'literacy'
   | 'games'
   | 'meetings'
+  // Student phone alerts in school hours (spec 2026-12-05).
+  | 'phone_alerts'
   // More than one institute in the organization (Enterprise).
-  | 'organizations';
+  | 'organizations'
+  // Public API keys and webhooks (Enterprise, spec 2026-12-08 §6).
+  | 'integrations';
 
 const FEATURE_KEY = 'edura:feature';
 

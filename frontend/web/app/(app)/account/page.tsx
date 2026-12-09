@@ -49,6 +49,7 @@ const AREA: Record<string, string> = {
   comms: 'Messages',
   requisitions: 'Requisitions',
   staffattendance: 'Staff attendance',
+  faces: 'Face check-in data',
 };
 
 export default async function AccountPage() {

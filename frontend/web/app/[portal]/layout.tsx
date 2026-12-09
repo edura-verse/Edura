@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { PORTAL_ON, PORTAL_PATH } from '../../lib/portal';
+import { Icon, Logo } from '../icons';
 import { PageMotion } from '../motion-bits';
+import { PortalCrumb, PortalNav } from './portal-nav';
 import { SignOut } from './sign-out';
 
 export const metadata = {
@@ -24,23 +26,35 @@ export default async function PortalLayout({
   return (
     <div className="app portal">
       <PageMotion />
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Link href={`${base}/quotes`} className="topbar-logo">
-            <span className="brand">
-              edura<span>.</span>
-            </span>{' '}
-            <small className="muted">internal</small>
+      <aside className="sidebar" aria-label="Portal">
+        <div className="sb-brand">
+          <Link href={`${base}/quotes`} aria-label="Edura internal home">
+            <Logo />
           </Link>
-          <nav className="topnav" aria-label="Portal">
-            <Link href={`${base}/quotes`}>Quotes</Link>
-            <Link href={`${base}/plans`}>Plan requests</Link>
-            <Link href={`${base}/ai`}>AI usage</Link>
-            <Link href={`${base}/ai-apps`}>AI apps</Link>
-            <Link href={`${base}/settings`}>Payment settings</Link>
-          </nav>
+          <small>School workspace</small>
+        </div>
+        <div className="sb-school">
+          <Icon name="home" size={22} />
+          <div>
+            <strong>Edura platform</strong>
+            <small>Organization network</small>
+          </div>
+        </div>
+        <p className="sb-label">Super admin portal</p>
+        <PortalNav base={base} />
+        <div className="sb-user">
+          <div>
+            <strong>Edura staff</strong>
+            <small>Platform administrator</small>
+          </div>
           <SignOut slug={PORTAL_PATH} />
         </div>
+      </aside>
+      <header className="topbar">
+        <p className="tb-crumbs">
+          <span>Edura</span> / <PortalCrumb base={base} />
+        </p>
+        <span className="tb-portal">Super admin portal</span>
       </header>
       <main className="content">{children}</main>
     </div>

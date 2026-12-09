@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Atkinson_Hyperlegible_Next } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { headers } from 'next/headers';
 import { type ReactNode, Suspense } from 'react';
 import './globals.css';
@@ -7,8 +7,8 @@ import './watermelon.css';
 import { UrlMask } from './url-mask';
 
 // Downloaded at build time and self-hosted: the browser never contacts Google (CSP stays 'self').
-// Same typeface as ilmiya.com; designed for legibility.
-const sans = Atkinson_Hyperlegible_Next({
+// Inter, as in the Figma design.
+const sans = Inter({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-sans',
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#298559' };
+export const viewport: Viewport = { themeColor: '#285c49' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const view = (await headers()).get('x-edura-view') ?? '/';

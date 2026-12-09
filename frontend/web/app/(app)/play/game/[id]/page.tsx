@@ -10,7 +10,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
   if (!play) notFound();
   return (
     <div className="stack narrow-page">
-      <Player play={play} />
+      <Player key={play.id} play={play} />
     </div>
   );
 }

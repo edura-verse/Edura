@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
+import s from './rahbar.module.css';
+import { type Mood, RahbarBot } from './rahbar-bot';
+import { ReadAloud } from './read-aloud';
 
 interface Reply {
   kind: 'answer' | 'guide' | 'denied' | 'unsure';
@@ -27,6 +30,13 @@ const START: Reply = {
   suggestions: ['What can you do?', 'How do I change my password?'],
 };
 
+type Spot = { r: number; b: number };
+/** Keep the button (68px, cap pokes 20px above) inside the window. */
+const onScreen = ({ r, b }: Spot): Spot => ({
+  r: Math.min(Math.max(r, 0), window.innerWidth - 72),
+  b: Math.min(Math.max(b, 0), window.innerHeight - 92),
+});
+
 /** Rahbar ("guide"): the in-app assistant, named by the owner 2026-11-25. Everything it shows is decided by the backend for this session. */
 export function Assistant() {
   const [open, setOpen] = useState(false);
@@ -36,6 +46,42 @@ export function Assistant() {
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [mood, setMood] = useState<Mood>('idle');
+  const [poke, setPoke] = useState(0);
+  const [hello, setHello] = useState(false);
+  // Drag Rahbar anywhere: offsets from the bottom-right corner, kept per browser.
+  const [pos, setPos] = useState<Spot | null>(null);
+  const drag = useRef<{ x: number; y: number; r: number; b: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('rahbar-pos') ?? 'null');
+      if (p) setPos(onScreen(p));
+    } catch {}
+    const fit = () => setPos((p) => p && onScreen(p));
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+
+  // Say hello once per visit, a moment after the page loads.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('rahbar-hello')) return;
+      sessionStorage.setItem('rahbar-hello', '1');
+    } catch {}
+    const on = setTimeout(() => setHello(true), 1500);
+    const off = setTimeout(() => setHello(false), 6500);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, []);
+  useEffect(() => {
+    if (mood !== 'happy' && mood !== 'oops') return;
+    const t = setTimeout(() => setMood('idle'), 1500);
+    return () => clearTimeout(t);
+  }, [mood]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when messages change
   useEffect(() => {
@@ -57,8 +103,10 @@ export function Assistant() {
     setMsgs((m) => [...m, { id: mine, from: 'me', text: question }]);
     setText('');
     setBusy(true);
+    setMood('thinking');
     const res = await send('POST', '/assistant/ask', { text: question });
     setBusy(false);
+    setMood(res.ok && (res.data as unknown as Reply).kind !== 'denied' ? 'happy' : 'oops');
     const id = seq.current++;
     setMsgs((m) => [
       ...m,
@@ -75,9 +123,14 @@ export function Assistant() {
   return (
     <>
       {open && (
-        <section className="assistant" role="dialog" aria-label="Rahbar">
+        <section className={`assistant ${s.panel}`} role="dialog" aria-label="Rahbar">
           <header>
-            <strong>Rahbar</strong>
+            <span className={s.title}>
+              <button type="button" aria-label="Poke Rahbar" onClick={() => setPoke((n) => n + 1)}>
+                <RahbarBot mood={mood} size={40} poke={poke} />
+              </button>
+              <strong>Rahbar</strong>
+            </span>
             <button
               type="button"
               className="icon-btn"
@@ -105,6 +158,7 @@ export function Assistant() {
                   lang={m.reply.lang === 'ur' ? 'ur' : 'en'}
                 >
                   <strong>{m.reply.title}</strong>
+                  <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
                   {m.reply.lines.length > 0 && (
                     <ul>
                       {m.reply.lines.map((l, j) => (
@@ -134,7 +188,13 @@ export function Assistant() {
                 </div>
               ),
             )}
-            {busy && <p className="msg bot muted">…</p>}
+            {busy && (
+              <p className={`msg bot ${s.typing}`} role="status" aria-label="Rahbar is thinking">
+                <i />
+                <i />
+                <i />
+              </p>
+            )}
             <div ref={end} />
           </div>
           <form onSubmit={submit}>
@@ -155,12 +215,61 @@ export function Assistant() {
       )}
       <button
         type="button"
-        className="assistant-fab"
+        className={`${s.fab} ${pos && pos.r > window.innerWidth / 2 ? s.left : ''} no-print`}
+        style={pos ? { right: pos.r, bottom: pos.b } : undefined}
+        title="Drag to move"
+        aria-label="Rahbar"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            r: window.innerWidth - r.right,
+            b: window.innerHeight - r.bottom,
+            moved: false,
+          };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const dx = e.clientX - d.x;
+          const dy = e.clientY - d.y;
+          if (!d.moved && Math.hypot(dx, dy) < 6) return; // a small wobble is still a click
+          d.moved = true;
+          setPos(onScreen({ r: d.r - dx, b: d.b - dy }));
+        }}
+        onPointerUp={() => {
+          if (drag.current?.moved) {
+            dragged.current = true;
+            setPos((p) => {
+              try {
+                localStorage.setItem('rahbar-pos', JSON.stringify(p));
+              } catch {}
+              return p;
+            });
+          }
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onClick={() => {
+          if (dragged.current) {
+            dragged.current = false;
+            return;
+          }
+          setOpen((o) => !o);
+          setHello(false);
+          setPoke((n) => n + 1);
+        }}
       >
-        <Icon name={open ? 'close' : 'search'} size={18} />
-        Rahbar
+        <span className={`${s.hello} ${hello && !open ? s.show : ''}`} aria-hidden="true">
+          Hi! Need help? Ask me.
+        </span>
+        <RahbarBot mood={mood} size={80} poke={poke} />
       </button>
     </>
   );
