@@ -65,9 +65,9 @@ export function InstituteAdminForm({
 
   return (
     <form onSubmit={onSubmit} className="form">
-      <fieldset className="row">
-        <legend>Appoint an institute administrator</legend>
-      </fieldset>
+      <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
+        Appoint an institute administrator
+      </h4>
       <label>
         Full name
         <input name="name" autoComplete="off" minLength={2} maxLength={100} required />
