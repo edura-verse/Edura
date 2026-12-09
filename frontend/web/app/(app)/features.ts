@@ -60,7 +60,7 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Upgrade or change your plan',
-    path: 'Admin → Upgrade Plan',
+    path: 'Finance → Upgrade Plan',
     href: '/admin/subscription',
     perm: 'settings:read',
     about:

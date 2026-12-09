@@ -175,7 +175,7 @@ export const MANUAL: Manual[] = [
       '3. Not interested? Press Skip in the top-right corner (or the Esc key). Your page opens straight away.',
       "4. Interested? Tap anywhere else on the ad. The sponsor's website opens in a new tab, and your Edura page opens in the tab you were using.",
       'Free, Basic and Standard stay low-priced, and skipping an ad always takes one tap.',
-      'Tip: Ads never appear in front of quizzes, fee payments or the Upgrade Plan page. To remove ads for your whole school, move to Enterprise under Admin → Upgrade Plan.',
+      'Tip: Ads never appear in front of quizzes, fee payments or the Upgrade Plan page. To remove ads for your whole school, move to Enterprise under Finance → Upgrade Plan.',
     ],
   },
   {
@@ -287,7 +287,7 @@ export const MANUAL: Manual[] = [
       '3. Appoint a vice administrator (campus administrator). They can run everything inside that campus, but not other campuses or organization settings.',
       '4. Switch campus from the school card in the left menu to work inside one campus, or choose Whole organization.',
       '5. To close a branch, choose Archive campus. You can bring it back later with Restore campus.',
-      '6. If Edura says your plan allows fewer campuses, archive a campus or upgrade under Admin → Upgrade Plan.',
+      '6. If Edura says your plan allows fewer campuses, archive a campus or upgrade under Finance → Upgrade Plan.',
       'Each branch manager gets full control of their own campus, while the owner keeps the full picture.',
       'Tip: You can copy academic years, classes and courses from one campus to others instead of typing them again.',
     ],
@@ -298,15 +298,15 @@ export const MANUAL: Manual[] = [
     title: 'Upgrade or change your plan',
     asks: [
       'Upgrade or change your plan',
-      'Admin → Upgrade Plan',
+      'Finance → Upgrade Plan',
       "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
       'Letters, record history, custom fields and read aloud are on every plan.',
       'Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.',
     ],
     lines: [
-      'Where: Admin → Upgrade Plan',
+      'Where: Finance → Upgrade Plan',
       "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the four plans side by side: Free (no charge and no time limit, up to 50 students and 5 teachers, one campus, with Basic's features), Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks). Letters, record history, custom fields and read aloud are on every plan. Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
-      '1. Open Admin → Upgrade Plan.',
+      '1. Open Finance → Upgrade Plan.',
       '2. Press Ask for ... (a bigger plan) or Switch to ... (a smaller plan) on the one you want.',
       '3. Enter how many students and teachers you have. The numbers must fit the plan you picked.',
       '4. A bigger plan is a request: a Waiting for Edura box appears and you stay on your current plan. Pay as Edura asks; once your payment is confirmed you move to the new plan and its features open. You can withdraw the request until then. If Edura declines it, the reason appears in the history.',
@@ -530,7 +530,7 @@ export const MANUAL: Manual[] = [
       '4. Save. Edura shows a temporary password once. Write it down or share it privately with the staff member.',
       '5. They sign in through the Teachers or Administrators door and choose their own password.',
       'New staff can start working the same day, with only the access their job needs.',
-      'Tip: Your plan sets how many teachers you can have: 5 on Free, 15 on Basic, 35 on Standard, 150 on Enterprise. Archived teachers do not count. If Edura says your plan allows fewer teachers, archive teachers who have left or ask for a bigger plan under Admin → Upgrade Plan.',
+      'Tip: Your plan sets how many teachers you can have: 5 on Free, 15 on Basic, 35 on Standard, 150 on Enterprise. Archived teachers do not count. If Edura says your plan allows fewer teachers, archive teachers who have left or ask for a bigger plan under Finance → Upgrade Plan.',
     ],
   },
   {
@@ -1142,7 +1142,7 @@ export const MANUAL: Manual[] = [
       '1. Open Communication → Communications in the left menu.',
       '2. Choose Send fee reminders.',
       'Families are reminded without phone calls. Each overdue voucher gets at most one reminder per day.',
-      'Tip: Fee reminders are part of the Finance feature of the Standard and Enterprise plans. On the Free and Basic plans the Fee reminders card does not appear; upgrade under Admin → Upgrade Plan.',
+      'Tip: Fee reminders are part of the Finance feature of the Standard and Enterprise plans. On the Free and Basic plans the Fee reminders card does not appear; upgrade under Finance → Upgrade Plan.',
     ],
   },
   {
@@ -2227,7 +2227,7 @@ export const MANUAL: Manual[] = [
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
-      "Either your school's plan does not include that feature (the owner can upgrade under Admin → Upgrade Plan), or your role does not include that permission (ask your administrator to add it in People → Users & Roles).",
+      "Either your school's plan does not include that feature (the owner can upgrade under Finance → Upgrade Plan), or your role does not include that permission (ask your administrator to add it in People → Users & Roles).",
     ],
   },
   {
@@ -2235,7 +2235,7 @@ export const MANUAL: Manual[] = [
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
-      "Free is for a small school: up to 50 students and 5 teachers on one campus, with Basic's features, no trial and no time limit. Basic runs a school day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations (API keys and webhooks), for any number of students and up to 150 teachers. Letters, record history, custom fields and read aloud are on every plan. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Admin → Upgrade Plan.",
+      "Free is for a small school: up to 50 students and 5 teachers on one campus, with Basic's features, no trial and no time limit. Basic runs a school day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations (API keys and webhooks), for any number of students and up to 150 teachers. Letters, record history, custom fields and read aloud are on every plan. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Finance → Upgrade Plan.",
     ],
   },
   {
@@ -2243,7 +2243,7 @@ export const MANUAL: Manual[] = [
     title: 'Is the Free plan really free?',
     asks: ['Is the Free plan really free?'],
     lines: [
-      "Yes. It has no time limit, no card and no trial that ends. It is for up to 50 students and 5 teachers on one campus, with Basic's features. Schools on Free see an ad now and then, as on Basic. When you grow, ask for a bigger plan under Admin → Upgrade Plan; Edura moves you once your payment is confirmed.",
+      "Yes. It has no time limit, no card and no trial that ends. It is for up to 50 students and 5 teachers on one campus, with Basic's features. Schools on Free see an ad now and then, as on Basic. When you grow, ask for a bigger plan under Finance → Upgrade Plan; Edura moves you once your payment is confirmed.",
     ],
   },
   {
