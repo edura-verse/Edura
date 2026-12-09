@@ -21,11 +21,6 @@ export function mcpSetups(url: string, key: string): Setup[] {
       code: json({ mcpServers: { edura: { url, headers: { Authorization: auth } } } }),
     },
     {
-      app: 'Gemini CLI',
-      where: '~/.gemini/settings.json',
-      code: json({ mcpServers: { edura: { httpUrl: url, headers: { Authorization: auth } } } }),
-    },
-    {
       app: 'LM Studio (the AI runs on your computer; nothing leaves it)',
       where: 'Program tab, Install, Edit mcp.json',
       code: json({ mcpServers: { edura: { url, headers: { Authorization: auth } } } }),

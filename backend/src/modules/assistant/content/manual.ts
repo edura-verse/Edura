@@ -181,13 +181,13 @@ export const MANUAL: Manual[] = [
     asks: [
       'Connect an AI app to Edura',
       'Your name (top right) → Account → Connected AI apps',
-      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
+      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
       'The AI app sees only what you can see in Edura and cannot change anything.',
       'Staff get what their own screens show; students and guardians get their own records and help using Edura.',
     ],
     lines: [
       'Where: Your name (top right) → Account → Connected AI apps',
-      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?". The AI app sees only what you can see in Edura and cannot change anything. Staff get what their own screens show; students and guardians get their own records and help using Edura.',
+      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?". The AI app sees only what you can see in Edura and cannot change anything. Staff get what their own screens show; students and guardians get their own records and help using Edura.',
       '1. Open Account and choose Manage next to Connected AI apps.',
       '2. Read the note, give the connection a name (for example Claude on my laptop), enter your password (and the 6-digit code from your authenticator app if you use two-step verification), then choose Connect an AI app.',
       '3. Copy the key now: it is shown only once. Open the setup for your app and paste it where the page says.',
