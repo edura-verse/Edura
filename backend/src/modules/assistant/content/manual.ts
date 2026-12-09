@@ -1382,6 +1382,70 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm9.8',
+    perm: 'results:read',
+    title: 'Certificates',
+    asks: [
+      'Certificates',
+      'Results → Certificates',
+      'Give students a certificate for anything: merit, attendance, sports, a position in class, completion or taking part.',
+      'Each one is a PDF with its own serial number.',
+    ],
+    lines: [
+      'Where: Results → Certificates',
+      'Give students a certificate for anything: merit, attendance, sports, a position in class, completion or taking part. Each one is a PDF with its own serial number.',
+      '1. Open Results → Certificates and choose Issue certificates.',
+      "2. Pick the kind, then a look: one of the 50 ready templates (10 designs in 5 colours) or one of your school's own designs. Preview PDF shows a sample.",
+      '3. Choose the class and tick the students, write the title and, if you like, a line of wording such as For outstanding attendance in Term 1. Set the date.',
+      '4. Choose Issue. Download one certificate, or tick several and choose Download selected to get them all in one PDF, a page each.',
+      '5. Issued by mistake? Choose Revoke. The student and guardian no longer see it; the record stays.',
+      'Recognise effort in a minute, with certificates that look professional and print on any printer.',
+      'Tip: Teachers can issue only to students in the classes they teach.',
+    ],
+  },
+  {
+    id: 'm9.9',
+    perm: 'results:manage',
+    title: 'Certificate designs',
+    asks: [
+      'Certificate designs',
+      'Results → Certificate Designs',
+      "Use your school's own certificate.",
+      'Upload a blank design and place the text on it once; Edura then prints every certificate on it.',
+    ],
+    lines: [
+      'Where: Results → Certificate Designs',
+      "Use your school's own certificate. Upload a blank design and place the text on it once; Edura then prints every certificate on it.",
+      '1. Open Results → Certificate Designs and choose New design.',
+      '2. Give it a name, choose landscape or portrait and upload the blank certificate as a PNG or JPEG picture.',
+      "3. Drag the student's name (and, if you want them, the title, wording, date, serial and signature line) to where they belong. Set each one's size and colour.",
+      '4. Choose Preview PDF to check it, then Save. The design now appears when anyone issues certificates.',
+      '5. Also on this page: choose which template pathway certificates use.',
+      "Your certificates keep your school's own look, logo and signatures.",
+      'Tip: Archiving a design hides it for new certificates; certificates already issued with it still print.',
+    ],
+  },
+  {
+    id: 'm9.10',
+    perm: 'results:read',
+    title: 'Class leaderboard',
+    asks: [
+      'Class leaderboard',
+      'Results → Class Leaderboard',
+      'Ranks the students of a class on their whole school life: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
+    ],
+    lines: [
+      'Where: Results → Class Leaderboard',
+      'Ranks the students of a class on their whole school life: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
+      '1. Open Results → Class Leaderboard, choose the class and the term (or the whole year).',
+      '2. Each student gets a score out of 100. The table shows every part, so you can see why a student is where they are.',
+      '3. Choose Issue certificates to top 3 to give 1st, 2nd and 3rd position certificates in one go.',
+      '4. Administrators set how much each part counts under Weights (for example exams 30, tests 20, quizzes 15, attendance 15, homework 10, behaviour 10).',
+      'Rewards steady effort, not only exam day, and makes prize-giving quick and fair.',
+      "Tip: Behaviour uses the term's aptitude ratings (not rated counts as full marks), less 5 points for each resolved incident. A part with no data for the whole class is left out and the other parts count for more.",
+    ],
+  },
+  {
     id: 'm10.1',
     perm: 'attendance:read',
     title: 'Mark class attendance',
@@ -1719,7 +1783,7 @@ export const MANUAL: Manual[] = [
       'Where: Results → My Pathways',
       'The learning routes your teacher has given you, with your progress.',
       '1. Open My Pathways, choose a pathway and continue the next step.',
-      '2. When you finish, open and print your certificate.',
+      '2. When you finish, open your certificate and choose Download PDF.',
       'Clear goals and a certificate to show for your work.',
     ],
   },
@@ -1828,6 +1892,40 @@ export const MANUAL: Manual[] = [
       'If your school uses phone alerts, your class teacher is told when Edura is used on a phone or tablet during school hours. Your dashboard says so.',
       '1. The first time, Edura explains and your browser asks for your location. Your exact location is not stored, only whether you were inside the school.',
       'Clear rules: everyone knows the school can see phone use in class.',
+    ],
+  },
+  {
+    id: 'm11.13',
+    role: 'student',
+    title: 'My certificates',
+    asks: [
+      'My certificates',
+      'Results → My Certificates',
+      'Every certificate your school has given you: merit, attendance, sports, class position and more.',
+    ],
+    lines: [
+      'Where: Results → My Certificates',
+      'Every certificate your school has given you: merit, attendance, sports, class position and more.',
+      '1. Open My Certificates.',
+      '2. Choose Download PDF to save or print a certificate.',
+      'Something to be proud of, ready to print or share.',
+    ],
+  },
+  {
+    id: 'm11.14',
+    role: 'student',
+    title: 'My place in my class',
+    asks: [
+      'My place in my class',
+      'Results → My Class Rank',
+      'Where you stand in your class this term, from your exams, tests, quizzes, attendance, homework and behaviour.',
+    ],
+    lines: [
+      'Where: Results → My Class Rank',
+      'Where you stand in your class this term, from your exams, tests, quizzes, attendance, homework and behaviour.',
+      '1. Open My Class Rank.',
+      '2. See the top 10 of your class and your own place. Pick another term or the whole year.',
+      'A clear picture of how you are doing, and what to work on.',
     ],
   },
   {
@@ -1950,6 +2048,23 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm12.8',
+    role: 'guardian',
+    title: "Your child's certificates and class place",
+    asks: [
+      "Your child's certificates and class place",
+      'Results → My Certificates, Results → My Class Rank',
+      'Certificates the school has given your child, and their place in their class.',
+    ],
+    lines: [
+      'Where: Results → My Certificates, Results → My Class Rank',
+      'Certificates the school has given your child, and their place in their class.',
+      '1. Open My Certificates, choose your child and Download PDF.',
+      "2. Open My Class Rank to see the top 10 of your child's class and your child's own place, by term or for the whole year.",
+      "Celebrate your child's achievements and see their progress at a glance.",
+    ],
+  },
+  {
     id: 'm13.1',
     title: 'Notifications',
     asks: [
@@ -2044,7 +2159,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq103',
+    id: 'faq109',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -2052,7 +2167,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq104',
+    id: 'faq110',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -2060,7 +2175,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq105',
+    id: 'faq111',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -2068,7 +2183,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq106',
+    id: 'faq112',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
@@ -2076,7 +2191,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq107',
+    id: 'faq113',
     title: 'Is the Free plan really free?',
     asks: ['Is the Free plan really free?'],
     lines: [
@@ -2084,7 +2199,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq108',
+    id: 'faq114',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -2092,7 +2207,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq109',
+    id: 'faq115',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -2100,13 +2215,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq110',
+    id: 'faq116',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq111',
+    id: 'faq117',
     title: 'How do I see who changed a mark or a fee?',
     asks: ['How do I see who changed a mark or a fee?'],
     lines: [
@@ -2114,7 +2229,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq112',
+    id: 'faq118',
     title: 'How do I give a student a leaving or character certificate?',
     asks: ['How do I give a student a leaving or character certificate?'],
     lines: [
@@ -2122,7 +2237,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq113',
+    id: 'faq119',
     title: 'I issued a letter by mistake.',
     asks: ['I issued a letter by mistake.'],
     lines: [
@@ -2130,7 +2245,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq114',
+    id: 'faq120',
     title: 'Can I keep extra details such as blood group on a student profile?',
     asks: ['Can I keep extra details such as blood group on a student profile?'],
     lines: [
@@ -2138,7 +2253,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq115',
+    id: 'faq121',
     title: 'My webhook says Paused.',
     asks: ['My webhook says Paused.'],
     lines: [
@@ -2146,7 +2261,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq116',
+    id: 'faq122',
     title: 'Read aloud does not sound right in Urdu.',
     asks: ['Read aloud does not sound right in Urdu.'],
     lines: [
@@ -2154,7 +2269,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq117',
+    id: 'faq123',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -2162,7 +2277,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq118',
+    id: 'faq124',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -2170,13 +2285,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq119',
+    id: 'faq125',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq120',
+    id: 'faq126',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -2184,7 +2299,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq121',
+    id: 'faq127',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -2192,7 +2307,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq122',
+    id: 'faq128',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -2200,7 +2315,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq123',
+    id: 'faq129',
     title: 'Is the Android app safe to install?',
     asks: ['Is the Android app safe to install?'],
     lines: [
@@ -2208,7 +2323,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq124',
+    id: 'faq130',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -2280,63 +2395,63 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-128',
+    id: 'qr-134',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-129',
+    id: 'qr-135',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-130',
+    id: 'qr-136',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-131',
+    id: 'qr-137',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-132',
+    id: 'qr-138',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-133',
+    id: 'qr-139',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
     lines: ['Go to: People → Users & Roles → Suspend', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-134',
+    id: 'qr-140',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-135',
+    id: 'qr-141',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-136',
+    id: 'qr-142',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -2346,168 +2461,168 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-137',
+    id: 'qr-143',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-138',
+    id: 'qr-144',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-139',
+    id: 'qr-145',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-140',
+    id: 'qr-146',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-141',
+    id: 'qr-147',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-142',
+    id: 'qr-148',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
     lines: ['Go to: Academics → Promotions → class → Hold back', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-143',
+    id: 'qr-149',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-144',
+    id: 'qr-150',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-145',
+    id: 'qr-151',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-146',
+    id: 'qr-152',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-147',
+    id: 'qr-153',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-148',
+    id: 'qr-154',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-149',
+    id: 'qr-155',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-150',
+    id: 'qr-156',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-151',
+    id: 'qr-157',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-152',
+    id: 'qr-158',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Create Vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-153',
+    id: 'qr-159',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Collect Fee', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-154',
+    id: 'qr-160',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-155',
+    id: 'qr-161',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-156',
+    id: 'qr-162',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-157',
+    id: 'qr-163',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-158',
+    id: 'qr-164',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-159',
+    id: 'qr-165',
     perm: 'requisitions:request',
     title: 'Request supplies',
     asks: ['Request supplies', 'how do I request supplies'],
     lines: ['Go to: /requisitions → New requisition', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-160',
+    id: 'qr-166',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
@@ -2517,7 +2632,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-161',
+    id: 'qr-167',
     perm: 'letters:issue',
     title: 'Issue a leaving or character certificate',
     asks: [
@@ -2527,14 +2642,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: People → Students → open the student → Letters', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-162',
+    id: 'qr-168',
     perm: 'letters:manage',
     title: 'Change the wording of a letter',
     asks: ['Change the wording of a letter', 'how do I change the wording of a letter'],
     lines: ['Go to: People → Letter Templates', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-163',
+    id: 'qr-169',
     perm: 'settings:manage',
     title: 'Add my own details to student or staff profiles',
     asks: [
@@ -2544,7 +2659,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Custom Fields', 'Usually done by: Owner, institute administrator'],
   },
   {
-    id: 'qr-164',
+    id: 'qr-170',
     perm: 'integrations:manage',
     title: 'Connect another system with an API key',
     asks: [
@@ -2554,7 +2669,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → API keys', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-165',
+    id: 'qr-171',
     perm: 'integrations:manage',
     title: 'Get told when a student or payment is added',
     asks: [
@@ -2564,14 +2679,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → Webhooks', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-166',
+    id: 'qr-172',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-167',
+    id: 'qr-173',
     perm: 'settings:read',
     title: 'Add a school or college to your organization',
     asks: [
@@ -2581,35 +2696,59 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-168',
+    id: 'qr-174',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-169',
+    id: 'qr-175',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-170',
+    id: 'qr-176',
     role: 'family',
     title: 'Message a teacher',
     asks: ['Message a teacher', 'how do I message a teacher'],
     lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
   },
   {
-    id: 'qr-171',
+    id: 'qr-177',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'gk-172',
+    id: 'qr-178',
+    perm: 'results:enter',
+    title: 'Give students certificates',
+    asks: ['Give students certificates', 'how do I give students certificates'],
+    lines: [
+      'Go to: Results → Certificates → Issue certificates',
+      'Usually done by: Teacher, admin',
+    ],
+  },
+  {
+    id: 'qr-179',
+    perm: 'results:manage',
+    title: 'Use our own certificate design',
+    asks: ['Use our own certificate design', 'how do I use our own certificate design'],
+    lines: ['Go to: Results → Certificate Designs → New design', 'Usually done by: Admin'],
+  },
+  {
+    id: 'qr-180',
+    perm: 'results:read',
+    title: 'See who leads a class',
+    asks: ['See who leads a class', 'how do I see who leads a class'],
+    lines: ['Go to: Results → Class Leaderboard', 'Usually done by: Teacher, admin'],
+  },
+  {
+    id: 'gk-181',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -2617,7 +2756,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-173',
+    id: 'gk-182',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -2625,7 +2764,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-174',
+    id: 'gk-183',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -2633,7 +2772,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-175',
+    id: 'gk-184',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -2641,13 +2780,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-176',
+    id: 'gk-185',
+    title: 'Urdu on certificates',
+    asks: ['Urdu on certificates'],
+    lines: [
+      'Names and wording on certificates print in English letters; Urdu script is not supported on certificates yet. Your own designs need file storage switched on (see File uploads).',
+    ],
+  },
+  {
+    id: 'gk-186',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-177',
+    id: 'gk-187',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -2655,7 +2802,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-178',
+    id: 'gk-188',
     title: 'Android app',
     asks: ['Android app'],
     lines: [
@@ -2663,7 +2810,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-179',
+    id: 'gk-189',
     title: 'Read aloud',
     asks: ['Read aloud'],
     lines: [
@@ -2671,7 +2818,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-180',
+    id: 'gk-190',
     title: 'Integrations',
     asks: ['Integrations'],
     lines: [
@@ -2679,7 +2826,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-181',
+    id: 'gk-191',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [

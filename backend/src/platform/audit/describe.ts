@@ -17,7 +17,11 @@ type Meta = Record<string, unknown>;
 export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   { key: 'fees', label: 'Fees', prefixes: ['fees.'] },
   { key: 'finance', label: 'Finance', prefixes: ['finance.'] },
-  { key: 'results', label: 'Results and marks', prefixes: ['results.', 'assessment.'] },
+  {
+    key: 'results',
+    label: 'Results and marks',
+    prefixes: ['results.', 'assessment.', 'certificate', 'leaderboard.'],
+  },
   {
     key: 'people',
     label: 'People',
@@ -300,6 +304,14 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'learning.badge_updated': (m) => `updated ${the('badge', m)}`,
   'learning.points_awarded': (m) =>
     `awarded ${num(m, 'points') === undefined ? 'points' : plural(num(m, 'points') as number, 'point')} to ${nm(m) || 'a student'}`,
+  'certificate.issued': (m) => {
+    const n = num(m, 'count');
+    return `issued ${n === undefined || n === 1 ? 'a certificate' : plural(n, 'certificate')}${s(m, 'kind') ? ` (${s(m, 'kind')})` : ''}`;
+  },
+  'certificate.revoked': () => 'revoked a certificate',
+  'certificate_design.archived': (m) => `archived ${the('certificate design', m)}`,
+  'certificate_design.created': (m) => `added ${the('certificate design', m)}`,
+  'leaderboard.weights_changed': () => 'changed how the class leaderboard is weighted',
   'letters.issued': (m) => `issued ${s(m, 'title')} ${s(m, 'serial')} to ${who(m, 'someone')}`,
   'letters.revoked': (m) => `revoked letter ${s(m, 'serial')}`,
   'letters.template_archived': (m) => `archived the letter template ${s(m, 'title')}`,

@@ -74,6 +74,16 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
+      { label: 'My Certificates', href: '/results/my-certificates', family: true },
+      { label: 'My Class Rank', href: '/results/my-class', family: true },
+      { label: 'Class Leaderboard', href: '/results/leaderboard', perm: 'results:read' },
+      // Teachers issue to their classes; results:manage holders (administrators) also hold results:enter.
+      { label: 'Certificates', href: '/results/certificates', perm: 'results:enter' },
+      {
+        label: 'Certificate Designs',
+        href: '/results/certificate-designs',
+        perm: 'results:manage',
+      },
       { label: 'My Learning', href: '/learn', feature: 'learning', student: true },
       { label: 'My Quizzes', href: '/quizzes', feature: 'learning', student: true },
       { label: 'Revision', href: '/learn/revise', feature: 'learning', student: true },

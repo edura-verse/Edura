@@ -55,6 +55,14 @@ export const institutionSettings = pgTable('institution_settings', {
   libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
   /** ISO weekdays 1 = Monday ... 7 = Sunday. */
   workingDays: smallint('working_days').array().notNull().default(sql`'{1,2,3,4,5,6}'`),
+  /** Class leaderboard weights per part (spec 2026-12-08); the parts a class has no data for drop out. */
+  leaderboardWeights: jsonb('leaderboard_weights')
+    .notNull()
+    .default(
+      sql`'{"exams":30,"tests":20,"quizzes":15,"attendance":15,"homework":10,"behaviour":10}'::jsonb`,
+    ),
+  /** The built-in template pathway certificates print with. */
+  certificateTemplate: text('certificate_template').notNull().default('classic-navy'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
