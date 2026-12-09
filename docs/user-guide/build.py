@@ -612,10 +612,10 @@ chapter("Finance and fees", "From fee rules to vouchers, payments, receipts and 
        "See the totals billed, paid and still due, then the vouchers, payments (with receipts) and adjustments."],
       "Answer a parent's question about past fees in seconds, with every date and amount in front of you."),
     F("Fee voucher PDF", "Finance &rarr; Fees &rarr; open a voucher &rarr; Download PDF", "Accountant, administrators; students and guardians for their own",
-      "A printable A4 fee voucher with three copies on one page: <b>Student copy</b>, <b>Office copy</b> and <b>Bank copy</b>. Each copy shows the school logo and details, the voucher number, the student, class and roll number, every fee line, the total in figures and words, the late-fee rule and the school's bank account.",
+      "A printable A4 (landscape) fee voucher with three copies side by side: <b>Bank Copy</b>, <b>Accounts Copy</b> and <b>Student Copy</b>. Each copy shows the school logo, name and address, the school's bank account and the due date; the student ID (admission number), voucher number, name, guardian, class and roll number; a numbered table of every fee line with the total (and amount received and balance when part is paid); the amount in words; a space for the bank stamp; and notes on the late fee and how to pay.",
       ["Add the school logo and bank details first in <b>Admin &rarr; Settings</b>, under <b>On fee vouchers</b>.",
        "Open a voucher and choose <b>Download PDF</b>. To print many at once, tick vouchers in the <b>Fees</b> list (search for the title first) and choose <b>Download PDFs</b>: one page per voucher.",
-       "Print, cut along the dashed lines and hand the copies out."],
+       "Print, cut along the two dashed lines and hand the copies out. The bank keeps the Bank Copy, the school keeps the Accounts Copy and the student keeps the stamped Student Copy."],
       "Professional vouchers without a printing shop, always showing the latest balance and late fee.",
       "When vouchers are created, every student and their guardians get a notification in Edura, and can download their own voucher from <b>Fees</b>."),
 ])

@@ -14,8 +14,8 @@ Owner request 2026-12-07; design agreed in chat, owner said "implement".
 - **School details** (Admin > Settings): logo (PNG/JPEG up to 500 KB, raw upload, kept in the
   database as bytea) and bank name, account title, account number, IBAN. Name, address, phone,
   email already existed.
-- **PDF** (pdfkit, built on request, never stored): A4 portrait, three strips (Student, Office,
-  Bank copy) with cut lines; logo and school details, voucher number, issue and due dates, student,
+- **PDF** (pdfkit, built on request, never stored): A4 landscape, three columns (Bank, Accounts,
+  Student copy) with cut lines; logo and school details, voucher number, issue and due dates, student,
   guardian, class, roll and admission number, fee lines, total in figures and words (lakh/crore),
   late-fee rule, bank details, signature and stamp boxes. Staff: per voucher and for ticked
   vouchers (one page each). Students and guardians: their own vouchers only.

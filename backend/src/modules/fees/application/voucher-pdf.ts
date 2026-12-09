@@ -36,11 +36,12 @@ export interface VoucherDoc {
   lateRule: string | null;
 }
 
-const COPIES = ['STUDENT COPY', 'OFFICE COPY', 'BANK COPY'];
+const COPIES = ['Bank Copy', 'Accounts Copy', 'Student Copy'];
 const INK = '#1f2933';
 const MUTED = '#5f6b76';
-const RULE = '#c9d1d6';
-const MAX_LINES = 6;
+const RULE = '#9aa5ad';
+const FILL = '#f1f3f5';
+const MAX_LINES = 9;
 
 export const money = (minor: number) =>
   `${minor < 0 ? '– ' : ''}PKR ${(Math.abs(minor) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -109,10 +110,15 @@ export function rupeesInWords(minor: number): string {
   return text;
 }
 
-/** A4 portrait, one page per voucher, three identical copies separated by cut lines. */
+/**
+ * A4 landscape, one page per voucher: Bank, Accounts and Student copies side by side, each a
+ * plain bordered form (school and bank on top, student box, fee table, amount in words, stamp
+ * and notes), with dashed cut lines between them.
+ */
 export function renderVouchers(school: VoucherSchool, vouchers: VoucherDoc[]): Promise<Buffer> {
   const doc = new PDFDocument({
     size: 'A4',
+    layout: 'landscape',
     margin: 0,
     autoFirstPage: false,
     info: {
@@ -133,33 +139,28 @@ export function renderVouchers(school: VoucherSchool, vouchers: VoucherDoc[]): P
   let logo = school.logo;
   for (const v of vouchers) {
     doc.addPage();
-    const H = doc.page.height / 3;
+    const CW = doc.page.width / 3;
     for (let i = 0; i < 3; i++) {
       try {
-        copy(doc, school, v, COPIES[i] as string, i * H, H, brand, logo);
+        copy(doc, school, v, COPIES[i] as string, i * CW, CW, brand, logo);
       } catch {
         // A logo pdfkit cannot read must never stop the voucher: print without it.
         if (!logo) throw new Error('voucher layout failed');
         logo = null;
-        copy(doc, school, v, COPIES[i] as string, i * H, H, brand, null);
+        copy(doc, school, v, COPIES[i] as string, i * CW, CW, brand, null);
       }
     }
-    for (const y of [H, 2 * H]) {
+    const H = doc.page.height;
+    for (const x of [CW, 2 * CW]) {
       doc
         .save()
-        .moveTo(18, y)
-        .lineTo(doc.page.width - 18, y)
+        .moveTo(x, 10)
+        .lineTo(x, H - 10)
         .dash(4, { space: 3 })
         .lineWidth(0.6)
         .strokeColor(MUTED)
         .stroke()
         .restore();
-      const label = 'cut here';
-      doc.font('Helvetica').fontSize(6.5);
-      const w = doc.widthOfString(label) + 10;
-      const x = (doc.page.width - w) / 2;
-      doc.rect(x, y - 4, w, 8).fill('#ffffff');
-      doc.fillColor(MUTED).text(label, x, y - 3, { width: w, align: 'center', lineBreak: false });
     }
   }
   doc.end();
@@ -171,102 +172,127 @@ function copy(
   school: VoucherSchool,
   v: VoucherDoc,
   label: string,
-  top: number,
-  H: number,
+  left: number,
+  CW: number,
   brand: string,
   logo: Buffer | null,
 ) {
-  const x0 = 28;
-  const W = doc.page.width - 56;
-  const y0 = top + 16;
+  const H = doc.page.height;
+  const x0 = left + 12;
+  const W = CW - 24;
+  const box = (y: number, h: number) =>
+    doc.rect(x0, y, W, h).lineWidth(0.7).strokeColor(RULE).stroke();
+  const hline = (y: number) =>
+    doc
+      .moveTo(x0, y)
+      .lineTo(x0 + W, y)
+      .lineWidth(0.5)
+      .strokeColor(RULE)
+      .stroke();
+  /** Bold "Label:" followed by the value, cut to fit `w`. */
+  const kv = (k: string, val: string | null, x: number, y: number, w: number, size = 7.8) => {
+    doc.font('Helvetica-Bold').fontSize(size).fillColor(INK);
+    const lw = doc.widthOfString(`${k} `);
+    doc.text(`${k} `, x, y, { lineBreak: false });
+    doc.font('Helvetica').text(val || '—', x + lw, y, {
+      width: Math.max(w - lw, 10),
+      lineBreak: false,
+      ellipsis: true,
+    });
+  };
+  const centre = (t: string, y: number, font: string, size: number, color = INK, x = x0, w = W) => {
+    doc.font(font).fontSize(size).fillColor(color);
+    doc.text(t, x, y, { width: w, align: 'center', lineBreak: false, ellipsis: true });
+    return y + size + 2.4;
+  };
 
-  // Header: logo and school on the left, copy and voucher number on the right.
-  let tx = x0;
-  if (logo) {
-    doc.image(logo, x0, y0, { fit: [40, 40], valign: 'center' });
-    tx = x0 + 48;
+  // Header: copy name, logo, school, bank and due date.
+  let y = 14;
+  const top = y;
+  doc.rect(x0, y, W, 16).fill(FILL);
+  centre(label, y + 4.5, 'Helvetica-Bold', 8.5, brand);
+  y += 22;
+  const lx = x0 + 6;
+  if (logo) doc.image(logo, lx, y, { fit: [40, 40], align: 'center', valign: 'center' });
+  const tx = logo ? x0 + 50 : x0 + 6;
+  const tw = x0 + W - 6 - tx;
+  doc.font('Helvetica-Bold').fontSize(11).fillColor(INK);
+  doc.text(school.name, tx, y, { width: tw, align: 'center', height: 24, ellipsis: true });
+  y = doc.y + 1;
+  const contact = [school.address, school.phone].filter(Boolean).join(' · ');
+  if (contact) {
+    doc.font('Helvetica').fontSize(6.6).fillColor(MUTED);
+    doc.text(contact, tx, y, { width: tw, align: 'center', height: 16, ellipsis: true });
+    y = doc.y + 2;
   }
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(12.5);
-  doc.text(school.name, tx, y0 + 2, { width: 330, lineBreak: false, ellipsis: true });
-  const contact = [school.address, school.phone, school.email].filter(Boolean).join('  ·  ');
-  doc.font('Helvetica').fontSize(7.5).fillColor(MUTED);
-  doc.text(contact, tx, y0 + 18, { width: 330, height: 20, ellipsis: true });
+  y = centre('Student Fee Voucher', y + 1, 'Helvetica-Bold', 8.5, INK, tx, tw);
+  y = Math.max(y, top + 22 + 42) + 4;
+  const b = school.bank;
+  if (b.name) y = centre(b.name, y, 'Helvetica-Bold', 7.8);
+  if (b.title) y = centre(`A/c Title: ${b.title}`, y, 'Helvetica', 7.4);
+  if (b.accountNo) y = centre(`A/c No: ${b.accountNo}`, y, 'Helvetica', 7.4);
+  if (b.iban) y = centre(`IBAN: ${b.iban}`, y, 'Helvetica', 7.4);
+  y = centre(`Due Date: ${fmtDate(v.dueOn)}`, y + 2, 'Helvetica-Bold', 8.2);
+  y += 3;
+  box(top, y - top);
+  y += 6;
 
-  const bw = 112;
-  doc.roundedRect(x0 + W - bw, y0, bw, 15, 3).fill(brand);
-  doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff');
-  doc.text(label, x0 + W - bw, y0 + 4, {
-    width: bw,
-    align: 'center',
-    lineBreak: false,
-    characterSpacing: 0.6,
+  // Student.
+  const st = v.student;
+  const sTop = y;
+  const half = W / 2;
+  const rows: [string, string | null, string?, string?][] = [
+    ['Student ID:', st.admissionNo, 'Voucher No.', String(v.voucherNo)],
+    ['Name:', st.name],
+    ['Father / Guardian:', st.guardian],
+    [
+      'Class:',
+      [st.className, st.sectionName].filter(Boolean).join(' – ') || null,
+      'Roll No:',
+      st.rollNo ?? '—',
+    ],
+  ];
+  rows.forEach(([k, val, k2, val2], i) => {
+    const ry = y + 5;
+    if (k2) {
+      kv(k, val, x0 + 6, ry, half - 10);
+      kv(k2, val2 ?? null, x0 + half + 4, ry, half - 10);
+    } else kv(k, val, x0 + 6, ry, W - 12);
+    y += 19;
+    if (i < rows.length - 1) hline(y);
   });
-  doc.font('Helvetica').fontSize(7).fillColor(MUTED);
-  doc.text('Voucher No.', x0 + W - 160, y0 + 21, { width: 160, align: 'right', lineBreak: false });
-  doc.font('Helvetica-Bold').fontSize(14).fillColor(INK);
-  doc.text(String(v.voucherNo), x0 + W - 160, y0 + 29, {
-    width: 160,
-    align: 'right',
-    lineBreak: false,
-  });
+  box(sTop, y - sTop);
+  y += 6;
 
-  const bodyY = y0 + 50;
-  doc
-    .moveTo(x0, bodyY - 5)
-    .lineTo(x0 + W, bodyY - 5)
-    .lineWidth(0.8)
-    .strokeColor(brand)
-    .stroke();
-
-  // Left column: who and when, then where to pay.
-  const LW = 250;
-  const cls = [v.student.className, v.student.sectionName].filter(Boolean).join(' – ');
-  let y = bodyY + 2;
-  const row = (k: string, val: string | null, bold = false) => {
+  // Fee table: #, particulars, amount, with a full grid.
+  const c1 = 18;
+  const c3 = 74;
+  const tTop = y;
+  const cell = (
+    t: string,
+    x: number,
+    w: number,
+    ry: number,
+    opt: { bold?: boolean; align?: 'left' | 'right' | 'center' } = {},
+  ) => {
     doc
-      .font('Helvetica')
-      .fontSize(7.5)
-      .fillColor(MUTED)
-      .text(k, x0, y, { width: 82, lineBreak: false });
-    doc
-      .font(bold ? 'Helvetica-Bold' : 'Helvetica')
+      .font(opt.bold ? 'Helvetica-Bold' : 'Helvetica')
       .fontSize(8)
       .fillColor(INK);
-    doc.text(val || '—', x0 + 84, y - 0.5, { width: LW - 84, lineBreak: false, ellipsis: true });
-    y += 12;
+    doc.text(t, x + 4, ry + 5, {
+      width: w - 8,
+      align: opt.align ?? 'left',
+      lineBreak: false,
+      ellipsis: true,
+    });
   };
-  row('Student', v.student.name, true);
-  row('Father / Guardian', v.student.guardian);
-  row('Class', cls || null);
-  row('Roll No.', v.student.rollNo);
-  row('Admission No.', v.student.admissionNo);
-  row('Issue date', fmtDate(v.issuedOn));
-  row('Due date', fmtDate(v.dueOn), true);
-
-  const b = school.bank;
-  if (b.name || b.title || b.accountNo || b.iban) {
-    y += 6;
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(7.5)
-      .fillColor(brand)
-      .text('PAY AT THE BANK', x0, y, { lineBreak: false, characterSpacing: 0.4 });
-    y += 11;
-    row('Bank', b.name);
-    row('Account title', b.title);
-    row('Account No.', b.accountNo);
-    if (b.iban) row('IBAN', b.iban);
-  }
-
-  // Right column: what is charged, the total in figures and words, the late-fee rule.
-  const rx = x0 + LW + 22;
-  const RW = W - LW - 22;
-  let ry = bodyY;
-  doc.rect(rx, ry, RW, 14).fill('#eef2f0');
-  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(INK);
-  doc.text('Description', rx + 6, ry + 4, { width: RW - 100, lineBreak: false });
-  doc.text('Amount', rx + RW - 96, ry + 4, { width: 90, align: 'right', lineBreak: false });
-  ry += 17;
+  const RH = 17;
+  doc.rect(x0, y, W, RH).fill(FILL);
+  cell('#', x0, c1, y, { bold: true, align: 'center' });
+  cell('Particulars', x0 + c1, W - c1 - c3, y, { bold: true });
+  cell('Amount', x0 + W - c3, c3, y, { bold: true, align: 'right' });
+  y += RH;
+  hline(y);
   const lines =
     v.lines.length > MAX_LINES
       ? [
@@ -277,64 +303,80 @@ function copy(
           ] as [string, number],
         ]
       : v.lines;
-  for (const [desc, amount] of lines) {
-    doc.font('Helvetica').fontSize(8).fillColor(INK);
-    doc.text(desc, rx + 6, ry, { width: RW - 106, lineBreak: false, ellipsis: true });
-    doc.text(money(amount), rx + RW - 96, ry, { width: 90, align: 'right', lineBreak: false });
-    ry += 12;
-  }
-  doc
-    .moveTo(rx, ry + 1)
-    .lineTo(rx + RW, ry + 1)
-    .lineWidth(0.6)
-    .strokeColor(RULE)
-    .stroke();
-  ry += 5;
-  const total = (k: string, minor: number, strong: boolean) => {
-    doc
-      .font(strong ? 'Helvetica-Bold' : 'Helvetica')
-      .fontSize(strong ? 9.5 : 8)
-      .fillColor(strong ? brand : INK);
-    doc.text(k, rx + 6, ry, { width: RW - 106, lineBreak: false });
-    doc.text(money(minor), rx + RW - 116, ry, { width: 110, align: 'right', lineBreak: false });
-    ry += strong ? 14 : 12;
+  lines.forEach(([desc, amount], i) => {
+    cell(String(i + 1), x0, c1, y, { align: 'center' });
+    cell(desc, x0 + c1, W - c1 - c3, y);
+    cell(money(amount), x0 + W - c3, c3, y, { align: 'right' });
+    y += RH;
+    hline(y);
+  });
+  const linesEnd = y;
+  const total = (k: string, minor: number, strong = false) => {
+    if (strong) doc.rect(x0, y, W, RH).fill(FILL);
+    cell(k, x0, W - c3, y, { bold: true, align: 'center' });
+    cell(money(minor), x0 + W - c3, c3, y, { bold: true, align: 'right' });
+    y += RH;
+    hline(y);
   };
-  const payable = v.paidMinor > 0 ? v.balanceMinor : v.totalMinor;
-  if (v.paidMinor > 0) {
-    total('Total', v.totalMinor, false);
-    total('Received', v.paidMinor, false);
-    total('Balance payable', v.balanceMinor, true);
-  } else {
-    total('Total payable', v.totalMinor, true);
+  const paid = v.paidMinor > 0;
+  const payable = paid ? v.balanceMinor : v.totalMinor;
+  if (paid) {
+    total('Total', v.totalMinor);
+    total('Received', v.paidMinor);
   }
-  doc.font('Helvetica-Oblique').fontSize(7.5).fillColor(INK);
-  doc.text(rupeesInWords(payable), rx + 6, ry, { width: RW - 12, height: 20, ellipsis: true });
-  ry = doc.y + 4;
-  if (v.lateRule) {
-    doc.font('Helvetica').fontSize(7.5).fillColor(MUTED);
-    doc.text(`After the due date: ${v.lateRule}`, rx + 6, ry, {
-      width: RW - 12,
-      height: 18,
-      ellipsis: true,
-    });
-  }
+  total(paid ? 'Balance payable' : 'Total', payable, true);
+  doc.lineWidth(0.5).strokeColor(RULE);
+  doc
+    .moveTo(x0 + c1, tTop)
+    .lineTo(x0 + c1, linesEnd)
+    .stroke();
+  doc
+    .moveTo(x0 + W - c3, tTop)
+    .lineTo(x0 + W - c3, y)
+    .stroke();
+  box(tTop, y - tTop);
+  y += 6;
 
-  // Signatures at the foot of the copy.
-  const sy = top + H - 34;
-  doc.lineWidth(0.6).strokeColor(INK);
-  doc
-    .moveTo(x0, sy)
-    .lineTo(x0 + 150, sy)
-    .stroke();
-  doc
-    .moveTo(x0 + W - 150, sy)
-    .lineTo(x0 + W, sy)
-    .stroke();
-  doc.font('Helvetica').fontSize(7).fillColor(MUTED);
-  doc.text('Cashier / Officer signature', x0, sy + 3, { width: 150, lineBreak: false });
-  doc.text('Bank stamp and date', x0 + W - 150, sy + 3, {
-    width: 150,
+  // Amount in words.
+  doc.font('Helvetica-Bold').fontSize(7.6).fillColor(INK);
+  doc.text('Amount in Words: ', x0, y, { width: W, continued: true });
+  doc.font('Helvetica').text(rupeesInWords(payable), { height: 20, ellipsis: true });
+  y = doc.y + 2;
+  kv('Issue Date:', fmtDate(v.issuedOn), x0, y, W);
+  y += 14;
+
+  // Issued by / bank stamp, then the notes, down to the foot of the page.
+  const nTop = y;
+  const bottom = H - 14;
+  kv('Issued By:', 'Edura', x0 + 6, y + 6, half - 10);
+  doc.font('Helvetica-Bold').fontSize(7.8).fillColor(INK);
+  doc.text('Bank Stamp & Sign', x0 + half, y + 6, {
+    width: half - 6,
     align: 'right',
     lineBreak: false,
   });
+  y += 58;
+  const notes = [
+    ...(v.lateRule ? [`After the due date: ${v.lateRule}.`] : []),
+    'Pay by the due date at the bank above or at the school office.',
+    'Quote the voucher number when you pay.',
+    'Keep the stamped Student Copy safe and show it to the office when asked.',
+    ...(school.email || school.phone
+      ? [`Questions about this voucher: ${[school.email, school.phone].filter(Boolean).join(', ')}`]
+      : []),
+  ];
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(7.6)
+    .fillColor(INK)
+    .text('Note:', x0 + 6, y);
+  y += 11;
+  doc.font('Helvetica').fontSize(7).fillColor(INK);
+  for (const n of notes) {
+    if (y + 9 > bottom - 4) break;
+    doc.text('•', x0 + 10, y, { lineBreak: false });
+    doc.text(n, x0 + 20, y, { width: W - 28, height: bottom - 4 - y, ellipsis: true });
+    y = doc.y + 2;
+  }
+  box(nTop, Math.min(y + 6, bottom) - nTop);
 }
