@@ -34,11 +34,11 @@ describe('phone alert rule', () => {
 
   it('describes the evidence', () => {
     expect(evidenceOf({ onWifi: false, location: 'outside', markedPresent: true })[0]).toMatch(
-      /fake location or left school/,
+      /fake location or left campus/,
     );
     expect(evidenceOf({ onWifi: true, location: 'inside', markedPresent: false })).toEqual([
-      'On school Wi-Fi',
-      'Location inside school',
+      'On campus Wi-Fi',
+      'Location inside campus',
     ]);
     expect(evidenceOf({ onWifi: false, location: 'denied', markedPresent: false })).toEqual([
       'Location refused',

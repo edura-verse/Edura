@@ -52,16 +52,16 @@ export function LogoUpload({ hasLogo }: { hasLogo: boolean }) {
 
   return (
     <div className="stack-sm">
-      <span className="label">School logo</span>
+      <span className="label">Organization logo</span>
       {hasLogo ? (
         // biome-ignore lint/performance/noImgElement: a private, same-origin image the API serves.
         <img
           src={`/api/settings/logo?v=${version}`}
-          alt="Current school logo"
+          alt="Current organization logo"
           style={{ maxHeight: 72, maxWidth: 200, objectFit: 'contain' }}
         />
       ) : (
-        <p className="muted">No logo yet. Vouchers print the school name without one.</p>
+        <p className="muted">No logo yet. Vouchers print the organization name without one.</p>
       )}
       <div className="row">
         <label className="btn secondary small upload-pick">

@@ -25,8 +25,8 @@ export default async function PortalPlans() {
       <div className="page-head">
         <h1>Plan requests</h1>
         <p>
-          Upgrades wait here until the school's payment is checked. Approve to move the school to
-          the new plan now, or decline with a reason the school will see.
+          Upgrades wait here until the organization's payment is checked. Approve to move the
+          organization to the new plan now, or decline with a reason the organization will see.
         </p>
       </div>
       {rows.length === 0 && <p className="empty-state card">No plan requests waiting.</p>}

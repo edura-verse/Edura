@@ -31,7 +31,7 @@ export default async function PortalLayout({
           <Link href={`${base}/quotes`} aria-label="Edura internal home">
             <Logo />
           </Link>
-          <small>School workspace</small>
+          <small>Platform workspace</small>
         </div>
         <div className="sb-school">
           <Icon name="home" size={22} />

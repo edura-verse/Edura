@@ -53,7 +53,7 @@ Widget kidChips(List<Json> kids, String? picked, void Function(String) pick) => 
   ],
 );
 
-const noChild = 'No child is linked to your account yet. Ask the school office to link them.';
+const noChild = 'No child is linked to your account yet. Ask the office to link them.';
 
 /// The terms of the school year, then the whole year (`year`). The board says which it shows.
 Widget termChips(Json board, void Function(String) pick) {
@@ -118,7 +118,7 @@ class MyClassScreen extends ConsumerWidget {
         ..invalidate(kidsProvider)
         ..invalidate(myBoardProvider),
       title: 'My Class Rank',
-      sub: 'Exams, tests, quizzes, attendance, homework and behaviour together, as your school weighs them.',
+      sub: 'Exams, tests, quizzes, attendance, homework and behaviour together, as your organization weighs them.',
       content: (List<Json> kids) => [
         if (!guardian)
           const _Rank(null, null)
@@ -153,7 +153,7 @@ class _RankState extends ConsumerState<_Rank> {
   Widget _loaded(Json? b) {
     if (b == null) {
       return const Text(
-        'Not in a class this school year, so there is no class rank yet.',
+        'Not in a class this academic year, so there is no class rank yet.',
         style: TextStyle(color: Edu.muted),
       );
     }
@@ -215,7 +215,7 @@ class _ClassBoardState extends ConsumerState<LeaderboardScreen> {
         ..invalidate(boardClassesProvider)
         ..invalidate(boardProvider),
       title: 'Class leaderboard',
-      sub: 'Ranks a class on exams, tests, quizzes, attendance, homework and behaviour, weighted as your school sets.',
+      sub: 'Ranks a class on exams, tests, quizzes, attendance, homework and behaviour, weighted as your organization sets.',
       content: (List<Json> classes) {
         final id = classes.any((c) => c['id'] == _classId) ? _classId! : '${classes.firstOrNull?['id']}';
         return [

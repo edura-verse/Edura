@@ -126,7 +126,7 @@ export default async function OrganizationPage() {
               { name: 'type', label: 'Type', type: 'select', options: TYPES, required: true },
               {
                 name: 'code',
-                label: 'School code',
+                label: 'Institute code',
                 required: true,
                 maxLength: 40,
                 placeholder: 'e.g. city-college',

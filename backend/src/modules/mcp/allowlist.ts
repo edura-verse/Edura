@@ -95,7 +95,7 @@ export const ROUTE_TOOLS: RouteTool[] = [
     name: 'calendar',
     path: '/calendar',
     query: { from: DATE, to: DATE, category: 'Event category' },
-    description: 'School calendar: holidays, exams and events.',
+    description: 'Academic calendar: holidays, exams and events.',
   },
   {
     name: 'message_threads',
@@ -110,14 +110,14 @@ export const ROUTE_TOOLS: RouteTool[] = [
     path: '/people/students',
     query: { archived: '"true" for students who left' },
     screen: '/students',
-    description: 'Staff: students of the school.',
+    description: 'Staff: students of the institute.',
   },
   {
     name: 'list_staff',
     path: '/people/staff',
     query: { archived: '"true" for staff who left' },
     screen: '/staff',
-    description: 'Staff: teachers and staff of the school.',
+    description: 'Staff: teachers and staff of the institute.',
   },
   {
     name: 'class_detail',
@@ -194,7 +194,7 @@ export const ROUTE_TOOLS: RouteTool[] = [
   { name: 'incidents', path: '/incidents', description: 'Incidents reported.' },
   { name: 'requisitions', path: '/requisitions', description: 'Requisitions (purchase requests).' },
   { name: 'members', path: '/members', description: 'Admins: users and their roles.' },
-  { name: 'campuses', path: '/campuses', description: 'Campuses of the school.' },
+  { name: 'campuses', path: '/campuses', description: 'Campuses of the institute.' },
   {
     name: 'organization',
     path: '/org',

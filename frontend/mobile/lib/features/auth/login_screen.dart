@@ -22,7 +22,7 @@ const doors = [
     'Teachers',
     'teacher',
     'Classes, attendance, assignments and marks',
-    'Use the email and password your school administrator gave you.',
+    'Use the email and password your organization’s administrator gave you.',
     Edu.blue,
   ),
   Door(
@@ -30,7 +30,7 @@ const doors = [
     'Students',
     'cap',
     'Your courses, results and fees',
-    'Use the school code, username and password your school gave you.',
+    'Use the organization code, username and password your organization gave you.',
     Edu.green,
   ),
   Door(
@@ -38,15 +38,15 @@ const doors = [
     'Guardians',
     'students',
     "Your child's attendance, results and fees",
-    'Use the email and password your child’s school gave you.',
+    'Use the email and password your child’s organization gave you.',
     Edu.orange,
   ),
   Door(
     'administrator',
     'Administrators',
     'building',
-    'Run your school or campus day to day',
-    'Use the email and password the school Owner gave you.',
+    'Run your institute or campus day to day',
+    'Use the email and password your organization’s Owner gave you.',
     Edu.red,
   ),
   Door(
@@ -153,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       title: Text('Forgot your password?', style: Theme.of(context).textTheme.titleMedium),
       // The user guide's answer: there is no self-service reset in Edura.
       content: const Text(
-        'Ask your school administrator to reset it. They will give you a new temporary password.',
+        'Ask your organization’s administrator to reset it. They will give you a new temporary password.',
       ),
       actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
     ),
@@ -288,13 +288,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Text(door.hint, style: t.bodyMedium?.copyWith(color: Edu.muted)),
             const SizedBox(height: 24),
             if (_student) ...[
-              const _Label('School code'),
+              const _Label('Organization code'),
               TextFormField(
                 controller: _school,
                 autofillHints: const [AutofillHints.organizationName],
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(hintText: 'alpha-school'),
-                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your school code.' : null,
+                decoration: const InputDecoration(hintText: 'alpha-academy'),
+                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your organization code.' : null,
               ),
               const SizedBox(height: 16),
             ],
@@ -304,7 +304,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               keyboardType: _student ? TextInputType.text : TextInputType.emailAddress,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(hintText: _student ? null : 'you@school.edu.pk'),
+              decoration: InputDecoration(hintText: _student ? null : 'you@institute.edu.pk'),
               validator: (v) {
                 final s = (v ?? '').trim();
                 if (s.isEmpty) return _student ? 'Enter your username.' : 'Enter your email.';

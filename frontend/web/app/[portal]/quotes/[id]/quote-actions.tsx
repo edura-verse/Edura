@@ -45,7 +45,7 @@ export function QuoteActions({
   const onReturn = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const reason = String(new FormData(e.currentTarget).get('reason') ?? '').trim();
-    void act('POST', `quotes/${id}/return`, { reason }, 'Returned to the school.');
+    void act('POST', `quotes/${id}/return`, { reason }, 'Returned to the organization.');
   };
 
   return (
@@ -75,7 +75,7 @@ export function QuoteActions({
       <div className="stack-sm">
         {canDecide && (
           <form onSubmit={onReturn} className="form card card-body">
-            <h2>Return to the school</h2>
+            <h2>Return to the organization</h2>
             <label>
               Reason
               <input

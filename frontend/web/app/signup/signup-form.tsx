@@ -12,7 +12,7 @@ const STEPS = ['Choose a plan', 'Organization details', 'Create your login'] as 
 // Each message also names the step to go back to.
 const MESSAGES: Record<string, [string, Step]> = {
   SIGNUP_UNAVAILABLE: [
-    'That email or school code cannot be used. Try another school code, or sign in if you already have an Edura account.',
+    'That email or organization code cannot be used. Try another organization code, or sign in if you already have an Edura account.',
     3,
   ],
   PLAN_STUDENT_LIMIT: ['That plan has room for fewer students. Choose a bigger plan.', 1],
@@ -25,7 +25,7 @@ const MESSAGES: Record<string, [string, Step]> = {
 const FIELD_MESSAGES: Record<string, [string, Step]> = {
   organizationName: ['Please enter your organization’s name.', 2],
   schoolCode: [
-    'The school code must be 3 to 40 letters, numbers or hyphens, and cannot be a reserved word.',
+    'The organization code must be 3 to 40 letters, numbers or hyphens, and cannot be a reserved word.',
     2,
   ],
   address: ['Please enter your organization’s full address.', 2],
@@ -287,7 +287,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             </label>
           </div>
           <label>
-            School code
+            Organization code
             <input
               name="schoolCode"
               value={code}

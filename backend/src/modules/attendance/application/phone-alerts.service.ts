@@ -87,7 +87,7 @@ export async function evaluatePhoneAlerts(tx: Tx, institutionId: string, student
       [...admins, ...(r.class_teacher ? [r.class_teacher] : [])],
       {
         kind: 'phone_alert',
-        title: `${r.name} used a phone in school hours`,
+        title: `${r.name} used a phone during class hours`,
         body: `${evidenceOf(facts).join('. ')}.`,
         link: '/academics/phones',
         campusId: r.campus_id,

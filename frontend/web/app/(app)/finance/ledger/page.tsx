@@ -39,7 +39,7 @@ export default async function Ledger({
     <div className="stack">
       <PageHead
         title="Income & Expenses"
-        sub="The school's own money in and out. Entries are never deleted; a mistake is voided with a reason."
+        sub="The organization's own money in and out. Entries are never deleted; a mistake is voided with a reason."
         actions={
           <a className="btn secondary" href={`/api/finance/ledger/export?${q}`}>
             Download CSV

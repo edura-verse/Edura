@@ -7,8 +7,8 @@ import { SiteShell } from './site-shell';
 
 /** The five sign-in doors, owner first. Slugs match login/roles.ts. */
 const DOORS: { slug: string; label: string; icon: IconName; blurb: string }[] = [
-  { slug: 'owner', label: 'School owner', icon: 'shield', blurb: 'Manage your organization' },
-  { slug: 'administrator', label: 'Administrator', icon: 'grid', blurb: 'Keep the school running' },
+  { slug: 'owner', label: 'Owner', icon: 'shield', blurb: 'Manage your organization' },
+  { slug: 'administrator', label: 'Administrator', icon: 'grid', blurb: 'Keep the organization running' },
   { slug: 'teacher', label: 'Teacher', icon: 'book', blurb: 'Make room for teaching' },
   { slug: 'student', label: 'Student', icon: 'cap', blurb: 'See what’s next to learn' },
   { slug: 'guardian', label: 'Guardian', icon: 'user', blurb: 'Stay close to their progress' },
@@ -64,7 +64,7 @@ const YEAR = [
 const STEPS = [
   {
     title: 'Register',
-    text: 'Create your school and choose a plan: every plan is free for the first 14 days.',
+    text: 'Register your organization and choose a plan: every plan is free for the first 14 days.',
   },
   {
     title: 'Add your people',
@@ -77,7 +77,7 @@ const STEPS = [
 ];
 
 const TRUST = [
-  { title: 'Your data stays yours', text: 'School records belong to your school.' },
+  { title: 'Your data stays yours', text: 'Your records belong to your organization.' },
   { title: 'A record of every change', text: 'Know who changed what and when.' },
   { title: 'Two-step sign-in', text: 'An extra layer of safety for your account.' },
   { title: 'Everyone sees only their part', text: 'Permissions follow each person’s role.' },
@@ -90,7 +90,7 @@ const FAQ = [
   },
   {
     q: 'Will it work for a small academy?',
-    a: 'Yes. Start with one class or a whole school, and grow at your own pace.',
+    a: 'Yes. Start with one class or a whole organization, and grow at your own pace.',
   },
   {
     q: 'Can parents use it on their phones?',
@@ -107,9 +107,9 @@ export default function Home() {
     <SiteShell>
       <section className="container home-hero hero-split">
         <div className="hero-copy">
-          <p className="eyebrow">Made for schools, colleges and academies in Pakistan</p>
+          <p className="eyebrow">Made for schools, academies and colleges in Pakistan</p>
           <h1>
-            Run your <em>whole school</em> from one calm place.
+            Run your <em>whole organization</em> from one calm place.
           </h1>
           <p className="lead">
             Attendance, results, fees and timetables, so teachers teach, parents stay in the loop
@@ -118,7 +118,7 @@ export default function Home() {
           <div className="row hero-actions">
             <Link className="btn" href="/signup">
               <Icon name="arrow" size={18} />
-              Register your school
+              Register your organization
             </Link>
             <Link className="btn secondary" href="/how-it-works">
               See how it works
@@ -151,7 +151,7 @@ export default function Home() {
 
       <section className="container section" aria-labelledby="who-title">
         <div className="section-head">
-          <h2 id="who-title">Built for everyone in the school</h2>
+          <h2 id="who-title">Built for everyone in your organization</h2>
         </div>
         <ul className="tiles three">
           {AUDIENCES.map((a) => (
@@ -165,7 +165,7 @@ export default function Home() {
 
       <section className="container section">
         <div className="grow-band">
-          <h2>Room to grow with your school</h2>
+          <h2>Room to grow with your organization</h2>
           <p>
             One campus today. A whole organization tomorrow. Start with what you need, and keep your
             people and records together as you grow.
@@ -179,7 +179,7 @@ export default function Home() {
 
       <section id="features" className="container section" aria-labelledby="day-title">
         <div className="section-head">
-          <h2 id="day-title">Everything a school day needs</h2>
+          <h2 id="day-title">Everything a working day needs</h2>
         </div>
         <ul className="tiles four">
           {DAY.map((d) => (
@@ -194,7 +194,7 @@ export default function Home() {
 
       <section className="container section" aria-labelledby="year-title">
         <div className="section-head">
-          <h2 id="year-title">A whole school year, start to finish</h2>
+          <h2 id="year-title">A whole academic year, start to finish</h2>
         </div>
         <ol className="year-grid">
           {YEAR.map((y, i) => (
@@ -251,11 +251,11 @@ export default function Home() {
 
       <section className="container section">
         <div className="cta-band">
-          <h2>Ready to give your school a calmer week?</h2>
-          <p>Start with 14 free days. Make the next school day a little simpler.</p>
+          <h2>Ready to give your organization a calmer week?</h2>
+          <p>Start with 14 free days. Make the next working day a little simpler.</p>
           <Link className="btn light" href="/signup">
             <Icon name="arrow" size={16} />
-            Register your school
+            Register your organization
           </Link>
         </div>
       </section>
@@ -278,7 +278,7 @@ function HeroPreview() {
     { title: 'Term results', note: 'Ready for your review', pill: 'Review', tone: 'warn' },
   ];
   return (
-    <figure className="hero-preview" aria-label="Example of a school's day in Edura">
+    <figure className="hero-preview" aria-label="Example of a day in Edura">
       <strong className="hp-school">Greenfield School</strong>
       <small className="hp-date">{today}</small>
       <span className="pill ok">A good day is taking shape</span>
@@ -310,7 +310,7 @@ function HeroPreview() {
           ))}
         </ul>
       </div>
-      <figcaption>One school. One clear picture.</figcaption>
+      <figcaption>One organization. One clear picture.</figcaption>
     </figure>
   );
 }

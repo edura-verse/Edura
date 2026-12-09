@@ -16,8 +16,8 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     ...(signedIn
       ? [{ label: 'Dashboard', href: '/dashboard', className: 'btn' }]
       : [
-          { label: 'Sign in', href: '/login' },
-          { label: 'Register your school', href: '/signup', className: 'btn' },
+          { label: 'Sign in', href: '/login', className: 'btn secondary' },
+          { label: 'Register', href: '/signup', className: 'btn' },
         ]),
   ];
   return (
@@ -36,7 +36,8 @@ export async function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <SiteMenu links={links} />
+          {/* Buttons stay in the bar on phones; the menu holds the plain links. */}
+          <SiteMenu links={links.filter((l) => !l.className)} />
         </div>
       </header>
       <main>{children}</main>

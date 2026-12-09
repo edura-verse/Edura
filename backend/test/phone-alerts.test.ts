@@ -113,7 +113,7 @@ describe('attendance security: student phone alerts', () => {
     );
     const row = list.find((x) => x.name === nameOf(k));
     expect(row?.status).toBe('alerted');
-    expect(row?.evidence).toContain('Location inside school');
+    expect(row?.evidence).toContain('Location inside campus');
   });
 
   it('laptops are ignored', async () => {
@@ -146,7 +146,7 @@ describe('attendance security: student phone alerts', () => {
     const row = (
       await h.ok<{ name: string; evidence: string[] }[]>(h.call('GET', '/phones', h.adminA))
     ).find((x) => x.name === nameOf(k));
-    expect(row?.evidence[0]).toMatch(/fake location or left school/);
+    expect(row?.evidence[0]).toMatch(/fake location or left campus/);
   });
 
   it('phone collected closes it; a school device is ignored from then on', async () => {

@@ -168,7 +168,7 @@ export function AddTeacherForm({
         Role
         <select name="roleKey" defaultValue="teacher">
           <option value="teacher">Teacher</option>
-          <option value="administrator">School Administrator</option>
+          <option value="administrator">Administrator</option>
           <option value="principal">Principal</option>
           <option value="accountant">Accountant</option>
           <option value="librarian">Librarian</option>
@@ -186,7 +186,7 @@ export function AddTeacherForm({
           name="email"
           type="email"
           autoComplete="off"
-          placeholder="teacher@school.edu.pk"
+          placeholder="teacher@example.edu.pk"
           required
         />
         <span className="hint">

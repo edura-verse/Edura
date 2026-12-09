@@ -17,7 +17,7 @@ export const FEATURES: Feature[] = [
     title: 'First sign-in and changing your password',
     path: 'My Account → Change Password',
     href: '/account/password',
-    about: 'New staff, students and guardians receive a temporary password from the school.',
+    about: 'New staff, students and guardians receive a temporary password from the institute.',
   },
   {
     title: 'Two-step verification',
@@ -42,22 +42,22 @@ export const FEATURES: Feature[] = [
     title: 'Dashboard',
     path: 'Overview in the left menu',
     href: '/dashboard',
-    about: "Your home page, headed with your school and today's date.",
+    about: "Your home page, headed with your organization and today's date.",
   },
   {
     title: 'Organization settings',
     path: 'Admin → Settings',
     href: '/admin/settings',
     perm: 'settings:read',
-    about: "Your school's basic details and rules that the rest of Edura uses.",
+    about: "Your organization's basic details and rules that the rest of Edura uses.",
   },
   {
-    title: "Your school's web address",
+    title: "Your organization's web address",
     path: 'Admin → Settings',
     href: '/admin/settings',
     perm: 'settings:read',
     about:
-      "Every school has its own address: https://<school code>.<Edura's domain>, for example beacon.edura.com.",
+      "Every organization has its own address: https://<organization code>.<Edura's domain>, for example beacon.edura.com.",
   },
   {
     title: 'Campuses and campus administrators',
@@ -90,11 +90,11 @@ export const FEATURES: Feature[] = [
       'A permanent record of important actions, written as plain sentences: who did what, and when.',
   },
   {
-    title: 'Organization: several schools or colleges',
+    title: 'Organization: several schools, academies or colleges',
     path: 'Admin → Organization',
     href: '/admin/organization',
     perm: 'billing:manage',
-    about: 'Groups several institutes (schools, colleges, academies) under one organization.',
+    about: 'Groups several institutes (schools, academies, colleges) under one organization.',
   },
   {
     title: 'Where families pay: bank accounts and payment notes',
@@ -104,12 +104,12 @@ export const FEATURES: Feature[] = [
     about: 'Sets what fee vouchers say about paying.',
   },
   {
-    title: 'Campus location, school Wi-Fi and hours',
+    title: 'Campus location, Wi-Fi and hours',
     path: 'Admin → Campuses',
     href: '/admin/campuses',
     perm: 'settings:manage',
     about:
-      'Tells Edura where each campus is, which internet connections belong to the school and when the school day runs.',
+      'Tells Edura where each campus is, which internet connections belong to the campus and when classes start and end.',
   },
   {
     title: 'Custom fields',
@@ -125,7 +125,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/integrations#api-keys',
     perm: 'integrations:manage',
     about:
-      "An API key lets your own software, such as an accounting system or a school website, read your school's data from Edura.",
+      "An API key lets your own software, such as an accounting system or your own website, read your organization's data from Edura.",
   },
   {
     title: 'Integrations: reading data with the API',
@@ -133,7 +133,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/integrations#how-to-use-a-key',
     perm: 'integrations:manage',
     about:
-      "The read-only API is eight lists of your school's records, returned as JSON: students, staff, classes, attendance, fee vouchers, payments, published exams and exam results.",
+      "The read-only API is eight lists of your organization's records, returned as JSON: students, staff, classes, attendance, fee vouchers, payments, published exams and exam results.",
   },
   {
     title: 'Integrations: webhooks',
@@ -179,7 +179,7 @@ export const FEATURES: Feature[] = [
     href: '/students',
     perm: 'people:read',
     about:
-      "One page with everything about a student: profile, class, guardians and emergency contact, your school's own custom fields, family (brothers and sisters), private staff notes, letters, history and account actions.",
+      "One page with everything about a student: profile, class, guardians and emergency contact, your organization's own custom fields, family (brothers and sisters), private staff notes, letters, history and account actions.",
   },
   {
     title: 'Users and roles',
@@ -229,7 +229,7 @@ export const FEATURES: Feature[] = [
     href: '/people/letter-templates',
     perm: 'letters:manage',
     about:
-      'Change the wording of the five ready-made letters to suit your school, or add your own for students or for staff.',
+      'Change the wording of the five ready-made letters to suit your organization, or add your own for students or for staff.',
   },
   {
     title: 'Academic periods (sessions and terms)',
@@ -258,7 +258,8 @@ export const FEATURES: Feature[] = [
     path: 'Academics → Subjects',
     href: '/academics/subjects',
     perm: 'academics:manage',
-    about: 'The list of subjects your school teaches, assigned to the classes that study them.',
+    about:
+      'The list of subjects your organization teaches, assigned to the classes that study them.',
   },
   {
     title: 'Timetables',
@@ -270,7 +271,7 @@ export const FEATURES: Feature[] = [
     title: 'Calendar',
     path: 'Academics → Calendar',
     href: '/academics/calendar',
-    about: 'School holidays, exams, events and notices on one calendar.',
+    about: 'Holidays, exams, events and notices on one calendar.',
   },
   {
     title: 'Promotions',
@@ -294,11 +295,11 @@ export const FEATURES: Feature[] = [
     about: 'Teachers set homework for a class.',
   },
   {
-    title: 'Phones in school',
-    path: 'Academics → Phones in School',
+    title: 'Phones on campus',
+    path: 'Academics → Phones on Campus',
     href: '/academics/phones',
     perm: 'attendance:mark',
-    about: 'Shows students who used Edura on a phone or tablet during school hours.',
+    about: 'Shows students who used Edura on a phone or tablet during class hours.',
   },
   {
     title: 'Fee structures',
@@ -366,7 +367,7 @@ export const FEATURES: Feature[] = [
     href: '/finance/ledger',
     perm: 'finance:read',
     about:
-      "The school's own account book: money in (beyond fees) and money out (salaries, bills, supplies).",
+      "The organization's own account book: money in (beyond fees) and money out (salaries, bills, supplies).",
   },
   {
     title: 'Financial overview',
@@ -455,7 +456,7 @@ export const FEATURES: Feature[] = [
     path: 'Results → Certificate Designs',
     href: '/results/certificate-designs',
     perm: 'results:manage',
-    about: "Use your school's own certificate.",
+    about: "Use your organization's own certificate.",
   },
   {
     title: 'Class leaderboard',
@@ -463,7 +464,7 @@ export const FEATURES: Feature[] = [
     href: '/results/leaderboard',
     perm: 'results:read',
     about:
-      'Ranks the students of a class on their whole school life: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
+      'Ranks the students of a class on their whole record: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
   },
   {
     title: 'Mark class attendance',
@@ -658,7 +659,7 @@ export const FEATURES: Feature[] = [
     href: '/results/my-certificates',
     role: 'student',
     about:
-      'Every certificate your school has given you: merit, attendance, sports, class position and more.',
+      'Every certificate your institute has given you: merit, attendance, sports, class position and more.',
   },
   {
     title: 'My place in my class',
@@ -724,14 +725,14 @@ export const FEATURES: Feature[] = [
     path: 'Communication → Messages',
     href: '/messages#new-message',
     role: 'guardian',
-    about: 'Private messages with the teachers who teach your child and with the school office.',
+    about: 'Private messages with the teachers who teach your child and with the office.',
   },
   {
     title: "Your child's certificates and class place",
     path: 'Results → My Certificates, Results → My Class Rank',
     href: '/results/my-certificates',
     role: 'guardian',
-    about: 'Certificates the school has given your child, and their place in their class.',
+    about: 'Certificates the institute has given your child, and their place in their class.',
   },
   {
     title: 'Notifications',

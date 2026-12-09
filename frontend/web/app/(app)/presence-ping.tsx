@@ -83,7 +83,7 @@ export function PresencePing() {
       style={{ position: 'fixed', bottom: 12, left: 12, right: 12, zIndex: 50 }}
     >
       <span>
-        Your school checks phone use during school hours. Edura will ask for your location.
+        Your organization checks phone use during class hours. Edura will ask for your location.
       </span>
       <button
         type="button"

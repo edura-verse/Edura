@@ -29,9 +29,9 @@ const T = {
     ur: 'یہ آپ کے رول کے لیے دستیاب نہیں۔',
   },
   deniedHelp: {
-    en: 'If you need it, ask your school administrator, or try another question.',
-    ru: 'Agar zaroorat ho to apne school administrator se poochein, ya koi aur sawal poochein.',
-    ur: 'ضرورت ہو تو اپنے اسکول ایڈمنسٹریٹر سے پوچھیں، یا کوئی اور سوال پوچھیں۔',
+    en: 'If you need it, ask your administrator, or try another question.',
+    ru: 'Agar zaroorat ho to apne administrator se poochein, ya koi aur sawal poochein.',
+    ur: 'ضرورت ہو تو اپنے ایڈمنسٹریٹر سے پوچھیں، یا کوئی اور سوال پوچھیں۔',
   },
   unsure: {
     en: 'I am not sure I understood that.',

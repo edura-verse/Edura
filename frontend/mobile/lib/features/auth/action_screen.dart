@@ -31,7 +31,7 @@ class ActionScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   Text(
                     password
-                        ? 'Your school gave you a temporary password. Change it on the Edura website '
+                        ? 'Your organization gave you a temporary password. Change it on the Edura website '
                               '(My Account → Change Password), then come back and tap Check again.'
                         : 'Your role needs two-step verification. Turn it on on the Edura website '
                               '(My Account → Security), then sign in here again with your code.',

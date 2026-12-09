@@ -39,7 +39,7 @@ export const NAV: NavGroup[] = [
       { label: 'Subject Attendance', href: '/attendance', perm: 'attendance:read' },
       // Administrators see the school, class teachers their own class.
       {
-        label: 'Phones in School',
+        label: 'Phones on Campus',
         href: '/academics/phones',
         feature: 'phone_alerts',
         perm: 'attendance:mark',

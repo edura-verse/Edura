@@ -11,7 +11,7 @@ export default async function IntegrationsPage() {
   const head = (
     <PageHead
       title="Integrations"
-      sub="Connect your school's own systems to Edura: read data with an API key, and get told about changes with webhooks."
+      sub="Connect your organization's own systems to Edura: read data with an API key, and get told about changes with webhooks."
     />
   );
   if (!hasFeature(session, 'integrations'))

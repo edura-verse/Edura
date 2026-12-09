@@ -88,7 +88,7 @@ export const TEACHER_PERMISSIONS: Permission[] = [
 export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permission[] }[] = [
   {
     key: 'administrator',
-    name: 'School Administrator',
+    name: 'Administrator',
     permissions: PERMISSIONS.filter(
       (p) =>
         ![

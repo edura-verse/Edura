@@ -20,8 +20,8 @@ export default function Forbidden() {
       }
     >
       <p>
-        Your role at this school does not include it. If you need it for your work, ask your
-        school’s administrator to give your role this permission.
+        Your role at this organization does not include it. If you need it for your work, ask your
+        organization’s administrator to give your role this permission.
       </p>
     </ErrorScreen>
   );

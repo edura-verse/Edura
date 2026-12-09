@@ -182,12 +182,12 @@ export const ERROR_CATALOG = {
   FACE_NOT_FOUND: { status: 422, title: 'Exactly one clear face must be visible in every photo' },
   FACE_NOT_MATCHED: { status: 403, title: 'The face does not match the one on file' },
   LIVENESS_FAILED: { status: 403, title: 'The head turns did not follow the instructions' },
-  LOCATION_OUTSIDE_SCHOOL: { status: 403, title: 'You are not at school' },
+  LOCATION_OUTSIDE_SCHOOL: { status: 403, title: 'You are not on campus' },
   LOCATION_TOO_IMPRECISE: { status: 422, title: 'Your location is not precise enough' },
-  SCHOOL_WIFI_REQUIRED: { status: 403, title: 'Check in on the school Wi-Fi' },
+  SCHOOL_WIFI_REQUIRED: { status: 403, title: 'Check in on the campus Wi-Fi' },
   FACE_CHECK_IN_REQUIRED: {
     status: 409,
-    title: 'This school checks staff in with face and location',
+    title: 'This organization checks staff in with face and location',
   },
   CHECK_IN_CHALLENGE_INVALID: { status: 409, title: 'The check-in expired; start again' },
   FACE_ENGINE_UNAVAILABLE: { status: 503, title: 'Face check-in is not available right now' },
@@ -271,7 +271,7 @@ export const ERROR_CATALOG = {
   },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
-  SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That school code is not available' },
+  SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That organization code is not available' },
 
   // ── Tenancy ──────────────────────────────────────────────────────────────
   TENANT_NOT_A_MEMBER: { status: 403, title: 'The user is not a member of that institution' },
@@ -317,7 +317,7 @@ export const ERROR_CATALOG = {
   // email has an Edura account.
   SIGNUP_UNAVAILABLE: {
     status: 409,
-    title: 'That email address or school code cannot be used to sign up',
+    title: 'That email address or organization code cannot be used to sign up',
   },
 } as const satisfies Record<string, { status: number; title: string }>;
 

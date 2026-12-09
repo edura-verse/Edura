@@ -53,7 +53,7 @@ const loginBody = z
     door: z.enum(SIGN_IN_DOORS).optional(),
   })
   .refine((b) => Boolean(b.email) !== Boolean(b.school && b.username), {
-    message: 'give an email, or a school code and username',
+    message: 'give an email, or an organization code and username',
   });
 const changePasswordBody = z.object({
   currentPassword: z.string().min(1).max(256),

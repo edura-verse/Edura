@@ -163,7 +163,7 @@ class _MineState extends ConsumerState<MyCertificatesScreen> {
       value: ref.watch(myCertificatesProvider(_kid)),
       reload: () => ref.invalidate(myCertificatesProvider(_kid)),
       title: 'My Certificates',
-      sub: 'Certificates from the school. Tap one to open its PDF.',
+      sub: 'Certificates from the organization. Tap one to open its PDF.',
       content: ((List<Json>, List<Json>) d) {
         final (kids, certs) = d;
         return [
@@ -174,7 +174,7 @@ class _MineState extends ConsumerState<MyCertificatesScreen> {
             const EmptyView(
               icon: 'medal',
               title: 'No certificates yet',
-              message: 'Certificates the school issues appear here.',
+              message: 'Certificates the organization issues appear here.',
             )
           else
             Card(
@@ -444,7 +444,7 @@ class _IssueFormState extends ConsumerState<_IssueForm> {
         SegmentedButton<bool>(
           segments: [
             const ButtonSegment(value: false, label: Text('Template')),
-            ButtonSegment(value: true, label: const Text('School design'), enabled: setup.designs.isNotEmpty),
+            ButtonSegment(value: true, label: const Text('Organization design'), enabled: setup.designs.isNotEmpty),
           ],
           selected: {_useDesign},
           showSelectedIcon: false,

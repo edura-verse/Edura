@@ -64,7 +64,7 @@ export default async function FamilyPage() {
           </div>
           <div className="card">
             <header className="card-head">
-              <h2>Letters from the school</h2>
+              <h2>Letters from the organization</h2>
             </header>
             <ul className="plain-list card-body stack-sm">
               {(letters[i] ?? []).length === 0 && <li className="muted">No letters issued yet.</li>}

@@ -3,7 +3,7 @@ import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton } from '../../kit';
 import { PageHead, Pill, Table } from '../../ui';
 
-export const metadata = { title: 'Phones in School' };
+export const metadata = { title: 'Phones on Campus' };
 
 interface Row {
   id: string;
@@ -21,7 +21,7 @@ const STATUS: Record<Row['status'], { label: string; tone?: 'ok' | 'warn' | 'dan
   seen: { label: 'Seen, no alert' },
   alerted: { label: 'Alert', tone: 'danger' },
   collected: { label: 'Phone collected', tone: 'ok' },
-  school_device: { label: 'School device', tone: 'ok' },
+  school_device: { label: 'Organization device', tone: 'ok' },
 };
 
 /** Spec 2026-12-05 part B: Edura used on a phone or tablet in school hours. */
@@ -43,11 +43,11 @@ export default async function PhonesPage({
   return (
     <div className="stack">
       <PageHead
-        title="Phones in School"
+        title="Phones on Campus"
         sub={
           admin
-            ? 'Students who used Edura on a phone or tablet during school hours while marked present or inside the school.'
-            : 'Students of your class who used Edura on a phone or tablet during school hours.'
+            ? 'Students who used Edura on a phone or tablet during class hours while marked present or on campus.'
+            : 'Students of your class who used Edura on a phone or tablet during class hours.'
         }
       />
       <form method="get" className="inline-form form card card-body">
@@ -81,9 +81,9 @@ export default async function PhonesPage({
                   <ActionButton label="Phone collected" endpoint={`/phones/${r.id}/collected`} />
                   {admin && r.hasDevice && (
                     <ActionButton
-                      label="School device"
+                      label="Organization device"
                       endpoint={`/phones/${r.id}/school-device`}
-                      confirm="Mark this device as the school's? Edura will ignore it from now on."
+                      confirm="Mark this device as the organization's? Edura will ignore it from now on."
                     />
                   )}
                 </div>

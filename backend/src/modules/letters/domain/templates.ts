@@ -54,12 +54,12 @@ const BUILT_IN_BODIES: {
 }[] = [
   {
     key: 'leaving',
-    title: 'School Leaving Certificate',
+    title: 'Leaving Certificate',
     audience: 'student',
     body:
       'This is to certify that {{name}}, son/daughter of {{father_name}}, admission number {{admission_no}}, ' +
       'date of birth {{date_of_birth}}, was a student of {{school}} and studied in {{class}}.\n\n' +
-      'He/She left the school on {{leaving_date}}. Reason for leaving: {{reason}}.\n\n' +
+      'He/She left the institution on {{leaving_date}}. Reason for leaving: {{reason}}.\n\n' +
       'Conduct and character: {{conduct}}. Fees: {{fees_status}}.\n\nWe wish him/her every success.',
   },
   {
@@ -69,7 +69,7 @@ const BUILT_IN_BODIES: {
     body:
       'This is to certify that {{name}}, son/daughter of {{father_name}}, admission number {{admission_no}}, ' +
       'is a bona fide student of {{school}} in {{class}}.\n\nTo the best of our knowledge he/she bears a {{conduct}} ' +
-      'moral character and has not taken part in any activity against the rules of the school.\n\n{{note}}',
+      'moral character and has not taken part in any activity against the rules of the institution.\n\n{{note}}',
   },
   {
     key: 'fee_clearance',

@@ -84,7 +84,7 @@ export default async function AccountPage() {
                 <dd>@{a.username}</dd>
               </>
             )}
-            <dt>School code</dt>
+            <dt>Organization code</dt>
             <dd>{s.institutionSlug ?? '—'}</dd>
             <dt>Working in</dt>
             <dd>{s.campus?.name ?? (s.orgLevel ? 'Whole organization' : '—')}</dd>
@@ -92,8 +92,8 @@ export default async function AccountPage() {
             <dd>{fmtDate(a?.memberSince?.slice(0, 10) ?? null)}</dd>
           </dl>
           <p className="hint">
-            To change your name or email, ask your school administrator: they are part of your
-            school record.
+            To change your name or email, ask your administrator: they are part of your organization
+            record.
           </p>
         </section>
 

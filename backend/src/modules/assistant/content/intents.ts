@@ -550,9 +550,9 @@ export const SUGGEST_ORDER = [
 
 export const EXAMPLES: Record<string, Record<Lang, string>> = {
   org_overview: {
-    en: 'Give me a summary of the school',
-    ru: 'School ka khulasa dikhao',
-    ur: 'اسکول کا خلاصہ دکھائیں',
+    en: 'Give me a summary of the organization',
+    ru: 'Organization ka khulasa dikhao',
+    ur: 'ادارے کا خلاصہ دکھائیں',
   },
   fees_due: { en: 'Who has unpaid fees?', ru: 'Kis ki fees baqi hai?', ur: 'کس کی فیس باقی ہے؟' },
   students_overview: {

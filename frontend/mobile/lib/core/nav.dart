@@ -90,7 +90,7 @@ const nav = [
     NavItem('Promotions', perm: 'academics:manage'),
     NavItem('Attendance', route: '/attendance', perm: 'attendance:read', family: true),
     NavItem('Subject Attendance', perm: 'attendance:read'),
-    NavItem('Phones in School', feature: 'phone_alerts', perm: 'attendance:mark'),
+    NavItem('Phones on Campus', feature: 'phone_alerts', perm: 'attendance:mark'),
     NavItem('Homework', perm: 'homework:manage', family: true),
     NavItem('Library', feature: 'library', perm: 'library:read'),
     NavItem('Courses', perm: 'courses:read', family: true),

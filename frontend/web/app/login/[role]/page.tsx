@@ -34,7 +34,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
           <Logo />
         </Link>
         <div className="auth-pitch">
-          <p className="eyebrow">For students, teachers and schools</p>
+          <p className="eyebrow">For students, teachers and organizations</p>
           {/* A tagline, not a heading: the page's h1 is the sign-in form's title. */}
           <p className="auth-title">
             Everything for your <mark>learning</mark>, in one place.
@@ -50,7 +50,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
             ))}
           </ul>
         </div>
-        <p className="auth-foot">Made for schools, colleges and academies in Pakistan.</p>
+        <p className="auth-foot">Made for schools, academies and colleges in Pakistan.</p>
       </aside>
       <main className="auth-main">
         <div className="auth-form">

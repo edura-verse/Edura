@@ -558,7 +558,7 @@ export class FeesService {
       });
       const file = await renderVouchers(
         {
-          name: set?.name ?? 'School',
+          name: set?.name ?? 'Organization',
           address: set?.address ?? null,
           phone: set?.phone ?? null,
           email: set?.email ?? null,

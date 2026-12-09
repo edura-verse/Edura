@@ -52,7 +52,7 @@ it('a taken school code answers the same whether or not the email has an account
   expect(answers[0]).toEqual({
     statusCode: 409,
     code: 'SIGNUP_UNAVAILABLE',
-    title: 'That email address or school code cannot be used to sign up',
+    title: 'That email address or organization code cannot be used to sign up',
     status: 409,
   });
   expect(answers[1]).toEqual(answers[0]);

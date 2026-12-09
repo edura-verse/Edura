@@ -60,9 +60,9 @@ export function MfaPrompt() {
       </span>
       <h2 id="mfa-prompt-title">Turn on two-step verification</h2>
       <p>
-        Your role looks after everyone's records and the school's money, so Edura asks for a second
-        step when you sign in. Until it's on, your dashboard figures, people, fees and finance stay
-        locked.
+        Your role looks after everyone's records and the organization's money, so Edura asks for a
+        second step when you sign in. Until it's on, your dashboard figures, people, fees and
+        finance stay locked.
       </p>
       <p className="mfa-prompt-how">
         It takes about two minutes with any authenticator app (Google or Microsoft Authenticator).

@@ -57,12 +57,12 @@ class _SchoolOffice extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 96), // room for the Rahbar button
       children: [
-        Crumbs(d.institution, 'School office'),
+        Crumbs(d.institution, 'Office'),
         const SizedBox(height: 12),
-        Text('A calmer school day', style: t.displaySmall),
+        Text('A calmer day', style: t.displaySmall),
         const SizedBox(height: 6),
         Text(
-          '${longDate(nowPk())} · Here’s how your school is doing today.',
+          '${longDate(nowPk())} · Here’s how your organization is doing today.',
           style: t.bodyMedium?.copyWith(color: Edu.muted),
         ),
         if (s.can('people:manage')) ...[
@@ -110,12 +110,12 @@ class _SchoolOffice extends StatelessWidget {
         gap,
         SectionCard(
           title: 'Attendance over time',
-          subtitle: 'Last 14 school days · Present students',
+          subtitle: 'Last 14 class days · Present students',
           child: d.attendanceTrend.length < 2
               ? const EmptyView(
                   icon: 'attendance',
                   title: 'No attendance taken yet',
-                  message: 'The chart starts after two school days.',
+                  message: 'The chart starts after two class days.',
                 )
               : _AttendanceChart(d.attendanceTrend),
         ),
@@ -220,7 +220,7 @@ class _SchoolOffice extends StatelessWidget {
                 ? const EmptyView(
                     icon: 'clipboard',
                     title: 'Nothing recorded yet',
-                    message: 'Changes in your school show here.',
+                    message: 'Changes in your organization show here.',
                   )
                 : DividedColumn(
                     children: [
@@ -297,7 +297,7 @@ class _NotificationsPreview extends ConsumerWidget {
           ? const EmptyView(
               icon: 'bell',
               title: 'No notifications yet',
-              message: 'Notices from your school will show here.',
+              message: 'Notices from your organization will show here.',
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,

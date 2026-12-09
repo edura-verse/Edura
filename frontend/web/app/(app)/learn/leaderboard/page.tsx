@@ -51,7 +51,7 @@ export default async function LeaderboardPage({
           className={scope === 'campus' ? 'btn small' : 'btn small secondary'}
           href={link('campus', undefined, period)}
         >
-          My school
+          My campus
         </Link>
         <Link
           className={scope === 'class' ? 'btn small' : 'btn small secondary'}

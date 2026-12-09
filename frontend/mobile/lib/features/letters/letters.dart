@@ -332,7 +332,7 @@ class _MyLettersState extends ConsumerState<MyLettersScreen> {
       value: ref.watch(myLettersProvider(_kid)),
       reload: () => ref.invalidate(myLettersProvider(_kid)),
       title: 'My Letters',
-      sub: 'Letters from the school. Tap one to open its PDF.',
+      sub: 'Letters from the organization. Tap one to open its PDF.',
       content: ((List<Json>, List<Json>) d) {
         final (kids, letters) = d;
         return [
@@ -343,7 +343,7 @@ class _MyLettersState extends ConsumerState<MyLettersScreen> {
             const EmptyView(
               icon: 'print',
               title: 'No letters yet',
-              message: 'Letters the school issues appear here.',
+              message: 'Letters the organization issues appear here.',
             )
           else
             Card(

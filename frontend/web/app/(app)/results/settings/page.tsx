@@ -17,7 +17,7 @@ export default async function ReportSettings() {
     <div className="stack">
       <PageHead
         title="Report Settings"
-        sub="Grading scale and grade boundaries used by every broadsheet and report card. Report card layout is the standard printable layout; school name and address come from Settings."
+        sub="Grading scale and grade boundaries used by every broadsheet and report card. Report card layout is the standard printable layout; organization name and address come from Settings."
       />
       <p>
         {scale?.custom

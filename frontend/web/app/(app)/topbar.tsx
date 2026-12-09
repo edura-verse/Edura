@@ -155,7 +155,7 @@ export function Topbar({
           <Link href="/dashboard" aria-label="Edura home">
             <Logo />
           </Link>
-          <small>School workspace</small>
+          <small>Organization workspace</small>
         </div>
         <div className="sb-school">
           {brand?.hasLogo ? (
@@ -217,7 +217,7 @@ export function Topbar({
           <strong>
             <Icon name="help" size={20} /> A little help?
           </strong>
-          <small>We’re here for your school.</small>
+          <small>We’re here for your organization.</small>
           <a href="/how-it-works#guide" target="_blank" rel="noreferrer">
             Visit help center <Icon name="external" size={14} />
           </a>

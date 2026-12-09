@@ -55,7 +55,7 @@ export function PendingPaymentReminder({ school }: { school: string | null }) {
   const plural = n === 1 ? 'student is' : 'students are';
   const wa = whatsappNumber(r?.payment?.contact ?? null);
   const text = r
-    ? `Assalam o Alaikum Edura support. This is ${school ?? 'our school'}. ${n} ${plural} still pending payment on ${r.quotes
+    ? `Assalam o Alaikum Edura support. This is ${school ?? 'our organization'}. ${n} ${plural} still pending payment on ${r.quotes
         .map((q) => `${q.label} (${q.students})`)
         .join(', ')}. Please help us complete the payment.`
     : '';

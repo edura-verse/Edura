@@ -260,7 +260,7 @@ class StudentHomeScreen extends ConsumerWidget {
         sub: _join([cls, longDate(now)]),
       ),
       if (s.features.contains('phone_alerts'))
-        const Callout('bell', 'Your school is notified when Edura is used on a phone during school hours.'),
+        const Callout('bell', 'Your organization is notified when Edura is used on a phone during class hours.'),
       _Kpis(
         me != null
             ? [
@@ -351,7 +351,7 @@ class StudentHomeScreen extends ConsumerWidget {
           title: 'Keep going, at your pace',
           child: Text(
             streak > 1
-                ? 'You practised on $streak school days in a row. Small steps add up.'
+                ? 'You practised on $streak class days in a row. Small steps add up.'
                 : 'A few minutes of practice today starts a new streak.',
           ),
         ),
@@ -407,8 +407,8 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
         _Head(
           school: s.institution,
           place: 'Guardian',
-          title: 'Your child’s school day',
-          sub: 'No child is linked to your account yet. Ask the school office to link them.',
+          title: 'Your child’s day',
+          sub: 'No child is linked to your account yet. Ask the office to link them.',
         ),
       ];
     }
@@ -426,7 +426,7 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
       _Head(
         school: s.institution,
         place: 'Guardian',
-        title: '$name’s school day',
+        title: '$name’s day',
         sub: 'Stay close to the little things that matter.',
         action: ('chat', 'Message a teacher', () => context.go('/messages/new')),
       ),
@@ -481,8 +481,8 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
           ],
         ),
       _Items(
-        title: 'From the school',
-        empty: 'Nothing new from the school.',
+        title: 'From the organization',
+        empty: 'Nothing new from the organization.',
         action: ('chat', 'Open messages', () => context.go('/messages')),
         items: [
           for (final e in d.events.take(4))

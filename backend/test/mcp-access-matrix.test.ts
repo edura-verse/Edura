@@ -177,7 +177,7 @@ describe('MCP gives each person exactly what their own screens give', () => {
           if (code === 'AUTHZ_PERMISSION_DENIED')
             expect(r.content[0]?.text, where).toMatch(/not available for your role/i);
           if (code === 'PLAN_FEATURE_NOT_INCLUDED')
-            expect(r.content[0]?.text, where).toMatch(/not on your school's plan.*upgrade/i);
+            expect(r.content[0]?.text, where).toMatch(/not on your organization's plan.*upgrade/i);
         }
         if (!shown.has(t.name)) {
           // A hidden tool is one this person's own screens refuse, or one meant for another role

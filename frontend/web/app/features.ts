@@ -57,14 +57,14 @@ export const PILLARS: {
     icon: 'settings',
     hue: 'orange',
     blurb:
-      'Your school profile, academic years, staff, accounts and an audit trail nobody can edit, all in one place.',
+      'Your organization profile, academic years, staff, accounts and an audit trail nobody can edit, all in one place.',
     points: [
-      'School profile, academic years and terms under your control',
+      'Organization profile, academic years and terms under your control',
       'Archive and restore accounts without losing history',
       'A read-only audit log of who did what, and when',
     ],
     steps: [
-      'Fill in Admin → Settings: school name, address and locale.',
+      'Fill in Admin → Settings: organization name, address and locale.',
       'Create academic years and terms in Academics → Academic Periods and mark one current.',
       'Turn on two-step verification from your account menu (owners must).',
       'Review Admin → Audit Log at any time; entries cannot be changed or deleted.',
@@ -76,7 +76,7 @@ export const PILLARS: {
     icon: 'fees',
     hue: 'yellow',
     blurb:
-      'Fee structures, vouchers, payments, scholarships and late fees, plus the school’s own income and expenses.',
+      'Fee structures, vouchers, payments, scholarships and late fees, plus the organization’s own income and expenses.',
     points: [
       'Monthly, annual, admission, exam and transport charges',
       'Every discount, waiver and late fee recorded with a reason',
@@ -86,7 +86,7 @@ export const PILLARS: {
       'Set charges in Finance → Fee Structures for a class, one student or everyone.',
       'Generate vouchers for the period; families see them under Fees.',
       'Record each payment; it is appended, never overwritten. Fee Collectors shows who collected what.',
-      'Add the school’s own income and expenses in Income & Expenses and read the Financial Overview.',
+      'Add the organization’s own income and expenses in Income & Expenses and read the Financial Overview.',
     ],
   },
 ];
@@ -122,7 +122,7 @@ export const FEATURE_GROUPS: {
         name: 'Staff attendance',
         text: 'Face and location check-in, lateness and monthly summaries',
       },
-      { name: 'Phone alerts', text: 'Class teachers hear when phones are used in school hours' },
+      { name: 'Phone alerts', text: 'Class teachers hear when phones are used in class hours' },
       { name: 'Family view', text: 'Guardians see each child’s record' },
     ],
   },
@@ -156,7 +156,7 @@ export const FEATURE_GROUPS: {
       { name: 'Fee vouchers', text: 'Generated from your fee structures' },
       { name: 'Adjustments', text: 'Scholarships, discounts and late fees' },
       { name: 'Collectors', text: 'Who recorded which payment' },
-      { name: 'Income & expenses', text: 'The school’s own books' },
+      { name: 'Income & expenses', text: 'The organization’s own books' },
     ],
   },
   {

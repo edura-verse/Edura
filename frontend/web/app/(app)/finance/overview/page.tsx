@@ -30,7 +30,7 @@ export default async function Overview() {
     <div className="stack">
       <PageHead
         title="Financial Overview"
-        sub="Fees generated and collected, what is outstanding, and the school's own income and expenses."
+        sub="Fees generated and collected, what is outstanding, and the organization's own income and expenses."
       />
       <dl className="stats">
         <Stat label="Fees generated" value={pkr(o.generatedMinor)} icon="fees" hue="blue" />
