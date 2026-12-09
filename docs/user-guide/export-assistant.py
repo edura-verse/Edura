@@ -27,11 +27,12 @@ GATE = {
  "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("fees:manage"), "8.5": P("finance:read"), "8.6": P("fees:manage"),
  "8.7": P("comms:send"), "8.8": P("finance:read"), "8.9": P("finance:read"), "8.10": P("finance:read"), "8.11": P("fees:read"), "8.12": P("fees:read"),
  "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
+ "9.8": P("results:read"), "9.9": P("results:manage"), "9.10": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
  **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
  "10.14": P("meetings:host"), "10.15": P("meetings:host"),
- **{f"11.{i}": R("student") for i in range(1, 14)},
- **{f"12.{i}": R("guardian") for i in range(1, 8)},
+ **{f"11.{i}": R("student") for i in range(1, 16)},
+ **{f"12.{i}": R("guardian") for i in range(1, 9)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
 }
 entries, seen = [], set()
@@ -59,7 +60,10 @@ QR_GATE = {"Set homework": "homework:manage", "Reset someone's password": "peopl
            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
            "Hold a student back a year": "academics:manage", "See past students": "people:read",
-           "Teach a class online": "meetings:host", "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
+           "Give students certificates": "results:enter", "Use our own certificate design": "results:manage",
+           "See who leads a class": "results:read",
+           "Teach a class online": "meetings:host",
+           "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
            "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
            "Connect another system with an API key": "integrations:manage", "Get told when a student or payment is added": "integrations:manage"}
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}

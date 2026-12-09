@@ -36,13 +36,7 @@ export const FEATURES: Feature[] = [
     path: 'My Account → Connected AI Apps',
     href: '/account/ai-apps',
     about:
-      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor, Gemini CLI or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
-  },
-  {
-    title: 'Edura app for Android',
-    path: 'Edura website → Get the app',
-    href: '/download',
-    about: 'Edura as an app on your Android phone.',
+      'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
   },
   {
     title: 'Dashboard',
@@ -434,6 +428,29 @@ export const FEATURES: Feature[] = [
       'Ratings for skills and behaviour, such as neatness, punctuality or teamwork, shown on the report card.',
   },
   {
+    title: 'Certificates',
+    path: 'Results → Certificates',
+    href: '/results/certificates',
+    perm: 'results:read',
+    about:
+      'Give students a certificate for anything: merit, attendance, sports, a position in class, completion or taking part.',
+  },
+  {
+    title: 'Certificate designs',
+    path: 'Results → Certificate Designs',
+    href: '/results/certificate-designs',
+    perm: 'results:manage',
+    about: "Use your school's own certificate.",
+  },
+  {
+    title: 'Class leaderboard',
+    path: 'Results → Class Leaderboard',
+    href: '/results/leaderboard',
+    perm: 'results:read',
+    about:
+      'Ranks the students of a class on their whole school life: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
+  },
+  {
     title: 'Mark class attendance',
     path: 'Academics → Attendance',
     href: '/academics/attendance',
@@ -614,6 +631,22 @@ export const FEATURES: Feature[] = [
     about: 'Ask questions in your course discussion, or message your teacher directly.',
   },
   {
+    title: 'My certificates',
+    path: 'Results → My Certificates',
+    href: '/results/my-certificates',
+    role: 'student',
+    about:
+      'Every certificate your school has given you: merit, attendance, sports, class position and more.',
+  },
+  {
+    title: 'My place in my class',
+    path: 'Results → My Class Rank',
+    href: '/results/my-class',
+    role: 'student',
+    about:
+      'Where you stand in your class this term, from your exams, tests, quizzes, attendance, homework and behaviour.',
+  },
+  {
     title: 'Join a live class',
     path: 'Academics → Live Meetings, or the meeting notification',
     href: '/meetings',
@@ -662,6 +695,13 @@ export const FEATURES: Feature[] = [
     href: '/messages#new-message',
     role: 'guardian',
     about: 'Private messages with the teachers who teach your child and with the school office.',
+  },
+  {
+    title: "Your child's certificates and class place",
+    path: 'Results → My Certificates, Results → My Class Rank',
+    href: '/results/my-certificates',
+    role: 'guardian',
+    about: 'Certificates the school has given your child, and their place in their class.',
   },
   {
     title: 'Notifications',
