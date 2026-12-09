@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
 
-vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('next/link', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 import { Assistant } from '../app/(app)/assistant';
 
