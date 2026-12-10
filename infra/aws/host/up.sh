@@ -92,12 +92,13 @@ mkdir -p "$R"
 MIG=$(param migrator-password)
 RT=$(param runtime-password)
 PLAT=$(param platform-password)
-# The database is Supabase. $P/supabase-url holds the admin ("postgres") connection string from
+# The database is Supabase (dev: Neon, any Postgres works). $P/supabase-url holds the admin ("postgres") connection string from
 # Project Settings > Database > Connection string > Session pooler; it is put there by hand, never
 # through GitHub. The three app roles' passwords are the ones generated above.
 SUPA=$(param supabase-url || true)
 [ -n "$SUPA" ] || { log "no database: set $P/supabase-url (Supabase session pooler connection string)"; exit 1; }
-cp /opt/edura/supabase-ca.crt "$R/ca.pem" # Supabase's public root CA, not a secret
+# Supabase's root CA plus the system bundle: production is Supabase, dev is Neon (public CA). Not secret.
+cat /opt/edura/supabase-ca.crt /etc/pki/tls/certs/ca-bundle.crt >"$R/ca.pem"
 chmod 644 "$R/ca.pem"                      # read by the non-root app containers
 read -r NETLOC DB REF < <(python3 - "$SUPA" <<'PY'
 import sys, urllib.parse as u
