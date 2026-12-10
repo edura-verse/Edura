@@ -3,7 +3,7 @@
 #
 # Same build as production (same images, compose.yml and up.sh, same no-inbound network), so what
 # passes here behaves the same there. Kept apart from production where it matters:
-#   - its own database: a separate free Supabase project (/edura-dev/supabase-url), never prod data
+#   - its own database: Neon (/edura-dev/supabase-url), never prod data
 #   - its own secrets folder /edura-dev/*; its role cannot read production's /edura/*
 #   - its own host files in s3://<host bucket>/dev/ and its own quick-tunnel address
 # Cost: it never starts on a schedule (Power workflow, by hand), switches itself off
@@ -22,8 +22,8 @@ variable "dev_supabase_url" {
   sensitive   = true
   description = "Dev/staging database admin string: Neon direct connection (GitHub secret SUPABASE_URL_DEV). Empty = Terraform leaves /edura-dev/supabase-url alone."
   validation {
-    condition     = var.dev_supabase_url == "" || can(regex("^postgres(ql)?://postgres\\.[a-z0-9]+:[^@/]+@[a-z0-9.-]+\\.pooler\\.supabase\\.com:5432/[a-z0-9_]+$", var.dev_supabase_url))
-    error_message = "dev_supabase_url must be a Supabase session pooler string, like supabase_url."
+    condition     = var.dev_supabase_url == "" || can(regex("^postgres(ql)?://[A-Za-z0-9_.-]+:[^@/]+@[a-z0-9.-]+(:[0-9]+)?/[a-z0-9_]+(\\?[^@/]*)?$", var.dev_supabase_url))
+    error_message = "dev_supabase_url must be a postgres:// admin connection string (Neon direct, or a Supabase session pooler)."
   }
 }
 
