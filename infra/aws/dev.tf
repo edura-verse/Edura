@@ -20,7 +20,7 @@ variable "dev_supabase_url" {
   type        = string
   default     = ""
   sensitive   = true
-  description = "Dev/staging Supabase session pooler string (GitHub secret SUPABASE_URL_DEV). Empty = Terraform leaves /edura-dev/supabase-url alone."
+  description = "Dev/staging database admin string: Neon direct connection (GitHub secret SUPABASE_URL_DEV). Empty = Terraform leaves /edura-dev/supabase-url alone."
   validation {
     condition     = var.dev_supabase_url == "" || can(regex("^postgres(ql)?://postgres\\.[a-z0-9]+:[^@/]+@[a-z0-9.-]+\\.pooler\\.supabase\\.com:5432/[a-z0-9_]+$", var.dev_supabase_url))
     error_message = "dev_supabase_url must be a Supabase session pooler string, like supabase_url."
@@ -134,7 +134,7 @@ resource "aws_instance" "dev" {
 resource "aws_ssm_parameter" "dev_supabase_url" {
   count       = nonsensitive(var.dev_supabase_url != "") ? 1 : 0
   name        = "/edura-dev/supabase-url"
-  description = "Dev/staging Supabase session pooler connection string (admin), read by up.sh"
+  description = "Dev/staging database admin connection string (Neon direct), read by up.sh"
   type        = "SecureString"
   value       = var.dev_supabase_url
 }

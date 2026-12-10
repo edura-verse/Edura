@@ -257,7 +257,7 @@ One environment for both developing and staging, for 1–5 people. It is a copy 
 | --- | --- | --- |
 | Server | `edura-dev`, t4g.small, same subnet and no-inbound security group | `edura-host`, t4g.small |
 | Same code | Same images (ECR, by commit), same `compose.yml` and `up.sh` (S3 `dev/` folder) | S3 `host/` folder |
-| Database | **Its own free Supabase project** (`/edura-dev/supabase-url`, GitHub secret `SUPABASE_URL_DEV`): never production data | Supabase Sydney project |
+| Database | **Its own free Neon project** (`/edura-dev/supabase-url`, GitHub secret `SUPABASE_URL_DEV`): never production data | Supabase Sydney project |
 | Secrets | `/edura-dev/*`, generated on its first start. Its role cannot read `/edura/*` | `/edura/*` |
 | Optional services | Off unless set under `/edura-dev/` (AI, meeting video, Axiom logs): no Bedrock spend from testing | On as configured |
 | Power | **No schedule**: on only by hand (`Power` → `dev` → `on`). Off **3 h after every start** (`dev_auto_off_minutes`), plus the 23:59 backstop stop shared with production | Schedule 09:00 Mon–Sat, off after 3.5 h |
@@ -270,10 +270,10 @@ One environment for both developing and staging, for 1–5 people. It is a copy 
 
 **Setting it up (owner, once, in this order):**
 
-1. Supabase → New project, **free plan, region Sydney** (ap-southeast-2), name `edura-dev`, a strong database password. The free plan allows two active projects. If the old Seoul project is still active, pause it first (it has been read-only since 2026-11-26).
-2. In the new project's SQL editor, if the event trigger `ensure_rls` exists, run `alter event trigger ensure_rls disable;`. Otherwise the global portal tables get row-level security and the owner portal breaks (§6). Turn the Data API off (Project settings).
-3. GitHub → Secrets → add `SUPABASE_URL_DEV` = the new project's **Session pooler** string (`postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres`).
+1. Neon → New project, **free plan, region AWS Sydney** (aws-ap-southeast-2). Done 2026-12-10: project `ancient-forest-05071424` (Postgres 18, database `neondb`, admin role `neondb_owner`).
+2. Nothing to switch off: Neon has no `ensure_rls` trigger and no public Data API unless you turn it on.
+3. GitHub → Secrets → `SUPABASE_URL_DEV` = the project's **direct** (not pooled) connection string for `neondb_owner` (`postgresql://neondb_owner:<password>@ep-….ap-southeast-2.aws.neon.tech/neondb?sslmode=require…`). Done 2026-12-10. The name says Supabase; any Postgres admin string works. The host trusts the system CA bundle as well as Supabase's root (up.sh).
 4. After this is merged to `main`: Actions → `AWS` → Run workflow on `main`, environment **`prod`**. Its Terraform creates `edura-dev` (which starts once, then stops itself within 3 h) and stores the database string. Read the plan summary first: it must delete nothing.
 5. Actions → `AWS` → Run workflow, environment `dev`: the first dev release. If `edura-dev` is off, `Power` → `dev` → `on`. The summary shows the address. The first start creates the app's tables in the dev database.
 
-Free Supabase projects pause after a week without use. Restore it in the Supabase dashboard (data is kept) and start dev again.
+Neon's free compute sleeps after a few idle minutes and wakes on the next connection (the first query can take a second or two); it does not pause for a week like a free Supabase project. Dev runs Postgres 18 while production runs 17: the app supports both.
