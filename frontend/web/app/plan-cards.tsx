@@ -44,7 +44,6 @@ const COPY: Record<string, { tagline: string; points: string[] }> = {
       'Organizations: several schools, academies or colleges under one Super Admin and one bill',
       'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
       'Discussions and the guardian child-progress view',
-      'Early Literacy',
       'Play & Learn games',
       'Live Meetings: online classes with a shared whiteboard',
     ],

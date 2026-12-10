@@ -1,3 +1,5 @@
+// Early Literacy was removed from Edura on 2026-12-10. The tables stay so saved results are kept
+// (and no migration drops them); nothing reads or writes them any more.
 import { sql } from 'drizzle-orm';
 import {
   check,

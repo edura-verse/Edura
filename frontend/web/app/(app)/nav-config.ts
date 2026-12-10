@@ -49,13 +49,6 @@ export const NAV: NavGroup[] = [
       { label: 'Courses', href: '/courses', perm: 'courses:read', family: true },
       { label: 'Pathways', href: '/pathways', feature: 'learning', perm: 'assessments:read' },
       {
-        label: 'Early Literacy',
-        href: '/literacy',
-        feature: 'literacy',
-        perm: 'assessments:read',
-        student: true,
-      },
-      {
         label: 'Play & Learn',
         href: '/play',
         feature: 'games',

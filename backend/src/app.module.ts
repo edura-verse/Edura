@@ -66,8 +66,6 @@ import { LettersService } from './modules/letters/application/letters.service.js
 import { LettersController } from './modules/letters/http/letters.controller.js';
 import { LibraryService } from './modules/library/application/library.service.js';
 import { LibraryController } from './modules/library/http/library.controller.js';
-import { LiteracyService } from './modules/literacy/application/literacy.service.js';
-import { LiteracyController } from './modules/literacy/http/literacy.controller.js';
 import { MCP_CONTROLLERS, MCP_PROVIDERS } from './modules/mcp/mcp.module.js';
 import { MeController } from './modules/me/http/me.controller.js';
 import { MeetingsService } from './modules/meetings/application/meetings.service.js';
@@ -177,7 +175,6 @@ export class AppModule {
         DiscussionsController,
         MessagesController,
         MeetingsController,
-        LiteracyController,
         GamesController,
         IntegrationsController,
         PublicApiController,
@@ -215,7 +212,6 @@ export class AppModule {
         MeetingsService,
         Sfu,
         RecordingsService,
-        LiteracyService,
         GamesService,
         LettersService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },

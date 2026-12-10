@@ -29,9 +29,9 @@ GATE = {
  "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
  "9.8": P("results:read"), "9.9": P("results:manage"), "9.10": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
- **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
- "10.14": P("meetings:host"), "10.15": P("meetings:host"), "10.16": P("meetings:host"),
- **{f"11.{i}": R("student") for i in range(1, 17)},
+ **{f"10.{i}": P("assessments:read") for i in range(6, 13)},
+ "10.13": P("meetings:host"), "10.14": P("meetings:host"), "10.15": P("meetings:host"),
+ **{f"11.{i}": R("student") for i in range(1, 16)},
  **{f"12.{i}": R("guardian") for i in range(1, 9)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
 }

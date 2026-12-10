@@ -91,7 +91,6 @@ const FEATURE_NAMES: Record<string, string> = {
   incidents: 'Incidents',
   requisitions: 'Requisitions',
   learning: 'Learning',
-  literacy: 'Literacy',
   games: 'Play & Learn',
   organizations: 'More than one institute',
 };

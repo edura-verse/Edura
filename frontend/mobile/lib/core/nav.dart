@@ -95,7 +95,6 @@ const nav = [
     NavItem('Library', feature: 'library', perm: 'library:read'),
     NavItem('Courses', perm: 'courses:read', family: true),
     NavItem('Pathways', feature: 'learning', perm: 'assessments:read'),
-    NavItem('Early Literacy', feature: 'literacy', perm: 'assessments:read', student: true),
     NavItem('Play & Learn', feature: 'games', perm: 'games:manage', student: true),
     NavItem('Discussions', feature: 'learning', perm: 'assessments:read', student: true),
   ]),
