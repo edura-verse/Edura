@@ -261,7 +261,7 @@ One environment for both developing and staging, for 1–5 people. It is a copy 
 | Secrets | `/edura-dev/*`, generated on its first start. Its role cannot read `/edura/*` | `/edura/*` |
 | Optional services | Off unless set under `/edura-dev/` (AI, meeting video, Axiom logs): no Bedrock spend from testing | On as configured |
 | Power | **No schedule**: on only by hand (`Power` → `dev` → `on`). Off **3 h after every start** (`dev_auto_off_minutes`), plus the 23:59 backstop stop shared with production | Schedule 09:00 Mon–Sat, off after 3.5 h |
-| Address | Its own quick-tunnel address, shown by `Power`. A named `dev.<domain>` tunnel is possible after Domain day (`/edura-dev/tunnel-token`, `/edura-dev/site-url`) | Same, `/edura/…` |
+| Address | Its own domain when repository variable `DEV_DOMAIN` is set: `infra/cloudflare/dev.tf` makes the zone and the `edura-dev` tunnel, and the `Cloudflare` workflow stores `/edura-dev/tunnel-token` and `/edura-dev/site-url` and prints the name servers to set at the registrar. Without it, a quick-tunnel address shown by `Power` | Same, `/edura/…` (`DOMAIN`, Domain day) |
 | Releases | `AWS` workflow, environment `dev`: build + release only, from any branch. **Never runs Terraform**, so an old or experimental branch cannot change the shared infrastructure | Environment `prod`, from `main`: Terraform for both servers, then build + release |
 | Backups, alarms, data volume | None: nothing on it is worth keeping | As in §6–§8 |
 | Cost | ≈ $2/month: 10 GB disk $0.96 always, ≈ $0.026/h while on. A forgotten server costs at most 3 h (≈ $0.08) before it stops itself | §10 |
