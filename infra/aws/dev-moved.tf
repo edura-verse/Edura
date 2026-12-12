@@ -40,3 +40,8 @@ removed {
   from = aws_ssm_parameter.dev_supabase_url
   lifecycle { destroy = false }
 }
+
+removed {
+  from = aws_ssm_parameter.dev_axiom_token
+  lifecycle { destroy = false }
+}

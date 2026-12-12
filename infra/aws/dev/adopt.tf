@@ -36,8 +36,19 @@ import {
   id = "edura-dev"
 }
 
+# Settings production's Terraform made: imported only if they exist (and are still wanted here).
+data "aws_ssm_parameters_by_path" "dev" {
+  path = "/edura-dev"
+}
+
 import {
-  for_each = nonsensitive(var.dev_supabase_url != "") ? toset(["/edura-dev/supabase-url"]) : toset([])
+  for_each = nonsensitive(var.dev_supabase_url != "") ? toset([for n in data.aws_ssm_parameters_by_path.dev.names : n if n == "/edura-dev/supabase-url"]) : toset([])
   to       = aws_ssm_parameter.dev_supabase_url[0]
+  id       = each.value
+}
+
+import {
+  for_each = nonsensitive(var.axiom_token != "") ? toset([for n in data.aws_ssm_parameters_by_path.dev.names : n if n == "/edura-dev/axiom-token"]) : toset([])
+  to       = aws_ssm_parameter.dev_axiom_token[0]
   id       = each.value
 }
