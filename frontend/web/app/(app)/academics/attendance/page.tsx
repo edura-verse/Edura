@@ -94,6 +94,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const course = sp.classId && sp.courseId ? courses.find((c) => c.id === sp.courseId) : undefined;
   const courseSheet = course
     ? await apiGet<{
+        firstLesson: boolean;
         students: { studentUserId: string; name: string; status: string | null }[];
       }>(`/attendance/sheet?courseId=${course.id}&date=${date}`)
     : null;
@@ -179,6 +180,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             today={todayPk()}
             students={courseSheet.students}
             canMark={can(s, 'attendance:mark')}
+            firstLesson={courseSheet.firstLesson}
             datePicker={false}
           />
           <p>
