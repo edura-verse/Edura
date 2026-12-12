@@ -418,7 +418,7 @@ export default function HowItWorks() {
           <h2 id="carries-title">Underneath it all</h2>
           <p>The foundations every module stands on.</p>
         </div>
-        <ul className="tiles">
+        <ul className="tiles three">
           {EXTRAS.map((m) => (
             <li key={m.name} className="tile">
               <span className={`stat-icon ${m.hue}`}>
