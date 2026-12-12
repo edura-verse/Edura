@@ -1,8 +1,9 @@
-import Link from 'next/link';
 import { groupBy } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
+import { campusLabel } from '../ui';
 import { Bar } from './bar';
+import { CourseTiles } from './course-tiles';
 import type { Row } from './shared';
 
 export const metadata = { title: 'Attendance' };
@@ -10,8 +11,10 @@ export const metadata = { title: 'Attendance' };
 interface Course {
   id: string;
   name: string;
+  className: string | null;
   teacherName: string | null;
   students: number;
+  campusId: string | null;
 }
 export default async function AttendancePage() {
   const session = await requireSession();
@@ -63,24 +66,12 @@ export default async function AttendancePage() {
       {courses.length === 0 ? (
         <p className="empty-state card">No courses yet. Attendance is taken per course.</p>
       ) : (
-        <ul className="tiles">
-          {courses.map((c) => (
-            <li key={c.id} className="tile open">
-              <Link className="tile-link" href={`/attendance/${c.id}`}>
-                <span className="stat-icon green">
-                  <Icon name="attendance" />
-                </span>
-                <div>
-                  <h3>{c.name}</h3>
-                  <p>
-                    {c.students} student{c.students === 1 ? '' : 's'}
-                  </p>
-                </div>
-                <span className="badge go">Open</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <CourseTiles
+          courses={courses.map((c) => ({
+            ...c,
+            campus: session.campuses.length > 1 ? campusLabel(c.campusId, session.campuses) : null,
+          }))}
+        />
       )}
     </div>
   );
