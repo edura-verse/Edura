@@ -13,8 +13,7 @@ export interface PlanView {
   monthlyMinor: number;
 }
 
-// What each plan offers, in plain words. Standard and Enterprise list only what they add to the
-// plan below them, so the cards stay a similar length. The API (plans.features + PlanGuard) is
+// What each plan offers, in plain words. Every card lists everything its plan includes. The API (plans.features + PlanGuard) is
 // what enforces it; ungated features (certificates, letters, messages...) belong in BASIC.
 // ponytail: copy lives here; move it to the plans table if the owner wants to edit it without a release.
 const BASIC = [
@@ -27,34 +26,32 @@ const BASIC = [
   'Messages with voice messages and files, announcements and notifications',
   'Rahbar assistant, letters, custom fields and year-end promotion',
 ];
-const COPY: Record<string, { tagline: string; plus?: string; points: string[] }> = {
+const STANDARD = [
+  'Finance: fee structures, discounts and adjustments, fee collectors',
+  'Income and expenses, financial overview and fee reminders',
+  'Gradebook, teacher remarks, aptitude ratings and comment bank',
+  'Staff attendance with face and location check-in',
+  'Phone alerts: phone use in class hours',
+  'Custom roles and permissions',
+  'Library, incidents and requisitions',
+];
+const ENTERPRISE = [
+  'Organizations: several schools, academies or colleges under one Super Admin and one bill',
+  'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
+  'Live Meetings: online classes with a whiteboard, recordings and live subtitles',
+  'Discussions and the guardian child-progress view',
+  'Early Literacy and Play & Learn games',
+  'Integrations: API keys and webhooks for your own software',
+];
+const COPY: Record<string, { tagline: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },
   standard: {
     tagline: 'For a growing organization with a second branch.',
-    plus: 'Everything in Basic, plus:',
-    points: [
-      'Finance: fee structures, discounts and adjustments, fee collectors',
-      'Income and expenses, financial overview and fee reminders',
-      'Gradebook, teacher remarks, aptitude ratings and comment bank',
-      'Staff attendance with face and location check-in',
-      'Phone alerts: phone use in class hours',
-      'Custom roles and permissions',
-      'Library, incidents and requisitions',
-      '60% fewer ads than Basic',
-    ],
+    points: [...BASIC, ...STANDARD, '60% fewer ads than Basic'],
   },
   enterprise: {
     tagline: 'For groups of institutes and a full learning platform.',
-    plus: 'Everything in Standard, plus:',
-    points: [
-      'Organizations: several schools, academies or colleges under one Super Admin and one bill',
-      'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
-      'Live Meetings: online classes with a whiteboard, recordings and live subtitles',
-      'Discussions and the guardian child-progress view',
-      'Early Literacy and Play & Learn games',
-      'Integrations: API keys and webhooks for your own software',
-      'No ads for anyone in your organization',
-    ],
+    points: [...BASIC, ...STANDARD, ...ENTERPRISE, 'No ads for anyone in your organization'],
   },
 };
 
@@ -100,7 +97,6 @@ export function PlanCards({
                 {p.maxStudents === null ? 'Unlimited students' : `Up to ${p.maxStudents} students`}
                 {p.maxTeachers !== null && `, up to ${p.maxTeachers} teachers`}
               </li>
-              {c?.plus && <li className="plan-plus">{c.plus}</li>}
               {c?.points.map((x) => (
                 <li key={x}>{x}</li>
               ))}
