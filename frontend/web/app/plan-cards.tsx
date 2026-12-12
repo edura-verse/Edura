@@ -13,40 +13,47 @@ export interface PlanView {
   monthlyMinor: number;
 }
 
-// Every feature of each plan, in plain words (each plan lists all it includes, not just what it
-// adds). The API (plans.features + PlanGuard) is what enforces it.
+// What each plan offers, in plain words. Standard and Enterprise list only what they add to the
+// plan below them, so the cards stay a similar length. The API (plans.features + PlanGuard) is
+// what enforces it; ungated features (certificates, letters, messages...) belong in BASIC.
 // ponytail: copy lives here; move it to the plans table if the owner wants to edit it without a release.
 const BASIC = [
-  'Students, guardians and staff',
-  'Classes, subjects, terms and timetables',
-  'Student attendance and homework',
+  'Students, guardians, staff and alumni',
+  'Classes, subjects, timetables and the calendar',
+  'Daily and subject attendance, and homework',
   'Courses, assignments and quizzes with marks',
-  'Exam results and report cards',
-  'Fee vouchers, receipts and balances',
-  'Announcements and year-end promotion',
+  'Exam results, class leaderboard and certificates in your own designs',
+  "Bank-challan fee vouchers, Collect Fee and each student's fee record",
+  'Messages with voice messages and files, announcements and notifications',
+  'Rahbar assistant, letters, custom fields and year-end promotion',
 ];
-const STANDARD = [
-  ...BASIC,
-  'Finance: fee structures, adjustments, collectors, income and expenses, fee reminders',
-  'Gradebook, teacher remarks, aptitude ratings and comment bank',
-  'Staff attendance with face and location check-in',
-  'Phone alerts: phone use in class hours',
-  'Custom roles and permissions',
-  'Library, incidents and requisitions',
-];
-const COPY: Record<string, { tagline: string; points: string[] }> = {
+const COPY: Record<string, { tagline: string; plus?: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },
-  standard: { tagline: 'For a growing organization with a second branch.', points: STANDARD },
+  standard: {
+    tagline: 'For a growing organization with a second branch.',
+    plus: 'Everything in Basic, plus:',
+    points: [
+      'Finance: fee structures, discounts and adjustments, fee collectors',
+      'Income and expenses, financial overview and fee reminders',
+      'Gradebook, teacher remarks, aptitude ratings and comment bank',
+      'Staff attendance with face and location check-in',
+      'Phone alerts: phone use in class hours',
+      'Custom roles and permissions',
+      'Library, incidents and requisitions',
+      '60% fewer ads than Basic',
+    ],
+  },
   enterprise: {
     tagline: 'For groups of institutes and a full learning platform.',
+    plus: 'Everything in Standard, plus:',
     points: [
-      ...STANDARD,
       'Organizations: several schools, academies or colleges under one Super Admin and one bill',
       'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
+      'Live Meetings: online classes with a whiteboard, recordings and live subtitles',
       'Discussions and the guardian child-progress view',
-      'Early Literacy',
-      'Play & Learn games',
-      'Live Meetings: online classes with a shared whiteboard',
+      'Early Literacy and Play & Learn games',
+      'Integrations: API keys and webhooks for your own software',
+      'No ads for anyone in your organization',
     ],
   },
 };
@@ -74,7 +81,10 @@ export function PlanCards({
         const c = COPY[p.key];
         return (
           <li key={p.key} className={`plan-card${p.key === current ? ' current' : ''}`}>
-            <h3>{p.name}</h3>
+            <h3>
+              {p.name}
+              {p.key === 'standard' && <span className="plan-badge">Recommended</span>}
+            </h3>
             {c && <p className="muted">{c.tagline}</p>}
             <p className="plan-price">
               <strong>{pkr(p.monthlyMinor)}</strong> per student a month
@@ -90,6 +100,7 @@ export function PlanCards({
                 {p.maxStudents === null ? 'Unlimited students' : `Up to ${p.maxStudents} students`}
                 {p.maxTeachers !== null && `, up to ${p.maxTeachers} teachers`}
               </li>
+              {c?.plus && <li className="plan-plus">{c.plus}</li>}
               {c?.points.map((x) => (
                 <li key={x}>{x}</li>
               ))}
