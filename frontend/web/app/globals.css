@@ -5130,11 +5130,6 @@ button.tile {
   display: grid;
   gap: 6px;
 }
-.plan-points .plan-plus {
-  list-style: none;
-  margin-left: -20px;
-  font-weight: 600;
-}
 .plan-badge {
   margin-left: 8px;
   padding: 2px 8px;
