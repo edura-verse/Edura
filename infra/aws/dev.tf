@@ -28,7 +28,7 @@ variable "dev_supabase_url" {
 }
 
 resource "aws_s3_object" "dev_file" {
-  for_each = fileset("${path.module}/host", "*")
+  for_each = fileset("${path.module}/host", "**") # gateway/ included
   bucket   = aws_s3_bucket.host.id
   key      = "dev/${each.value}"
   source   = "${path.module}/host/${each.value}"

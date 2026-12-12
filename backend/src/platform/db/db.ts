@@ -159,6 +159,7 @@ export function createDb(
   runtimeUrl: string,
   platformUrl?: string,
   ssl: 'disable' | 'require' = 'disable',
+  max = 10,
 ): Db {
   // require = TLS with certificate verification (managed databases present valid certificates).
   const tls = ssl === 'require' ? { rejectUnauthorized: true } : undefined;
@@ -166,7 +167,7 @@ export function createDb(
     // Waiting longer than this for a connection fails the request instead of queueing it forever.
     new pg.Pool({
       connectionString: runtimeUrl,
-      max: 10,
+      max,
       connectionTimeoutMillis: 10_000,
       ssl: tls,
     }),
