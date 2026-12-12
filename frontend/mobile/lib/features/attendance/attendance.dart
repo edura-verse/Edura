@@ -7,6 +7,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/hints.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 import '../dashboard/dashboard_data.dart';
@@ -165,22 +166,25 @@ class RegisterScreen extends ConsumerWidget {
             Expanded(
               child: Text(longDate(DateTime.parse(day)), style: const TextStyle(color: Edu.muted)),
             ),
-            TextButton(
-              onPressed: () async {
-                final last = DateTime.parse(today);
-                final shown = DateTime.parse(day);
-                final first = last.subtract(const Duration(days: 366));
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: shown.isBefore(first) ? first : shown,
-                  firstDate: shown.isBefore(first) ? shown : first,
-                  lastDate: last, // the backend refuses future dates
-                );
-                if (picked != null && context.mounted) {
-                  context.go('/attendance/$classId?date=${isoDay(picked)}');
-                }
-              },
-              child: const Text('Change date'),
+            Tooltip(
+              message: Hints.commonChangeDate,
+              child: TextButton(
+                onPressed: () async {
+                  final last = DateTime.parse(today);
+                  final shown = DateTime.parse(day);
+                  final first = last.subtract(const Duration(days: 366));
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: shown.isBefore(first) ? first : shown,
+                    firstDate: shown.isBefore(first) ? shown : first,
+                    lastDate: last, // the backend refuses future dates
+                  );
+                  if (picked != null && context.mounted) {
+                    context.go('/attendance/$classId?date=${isoDay(picked)}');
+                  }
+                },
+                child: const Text('Change date'),
+              ),
             ),
           ],
         ),
@@ -283,10 +287,13 @@ class _SheetState extends ConsumerState<_Sheet> {
               ),
             ),
             if (!locked)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
-                onPressed: _busy ? null : () => setState(() => _marks.updateAll((_, _) => 'present')),
-                child: const Text('Mark all present'),
+              Tooltip(
+                message: Hints.attendanceAllPresent,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
+                  onPressed: _busy ? null : () => setState(() => _marks.updateAll((_, _) => 'present')),
+                  child: const Text('Mark all present'),
+                ),
               ),
           ],
         ),
@@ -352,12 +359,29 @@ class _SheetState extends ConsumerState<_Sheet> {
             Text(_error!, style: const TextStyle(color: Edu.danger)),
             const SizedBox(height: 8),
           ],
-          FilledButton(onPressed: _busy ? null : () => _save(finalize: false), child: const Text('Save')),
+          Tooltip(
+            message: Hints.attendanceClassSave,
+            child: FilledButton(
+              onPressed: _busy ? null : () => _save(finalize: false),
+              child: const Text('Save'),
+            ),
+          ),
           if (!_finalized) ...[
             const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _busy ? null : () => _save(finalize: true),
-              child: const Text('Save and finalise'),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Tooltip(
+                    message: Hints.attendanceClassFinalise,
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () => _save(finalize: true),
+                      child: const Text('Save and finalise'),
+                    ),
+                  ),
+                ),
+                InfoHint(Hints.attendanceClassFinalise),
+              ],
             ),
             const SizedBox(height: 8),
             Text(

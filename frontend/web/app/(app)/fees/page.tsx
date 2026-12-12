@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { fmtDate, groupBy, pkr } from '../../../lib/format';
+import { hintProps } from '../../../lib/hints';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { FeesTable } from './fees-table';
@@ -93,7 +94,7 @@ export default async function FeesPage() {
           <p>Vouchers for your students, and the payments you have recorded.</p>
         </div>
         {can(session, 'fees:manage') && (
-          <Link className="btn" href="/fees/new">
+          <Link className="btn" href="/fees/new" {...hintProps('fees.new')}>
             <Icon name="plus" size={18} />
             Create vouchers
           </Link>

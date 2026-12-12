@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { hintProps } from '../../../lib/hints';
 import { apiGet, requirePermission } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { type StudentRow, StudentsTable } from './students-table';
@@ -19,12 +20,12 @@ export default async function StudentsPage() {
         </div>
         <div className="row">
           {canManage && (
-            <Link className="btn secondary" href="/students/tools">
+            <Link className="btn secondary" href="/students/tools" {...hintProps('students.tools')}>
               Import, export, bulk
             </Link>
           )}
           {canManage && (
-            <Link className="btn" href="/store">
+            <Link className="btn" href="/store" {...hintProps('students.enrol')}>
               <Icon name="plus" size={18} />
               Enrol students
             </Link>

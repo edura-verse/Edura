@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { pkr } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { DateInput } from '../../../date-input';
+import { InfoHint } from '../../info-hint';
 
 export function PaymentForm({
   id,
@@ -84,9 +86,10 @@ export function PaymentForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn" disabled={busy}>
+        <button type="submit" className="btn" disabled={busy} {...hintProps('fees.payment.record')}>
           {busy ? 'Saving…' : 'Record payment'}
         </button>
+        <InfoHint id="fees.payment.record" />
       </div>
     </form>
   );

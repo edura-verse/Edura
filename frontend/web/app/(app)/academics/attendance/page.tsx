@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { todayPk } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
 import { DateInput } from '../../../date-input';
 import { Sheet } from '../../attendance/[courseId]/sheet';
@@ -161,7 +162,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           Date
           <DateInput name="date" defaultValue={date} max={todayPk()} />
         </label>
-        <button className="btn" type="submit">
+        <button className="btn" type="submit" {...hintProps('attendance.class.open')}>
           Open register
         </button>
       </form>

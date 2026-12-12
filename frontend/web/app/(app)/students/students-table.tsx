@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ContinuousTabs } from '@/components/watermelon/continuous-tabs';
 import { messageFor, send } from '../../../lib/client';
+import { hintProps } from '../../../lib/hints';
 import { phoneKeys, search } from '../../../lib/search';
 import { Icon } from '../../icons';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
@@ -128,6 +129,7 @@ export function StudentsTable({
               type="button"
               className="btn secondary small"
               disabled={busy}
+              {...hintProps('common.clear')}
               onClick={() => {
                 setPicked(new Set());
                 setErr(null);
@@ -135,7 +137,13 @@ export function StudentsTable({
             >
               Clear
             </button>
-            <button type="button" className="btn small" disabled={busy} onClick={createQuote}>
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy}
+              onClick={createQuote}
+              {...hintProps('students.quote.create')}
+            >
               {busy ? 'Creating…' : 'Create quote'}
             </button>
           </div>

@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { hint, hintProps } from '../../../../lib/hints';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { HistoryPanel } from '../../history-panel';
+import { InfoHint } from '../../info-hint';
 import { ActionButton, DataForm } from '../../kit';
 import { AwardForm } from '../../learning/award-form';
 import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
@@ -95,11 +97,15 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
         actions={
           <>
             {x.status === 'active' && (
-              <Link className="btn secondary" href={`/students/${userId}/preview`}>
+              <Link
+                className="btn secondary"
+                href={`/students/${userId}/preview`}
+                {...hintProps('students.view_as')}
+              >
                 View as student
               </Link>
             )}
-            <Link className="btn secondary" href="/students">
+            <Link className="btn secondary" href="/students" {...hintProps('common.back')}>
               Back
             </Link>
           </>
@@ -140,12 +146,16 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
             listed below.
           </p>
           {manage && (
-            <ActionButton
-              label="Archive student"
-              tone="danger"
-              endpoint={`/people/student/${x.userId}/archive`}
-              confirm={`Archive ${x.name}? They will not be able to sign in. Records are kept.`}
-            />
+            <>
+              <ActionButton
+                label="Archive student"
+                hint={hint('students.archive')}
+                tone="danger"
+                endpoint={`/people/student/${x.userId}/archive`}
+                confirm={`Archive ${x.name}? They will not be able to sign in. Records are kept.`}
+              />
+              <InfoHint id="students.archive" />
+            </>
           )}
         </Card>
         {manage && (
@@ -154,6 +164,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
               method="PATCH"
               endpoint={`/people/students/${x.userId}/profile`}
               submit="Save profile"
+              hint={hint('students.save_profile')}
               reset={false}
               fields={[
                 {
