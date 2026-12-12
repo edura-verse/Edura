@@ -37,9 +37,11 @@ Visitor (Pakistan)
   → Cloudflare edge (TLS, DDoS; WAF + cache once the domain zone exists)
   → Cloudflare Tunnel  ◄── dialed OUT by the host (TCP/UDP 7844); nothing listens on the internet
   → EC2 t4g.small "edura-host", subnet public-a (ap-southeast-2a), security group: NO inbound rules
-       Docker network "edge":  cloudflared ──► api:8080
-       shared namespace:       web (Next.js :8080) ──► api (NestJS 127.0.0.1:4000)
-       api, migrate ──► Supabase session pooler :5432 (outbound, TLS verify-full against Supabase's root CA)
+       Docker network "edge":  cloudflared ──► gateway:8080 (Caddy; network alias "api")
+       gateway's namespace:    gateway ──► web-blue :3001 | web-green :3002 (Next.js, loopback)
+                               web ──► gateway 127.0.0.1:4000 ──► api-blue | api-green :4000 (network "app")
+       worker (webhook outbox) · watchdog (restarts unhealthy containers) · logs (Axiom)   (§16)
+       api, worker, migrate ──► Supabase session pooler :5432 (outbound, TLS verify-full against Supabase's root CA)
        EBS gp3 10 GB root (encrypted) + EBS gp3 10 GB data volume /var/lib/edura (no longer used by the app)
 Owner shell: AWS SSM Session Manager (no SSH, no port 22, no key pairs)
 Releases: GitHub Actions → ECR (arm64 images) → SSM Run Command on the host
@@ -70,13 +72,13 @@ VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), t
 | --- | --- | --- |
 | Instance | **t4g.small** (2 vCPU burstable ARM, 2 GiB), Amazon Linux 2023 arm64 | Cheapest size that fits web + API + PostgreSQL; Graviton is cheaper per hour than x86 **[U]** |
 | CPU credits | **standard** | `unlimited` can bill for sustained bursts; standard throttles instead |
-| Memory | api 384 MiB, web 384 MiB, cloudflared 128 MiB + 1 GiB swap | Fits 2 GiB with room for the OS |
+| Memory | limits: api 384 MiB (×2 for a minute during a release), web 384 MiB (same), worker 160 MiB, gateway 64 MiB, watchdog 32 MiB, cloudflared 128 MiB, logs 96 MiB; + 1 GiB swap | Measured use and the 2 GiB budget: §16 |
 | Boot | `cloud-init.sh` (first boot only): Docker, Compose v5.7.0 (checksum-pinned), log rotation, swap, `edura.service` | Everything that changes lives in S3 (`compose.yml`, `up.sh`), so changes never need a new server |
-| Every boot and deploy | `edura-up` → syncs `host/` from S3 → `up.sh` | Mounts the data volume, writes runtime env files from Parameter Store, pulls the release, migrates, starts the tunnel and the app |
+| Every boot and deploy | `edura-up` → syncs `host/` from S3 → `up.sh` | Mounts the data volume, writes runtime env files from Parameter Store, pulls the release, migrates only if needed, then starts or blue/green-swaps only what changed (§16) |
 | Containers | `cap_drop: ALL`, `no-new-privileges`, read-only filesystems, memory limits, no published ports | A compromised app process can do very little |
 | Database | **Supabase** project (managed PostgreSQL), reached through its session pooler on TCP 5432, TLS `verify-full` against Supabase's root CA (`host/supabase-ca.crt`, valid to 2031). The app's three roles are created there by `migrate.js bootstrap` with `MANAGED_DATABASE=true` | Stays on and backed up while the server powers off; the app's production checks (`DATABASE_SSL=require`, verified certificate) still hold |
 | Roles | The repo's model unchanged: `migrate` (one-shot) gets admin/migrator/platform URLs; `api` gets only `app_runtime` | Least privilege as in `docker-compose.yml` |
-| Web ↔ API | `web` shares the `api` container's network namespace; API on `127.0.0.1:4000` | `API_ORIGIN` loopback rule and `TRUSTED_PROXIES=127.0.0.1` work as designed |
+| Web ↔ API | `web` shares the **gateway's** network namespace and calls `127.0.0.1:4000`, which the gateway forwards to the live API copy | `API_ORIGIN` loopback rule unchanged; the API trusts `127.0.0.1` and the gateway's fixed address `172.30.10.2` (`TRUSTED_PROXIES`) |
 | Client IP | `CLIENT_IP_HEADER=cf-connecting-ip` | Safe because the only way in is the tunnel, and Cloudflare sets this header |
 
 ## 6. Data, secrets and backups
@@ -122,11 +124,14 @@ While stopped: no compute, no public IPv4 charge; only the 20 GB of disks (~$1.8
 ## 9. CI/CD (`.github/workflows/aws.yml`)
 
 ```text
-push (app or infra/aws) ─► infra:   [admin key] Trivy IaC scan → terraform apply (state: R2 edura-tfstate/aws/)
-                         ─► build:   [app key] arm64 runner (native) → docker build api + web → Trivy → push ECR :<commit>
-                         ─► release: [app key] /edura/image-tag = <commit>
-                                     server on  → SSM Run Command edura-up → .github/scripts/smoke.sh (home 200, sign-in 4xx)
-                                     server off → picked up at next power-on
+Run workflow ─► infra:   [admin key] prod only: Trivy IaC scan → terraform apply (state: R2 edura-tfstate/aws/)
+             ─► plan:    [app key] git diff since each service's released commit → which images to build
+             ─► build:   [app key] arm64 runner (native) → docker build (only changed: api and/or web) → Trivy → push ECR :<commit>
+             ─► release: [app key] dev only: upload this commit's host/ files to S3 dev/
+                         /<env>/image-tag = "api=<commit> web=<commit>"
+                         server on  → .github/scripts/rollout.sh (SSM edura-up) → smoke.sh (home 200, sign-in 4xx)
+                                      either fails → previous image-tag back + rollout again
+                         server off → picked up at next power-on
 
 other workflows:  ci.yml (every PR: secret scan, lint, types, drift, tests, build, `pnpm audit`)
                   backup.yml (nightly) · restore-test.yml (monthly) · watch.yml (09:45 Mon-Sat) · keys.yml (weekly)
@@ -135,7 +140,7 @@ other workflows:  ci.yml (every PR: secret scan, lint, types, drift, tests, buil
 
 - Only the `infra` job holds the admin AWS key. Terraform state credentials are an R2 token scoped to one bucket (`R2_STATE_*`) and are passed only in `backend.hcl`, so they never collide with the AWS keys.
 - Scheduled workflows (`backup`, `restore-test`, `watch`, `keys`) run **only from the default branch**, so they start once this is merged to `main`. Until then use the manual "Run workflow" button, which also appears only for files on `main`.
-- Rollback: re-run the workflow for an earlier commit (ECR keeps 3 images), or set `/edura/image-tag` to an older commit and run `edura-up`.
+- Rollback: automatic when a release fails its rollout or smoke test (§16). By hand: Run workflow with `rollback_to` = a commit or the `api=… web=…` pair from an earlier run's summary (ECR keeps the last 10 builds per image, dev's included), or set `/edura/image-tag` and run `edura-up`.
 - GitHub Free private repo: environments/required reviewers unavailable **[V]**; `workflow_dispatch` buttons appear only for files on `main`.
 
 ## 10. Cost (ap-southeast-2)
@@ -228,7 +233,7 @@ When the domain is bought (registrar is your choice; about $10 a year **[U]**):
 
 | Risk | Mitigation |
 | --- | --- |
-| Single host = single point of failure | Separate data volume + daily snapshots; rebuild by Terraform in minutes; acceptable for a test system |
+| Single host = single point of failure | Separate data volume + daily snapshots; rebuild by Terraform in minutes; acceptable for a test system. §16 removes release downtime and recovers hung containers, but not a lost server, a full Docker or kernel failure, or a database outage |
 | Quick tunnel address changes and is for testing only | Buy the domain before showing the site to schools |
 | Long-lived CI keys | Admin key limited to the Terraform job; everything else on `edura-github-app`; 90-day rotation with a weekly age check; delete immediately if exposed |
 | Admin key still lets any change to `aws.yml` on a pushed branch run Terraform as admin | GitHub Free cannot restrict branches or require reviews. GitHub Pro would (`environment` secrets limited to `main`). Until then: review every workflow change as if it were a production change |
@@ -277,3 +282,117 @@ One environment for both developing and staging, for 1–5 people. It is a copy 
 5. Actions → `AWS` → Run workflow, environment `dev`: the first dev release. If `edura-dev` is off, `Power` → `dev` → `on`. The summary shows the address. The first start creates the app's tables in the dev database.
 
 Neon's free compute sleeps after a few idle minutes and wakes on the next connection (the first query can take a second or two); it does not pause for a week like a free Supabase project. Dev runs Postgres 18 while production runs 17: the app supports both.
+
+## 16. Availability: gateway, worker, watchdog (added 2026-12-12)
+
+Three services added to the one host, chosen from what actually failed or could fail on it. Branch `feat/availability-services`.
+
+### Problems they answer
+
+| Before | Cause |
+| --- | --- |
+| Every release took the site down 10–30 s | `up -d` recreated `api` and `web` (both got the same new tag even when one had not changed); nothing in front of them held requests |
+| A website-only change restarted the API, and every API release restarted web | One image tag for both; `web` lived in the `api` container's network namespace, so recreating `api` forced `web` to be recreated too |
+| An API crash could leave web cut off until the next deploy | Docker does not move a container that joined another's namespace (`network_mode: service:api`) into the new namespace when that container restarts |
+| A hung (not crashed) API or web stayed down until the server's next restart | Docker's `restart: unless-stopped` acts only when the process exits; an unhealthy container is just marked unhealthy |
+| Migrations ran on every deploy and every boot | `up.sh` always ran `migrate` |
+| A bad release stayed live | No automatic rollback; the tag pointed at the bad release even for the next boot |
+| A failing webhook receiver used the API's event loop, sockets and DB pool | The webhook outbox loop ran inside the API |
+| A boot failed if ECR or Docker Hub could not serve an image the server already had | `dc pull` failure stopped `up.sh` (and dev's builds count towards ECR's "keep 10") |
+
+Considered and **not** chosen: a notification service (in-app notifications are database rows written in the same transaction; email is sent only by the Super Admin portal, which does not run on this host), and a cache service (Redis was declined on 2026-11-26; the API's in-process `TtlCache` covers the hot reads, and a second process would not make the database, the real single point, any more available). A message broker was not needed: the worker reads its queue from the database (`webhook_deliveries`, `FOR UPDATE SKIP LOCKED` leases), which already exists.
+
+### After
+
+```text
+Cloudflare ─► tunnel ──"api:8080"──► gateway (Caddy 2.11.9, pinned)          network "edge" (alias api)
+                                       │ :8080 ─► web-blue 127.0.0.1:3001 | web-green :3002   (gateway's namespace)
+                                       │            └─► 127.0.0.1:4000 (gateway) ─► api-blue | api-green :4000   network "app"
+                                       └ no web up for 20 s ─► maintenance page (503, Retry-After 15)
+worker   (API image, node dist/worker.js) ─► Postgres: webhook_deliveries ─► HTTPS to receivers
+watchdog (curl image, watchdog.sh) ─► Docker socket: restart unhealthy / stale-namespace containers; tunnel /ready
+logs     (vector) ─► Axiom: every container's stdout/stderr, incl. gateway/worker/watchdog
+migrate  (one-shot, only when the release's migrations or the database settings changed)
+```
+
+| Service | Responsibility | Talks to | Fails how, and what users see |
+| --- | --- | --- | --- |
+| **gateway** | The only entry. Sends requests to whichever API/web copy is up (`lb_policy first`), holds a request up to 20 s while none is, retries a request only if it never reached the app (or a GET after other errors; a POST is never sent twice), serves the maintenance page / a 503 problem document when nothing comes back. Owns the network namespace web lives in. Config reloaded in place, never restarted by a release | tunnel (in), web and API (out) | It is now the single path in, as the tunnel already was: pinned image, no state, `caddy reload` instead of restarts, Docker restarts it if it exits, and the watchdog then replaces web (which needs the new namespace) |
+| **worker** | Sends the webhook outbox: signed POSTs, SSRF-checked, 6 attempts with 1 min → 12 h backoff, an endpoint paused after 20 failures in a row (the existing circuit breaker), leases so a killed worker loses nothing. Own pool of 2 connections. Backs off 10 s → 5 min while the database is down. Heartbeat file for Docker: stays fresh while the database is down (no restart storm), goes stale if a pass is stuck 5 min | Postgres (as `app_runtime`, under RLS per organization, exactly as the API did), receivers | Not on any request path. If it is down, deliveries wait in the table and go out when it is back. A deploy goes on (with a warning) if it does not get healthy |
+| **watchdog** | Every 15 s: restarts a container Docker marks unhealthy; restarts web if it started before the gateway (stale namespace); restarts a named tunnel whose `/ready` fails for a minute (a quick tunnel is only reported, its address would change). At most 3 restarts per container per 30 min, 1 then 2 min apart, then it only logs. Does nothing while `up.sh` deploys | Docker socket, tunnel metrics | If it dies, Docker restarts it; if it is gone, the stack runs as before it existed. Holds the Docker socket (root on the host): it runs no server and reads no outside input |
+
+Health checks are **liveness** only (`/healthz`, a static file, the heartbeat), never "is the database up": a database outage must not make the watchdog restart everything. Readiness for a release is "healthy" via `compose up --wait`, then `smoke.sh` end to end (home page 200, sign-in reaches the database).
+
+**Database ownership.** No new tables, roles or grants. The API writes `webhook_deliveries` (the outbox, in the same transaction as the change that caused the event); the worker alone claims and updates them. Both use `app_runtime` and the tenant context (RLS), so nothing gained cross-tenant access. Meeting reminders and the recordings sweep stay in the API: they depend on the in-memory meeting rooms.
+
+### Releases (up.sh, aws.yml)
+
+1. **plan** reads what the server runs (`/<env>/image-tag`, now `api=<commit> web=<commit>`; a single commit still works) and `git diff`s each service's paths since its released commit: `backend database` + root package files for the API, `frontend/web ads` + root package files for web. Only those images are built. A release with no app change builds nothing.
+2. **build** labels the API image `edura.migrations=<tree hash of database/ and backend/src/platform/db>`.
+3. **release** (dev only) uploads this commit's `infra/aws/host/` to S3 `dev/`, so a branch's compose/up.sh/gateway is tried on dev before Terraform takes it to production. Then it records the tags and runs `edura-up`.
+4. **up.sh**: `migrate` runs only if that label (plus a hash of the database settings) differs from the last run on this server; an image without the label always migrates (older releases). Then the gateway (up once, `caddy reload` after), then **blue/green per service**: if the API already runs the wanted image nothing happens; otherwise the other color starts, `--wait`s until healthy (5 min at most), and only then the old color gets SIGTERM (20 s to finish requests). Same for web. If the new color never gets healthy it is removed and the old one keeps serving. Worker, watchdog, tunnel and logs are `up -d`, which recreates them only when their own image or settings changed. No server is ever rebooted or stopped by a release.
+5. **Rollback**: if the rollout or the smoke test fails, the release job puts the previous tags back and rolls out again (that is a second blue/green swap, so the site stays up). By hand: Run workflow → `rollback_to` = a commit or an `api=… web=…` pair from a run summary (the plan job checks the images are still in ECR).
+
+**Migrations must be expand-only**, because for up to a minute the old API runs on the new schema, and a rollback runs old code on it for good. `ci.yml` (job `migrations-expand-only`) fails a PR whose new migration drops, renames or tightens (`DROP TABLE/COLUMN/FUNCTION/VIEW`, `RENAME`, `ALTER COLUMN … TYPE / SET NOT NULL`) unless the file says `-- contract: <why it is safe now>`. The usual path: add the new thing and use it in release N; drop the old one in release N+1. (6 of the first 59 migrations would have needed that line, e.g. `0056` dropping `institution_settings.bank_*`.)
+
+### Resources (2 GiB host + 1 GiB swap)
+
+| | Measured locally (x86, Node 22) | Limit |
+| --- | --- | --- |
+| api, per copy | 187–206 MB resident at idle | 384 MiB |
+| web, per copy | not measured (estimate 120–180 MB **[U]**) | 384 MiB |
+| worker | 99 MB with its heap flags (155 MB without); heap ~11 MB | 160 MiB |
+| gateway (Caddy 2.11) | 46 MB | 64 MiB |
+| watchdog | a shell and one curl every few seconds (a few MB **[U]**) | 32 MiB |
+| tunnel, logs | unchanged (≈30–50 MB each **[U]**) | 128 / 96 MiB |
+
+Steady state ≈ 0.6 GB of containers + ≈ 0.35 GB OS and Docker ≈ 1 GB, leaving ≈ 0.9 GB. A release adds one extra API copy (≈ 0.2 GB) for about a minute, then one extra web copy; the two swaps never overlap, and `migrate` runs and exits before them. CPU: the three new services are idle almost all the time (one database query every 10 s, a few local HTTP calls every 15 s); an API start costs a few seconds of one core, within the burst credits. Measure on the server after the first dev release (`docker stats --no-stream`) and lower limits if needed. If memory ever gets tight, the API can take the webhook loop back (`WEBHOOK_WORKER: "on"` on api, remove `worker`), giving back ≈ 100 MB.
+
+### Failure scenarios (what happens now)
+
+| Scenario | Users see | Recovery |
+| --- | --- | --- |
+| Release (any) | Nothing; requests during the switch wait < 1 s locally | Old copy stops only after the new one is healthy |
+| New release never gets healthy | Nothing; old release keeps serving | Deploy fails → tags restored → old release recorded for the next boot |
+| Release healthy but smoke test fails | Brief (the new release was live) | Automatic rollback = another blue/green swap |
+| API crashes | Requests wait up to 20 s while Docker restarts it, then 503 problem document | Docker restart policy |
+| API hangs (event loop, deadlock) | Requests time out | Marked unhealthy after ~30 s, watchdog restarts it |
+| Web crashes or hangs | Requests wait, then the maintenance page | Docker / watchdog |
+| Gateway restarts (crash, daemon restart) | A few seconds of errors | Docker restarts it; watchdog (and the next `up.sh`) replaces web, whose namespace went with it |
+| Worker down or stuck | Nothing; webhooks are late | Heartbeat stale → watchdog; deliveries wait in the table |
+| Database down | API answers errors; site shell still loads | Nothing restarts (liveness checks do not touch the database); worker backs off to 5 min |
+| Webhook receiver down | Nothing | Retries with backoff, endpoint paused after 20 failures, its creator notified |
+| ECR / Docker Hub unreachable at boot | Nothing if the server already has the images | `up.sh` uses the local images |
+| Watchdog down | Nothing | Docker restarts it; the stack works without it |
+| Restart loop (bad container) | That service is down | Watchdog stops after 3 restarts in 30 min and says so in Axiom |
+
+### Tests (2026-12-12, local; no Docker access on the dev machine, AWS not touched)
+
+- **Zero-downtime switch:** two real API copies behind the real `Caddyfile` (ports remapped), 4 clients sending GET `/readyz` and POST `/v1/auth/login` for 24 s while the live copy was stopped and a new one started twice: **170 requests, 0 failed** (codes 200/401 and the API's own 429 login limit), slowest 1.5 s. Same load against one copy restarted the old way: **36 of 86 failed** over ~4 s.
+- **Held requests:** with no API copy up, a GET waited and returned **200 after 5 s** when one came back; with none coming back, **503 problem document after 20 s**; with no web up, the **maintenance page (503, Retry-After 15, no-store)**.
+- **No duplicate writes:** a POST that reached a copy which then dropped the connection was **not** re-sent to the other copy.
+- **Headers:** the API receives `X-Forwarded-For: <visitor>, 127.0.0.1` from the gateway's fixed address (so rate limits still see the visitor); web receives the tunnel's `Host`, `X-Forwarded-Proto: https` and `cf-connecting-ip` unchanged.
+- **Worker:** connects as `app_runtime` and runs `webhook_due_institutions()`; with the database unreachable it backed off (2 passes in 36 s instead of 4) while its heartbeat stayed fresh; SIGTERM finished the pass and exited 0. Delivery logic is the existing `WebhookWorker.runOnce`, covered by the webhook tests.
+- **Watchdog:** `python3 infra/aws/test/watchdog_test.py` (fake Docker API): 11/11 (restart, 1-minute and 2-minute spacing, give up after 3 and say so once, old restarts forgotten, quiet during a deploy, stale deploy marker ignored, stale web replaced, named tunnel restarted, quick tunnel only reported, healthy stack untouched).
+- **Blue/green logic:** `bash infra/aws/test/up_swap_test.sh` (Docker stubbed): 7/7.
+- **Config:** `caddy validate`, `docker compose config`, `terraform validate` + `fmt`, `bash -n`/`sh -n`, workflow YAML parse.
+- **Not tested yet:** the whole stack in Docker on the arm64 server, real memory there, the one-time move from the old layout. That is the dev step below.
+
+### Rolling it out
+
+The dev release needs one IAM grant that only a production Terraform run can apply, so the order is:
+
+1. **Owner:** merge the small grant PR (`infra/aws/ci-access.tf`: `s3:PutObject` on `edura-host-*/dev/*` for `edura-github-app`), then Run workflow **AWS → prod from `main`** (an ordinary production release of `main`, plus the grant).
+2. **Dev:** Power → dev → on; Run workflow **AWS** on branch `feat/availability-services` with environment **dev**. The first run moves dev from the old layout: gateway starts (taking the `api` alias), API and web start as `-blue` beside the old containers, then the old `api`/`web` are removed. The tunnel is not restarted, so dev's address stays.
+3. **Check on dev:** smoke test green; `docker ps` shows `gateway api-blue web-blue worker watchdog tunnel logs`; `docker stats --no-stream`; release again with a web-only change and confirm `api: unchanged` in the output and that `api-blue` kept its uptime; `docker kill --signal STOP edura-api-blue-1` (freeze) and watch the watchdog restart it within ~1 min; `docker restart edura-gateway-1` and watch web come back; Axiom shows `gateway`, `worker`, `watchdog`.
+4. **Production (owner approval):** merge the PR, Run workflow **AWS → prod from `main`**. Terraform uploads the new host files, then the release does the same one-time move as on dev. Expect one short blip when the old containers are removed (the tunnel's open connections to the old `api` drop and reconnect). Prod's quick tunnel is not restarted, so its address does not change.
+5. **Undo:** revert the PR and Run workflow AWS → prod from `main`. The old release job records a single commit, which the old `up.sh` reads, and its `--remove-orphans` takes the new containers away (with the old 10–30 s restart).
+
+### What this does not fix
+
+- One server: a lost instance, a full disk, Docker or the kernel failing still takes everything down (§13). Two hosts behind a load balancer is the Paid-stage step (§11).
+- The database (Supabase) is the real single point; nothing here makes it more available.
+- In-memory state is per API copy: during the ~1 minute two copies overlap, a live chat message or meeting event sent on one copy is not pushed to people connected to the other, and in-process rate-limit counters start fresh on the new copy (as they did on every restart before).
+- Long-lived connections (live chat, meetings) are cut when their copy stops; browsers reconnect by themselves, as they did after every restart before.
+- The gateway is a new hop on the single path, kept simple (pinned, no state, reloaded not restarted).
+- The watchdog's Docker socket is root on the host.

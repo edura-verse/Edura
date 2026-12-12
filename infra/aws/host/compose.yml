@@ -1,7 +1,7 @@
-# The Edura stack on the host. Started by up.sh, which provides API_IMAGE, WEB_IMAGE, TUNNEL_ARGS
-# and the root-only env files in run/. No port is published to the network: the only way in is
-# the Cloudflare Tunnel (tunnel -> api:8080, where web listens), and the host firewall has no
-# inbound rules at all. The database is Supabase (managed PostgreSQL), reached outbound over TLS.
+# The Edura stack on the host. Started by up.sh, which provides the images (API_IMAGE, and one per
+# color: API_BLUE_IMAGE ...), TUNNEL_ARGS and the root-only env files in run/. No port is published
+# to the network: the only way in is the Cloudflare Tunnel (tunnel -> gateway -> web -> gateway ->
+# api), and the host firewall has no inbound rules at all. The database is Supabase (managed PostgreSQL), reached outbound over TLS.
 name: edura
 
 x-locked-down: &locked-down
@@ -29,22 +29,27 @@ services:
     mem_limit: 384m
     networks: [edge]
 
-  # The API gets only the restricted runtime role. It listens on loopback inside the namespace it
-  # shares with web, exactly as on a single machine.
-  api:
-    image: ${API_IMAGE}
+  # The API gets only the restricted runtime role. Two copies, api-blue and api-green, exist only
+  # while a release rolls out (up.sh): the new one starts and gets healthy, then the old one stops.
+  # The gateway sends web's requests to whichever is up. Both are reachable only on "app".
+  api-blue: &api
+    image: ${API_BLUE_IMAGE}
     <<: *locked-down
     env_file: [run/api.env, run/origin.env]
     environment:
       NODE_ENV: production
-      HOST: 127.0.0.1
+      HOST: 0.0.0.0
       PORT: "4000"
-      TRUSTED_PROXIES: 127.0.0.1
+      # The gateway (its fixed address on "app") forwards web's requests; web (loopback inside the
+      # gateway's namespace) set X-Forwarded-For to the visitor's address before that.
+      TRUSTED_PROXIES: 127.0.0.1,172.30.10.2
       DATABASE_SSL: require
       SESSION_COOKIE_NAME: __Host-edura_session
+      WEBHOOK_WORKER: "off" # the worker service sends webhooks
     volumes: ["./run/ca.pem:/run/edura/ca.pem:ro"]
     mem_limit: 384m
-    healthcheck:
+    stop_grace_period: 20s
+    healthcheck: # alive, not ready: a database outage must not make the watchdog restart it
       test:
         [
           "CMD",
@@ -52,39 +57,109 @@ services:
           "-e",
           "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
         ]
-      interval: 5s
-      retries: 30
-    networks: [edge]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+      start_interval: 2s
+    networks: [app]
 
-  web:
-    image: ${WEB_IMAGE}
+  api-green:
+    <<: *api
+    image: ${API_GREEN_IMAGE}
+
+  # Same image as the API, its own process: sends the webhook outbox (backend/src/worker.ts).
+  worker:
+    image: ${API_IMAGE}
     <<: *locked-down
-    network_mode: service:api
+    env_file: run/api.env
+    environment:
+      NODE_ENV: production
+      DATABASE_SSL: require
+      # Measured: ~100 MB resident with these limits (~155 MB without); its heap holds ~11 MB.
+      NODE_OPTIONS: --max-old-space-size=96 --max-semi-space-size=2
+    command: ["node", "dist/worker.js"]
+    volumes: ["./run/ca.pem:/run/edura/ca.pem:ro"]
+    mem_limit: 160m
+    stop_grace_period: 60s # lets the current pass finish its sends
+    healthcheck: # the worker writes this file every 5 s unless a pass is stuck
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "process.exit(Date.now()-require('fs').statSync('/tmp/worker-heartbeat').mtimeMs<30000?0:1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [edge] # out to the internet (webhooks) and the database; nothing calls it
+
+  # Web, like the API, in two colors during a release. It shares the gateway's network namespace,
+  # so it still calls the API at http://127.0.0.1:4000 (the gateway forwards it). The gateway is
+  # never restarted by a release (its config is reloaded in place), so web no longer goes down
+  # with every API release the way it did inside the API's namespace.
+  web-blue: &web
+    image: ${WEB_BLUE_IMAGE}
+    <<: *locked-down
+    network_mode: service:gateway
     # The public address and domain only (no secrets): SITE_DOMAIN turns school addresses on.
     env_file: [run/origin.env]
-    environment:
+    environment: &web-env
       API_ORIGIN: http://127.0.0.1:4000
       # Only the tunnel can reach this server, and Cloudflare sets this header on every request.
       CLIENT_IP_HEADER: cf-connecting-ip
       # Adsterra smart link (ad id 32572271) for Basic/Standard ads. Set ADSTERRA_SMART_LINK= (empty)
       # in the host's .env to turn ads off everywhere.
       ADSTERRA_SMART_LINK: ${ADSTERRA_SMART_LINK-https://asiafilm.org/4/b9e1bc0845e32c7125895a7849eec22e}
-      PORT: "8080"
-      HOSTNAME: 0.0.0.0
+      PORT: "3001" # web-green: 3002 (one namespace, so one port each; the gateway knows both)
+      HOSTNAME: 127.0.0.1 # only the gateway (same namespace) talks to web
     tmpfs: [/tmp, /app/frontend/web/.next/cache]
     mem_limit: 384m
+    stop_grace_period: 20s
     depends_on:
-      api: { condition: service_healthy }
-    healthcheck:
+      gateway: { condition: service_healthy }
+    healthcheck: # a static file: never waits on the API
       test:
         [
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))",
+          "fetch('http://127.0.0.1:'+process.env.PORT+'/favicon.ico').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
         ]
-      interval: 5s
-      retries: 30
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+
+  web-green:
+    <<: *web
+    image: ${WEB_GREEN_IMAGE}
+    environment: { <<: *web-env, PORT: "3002" }
+
+  # The single entry point (gateway/Caddyfile). Pinned image: it changes only when this file does.
+  gateway:
+    image: caddy:2.11.9-alpine
+    <<: *locked-down
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    environment:
+      XDG_CONFIG_HOME: /tmp/caddy
+      XDG_DATA_HOME: /tmp/caddy
+    volumes: ["./gateway:/etc/caddy:ro"] # the folder, so a changed file is seen on reload
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    networks:
+      # The tunnel's ingress still says http://api:8080 (Cloudflare config, unchanged).
+      edge: { aliases: [api] }
+      app: { ipv4_address: 172.30.10.2 } # the API trusts this address (TRUSTED_PROXIES)
 
   # Dials out to Cloudflare. TUNNEL_ARGS: "--url http://api:8080" (quick tunnel, random
   # trycloudflare.com address, until the domain exists) or "run" (named tunnel, TUNNEL_TOKEN).
@@ -112,8 +187,29 @@ services:
     mem_limit: 96m
     networks: [edge]
 
+  # Restarts what Docker reports unhealthy (Docker itself only restarts a process that exits),
+  # within a budget, so it can never cause a restart storm (watchdog.sh). Needs the
+  # Docker socket, which is root on this host: it runs no server and reads nothing from outside.
+  watchdog:
+    image: curlimages/curl:8.24.0
+    <<: *locked-down
+    user: "0"
+    entrypoint: ["/bin/sh", "/watchdog.sh"]
+    environment:
+      TUNNEL_ARGS: ${TUNNEL_ARGS} # "run" = named tunnel, safe to restart; a quick one is not
+    volumes:
+      - ./watchdog.sh:/watchdog.sh:ro
+      - ./state:/state:ro # up.sh's "deploying" marker
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 32m
+    networks: [edge] # reads the tunnel's /ready
+
 networks:
   edge: {}
+  # The API copies, the gateway and nothing else; a fixed range so the gateway's address is known.
+  app:
+    ipam:
+      config: [{ subnet: 172.30.10.0/24 }]
 
 volumes:
   logs-state: {}

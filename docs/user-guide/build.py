@@ -1138,6 +1138,7 @@ chapter("Good to know and common questions", "Current limits, and answers to que
             ("I lost my phone with the authenticator app.", "Sign in with one of your recovery codes, then set up two-step verification again on your new phone."),
             ("Can the API change data, like recording a payment?", "Not yet: the API only reads."),
             ("Can we have our own web address?", "Yes: every organization opens at its organization code in front of Edura's domain, for example beacon.edura.com (see 5.3). Using your own domain, such as portal.yourschool.edu.pk, is not available yet."),
+            ("Edura shows \u201cEdura will be back in a moment\u201d.", "Edura is restarting or being updated, which usually takes less than a minute. Nothing already saved is lost. The page tries again by itself every 15 seconds. If you were sending a form when it appeared, check afterwards whether it was saved before sending it again. If the page stays for more than a few minutes, contact Edura support."),
             ("How do I get help?", "Use the Rahbar help chat, or contact Edura support using the WhatsApp contact shown in the app."),
             ("Can an AI app I connect see other students' data?", "No. It sees only what your own Edura screens show you, with every person turned into a code (names, contacts and remarks stay in Edura), and it cannot change anything. Remove the connection under My Account &rarr; Connected AI Apps whenever you like."),
         ])),

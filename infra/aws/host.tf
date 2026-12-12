@@ -47,7 +47,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "host" {
 }
 
 resource "aws_s3_object" "host_file" {
-  for_each = fileset("${path.module}/host", "*")
+  for_each = fileset("${path.module}/host", "**") # gateway/ included
   bucket   = aws_s3_bucket.host.id
   key      = "host/${each.value}"
   source   = "${path.module}/host/${each.value}"

@@ -41,6 +41,16 @@ transforms:
         line = string!(cf.msg)
       }
 
+      # The gateway (Caddy) logs JSON on stderr: {"level":"warn","logger":"http...","msg":"..."}.
+      if service == "gateway" {
+        j, err = parse_json(line)
+        if err == null && is_object(j) {
+          level = string(j.level) ?? level
+          ctx = string(j.logger) ?? null
+          line = string(j.msg) ?? line
+        }
+      }
+
       # The shipper itself: only its warnings and errors.
       if service == "logs" && !match(line, r'(?i)\b(WARN|ERROR)\b') { abort }
 
