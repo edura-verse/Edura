@@ -74,7 +74,7 @@ sinks:
   axiom:
     type: axiom
     inputs: [cap_repeats]
-    dataset: ${AXIOM_DATASET:-edura}
+    dataset: ${AXIOM_DATASET:-edura} # "development" on the dev server (up.sh)
     token: ${AXIOM_TOKEN}
     compression: zstd
     batch: { timeout_secs: 10 }

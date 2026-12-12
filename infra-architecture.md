@@ -180,7 +180,7 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | Task | How |
 | --- | --- |
 | Turn on / off / status | `Power` workflow (after merge to `main`; choose `prod` or `dev`) or EC2 console → `edura-host` / `edura-dev` → Instance state |
-| Try a branch on dev/staging | Actions → `AWS` → Run workflow → pick the branch, environment `dev`. Builds and releases that branch to `edura-dev` (no Terraform). If dev is off, it starts on that release at the next `Power` → `on` . **The branch must contain the 2026-12-09 dev/staging change** (merge `main` into it first): the form uses the branch's own `aws.yml`, and an older one has no `environment` choice and releases to **production** |
+| Try a branch on dev/staging | Actions → `AWS` → Run workflow → pick the branch, environment `dev`. Applies that branch's dev Terraform (`infra/aws/dev`, never production's), then builds and releases it to `edura-dev`. A branch from before 2026-12-12 has no `infra/aws/dev` and only releases. If dev is off, it starts on that release at the next `Power` → `on` . **The branch must contain the 2026-12-09 dev/staging change** (merge `main` into it first): the form uses the branch's own `aws.yml`, and an older one has no `environment` choice and releases to **production** |
 | Find the site address | Deploy/Power workflow summary, or Parameter Store `/edura/public-url` |
 | Shell on the server | EC2 console → `edura-host` → Connect → Session Manager |
 | Logs | Session Manager → `sudo docker compose -f /opt/edura/compose.yml logs -f api web` |
@@ -254,7 +254,7 @@ Open owner decisions: domain and registrar; email provider (for `OtpService`); *
 - EventBridge Scheduler universal targets: https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html
 - GitHub-hosted arm64 runners: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
 
-## 15. Dev/staging server (`infra/aws/dev.tf`, added 2026-12-09)
+## 15. Dev/staging server (`infra/aws/dev/`, added 2026-12-09; own Terraform since 2026-12-12)
 
 One environment for both developing and staging, for 1–5 people. It is a copy of production's build, kept apart where it matters.
 
@@ -264,10 +264,10 @@ One environment for both developing and staging, for 1–5 people. It is a copy 
 | Same code | Same images (ECR, by commit), same `compose.yml` and `up.sh` (S3 `dev/` folder) | S3 `host/` folder |
 | Database | **Its own free Neon project** (`/edura-dev/supabase-url`, GitHub secret `SUPABASE_URL_DEV`): never production data | Supabase Sydney project |
 | Secrets | `/edura-dev/*`, generated on its first start. Its role cannot read `/edura/*` | `/edura/*` |
-| Optional services | Off unless set under `/edura-dev/` (AI, meeting video, Axiom logs): no Bedrock spend from testing | On as configured |
-| Power | **No schedule**: on only by hand (`Power` → `dev` → `on`). Off **3 h after every start** (`dev_auto_off_minutes`), plus the 23:59 backstop stop shared with production | Schedule 09:00 Mon–Sat, off after 3.5 h |
+| Optional services | Off unless set under `/edura-dev/` (AI, meeting video): no Bedrock spend from testing. Axiom logs on when the `AXIOM_TOKEN` secret is set, to the dataset `development` | On as configured; Axiom dataset `edura` |
+| Power | **No schedule**: on only by hand (`Power` → `dev` → `on`). Off **3 h after every start** (`dev_auto_off_minutes`), plus its own 23:59 backstop stop (`edura-dev-power-off`) | Schedule 09:00 Mon–Sat, off after 3.5 h |
 | Address | Its own domain when repository variable `DEV_DOMAIN` is set: `infra/cloudflare/dev.tf` makes the zone and the `edura-dev` tunnel, and the `Cloudflare` workflow stores `/edura-dev/tunnel-token` and `/edura-dev/site-url` and prints the name servers to set at the registrar. Without it, a quick-tunnel address shown by `Power` | Same, `/edura/…` (`DOMAIN`, Domain day) |
-| Releases | `AWS` workflow, environment `dev`: build + release only, from any branch. **Never runs Terraform**, so an old or experimental branch cannot change the shared infrastructure | Environment `prod`, from `main`: Terraform for both servers, then build + release |
+| Infrastructure + releases | `AWS` workflow, environment `dev`, from any branch: **dev's own Terraform** (`infra/aws/dev`, state `aws/dev.tfstate`), then build + release. It only reads what it shares with production (network, security group, image repositories, host-files bucket) and never plans production's resources | Environment `prod`, from `main`: **production's Terraform only** (`infra/aws`, state `aws/terraform.tfstate`), then build + release |
 | Backups, alarms, data volume | None: nothing on it is worth keeping | As in §6–§8 |
 | Cost | ≈ $2/month: 10 GB disk $0.96 always, ≈ $0.026/h while on. A forgotten server costs at most 3 h (≈ $0.08) before it stops itself | §10 |
 
@@ -278,8 +278,8 @@ One environment for both developing and staging, for 1–5 people. It is a copy 
 1. Neon → New project, **free plan, region AWS Sydney** (aws-ap-southeast-2). Done 2026-12-10: project `ancient-forest-05071424` (Postgres 18, database `neondb`, admin role `neondb_owner`).
 2. Nothing to switch off: Neon has no `ensure_rls` trigger and no public Data API unless you turn it on.
 3. GitHub → Secrets → `SUPABASE_URL_DEV` = the project's **direct** (not pooled) connection string for `neondb_owner` (`postgresql://neondb_owner:<password>@ep-….ap-southeast-2.aws.neon.tech/neondb?sslmode=require…`). Done 2026-12-10. The name says Supabase; any Postgres admin string works. The host trusts the system CA bundle as well as Supabase's root (up.sh).
-4. After this is merged to `main`: Actions → `AWS` → Run workflow on `main`, environment **`prod`**. Its Terraform creates `edura-dev` (which starts once, then stops itself within 3 h) and stores the database string. Read the plan summary first: it must delete nothing.
-5. Actions → `AWS` → Run workflow, environment `dev`: the first dev release. If `edura-dev` is off, `Power` → `dev` → `on`. The summary shows the address. The first start creates the app's tables in the dev database.
+4. Actions → `AWS` → Run workflow, environment **`dev`**. Its Terraform (`infra/aws/dev`) creates `edura-dev` (which starts once, then stops itself within 3 h) and stores the database string, then makes the first dev release. Read the plan summary first: it must delete nothing.
+5. If `edura-dev` is off, `Power` → `dev` → `on`. The summary shows the address. The first start creates the app's tables in the dev database.
 
 Neon's free compute sleeps after a few idle minutes and wakes on the next connection (the first query can take a second or two); it does not pause for a week like a free Supabase project. Dev runs Postgres 18 while production runs 17: the app supports both.
 

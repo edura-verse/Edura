@@ -142,7 +142,11 @@ for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-se
 done
 # Optional: container logs to Axiom (infra/aws/logs.tf). Without $P/axiom-token nothing is sent.
 AXIOM=$(param axiom-token || true)
-if [ -n "$AXIOM" ]; then echo "AXIOM_TOKEN=$AXIOM" >"$R/logs.env"; fi
+if [ -n "$AXIOM" ]; then
+  echo "AXIOM_TOKEN=$AXIOM" >"$R/logs.env"
+  # Dev/staging logs go to their own dataset; production keeps vector.yaml's default "edura".
+  if [ "$P" = /edura-dev ]; then echo "AXIOM_DATASET=development" >>"$R/logs.env"; fi
+fi
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
 # ---- 4. Which release, and which tunnel.

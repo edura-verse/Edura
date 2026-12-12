@@ -15,7 +15,7 @@ resource "aws_ecr_lifecycle_policy" "app" {
   policy = jsonencode({
     rules = [{
       rulePriority = 1
-      # Shared by production and dev/staging (dev.tf). Dev deploys more often, so keep enough that
+      # Shared by production and dev/staging (infra/aws/dev). Dev deploys more often, so keep enough that
       # production's running release is never expired under it (its next boot would fail to pull).
       description = "keep the 10 newest images (production + dev releases and rollbacks)"
       selection   = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 10 }
