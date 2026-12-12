@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
+import { hint, hintProps } from '../../../../lib/hints';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { HistoryPanel } from '../../history-panel';
+import { InfoHint } from '../../info-hint';
 import { ActionButton, DataForm } from '../../kit';
 import { ActionLink } from '../../ui';
 import {
@@ -63,19 +65,28 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           </p>
         </div>
         <div className="row">
-          <a className="btn secondary small" href={`/api/fees/vouchers/${v.id}/pdf`} download>
+          <a
+            className="btn secondary small"
+            href={`/api/fees/vouchers/${v.id}/pdf`}
+            download
+            {...hintProps('fees.download')}
+          >
             Download PDF
           </a>
           {/* Only a voucher with nothing recorded against it; the server checks again. */}
           {can(session, 'fees:manage') && !v.paidMinor && !v.adjustmentsMinor && (
-            <ActionButton
-              label="Delete voucher"
-              endpoint={`/fees/vouchers/${v.id}`}
-              method="DELETE"
-              tone="danger"
-              confirm={`Delete this voucher for ${v.studentName}? This cannot be undone.`}
-              redirectTo="/fees"
-            />
+            <>
+              <ActionButton
+                label="Delete voucher"
+                hint={hint('fees.delete')}
+                endpoint={`/fees/vouchers/${v.id}`}
+                method="DELETE"
+                tone="danger"
+                confirm={`Delete this voucher for ${v.studentName}? This cannot be undone.`}
+                redirectTo="/fees"
+              />
+              <InfoHint id="fees.delete" />
+            </>
           )}
         </div>
       </div>
@@ -193,6 +204,7 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           <DataForm
             endpoint={`/finance/vouchers/${v.id}/adjustments`}
             submit="Apply adjustment"
+            hint={hint('fees.adjustment.apply')}
             fields={[
               {
                 name: 'kind',

@@ -7,6 +7,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/hints.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 
@@ -167,9 +168,9 @@ class TeacherHomeScreen extends ConsumerWidget {
           if (d.unread > 0) (title: 'Messages', note: '${d.unread} unread', pill: 'Unread', tone: Tone.info),
         ],
         action: d.toMark.isNotEmpty && s.can('attendance:mark')
-            ? ('check', 'Take attendance', () => context.go('/attendance'))
+            ? ('check', 'Take attendance', Hints.attendanceTake, () => context.go('/attendance'))
             : d.unread > 0
-            ? ('chat', 'Open messages', () => context.go('/messages'))
+            ? ('chat', 'Open messages', Hints.dashboardMessages, () => context.go('/messages'))
             : null,
       ),
     ];
@@ -260,7 +261,10 @@ class StudentHomeScreen extends ConsumerWidget {
         sub: _join([cls, longDate(now)]),
       ),
       if (s.features.contains('phone_alerts'))
-        const Callout('bell', 'Your organization is notified when Edura is used on a phone during class hours.'),
+        const Callout(
+          'bell',
+          'Your organization is notified when Edura is used on a phone during class hours.',
+        ),
       _Kpis(
         me != null
             ? [
@@ -325,10 +329,13 @@ class StudentHomeScreen extends ConsumerWidget {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    FilledButton.icon(
-                      onPressed: () => notInAppYet(context, 'Lessons'),
-                      icon: const EduIcon('arrow', size: 18, color: Colors.white),
-                      label: const Text('Continue lesson'),
+                    Tooltip(
+                      message: Hints.dashboardContinueLesson,
+                      child: FilledButton.icon(
+                        onPressed: () => notInAppYet(context, 'Lessons'),
+                        icon: const EduIcon('arrow', size: 18, color: Colors.white),
+                        label: const Text('Continue lesson'),
+                      ),
                     ),
                   ],
                 ),
@@ -428,7 +435,12 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
         place: 'Guardian',
         title: '$name’s day',
         sub: 'Stay close to the little things that matter.',
-        action: ('chat', 'Message a teacher', () => context.go('/messages/new')),
+        action: (
+          'chat',
+          'Message a teacher',
+          Hints.dashboardMessageTeacher,
+          () => context.go('/messages/new'),
+        ),
       ),
       if (d.children.length > 1)
         Wrap(
@@ -483,7 +495,7 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
       _Items(
         title: 'From the organization',
         empty: 'Nothing new from the organization.',
-        action: ('chat', 'Open messages', () => context.go('/messages')),
+        action: ('chat', 'Open messages', Hints.dashboardMessages, () => context.go('/messages')),
         items: [
           for (final e in d.events.take(4))
             (
@@ -548,7 +560,7 @@ class _Head extends StatelessWidget {
     this.action,
   });
   final String school, place, title, sub;
-  final (String icon, String label, VoidCallback onTap)? action;
+  final (String icon, String label, String hint, VoidCallback onTap)? action;
 
   @override
   Widget build(BuildContext context) {
@@ -561,12 +573,15 @@ class _Head extends StatelessWidget {
         Text(title, style: t.displaySmall),
         const SizedBox(height: 6),
         Text(sub, style: t.bodyMedium?.copyWith(color: Edu.muted)),
-        if (action case (final icon, final label, final onTap)) ...[
+        if (action case (final icon, final label, final hint, final onTap)) ...[
           const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onTap,
-            icon: EduIcon(icon, size: 18, color: Colors.white),
-            label: Text(label),
+          Tooltip(
+            message: hint,
+            child: FilledButton.icon(
+              onPressed: onTap,
+              icon: EduIcon(icon, size: 18, color: Colors.white),
+              label: Text(label),
+            ),
           ),
         ],
       ],
@@ -589,7 +604,7 @@ class _Items extends StatelessWidget {
   final String? sub;
   final String empty;
   final List<Item> items;
-  final (String icon, String label, VoidCallback onTap)? action;
+  final (String icon, String label, String hint, VoidCallback onTap)? action;
 
   @override
   Widget build(BuildContext context) => SectionCard(
@@ -611,14 +626,17 @@ class _Items extends StatelessWidget {
                 ),
             ],
           ),
-        if (action case (final icon, final label, final onTap)) ...[
+        if (action case (final icon, final label, final hint, final onTap)) ...[
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: onTap,
-              icon: EduIcon(icon, size: 18, color: Edu.primary),
-              label: Text(label),
+            child: Tooltip(
+              message: hint,
+              child: OutlinedButton.icon(
+                onPressed: onTap,
+                icon: EduIcon(icon, size: 18, color: Edu.primary),
+                label: Text(label),
+              ),
             ),
           ),
         ],

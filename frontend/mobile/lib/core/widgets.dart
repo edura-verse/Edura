@@ -375,3 +375,27 @@ class LoadedPage<T> extends StatelessWidget {
     };
   }
 }
+
+/// The small ⓘ beside a button whose result is not obvious (hints marked "with ⓘ" in hints.dart).
+/// Tapping it shows the hint in a sheet; screen readers read it as the button's tooltip.
+class InfoHint extends StatelessWidget {
+  const InfoHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: text,
+    visualDensity: VisualDensity.compact,
+    icon: const Icon(Icons.info_outline, size: 20, color: Edu.muted),
+    onPressed: () => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+        ),
+      ),
+    ),
+  );
+}

@@ -192,6 +192,14 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "In the mobile app, open <b>Profile</b> and use the <b>Sounds</b> switch under <b>Settings</b>."],
       "Quick, quiet confirmation that a save or a message went through, and more fun in the games.",
       "The setting belongs to the browser or phone you change it on, not your whole account: turn it off on a shared computer without changing it anywhere else. Your device's own volume and mute also apply."),
+    F("Button hints", "Any button (being added area by area: attendance, students, fees and the dashboard first)", "Everyone",
+      "Every button can tell you what it does before you press it. Buttons whose result is not obvious, or cannot be undone, also have a small <b>&#9432;</b> beside them.",
+      ["On a computer, rest the pointer on a button, or move to it with the <b>Tab</b> key: a short note says what it does.",
+       "On a phone or tablet, press and hold the button: the note shows instead of the button being pressed.",
+       "Click or tap the <b>&#9432;</b> beside a button to read its note; click anywhere else, or press <b>Esc</b>, to close it.",
+       "In the mobile app, press and hold a button for its note, or tap the <b>&#9432;</b>."],
+      "Use Edura with confidence: know what a button does, and what cannot be undone, before you press it.",
+      "Screen readers read the same note as the button's description."),
 ])
 
 chapter("Set up your organization in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [

@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { fmtDate } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { DateInput } from '../../../date-input';
+import { InfoHint } from '../../info-hint';
 import { Person } from '../../people-ui';
 
 const OPTIONS = [
@@ -110,6 +112,7 @@ export function Sheet({
                           type="button"
                           className={value}
                           aria-pressed={marks[s.studentUserId] === value}
+                          {...hintProps(`attendance.mark.${value}`)}
                           onClick={() => setMarks((m) => ({ ...m, [s.studentUserId]: value }))}
                         >
                           {label}
@@ -129,6 +132,7 @@ export function Sheet({
             <button
               type="button"
               className="btn secondary small"
+              {...hintProps('attendance.all_present')}
               onClick={() =>
                 setMarks(Object.fromEntries(students.map((s) => [s.studentUserId, 'present'])))
               }
@@ -141,9 +145,18 @@ export function Sheet({
               </span>
             )}
           </div>
-          <button type="button" className="btn" onClick={save} disabled={busy}>
-            {busy ? 'Saving…' : alreadyMarked ? 'Update attendance' : 'Save attendance'}
-          </button>
+          <div className="row">
+            <button
+              type="button"
+              className="btn"
+              onClick={save}
+              disabled={busy}
+              {...hintProps('attendance.subject.save')}
+            >
+              {busy ? 'Saving…' : alreadyMarked ? 'Update attendance' : 'Save attendance'}
+            </button>
+            <InfoHint id="attendance.subject.save" />
+          </div>
         </div>
       )}
     </section>

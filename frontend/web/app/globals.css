@@ -4115,6 +4115,56 @@ textarea {
   box-shadow: none;
 }
 
+/* Button hints (hint-layer.tsx, info-hint.tsx): one light bubble, a popover above everything. */
+.hint-bubble {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 10px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  animation: hint-in 0.12s var(--ease);
+}
+.hint-bubble.below {
+  transform: translate(-50%, 0);
+}
+@keyframes hint-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint-bubble {
+    animation: none;
+  }
+}
+.info-hint {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  vertical-align: middle;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: help;
+}
+.info-hint:hover,
+.info-hint:focus-visible {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
 /* Subject attendance (attendance/page.tsx): a course once, its classes underneath. */
 .seg a {
   display: inline-grid;

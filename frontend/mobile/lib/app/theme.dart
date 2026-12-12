@@ -81,6 +81,22 @@ ThemeData eduraTheme() {
     colorScheme: scheme,
     fontFamily: 'Inter',
     scaffoldBackgroundColor: Edu.bg,
+    // Button hints (core/hints.dart): a long press shows them, light like the website's bubble.
+    tooltipTheme: TooltipThemeData(
+      showDuration: const Duration(seconds: 4),
+      waitDuration: const Duration(milliseconds: 400),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      textStyle: const TextStyle(fontSize: 13, height: 1.45, color: Edu.text, letterSpacing: 0),
+      decoration: BoxDecoration(
+        color: Edu.surface,
+        border: Border.all(color: Edu.borderStrong),
+        borderRadius: BorderRadius.circular(Edu.radius),
+        boxShadow: const [
+          BoxShadow(color: Color(0x2E243C34), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -12),
+        ],
+      ),
+    ),
     splashFactory: InkSparkle.splashFactory,
     // Every style sets letterSpacing: Material's defaults (0.25-0.5) look loose next to the website's Inter.
     // Website: body 14px/1.55, h1 ~26-34px 600, h2 15px 600, letter-spacing -0.015em on headings.
