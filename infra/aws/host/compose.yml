@@ -76,6 +76,8 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_SSL: require
+      # Unused by the worker, but loadEnv refuses to start in production without a __Host- name.
+      SESSION_COOKIE_NAME: __Host-edura_session
       # Measured: ~100 MB resident with these limits (~155 MB without); its heap holds ~11 MB.
       NODE_OPTIONS: --max-old-space-size=96 --max-semi-space-size=2
     command: ["node", "dist/worker.js"]
