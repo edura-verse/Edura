@@ -6,6 +6,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/sounds.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 
@@ -220,6 +221,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   value: remembered,
                   onChanged: remembered ? (_) => _forget() : null,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Sounds', style: TextStyle(fontWeight: FontWeight.w500)),
+                  subtitle: Text(
+                    'Soft sounds for taps, messages, notifications and results, on this phone.',
+                    style: t.bodySmall,
+                  ),
+                  value: Sounds.on,
+                  onChanged: (v) async {
+                    await Sounds.setOn(v);
+                    setState(() {});
+                  },
                 ),
                 const InfoRow(
                   title: 'Theme',

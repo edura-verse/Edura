@@ -184,6 +184,14 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "A long text is read up to its first 5,000 characters."],
       "Helps young readers, people who take things in better by ear and anyone with busy hands.",
       "Urdu needs an Urdu voice installed on your device (see its text-to-speech or language settings). Without one, Urdu text is read in the device's usual voice and does not sound right. Also in the mobile app: the speaker button is on Rahbar's answers and uses the phone's own voices."),
+    F("Sounds", "My Account &rarr; My Account &rarr; Sounds (mobile app: Profile &rarr; Settings &rarr; Sounds)", "Everyone, on every plan",
+      "Edura plays short, soft sounds so you know something happened without looking: a light tick when you press a button, a click when you switch something on or off, a chime when a save works, a low tone when something goes wrong, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play &amp; Learn games. Sounds are on to start with.",
+      ["Open <b>My Account</b> (your name, top right).",
+       "Under your details, find <b>Sounds</b>.",
+       "Press <b>Turn off</b> for silence, or <b>Turn on</b> to hear them again.",
+       "In the mobile app, open <b>Profile</b> and use the <b>Sounds</b> switch under <b>Settings</b>."],
+      "Quick, quiet confirmation that a save or a message went through, and more fun in the games.",
+      "The setting belongs to the browser or phone you change it on, not your whole account: turn it off on a shared computer without changing it anywhere else. Your device's own volume and mute also apply."),
 ])
 
 chapter("Set up your organization in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [
@@ -1103,6 +1111,7 @@ chapter("Good to know and common questions", "Current limits, and answers to que
         ["Urdu on certificates", "Names and wording on certificates print in English letters; Urdu script is not supported on certificates yet. Your own designs need file storage switched on (see File uploads)."],
         ["Language", "Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu."],
         ["Updates", "New messages appear as soon as they are sent; discussions refresh every few seconds. You do not need to reload the page."],
+        ["Sounds", "Short, soft interface sounds are on to start with. Turn them off for this browser under My Account &rarr; Sounds, or in the mobile app under Profile &rarr; Settings."],
         ["Read aloud", "The speaker button uses the voices on your own phone or computer, so it costs nothing and sends nothing to Edura. Urdu is read well only if an Urdu voice is installed on the device."],
         ["Integrations", "API keys and webhooks are part of the Enterprise plan, and only the Owner and institute administrators manage them (Admin &rarr; Integrations). An API key can read but never change anything."],
         ["AI apps", "You can connect an AI app such as Claude or LM Studio to ask about your data (My Account &rarr; Connected AI Apps). It can only read, and only what you can see. Claude on the web and phone, and ChatGPT, cannot connect yet; they need a sign-in button that is still to come."],
@@ -1182,6 +1191,7 @@ LINKS = {
     "First sign-in and changing your password": "/account/password",
     "Two-step verification": "/security",
     "Your account page": "/account",
+    "Sounds": "/account",
     "Connect an AI app to Edura": "/account/ai-apps",
     "Dashboard": "/dashboard",
     "Organization settings": "/admin/settings",

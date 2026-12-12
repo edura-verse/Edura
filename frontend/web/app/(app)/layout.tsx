@@ -14,6 +14,7 @@ import { PendingPaymentReminder } from './pending-payment-reminder';
 import { PresencePing } from './presence-ping';
 import { Topbar } from './topbar';
 import { TrialBand } from './trial-band';
+import { UiSounds } from './ui-sounds';
 
 // Signed-in screens are private to each school: never index them.
 export const metadata = { robots: { index: false, follow: false } };
@@ -46,6 +47,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="app">
       <EduBackdrop quiet />
       <PageMotion />
+      <UiSounds />
       <Topbar
         permissions={session.permissions}
         roles={session.roles}

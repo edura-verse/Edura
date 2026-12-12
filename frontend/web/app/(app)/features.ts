@@ -39,6 +39,13 @@ export const FEATURES: Feature[] = [
       'Ask an AI app such as Claude, VS Code (GitHub Copilot), Cursor or LM Studio about your Edura data in your own words, for example "What is my attendance this month?" or "Which fees are still due?".',
   },
   {
+    title: 'Sounds',
+    path: 'My Account → My Account → Sounds (mobile app: Profile → Settings → Sounds)',
+    href: '/account',
+    about:
+      'Edura plays short, soft sounds so you know something happened without looking: a light tick when you press a button, a click when you switch something on or off, a chime when a save works, a low tone when something goes wrong, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play & Learn games.',
+  },
+  {
     title: 'Dashboard',
     path: 'Overview in the left menu',
     href: '/dashboard',

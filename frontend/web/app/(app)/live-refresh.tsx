@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { play } from '../../lib/sounds';
 
 /** Even with the stream open, re-read this often: a proxy that buffers events cannot hide them for long. */
 const SAFETY_MS = 60_000;
@@ -11,6 +12,8 @@ export const LIVE_EVENT = 'edura:live';
 export interface LiveEvent {
   threadId?: string;
   typing?: true;
+  /** My own message, echoed to my other tabs: no sound. */
+  mine?: true;
 }
 
 /**
@@ -40,6 +43,7 @@ export function LiveRefresh({ seconds = 10 }: { seconds?: number }) {
       } catch {}
       window.dispatchEvent(new CustomEvent(LIVE_EVENT, { detail: e }));
       if (e.typing) return; // nothing changed on the server
+      if (!e.mine) play('receive');
       clearTimeout(soon); // a group message can arrive as a burst: one refresh
       soon = setTimeout(refresh, 150);
     };

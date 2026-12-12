@@ -12,6 +12,8 @@ export const MAX_STREAMS_PER_USER = 5;
 export interface LiveEvent {
   threadId: string;
   typing?: true;
+  /** The sender's own message, echoed to their other tabs (no "new message" sound there). */
+  mine?: true;
 }
 
 // ponytail: in-process, correct for the single API node. A second node needs a shared channel:
@@ -31,7 +33,7 @@ export class MessageEvents implements OnModuleDestroy {
   published(senderId: string, threads: { id: string; other: string }[]): void {
     for (const t of threads) this.tell(t.other, { threadId: t.id });
     // The sender's other tabs: once, however many people a group message reached.
-    if (threads[0]) this.tell(senderId, { threadId: threads[0].id });
+    if (threads[0]) this.tell(senderId, { threadId: threads[0].id, mine: true });
   }
 
   /** One event to one person's open streams. */
