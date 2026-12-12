@@ -185,7 +185,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
       "Helps young readers, people who take things in better by ear and anyone with busy hands.",
       "Urdu needs an Urdu voice installed on your device (see its text-to-speech or language settings). Without one, Urdu text is read in the device's usual voice and does not sound right. Also in the mobile app: the speaker button is on Rahbar's answers and uses the phone's own voices."),
     F("Sounds", "My Account &rarr; My Account &rarr; Sounds (mobile app: Profile &rarr; Settings &rarr; Sounds)", "Everyone, on every plan",
-      "Edura plays short, soft sounds so you know something happened without looking: a light tick when you press a button, a click when you switch something on or off, a chime when a save works, a low tone when something goes wrong, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play &amp; Learn games. Sounds are on to start with.",
+      "Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play &amp; Learn games. Pressing buttons and saving make no sound. Sounds are on to start with.",
       ["Open <b>My Account</b> (your name, top right).",
        "Under your details, find <b>Sounds</b>.",
        "Press <b>Turn off</b> for silence, or <b>Turn on</b> to hear them again.",

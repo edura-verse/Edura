@@ -2,7 +2,6 @@
 
 /** Short interface sounds (public/sounds, CC0). The same names exist in the Flutter app. */
 export type Sound =
-  | 'press'
   | 'toggle-on'
   | 'toggle-off'
   | 'success'

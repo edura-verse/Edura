@@ -26,7 +26,7 @@ class Sounds {
     if (value) play('toggle-on');
   }
 
-  /// press, toggle-on, toggle-off, success, error, notification, receive, achievement.
+  /// toggle-on, toggle-off, success, error, notification, receive, achievement.
   /// Never throws: a missing audio device must not break a screen.
   static void play(String name) {
     if (!_on) return;
@@ -41,9 +41,9 @@ class Sounds {
   }
 }
 
-/// A tick on every tap of a button, list row or tab, and an on/off sound on switches and check
-/// boxes, for the whole app from one place: it asks what was tapped through the accessibility
-/// (semantics) data the widgets already carry. Plain InkWells without button semantics stay silent.
+/// An on/off sound on switches and check boxes, for the whole app from one place: it asks what
+/// was tapped through the accessibility (semantics) data the widgets already carry. Buttons stay
+/// silent (owner, 2026-12-12).
 class TapSounds extends StatefulWidget {
   const TapSounds({super.key, required this.child});
   final Widget child;
@@ -81,7 +81,6 @@ String? _soundAt(Offset position, int viewId) {
     // State before the tap: the widget rebuilds with the new value on the next frame.
     final state = p.toggled ?? p.checked;
     if (state != null) return state ? 'toggle-off' : 'toggle-on';
-    if (p.button == true) return 'press';
   }
   return null;
 }
