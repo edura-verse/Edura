@@ -40,5 +40,6 @@ export function play(name: Sound) {
     cache.set(name, a);
   }
   a.currentTime = 0;
-  void a.play().catch(() => {});
+  // play() returns no promise in some browsers (and jsdom): `?.`, or this throws.
+  void a.play()?.catch(() => {});
 }
