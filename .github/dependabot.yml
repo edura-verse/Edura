@@ -15,5 +15,8 @@ updates:
     directory: /infra/aws
     schedule: { interval: weekly }
   - package-ecosystem: terraform
+    directory: /infra/aws/dev
+    schedule: { interval: weekly }
+  - package-ecosystem: terraform
     directory: /infra/cloudflare
     schedule: { interval: weekly }

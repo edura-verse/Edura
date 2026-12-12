@@ -3,11 +3,11 @@ name: AWS
 # Infrastructure (Terraform) + release. Runs on every push to the feature branch that touches the
 # app or infra/aws; workflow_dispatch works once this file is on main.
 # environment (Run workflow input; a push means dev):
-#   dev  : build + release to the dev/staging server (edura-dev). Never runs Terraform, so any
-#          branch can be tried on dev without touching the infrastructure.
-#   prod : Terraform for everything (production and dev/staging), then build + release to
-#          production (edura-host). Run it from main.
-#   infra   : scan + terraform apply (state in R2); prod only
+#   dev  : dev/staging's own Terraform (infra/aws/dev, state aws/dev.tfstate), then build + release
+#          to the dev/staging server (edura-dev). Never touches production's infrastructure.
+#   prod : production's Terraform (infra/aws, state aws/terraform.tfstate), then build + release
+#          to production (edura-host). Never touches dev/staging's. Run it from main.
+#   infra   : scan + terraform apply (state in R2) of the chosen environment
 #   plan    : which images this commit changes, against what the server runs now (git diff
 #             since each service's released commit): only those are built and rolled out
 #   build   : arm64 images built natively, scanned, pushed to ECR
@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: Where to release. dev = the dev/staging server (no Terraform); prod = Terraform + production
+        description: Where to release. dev = dev/staging's Terraform + the dev/staging server; prod = production's Terraform + production
         type: choice
         options: [dev, prod]
         default: dev
@@ -67,9 +67,12 @@ env:
 
 jobs:
   infra:
-    if: (inputs.environment || 'dev') == 'prod'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Each environment has its own Terraform and its own state file; one never plans the other.
+      TF_DIR: ${{ (inputs.environment || 'dev') == 'prod' && 'infra/aws' || 'infra/aws/dev' }}
+      STATE_KEY: ${{ (inputs.environment || 'dev') == 'prod' && 'aws/terraform.tfstate' || 'aws/dev.tfstate' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -102,14 +105,14 @@ jobs:
             echo "::add-mask::$R2_ID"; echo "::add-mask::$R2_KEY"
           fi
           umask 077
-          cat > infra/aws/backend.hcl <<EOF
+          cat > "$TF_DIR/backend.hcl" <<EOF
           endpoints  = { s3 = "https://$CF_ACCOUNT.r2.cloudflarestorage.com" }
           access_key = "$R2_ID"
           secret_key = "$R2_KEY"
           EOF
 
       - name: Scan infrastructure code (report only)
-        run: docker run --rm -v "$PWD/infra/aws:/src:ro" "$TRIVY" config --quiet --severity HIGH,CRITICAL /src
+        run: docker run --rm -v "$PWD/$TF_DIR:/src:ro" "$TRIVY" config --quiet --severity HIGH,CRITICAL /src
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -120,14 +123,14 @@ jobs:
       # exactly that plan. A changed attribute that AWS cannot edit in place (a security group's
       # description, say) shows up here as a delete, instead of taking the server's network away.
       - name: Terraform plan, check, apply
-        working-directory: infra/aws
+        working-directory: ${{ env.TF_DIR }}
         env:
           TF_IN_AUTOMATION: "1"
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
           # The database moved to Sydney on 2026-11-26; SUPABASE_URL is the old,
           # read-only Seoul project, kept only as that workflow's source.
           TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
-          # The dev/staging server's own Supabase project (infra/aws/dev.tf); empty = left alone.
+          # The dev/staging server's database, Neon (infra/aws/dev); empty = left alone.
           TF_VAR_dev_supabase_url: ${{ secrets.SUPABASE_URL_DEV }}
           # "true" makes the Bedrock API key for Rahbar (infra/aws/ai.tf); anything else = no AI.
           TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}
@@ -136,7 +139,7 @@ jobs:
           TF_VAR_cf_realtime_app_secret: ${{ secrets.CF_REALTIME_APP_SECRET }}
           TF_VAR_cf_turn_key_id: ${{ secrets.CF_TURN_KEY_ID }}
           TF_VAR_cf_turn_key_secret: ${{ secrets.CF_TURN_KEY_SECRET }}
-          # Container logs to Axiom (infra/aws/logs.tf); empty = no log shipping.
+          # Container logs to Axiom (infra/aws/logs.tf, infra/aws/dev); empty = no log shipping.
           TF_VAR_axiom_token: ${{ secrets.AXIOM_TOKEN }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
@@ -171,7 +174,7 @@ jobs:
       # releases the lock only if THIS runner holds it, so it never breaks another run's lock.
       - name: Release the state lock after a cancel
         if: cancelled()
-        working-directory: infra/aws
+        working-directory: ${{ env.TF_DIR }}
         env:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
         run: |
@@ -182,7 +185,7 @@ jobs:
           lock=$(env -u AWS_SESSION_TOKEN AWS_ACCESS_KEY_ID="$ak" AWS_SECRET_ACCESS_KEY="$sk" \
             AWS_REGION=auto AWS_DEFAULT_REGION=auto aws s3 cp --quiet \
             --endpoint-url "https://$CF_ACCOUNT.r2.cloudflarestorage.com" \
-            s3://edura-tfstate/aws/terraform.tfstate.tflock - 2>/dev/null || true)
+            "s3://edura-tfstate/$STATE_KEY.tflock" - 2>/dev/null || true)
           [ -n "$lock" ] || { echo "No lock is held."; exit 0; }
           who=$(jq -r '.Who // empty' <<<"$lock")
           id=$(jq -r '.ID // empty' <<<"$lock")
@@ -196,7 +199,7 @@ jobs:
   # for it keeps that image, and its containers are not touched by the release.
   plan:
     needs: infra
-    # infra is skipped on dev releases; the rest still runs then, but never after a failed infra.
+    # Never after a failed infra (skipped is accepted too, for a run with no infra job).
     if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -347,7 +350,7 @@ jobs:
           bucket=edura-host-$(aws sts get-caller-identity --query Account --output text)
           # Before anything is recorded: older host files cannot read this release's image-tag.
           aws s3 cp --quiet --recursive infra/aws/host "s3://$bucket/dev/" || {
-            echo "::error::Could not upload dev's host files. The s3:PutObject grant in infra/aws/ci-access.tf must be applied first (an AWS run with environment prod, from main)."
+            echo "::error::Could not upload dev's host files. The s3:PutObject grant in infra/aws/dev (policy edura-dev-ci) is missing: this run's infra job should have made it."
             exit 1
           }
           echo "### Dev host files from ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"

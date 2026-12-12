@@ -24,15 +24,15 @@ resource "aws_iam_role_policy" "power" {
   role = aws_iam_role.power.id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = [aws_instance.host.arn, aws_instance.dev.arn] }]
+    Statement = [{ Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = aws_instance.host.arn }]
   })
 }
 
 resource "aws_scheduler_schedule" "power" {
   for_each = {
-    # Only production starts on a schedule; dev/staging is started by hand (Power workflow).
+    # Production only. Dev/staging has its own nightly stop (infra/aws/dev).
     on  = { action = "startInstances", cron = var.power_on_cron, enabled = var.power_on_enabled, ids = [aws_instance.host.id] }
-    off = { action = "stopInstances", cron = var.power_off_cron, enabled = true, ids = [aws_instance.host.id, aws_instance.dev.id] }
+    off = { action = "stopInstances", cron = var.power_off_cron, enabled = true, ids = [aws_instance.host.id] }
   }
   name                         = "${local.name}-power-${each.key}"
   schedule_expression          = each.value.cron
