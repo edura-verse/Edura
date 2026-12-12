@@ -2,7 +2,7 @@
 # sign in as this user instead of the admin one (edura-github-deploy, created by hand and used only
 # by the Terraform job), so a leaked or abused build job cannot touch IAM, networking or data.
 #
-# It can: push the two images, move each host's release pointer, run the deploy command on the
+# It can: push the two images, move each host's release pointer, upload dev's host files, run the deploy command on the
 # production and dev/staging hosts, start/stop those two hosts, read the public address and the power schedule, and read key ages.
 # Its access key is created by hand (a key made by Terraform would sit in the state file):
 # IAM -> Users -> edura-github-app -> Security credentials -> Create access key -> repository
@@ -51,6 +51,9 @@ resource "aws_iam_user_policy" "app" {
           aws_instance.dev.arn,
         ]
       },
+      # Dev releases bring their own host files (compose.yml, up.sh ...), so a branch is tried on
+      # dev exactly as it would run; production's come only from Terraform (host.tf).
+      { Effect = "Allow", Action = "s3:PutObject", Resource = "${aws_s3_bucket.host.arn}/dev/*" },
       # These two do not support resource-level permissions.
       { Effect = "Allow", Action = ["ssm:DescribeInstanceInformation", "ssm:GetCommandInvocation", "ec2:DescribeInstances"], Resource = "*" },
       { Effect = "Allow", Action = ["ec2:StartInstances", "ec2:StopInstances"], Resource = [aws_instance.host.arn, aws_instance.dev.arn] },
