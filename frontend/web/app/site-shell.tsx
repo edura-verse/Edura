@@ -11,6 +11,7 @@ import { type SiteLink, SiteMenu } from './site-menu';
 export async function SiteShell({ children }: { children: ReactNode }) {
   const signedIn = (await getSession()) !== null;
   const links: SiteLink[] = [
+    { label: 'Home', href: '/home' },
     { label: 'How it works', href: '/how-it-works' },
     { label: 'Pricing', href: '/pricing' },
     ...(signedIn

@@ -59,6 +59,7 @@ export function LoginForm({
         const next = decodeURIComponent(
           /(?:^|; )edura_next=([^;]*)/.exec(document.cookie)?.[1] ?? '',
         );
+        // biome-ignore lint/suspicious/noDocumentCookie: clears one cookie; cookieStore is missing in older Safari
         document.cookie = 'edura_next=; path=/; max-age=0';
         router.replace(/^\/[a-z][\w/-]*$/.test(next) ? next : '/dashboard');
         router.refresh();
