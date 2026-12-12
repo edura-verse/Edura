@@ -1,0 +1,4 @@
+UI sounds: "soft" pack of uisfx 0.4.0 (https://uisfx.com, https://github.com/romainsimon/uisfx).
+Licence: CC0 1.0 (public domain), commercial use allowed, no attribution required.
+A file from another library may replace one of these under the same name, if its licence allows
+use in a paid product. The same files are in frontend/mobile/assets/sounds/ (credited here).

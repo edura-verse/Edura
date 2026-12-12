@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { send } from '../../lib/client';
+import { play } from '../../lib/sounds';
 import { Icon } from '../icons';
 import { useView } from '../url-mask';
 
@@ -57,6 +58,7 @@ export function NotificationToasts({ onUnread }: { onUnread: (n: number) => void
       if (!fresh.length) return;
       for (const n of fresh) seen.add(n.id);
       saveSeen(seen);
+      play('notification');
       setToasts((t) => [...fresh.slice(0, 3), ...t].slice(0, 3));
     } catch {}
   }, [onUnread]);

@@ -9,6 +9,7 @@ import '../features/auth/session.dart';
 import '../features/notifications/notifications.dart';
 import 'api.dart';
 import 'nav.dart';
+import 'sounds.dart';
 import 'widgets.dart';
 
 /// The bottom bar's tabs. Menu has no route: it opens the full menu from the right.
@@ -94,6 +95,12 @@ class _BottomBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = unreadCount(ref.watch(notificationsProvider).value ?? const []);
+    // A sound when a reload brings more unread notifications (not on the first load).
+    ref.listen(notificationsProvider, (before, now) {
+      final was = before?.value;
+      final after = now.value;
+      if (was != null && after != null && unreadCount(after) > unreadCount(was)) Sounds.play('notification');
+    });
     final index = _tabs.indexWhere((t) => t.$3 == location);
     return DecoratedBox(
       decoration: const BoxDecoration(

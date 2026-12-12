@@ -5,6 +5,7 @@ import { Icon } from '../../icons';
 import { roleLabel } from '../role-label';
 import { PageHead } from '../ui';
 import { SignOutAll } from './sign-out-all';
+import { SoundsSwitch } from './sounds-switch';
 
 export const metadata = { title: 'My account' };
 
@@ -95,6 +96,16 @@ export default async function AccountPage() {
             To change your name or email, ask your administrator: they are part of your organization
             record.
           </p>
+          <ul className="settings-list">
+            <li>
+              <Icon name="volume" />
+              <div>
+                <strong>Sounds</strong>
+                <small>Soft sounds for presses, messages, results and games, on this device.</small>
+              </div>
+              <SoundsSwitch />
+            </li>
+          </ul>
         </section>
 
         <section className="card card-body">

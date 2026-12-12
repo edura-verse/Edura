@@ -7,6 +7,7 @@ environment:
   sdk: ^3.13.4
 
 dependencies:
+  audioplayers: ^6.5.1
   dio: ^5.11.1
   flutter:
     sdk: flutter
@@ -27,6 +28,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Interface sounds (lib/core/sounds.dart), the website's files. CC0, credited in frontend/web/public/sounds/CREDITS.txt
+  assets:
+    - assets/sounds/
 
   # Inter, as on the website (app/layout.tsx). Bundled, so it never downloads at runtime. Licence: assets/fonts/OFL.txt
   fonts:

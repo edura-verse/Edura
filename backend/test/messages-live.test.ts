@@ -63,6 +63,18 @@ it('pushes the conversation id, and nothing else, to the recipient when a messag
   live.abort();
 });
 
+it('marks the echo to the sender’s own open tabs as mine (no new-message sound there)', async () => {
+  const teacher = await h.teacher(h.adminA);
+  const mine = await connect(h.adminA);
+  const opened = await h.call('POST', '/messages/threads', h.adminA, {
+    toUserId: teacher.userId,
+    body: 'Echo check',
+  });
+  const { id } = opened.json() as { id: string };
+  expect(await nextEvent(mine.res)).toEqual({ threadId: id, mine: true });
+  mine.abort();
+});
+
 it('ticks my message: sent, delivered once their Edura fetches it, read once they open it', async () => {
   const teacher = await h.teacher(h.adminA);
   const opened = await h.call('POST', '/messages/threads', h.adminA, {

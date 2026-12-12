@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
+import { play as sound } from '../../../../../lib/sounds';
 import { Icon, Reward, Stars } from '../../../../icons';
 import { StartButton } from '../../topic/[id]/start-button';
 
@@ -109,6 +110,7 @@ export function Player({ play }: { play: PlayView }) {
     setBusy(false);
     if (!ok) return setErr(messageFor(data.code as string | undefined));
     const done = data.finished as GameSummary | undefined;
+    if (done?.cleared || done?.passed) sound('achievement');
     if (quiz) {
       if (done) setSummary(done);
       else setAt(at + 1);
@@ -123,6 +125,7 @@ export function Player({ play }: { play: PlayView }) {
       answer,
       again: more !== undefined,
     };
+    if (!done?.cleared) sound(f.earned === f.possible ? 'success' : 'error');
     if (!round?.retry) setScore((s) => s + f.earned);
     if (round?.type === 'memory' && done) return setSummary(done);
     setFeedback(f);
@@ -135,7 +138,7 @@ export function Player({ play }: { play: PlayView }) {
   }
 
   return (
-    <section className="card game">
+    <section className="card game" data-sounds="own">
       <div className="card-body stack">
         <div className="row game-progress">
           <span className="muted" role="status">

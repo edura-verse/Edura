@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../features/auth/session.dart';
+import 'sounds.dart';
 
 /// The Edura website. The app calls its `/api`, which forwards to the backend's `/v1` exactly as it
 /// does for the browser: the backend's own address stays private, and the website stamps the real
@@ -81,11 +82,13 @@ final dioProvider = Provider<Dio>((ref) {
       },
       onResponse: (r, h) async {
         await cookie.take(r.headers['set-cookie']);
+        if (_changes(r.requestOptions) && !_quiet(r.requestOptions.path)) Sounds.play('success');
         h.next(r);
       },
       onError: (e, h) async {
         final r = e.response;
         if (r != null) await cookie.take(r.headers['set-cookie']);
+        if (_changes(e.requestOptions)) Sounds.play('error');
         // A 401 on sign-in means wrong details or a code is needed. Anywhere else the session has
         // ended (expired, revoked, signed out on another device): back to sign-in.
         if (r?.statusCode == 401 && e.requestOptions.path != '/auth/login') {
@@ -99,6 +102,14 @@ final dioProvider = Provider<Dio>((ref) {
   ref.onDispose(dio.close);
   return dio;
 });
+
+/// Every request that changes something is a person's action: its result gets a sound.
+bool _changes(RequestOptions o) => o.method != 'GET';
+
+/// Actions whose success needs no sound: signing in and out, asking Rahbar, marking
+/// notifications read, and chat (a new message has its own sound).
+bool _quiet(String path) =>
+    const ['/auth/', '/assistant/', '/communications/notifications', '/messages/'].any(path.startsWith);
 
 /// A GET whose refusal means "nothing to show" (null), as the website's apiGet: one block the
 /// person may not read never blanks the whole screen. No answer at all (offline) still throws.
