@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { groupBy } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
+import { campusLabel } from '../ui';
 import { Bar } from './bar';
+import { CourseTiles } from './course-tiles';
 import type { Row } from './shared';
 
 export const metadata = { title: 'Attendance' };
@@ -10,39 +12,12 @@ export const metadata = { title: 'Attendance' };
 interface Course {
   id: string;
   name: string;
-  teacherName: string | null;
   className: string | null;
   sectionName: string | null;
+  teacherName: string | null;
   students: number;
+  campusId: string | null;
 }
-
-const classOf = (c: Course) =>
-  c.className ? [c.className, c.sectionName].filter(Boolean).join(' · ') : 'No class';
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** The classes taking one course: each row opens that class's register for the course. */
-function ClassLinks({ rows }: { rows: Course[] }) {
-  return (
-    <ul className="class-links">
-      {rows.map((c) => (
-        <li key={c.id}>
-          <Link href={`/attendance/${c.id}`}>
-            <span>
-              <strong>
-                {c.name} · {classOf(c)}
-              </strong>
-              <small>
-                {c.teacherName ?? 'No teacher yet'} · {plural(c.students, 'student')}
-              </small>
-            </span>
-            <span className="badge go">Take attendance</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export default async function AttendancePage({
   searchParams,
 }: {
@@ -89,15 +64,6 @@ export default async function AttendancePage({
 
   const courses = (await apiGet<Course[]>('/courses')) ?? [];
   const view = (await searchParams).view === 'list' ? 'list' : 'cards';
-  // One entry per course name ("Art and Drawing" once); inside, a row per class that takes it.
-  const groups = groupBy(
-    [...courses].sort(
-      (a, b) =>
-        a.name.localeCompare(b.name) ||
-        classOf(a).localeCompare(classOf(b), undefined, { numeric: true }),
-    ),
-    (c) => c.name.trim().replace(/\s+/g, ' ').toLowerCase(),
-  );
   return (
     <div className="stack">
       <div className="page-head-row">
@@ -114,53 +80,16 @@ export default async function AttendancePage({
           </Link>
         </nav>
       </div>
-      {groups.length === 0 ? (
+      {courses.length === 0 ? (
         <p className="empty-state card">No courses yet. Attendance is taken per course.</p>
-      ) : view === 'list' ? (
-        <div className="course-groups">
-          {groups.map(([key, rows]) => (
-            <details key={key} className="course-group card">
-              <summary>
-                <span className="cg-name">
-                  <Icon name="chevron" size={16} />
-                  <strong>{rows[0]?.name}</strong>
-                </span>
-                <span className="muted">
-                  {plural(rows.length, 'class', 'classes')} ·{' '}
-                  {plural(
-                    rows.reduce((n, c) => n + c.students, 0),
-                    'student',
-                  )}
-                </span>
-              </summary>
-              <ClassLinks rows={rows} />
-            </details>
-          ))}
-        </div>
       ) : (
-        <ul className="course-cards">
-          {groups.map(([key, rows]) => (
-            <li key={key}>
-              <details className="course-card card">
-                <summary>
-                  <span className="stat-icon green">
-                    <Icon name="attendance" />
-                  </span>
-                  <div>
-                    <h3>{rows[0]?.name}</h3>
-                    <ul className="cc-classes">
-                      {rows.map((c) => (
-                        <li key={c.id}>{classOf(c)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <Icon name="chevron" size={16} />
-                </summary>
-                <ClassLinks rows={rows} />
-              </details>
-            </li>
-          ))}
-        </ul>
+        <CourseTiles
+          view={view}
+          courses={courses.map((c) => ({
+            ...c,
+            campus: session.campuses.length > 1 ? campusLabel(c.campusId, session.campuses) : null,
+          }))}
+        />
       )}
     </div>
   );
