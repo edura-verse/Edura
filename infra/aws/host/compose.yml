@@ -114,7 +114,10 @@ services:
       # in the host's .env to turn ads off everywhere.
       ADSTERRA_SMART_LINK: ${ADSTERRA_SMART_LINK-https://asiafilm.org/4/b9e1bc0845e32c7125895a7849eec22e}
       PORT: "3001" # web-green: 3002 (one namespace, so one port each; the gateway knows both)
-      HOSTNAME: 127.0.0.1 # only the gateway (same namespace) talks to web
+      # Not 127.0.0.1: Next.js calls its own URL "localhost" inside proxy.ts but 127.0.0.1 in the
+      # server, so the "/" rewrite looked external and every home page load was a 500. 0.0.0.0 as
+      # in the old layout; only our own containers share the gateway's networks.
+      HOSTNAME: 0.0.0.0
     tmpfs: [/tmp, /app/frontend/web/.next/cache]
     mem_limit: 384m
     stop_grace_period: 20s
