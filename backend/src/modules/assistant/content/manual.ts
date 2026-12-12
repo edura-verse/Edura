@@ -1509,7 +1509,7 @@ export const MANUAL: Manual[] = [
       '2. Everyone starts as present. Change the students who are late or absent.',
       '3. Save, then finalise the day. Guardians of absent students get a notification.',
       'Takes under a minute, and guardians know the same morning if their child is absent.',
-      'Tip: Once a day is finalised, teachers cannot change it. An administrator can correct it, and the correction is recorded.',
+      "Tip: Once a day is finalised, teachers cannot change it. An administrator can correct it, and the correction is recorded. When the class has a timetable, the teacher of the day's first lesson fills this register by saving that lesson's subject attendance, so the class teacher may find it already marked.",
     ],
   },
   {
@@ -1524,10 +1524,12 @@ export const MANUAL: Manual[] = [
     lines: [
       'Where: Academics → Subject Attendance, or Academics → Courses → open a course → Attendance',
       'Attendance for one subject period, useful in colleges and academies where students change rooms.',
-      '1. Open Academics → Subject Attendance. Each card shows the course, its class and how many students it has.',
+      '1. Open Academics → Subject Attendance. Each course is listed once, however many classes take it, with its classes underneath. Switch between Cards (the course with its classes as bullet points) and List (a row per course) at the top right.',
       '2. To find one quickly, type in the search box (course, class or teacher), or pick a class or a course from the filters beside it.',
-      '3. Open the card, mark the students and save. See summaries per student.',
+      '3. Click the course to open it and see a row for each class that takes it, then click the class to open its register.',
+      '4. Mark the students and save. See summaries per student.',
       'Know exactly which lessons each student missed.',
+      "Tip: The class's first lesson of the day (its earliest period in the timetable that day) is also its daily attendance. Its register says First lesson of the day, and saving it fills the class's daily attendance as well: guardians of absent students are told and the dashboard counts it. Students in the course who are not in the class are left out. A day already finalised is not changed. Later lessons count only for their subject.",
     ],
   },
   {
