@@ -1,8 +1,7 @@
 import { fmtDate } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PageHead, Pill, Table } from '../../ui';
-import { PromotionForm } from './form';
-import { YearEnd } from './year-end';
+import { ClassPicker } from './picker';
 
 export const metadata = { title: 'Promotions' };
 
@@ -39,23 +38,17 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
       '/promotions/ended-years',
     ),
   ]);
-  // Classes belong to a year: the class list follows "From year", targets come from "To year".
-  const [fromClasses, toClasses] = await Promise.all([
-    sp.from ? apiGet<Cls[]>(`/academics/classes?sessionId=${sp.from}`) : Promise.resolve(null),
-    sp.to ? apiGet<Cls[]>(`/academics/classes?sessionId=${sp.to}`) : Promise.resolve(null),
-  ]);
-  const ready = sp.classId && sp.from && sp.to;
-  const cands = ready
-    ? ((await apiGet<
-        {
-          userId: string;
-          name: string;
-          rollNo: string | null;
-          attendancePercent: number | null;
-          holdBack: boolean;
-        }[]
-      >(`/promotions/candidates?classId=${sp.classId}&sessionId=${sp.from}`)) ?? [])
-    : [];
+  // Classes belong to a year: the picker's class list follows "From year".
+  const years = sessions ?? [];
+  const classLists = await Promise.all(
+    years.map((y) => apiGet<Cls[]>(`/academics/classes?sessionId=${y.id}`)),
+  );
+  const classesByYear = Object.fromEntries(
+    years.map((y, i) => [
+      y.id,
+      (classLists[i] ?? []).map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` })),
+    ]),
+  );
   return (
     <div className="stack">
       <PageHead
@@ -70,46 +63,54 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
             : 'Create the next academic year under Academic Periods so its students can be promoted.'}
         </p>
       ))}
-      {(sessions ?? []).length > 0 && <YearEnd years={sessions ?? []} />}
+      {years.length > 0 && (
+        <form
+          method="get"
+          action="/academics/promotions/year-end"
+          className="card card-body stack-sm"
+        >
+          <h2>Promote all classes</h2>
+          <p className="muted">
+            Every class moves up one level (PG → Nursery → KG → Grade 1 … Grade 12) into the next
+            academic year. Students marked <b>Hold back</b> repeat their class with the newly
+            promoted students, and the highest class graduates to Alumni. This also happens by
+            itself the first time Edura is used after the year&apos;s last day, once the next year
+            exists.
+          </p>
+          <div className="inline-form form">
+            <label>
+              Year that is ending
+              <select name="from" defaultValue={years.find((y) => y.isCurrent)?.id ?? ''} required>
+                <option value="">Choose…</option>
+                {years.map((y) => (
+                  <option key={y.id} value={y.id}>
+                    {y.name}
+                    {y.isCurrent ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="btn secondary">
+              Preview
+            </button>
+          </div>
+        </form>
+      )}
       <h2>Class by class</h2>
-      {(sessions ?? []).length < 2 && (
+      {years.length < 2 && (
         <p className="notice">
           You need at least two academic years (the one finishing and the one starting). Create them
           under Academic Periods, then copy last year's classes into the new year from Classes &amp;
           Year Groups.
         </p>
       )}
-      <form method="get" className="inline-form form card card-body">
-        <Sel label="From year" name="from" rows={sessions ?? []} val={sp.from} />
-        <Sel label="To year" name="to" rows={sessions ?? []} val={sp.to} />
-        {fromClasses && (
-          <Sel
-            label="Class"
-            name="classId"
-            rows={fromClasses.map((c) => ({ id: c.id, name: `${c.name} · ${c.sectionName}` }))}
-            val={sp.classId}
-          />
-        )}
-        <button className="btn" type="submit">
-          {fromClasses ? 'Review students' : 'Show classes'}
-        </button>
-      </form>
-      {sp.to && toClasses && toClasses.length === 0 && (
-        <p className="notice">
-          The year you are promoting into has no classes yet. Open Classes &amp; Year Groups, choose
-          that year and copy the structure from last year first.
-        </p>
-      )}
-      {ready && (
-        <PromotionForm
-          fromSessionId={sp.from as string}
-          toSessionId={sp.to as string}
-          fromClassId={sp.classId as string}
-          candidates={cands}
-          nextClasses={toClasses ?? []}
-          sameYearClasses={fromClasses ?? []}
-        />
-      )}
+      <ClassPicker
+        years={years}
+        classesByYear={classesByYear}
+        from={sp.from}
+        to={sp.to}
+        classId={sp.classId}
+      />
       <h2>Promotion report</h2>
       <Table
         rows={report ?? []}
@@ -140,31 +141,5 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
         ]}
       />
     </div>
-  );
-}
-
-function Sel({
-  label,
-  name,
-  rows,
-  val,
-}: {
-  label: string;
-  name: string;
-  rows: { id: string; name: string }[];
-  val?: string;
-}) {
-  return (
-    <label>
-      {label}
-      <select name={name} defaultValue={val ?? ''} required>
-        <option value="">Choose…</option>
-        {rows.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
