@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../lib/client';
@@ -42,17 +43,20 @@ function download(id: string) {
   a.click();
 }
 
-/** A student's or staff member's letters, and the steps to issue a new one: pick, fill, preview, edit, issue. */
-export function LettersPanel({
+/**
+ * Issuing a letter, on its own page (…/[userId]/letter): pick, fill, preview, edit, issue. Issuing
+ * downloads the PDF and goes back to the profile (`back`).
+ */
+export function LetterForm({
   userId,
   audience,
-  letters,
   templates,
+  back,
 }: {
   userId: string;
   audience: 'student' | 'staff';
-  letters: LetterRow[];
   templates: LetterTemplate[];
+  back: string;
 }) {
   const router = useRouter();
   const mine = templates.filter((t) => t.audience === audience);
@@ -91,9 +95,8 @@ export function LettersPanel({
     });
     setBusy(false);
     if (!ok) return setErr(messageFor(data.code as string | undefined));
-    setDraft(null);
-    setInputs({});
     download(String(data.id));
+    router.push(back);
     router.refresh();
   }
 
@@ -216,6 +219,19 @@ export function LettersPanel({
           )}
         </form>
       )}
+    </div>
+  );
+}
+
+/** A student's or staff member's letters; "Issue a letter" opens `issueHref`. */
+export function LettersPanel({ letters, issueHref }: { letters: LetterRow[]; issueHref: string }) {
+  return (
+    <div className="stack-sm">
+      <p>
+        <Link className="btn small" href={issueHref}>
+          Issue a letter
+        </Link>
+      </p>
       {letters.length === 0 ? (
         <p className="muted">No letters issued yet.</p>
       ) : (

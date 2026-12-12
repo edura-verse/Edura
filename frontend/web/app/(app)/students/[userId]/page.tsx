@@ -5,7 +5,7 @@ import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
 import { AwardForm } from '../../learning/award-form';
-import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
+import { type LetterRow, LettersPanel } from '../../letters-panel';
 import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
 import { PendingStudent } from '../pending-actions';
 import { type Family, FamilyPanel } from './family-panel';
@@ -83,7 +83,6 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
   const letters = issuer
     ? {
         list: (await apiGet<LetterRow[]>(`/letters?userId=${userId}`)) ?? [],
-        templates: (await apiGet<LetterTemplate[]>('/letters/templates')) ?? [],
       }
     : null;
   const [accountLabel, accountTone] = ACCOUNT[x.status] ?? [x.status, 'warn' as const];
@@ -220,12 +219,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
       </div>
       {letters && (
         <Card title="Letters">
-          <LettersPanel
-            userId={userId}
-            audience="student"
-            letters={letters.list}
-            templates={letters.templates}
-          />
+          <LettersPanel letters={letters.list} issueHref={`/students/${userId}/letter`} />
         </Card>
       )}
       {x.status === 'active' && can(s, 'assessments:manage') && <AwardForm studentId={userId} />}

@@ -4,7 +4,7 @@ import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
-import { type LetterRow, LettersPanel, type LetterTemplate } from '../../letters-panel';
+import { type LetterRow, LettersPanel } from '../../letters-panel';
 import { Card, campusLabel, PageHead } from '../../ui';
 
 export const metadata = { title: 'Staff member' };
@@ -50,7 +50,6 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
   const letters = can(s, 'letters:issue')
     ? {
         list: (await apiGet<LetterRow[]>(`/letters?userId=${userId}`)) ?? [],
-        templates: (await apiGet<LetterTemplate[]>('/letters/templates')) ?? [],
       }
     : null;
   const campusIds = x.campusIds ?? [];
@@ -236,12 +235,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
       )}
       {letters && (
         <Card title="Letters">
-          <LettersPanel
-            userId={userId}
-            audience="staff"
-            letters={letters.list}
-            templates={letters.templates}
-          />
+          <LettersPanel letters={letters.list} issueHref={`/staff/${userId}/letter`} />
         </Card>
       )}
       {face && (

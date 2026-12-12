@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
 import { Stepper } from '@/components/watermelon/stepper';
 import { pkr } from '../../../lib/format';
@@ -47,6 +48,7 @@ export function StoreForm({
   customFields,
   quote,
   waiting,
+  forms,
 }: {
   schoolCode: string;
   price: {
@@ -63,13 +65,17 @@ export function StoreForm({
   quote: { id: string; label: string } | null;
   /** Students added before the Student Store, on no quote: tick to add them as they are. */
   waiting: { userId: string; name: string; detail: string }[];
+  /** On /store/forms: open with this many blank enrolment forms (the "how many" step is done). */
+  forms?: number;
 }) {
   const { perStudentMinor } = price;
   const breakdown = `${pkr(price.enrollmentMinor)} enrolment + ${pkr(price.monthShareMinor)} for the ${price.daysLeft} day${price.daysLeft === 1 ? '' : 's'} left in ${price.month}`;
   const next = useRef(0);
-  const [keys, setKeys] = useState<number[]>([]);
+  const [keys, setKeys] = useState<number[]>(() =>
+    Array.from({ length: Math.min(forms ?? 0, MAX) }, () => next.current++),
+  );
   // Adding to a quote needs no "how many" step: tick existing students or add forms one by one.
-  const [started, setStarted] = useState(Boolean(quote));
+  const [started] = useState(Boolean(quote) || forms !== undefined);
   const [picked, setPicked] = useState<string[]>([]);
   const total = keys.length + picked.length;
   const [count, setCount] = useState(quote ? 1 : 10);
@@ -81,6 +87,9 @@ export function StoreForm({
 
   const make = (n: number) => Array.from({ length: n }, () => next.current++);
   const add = (n = 1) => setKeys((k) => [...k, ...make(Math.min(n, MAX - k.length))]);
+  const router = useRouter();
+  // The "how many" step lives on /store; the forms open on their own page, /store/forms.
+  const setStarted = (_: true) => router.push(`/store/forms?count=${count}`);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

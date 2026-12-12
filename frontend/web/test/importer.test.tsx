@@ -1,13 +1,15 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('../lib/client', async (orig) => ({
   ...(await orig<typeof import('../lib/client')>()),
   send: vi.fn(),
 }));
 
-import { Importer } from '../app/(app)/students/import/importer';
+import { Importer, ImportReview } from '../app/(app)/students/import/importer';
 import { send } from '../lib/client';
 
 const pdf = () => new File(['%PDF-1.4'], 'class-6.pdf', { type: 'application/pdf' });
@@ -38,7 +40,14 @@ const STUDENTS = {
   ignored: ['Sr#', 'Class'],
   generatedUsernames: 2,
 };
-beforeEach(() => vi.mocked(send).mockReset());
+beforeEach(() => {
+  vi.mocked(send).mockReset();
+  push.mockReset();
+  sessionStorage.clear();
+});
+/** Step 1 hands what was read to the review page through this tab's storage. */
+const handedOver = (kind: string) =>
+  JSON.parse(sessionStorage.getItem(`edura-import-${kind}`) ?? 'null');
 afterEach(() => vi.unstubAllGlobals());
 
 describe('student import', () => {
@@ -65,16 +74,23 @@ describe('student import', () => {
     reads({ code: 'UNSUPPORTED_MEDIA_TYPE' }, false);
     await upload();
     expect((await screen.findByRole('alert')).textContent).toMatch(/Upload a PDF or a CSV/);
+    expect(push).not.toHaveBeenCalled(); // a file with problems never leaves the upload page
   });
 
-  it('shows what was read and how, checks first, then adds and shows the passwords once', async () => {
+  it('opens what was read on the review page, checks first, then adds and shows the passwords once', async () => {
     render(<Importer />);
     reads(STUDENTS);
     await upload();
-    expect(await screen.findByText(/2 students read/)).toBeTruthy();
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/students/import/review'));
     const [url, init] = vi.mocked(fetch).mock.lastCall as [string, RequestInit];
     expect(url).toBe('/api/student-tools/import/read?kind=students');
     expect(init.body).toBeInstanceOf(File); // the file itself goes to the server to be read
+    expect(handedOver('students')).toEqual(STUDENTS);
+    expect(screen.queryByRole('table')).toBeNull(); // the upload page does not grow a preview
+    cleanup();
+
+    render(<ImportReview />);
+    expect(await screen.findByText(/2 students read/)).toBeTruthy();
     // The person sees how their own column names were understood, and every row before going on.
     expect(screen.getByText(/Guardian phone from “Contact No.”/).textContent).toMatch(
       /Not imported: Sr#, Class\..*no username for 2 students/,
@@ -125,12 +141,19 @@ describe('student import', () => {
     // A row refused while adding says why in words, not as a code.
     expect(screen.getByText(/row 2 \(That email address already belongs/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Download the passwords/ })).toBeTruthy();
+    expect(handedOver('students')).toBeNull(); // added: the rows no longer wait in the tab
+  });
+
+  it('says there is nothing to review when the tab holds no file', async () => {
+    render(<ImportReview />);
+    expect(
+      (await screen.findByText(/Nothing to review/)).querySelector('a')?.getAttribute('href'),
+    ).toBe('/students/import');
   });
 
   it('handles a server refusal without losing the file', async () => {
-    render(<Importer />);
-    reads(STUDENTS);
-    await upload();
+    sessionStorage.setItem('edura-import-students', JSON.stringify(STUDENTS));
+    render(<ImportReview />);
     vi.mocked(send).mockResolvedValueOnce({ ok: false, data: { code: 'AUTHZ_PERMISSION_DENIED' } });
     await userEvent.click(await screen.findByRole('button', { name: 'Check the file' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/do not have permission/);
@@ -140,9 +163,7 @@ describe('student import', () => {
 
 describe('staff import', () => {
   it('sends the chosen role and salary for the rows that give none', async () => {
-    render(
-      <Importer kind="staff" customRoles={[{ key: 'lab_assistant', name: 'Lab Assistant' }]} />,
-    );
+    render(<Importer kind="staff" />);
     const rows = [
       { name: 'Usman Tariq', email: 'usman@example.com', details: { salaryMinor: 4500000 } },
     ];
@@ -157,8 +178,14 @@ describe('staff import', () => {
       ignored: [],
     });
     await upload();
-    expect(await screen.findByText(/1 staff member read/)).toBeTruthy();
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/staff/import/review'));
     expect(vi.mocked(fetch).mock.lastCall?.[0]).toBe('/api/student-tools/import/read?kind=staff');
+    cleanup();
+
+    render(
+      <ImportReview kind="staff" customRoles={[{ key: 'lab_assistant', name: 'Lab Assistant' }]} />,
+    );
+    expect(await screen.findByText(/1 staff member read/)).toBeTruthy();
     expect(within(screen.getByRole('table')).getByText('45000')).toBeTruthy(); // rupees, not paisa
 
     await userEvent.selectOptions(screen.getByLabelText(/^Role/), 'lab_assistant');
