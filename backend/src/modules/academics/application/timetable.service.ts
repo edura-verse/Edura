@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { eq, type SQL, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint, TenantService } from '../../../platform/db/tenant-service.js';
@@ -216,22 +216,25 @@ export class TimetableService extends TenantService {
     });
   }
 
-  /** Timetable grid for a class, a teacher, a room, or one student (via their current class). */
+  /**
+   * Timetable grid for a class, a teacher, a room, or one student (via their current class).
+   * Filters given together all apply: class + teacher + room is that class's lessons with that
+   * teacher in that room. No filter at all shows nothing.
+   */
   view(
     a: Actor,
     by: { classId?: string; teacherUserId?: string; roomId?: string; studentUserId?: string },
   ) {
     return this.tenant(a, async (tx) => {
-      const where = by.classId
-        ? sql`e.class_id = ${by.classId}`
-        : by.teacherUserId
-          ? sql`e.teacher_user_id = ${by.teacherUserId}`
-          : by.roomId
-            ? sql`e.room_id = ${by.roomId}`
-            : by.studentUserId
-              ? sql`e.class_id in (select ce.class_id from class_enrolments ce join academic_sessions x on x.id = ce.session_id and x.is_current
-                    where ce.student_user_id = ${by.studentUserId} and ce.status = 'enrolled')`
-              : sql`false`;
+      const conds = [
+        by.classId && sql`e.class_id = ${by.classId}`,
+        by.teacherUserId && sql`e.teacher_user_id = ${by.teacherUserId}`,
+        by.roomId && sql`e.room_id = ${by.roomId}`,
+        by.studentUserId &&
+          sql`e.class_id in (select ce.class_id from class_enrolments ce join academic_sessions x on x.id = ce.session_id and x.is_current
+                where ce.student_user_id = ${by.studentUserId} and ce.status = 'enrolled')`,
+      ].filter((c): c is SQL => Boolean(c));
+      const where = conds.length ? sql.join(conds, sql` and `) : sql`false`;
       const r = await tx.execute<{
         class_id: string;
         class_name: string;
