@@ -1523,8 +1523,9 @@ export const MANUAL: Manual[] = [
     lines: [
       'Where: Academics → Subject Attendance, or Academics → Courses → open a course → Attendance',
       'Attendance for one subject period, useful in colleges and academies where students change rooms.',
-      '1. Open your course and its attendance register.',
-      '2. Mark the students and save. See summaries per student.',
+      '1. Open Academics → Subject Attendance. Each card shows the course, its class and how many students it has.',
+      '2. To find one quickly, type in the search box (course, class or teacher), or pick a class or a course from the filters beside it.',
+      '3. Open the card, mark the students and save. See summaries per student.',
       'Know exactly which lessons each student missed.',
     ],
   },
