@@ -51,6 +51,8 @@ export const PERMISSIONS = [
   'letters:manage',
   // API keys and webhooks (Enterprise). Owner and Institute Administrator only.
   'integrations:manage',
+  // Edit Approval Rules (who must approve what, and when a request is escalated). Owner and Institute Administrator only.
+  'approvals:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -98,6 +100,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'billing:manage',
           'faces:manage',
           'integrations:manage',
+          'approvals:manage',
         ].includes(p),
     ),
   },
@@ -114,6 +117,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'billing:manage',
           'faces:manage',
           'integrations:manage',
+          'approvals:manage',
         ].includes(p),
     ),
   },

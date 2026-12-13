@@ -270,6 +270,32 @@ export const ERROR_CATALOG = {
     title: 'Make another payment entry the default before deleting this one',
   },
 
+  // ── Approvals and background jobs (os-s1) ────────────────────────────────
+  APPROVAL_KIND_UNKNOWN: { status: 400, title: 'That kind of approval does not exist' }, // os-s1
+  APPROVAL_DISABLED: { status: 409, title: 'Approval is switched off for this kind of request' }, // os-s1
+  APPROVAL_ALREADY_PENDING: {
+    status: 409,
+    title: 'This item is already waiting for approval',
+  }, // os-s1
+  APPROVAL_NOT_PENDING: { status: 409, title: 'This request has already been decided' }, // os-s1
+  APPROVAL_OWN_REQUEST: { status: 403, title: 'Nobody can approve their own request' }, // os-s1
+  APPROVAL_NOT_ELIGIBLE: {
+    status: 403,
+    title: 'You are not an approver for the current step of this request',
+  }, // os-s1
+  APPROVAL_SAME_APPROVER: {
+    status: 403,
+    title: 'Each step needs a different approver; you already approved an earlier step',
+  }, // os-s1
+  JOB_KIND_UNKNOWN: { status: 400, title: 'That kind of background task is not registered' }, // os-s1
+  JOB_NOT_RETRYABLE: { status: 409, title: 'Only a failed or dead task can be retried' }, // os-s1
+  PROVIDER_SECRETS_NOT_CONFIGURED: {
+    status: 503,
+    title: 'Provider credentials cannot be stored: the server has no secrets key',
+  }, // os-s1
+  WEBHOOK_SIGNATURE_INVALID: { status: 401, title: 'The webhook signature is not valid' }, // os-s1
+  WEBHOOK_TOO_OLD: { status: 400, title: 'The webhook is outside the allowed time window' }, // os-s1
+
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That organization code is not available' },
 
