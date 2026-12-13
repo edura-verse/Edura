@@ -254,7 +254,24 @@ describe('describeEntry', () => {
   it('reads everyday school actions as sentences using names and details', () => {
     const line = (a: string, m: Record<string, unknown>) => describeEntry(e(a, m));
     expect(line('attendance.marked', { name: 'Grade 7 A', date: '2026-12-01', count: 31 })).toBe(
-      'Ayesha Khan marked the attendance of Grade 7 A on 1 Dec 2026 (31 students)',
+      'Ayesha Khan marked the daily attendance of Grade 7 A on 1 Dec 2026 (31 students)',
+    );
+    const course = {
+      ...e('attendance.marked', { name: 'Maths', date: '2026-12-01', count: 19 }),
+      entityType: 'course',
+    };
+    expect(describeEntry(course)).toBe(
+      'Ayesha Khan marked the subject attendance of Maths on 1 Dec 2026 (19 students)',
+    );
+    expect(
+      line('attendance.marked', {
+        name: 'Grade 7 A',
+        date: '2026-12-01',
+        count: 18,
+        fromCourseId: 'x',
+      }),
+    ).toBe(
+      'Ayesha Khan marked the daily attendance of Grade 7 A on 1 Dec 2026 (18 students) from the first lesson',
     );
     expect(line('class.students_enrolled', { name: 'Grade 7 A', added: 1, skipped: 0 })).toBe(
       'Ayesha Khan enrolled 1 student in Grade 7 A',

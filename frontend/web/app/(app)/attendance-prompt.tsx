@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
+import { hintProps } from '../../lib/hints';
 import { Icon } from '../icons';
 import { currentLocation, FaceCapture, type Pose } from './face-capture';
 
@@ -108,7 +109,7 @@ export function CheckInFlow({
 
   const actions = (children: React.ReactNode) => (
     <div className="mfa-prompt-actions">
-      <button type="button" className="btn ghost" onClick={onClose}>
+      <button type="button" className="btn ghost" onClick={onClose} {...hintProps('common.later')}>
         Later
       </button>
       {children}
@@ -128,7 +129,12 @@ export function CheckInFlow({
           <>
             <p>You haven't checked in today. Check in with your face and location.</p>
             {actions(
-              <button type="button" className="btn" onClick={() => setStep({ kind: 'check-in' })}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setStep({ kind: 'check-in' })}
+                {...hintProps('attendance.staff.check_in')}
+              >
                 Check in now
               </button>,
             )}
@@ -138,10 +144,20 @@ export function CheckInFlow({
             <p>You haven't checked in today. Check in now so your attendance is recorded.</p>
             {actions(
               <>
-                <Link className="btn secondary" href="/people/staff-attendance" onClick={onClose}>
+                <Link
+                  className="btn secondary"
+                  href="/people/staff-attendance"
+                  onClick={onClose}
+                  {...hintProps('attendance.staff.view_mine')}
+                >
                   View my attendance
                 </Link>
-                <button type="button" className="btn" onClick={plain}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={plain}
+                  {...hintProps('attendance.staff.check_in')}
+                >
                   Check in now
                 </button>
               </>,
@@ -170,6 +186,7 @@ export function CheckInFlow({
               className="btn"
               disabled={!consent}
               onClick={() => setStep({ kind: 'enrol-capture' })}
+              {...hintProps(rescan ? 'attendance.staff.rescan' : 'attendance.staff.face_setup')}
             >
               {rescan ? 'Re-scan my face' : 'Set up face check-in'}
             </button>,
@@ -191,7 +208,12 @@ export function CheckInFlow({
             90 days.
           </p>
           {actions(
-            <button type="button" className="btn" onClick={begin}>
+            <button
+              type="button"
+              className="btn"
+              onClick={begin}
+              {...hintProps('attendance.staff.start')}
+            >
               Start
             </button>,
           )}
@@ -274,12 +296,26 @@ export function CheckInButtons({ me }: { me: MyDay }) {
   return (
     <>
       {!me.checkIn && (
-        <button type="button" className="btn" onClick={() => setOpen('check-in')}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setOpen('check-in')}
+          {...hintProps(
+            me.faceRequired && !me.enrolled
+              ? 'attendance.staff.face_setup'
+              : 'attendance.staff.check_in',
+          )}
+        >
           {me.faceRequired && !me.enrolled ? 'Set up face check-in' : 'Check in'}
         </button>
       )}
       {me.enrolled && me.rescanAllowed && (
-        <button type="button" className="btn secondary" onClick={() => setOpen('rescan')}>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => setOpen('rescan')}
+          {...hintProps('attendance.staff.rescan')}
+        >
           Re-scan my face
         </button>
       )}

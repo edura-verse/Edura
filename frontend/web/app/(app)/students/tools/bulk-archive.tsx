@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { hintProps } from '../../../../lib/hints';
+import { InfoHint } from '../../info-hint';
 
 export interface Person {
   userId: string;
@@ -59,6 +61,7 @@ export function BulkArchive({ active, archived }: { active: Person[]; archived: 
           <button
             type="button"
             className={mode === 'archive' ? 'btn small' : 'btn small secondary'}
+            {...hintProps('students.bulk.show_active')}
             onClick={() => {
               setMode('archive');
               setPicked(new Set());
@@ -69,6 +72,7 @@ export function BulkArchive({ active, archived }: { active: Person[]; archived: 
           <button
             type="button"
             className={mode === 'restore' ? 'btn small' : 'btn small secondary'}
+            {...hintProps('students.bulk.show_archived')}
             onClick={() => {
               setMode('restore');
               setPicked(new Set());
@@ -108,14 +112,22 @@ export function BulkArchive({ active, archived }: { active: Person[]; archived: 
           ))}
         </div>
         <div className="row">
-          <button type="button" className="btn" disabled={busy || picked.size === 0} onClick={run}>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy || picked.size === 0}
+            onClick={run}
+            {...hintProps('students.bulk.run')}
+          >
             {mode === 'archive' ? 'Archive' : 'Restore'} {picked.size || ''} selected
           </button>
+          <InfoHint id="students.bulk.run" />
           {list.length > 0 && (
             <button
               type="button"
               className="btn secondary"
               onClick={() => setPicked(new Set(list.map((p) => p.userId)))}
+              {...hintProps('common.select_all')}
             >
               Select all shown
             </button>

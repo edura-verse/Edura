@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { fmtDate } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { DateInput } from '../../../date-input';
+import { InfoHint } from '../../info-hint';
 import { Person } from '../../people-ui';
 
 const OPTIONS = [
@@ -21,6 +23,7 @@ export function Sheet({
   today,
   students,
   canMark,
+  firstLesson = false,
   datePicker = true,
 }: {
   courseId: string;
@@ -28,6 +31,8 @@ export function Sheet({
   today: string;
   students: { studentUserId: string; name: string; status: string | null }[];
   canMark: boolean;
+  /** The class's first lesson of the day: saving it also fills the class's daily attendance. */
+  firstLesson?: boolean;
   /** Off when the page around it has its own date field (the daily attendance page). */
   datePicker?: boolean;
 }) {
@@ -51,7 +56,12 @@ export function Sheet({
     });
     setBusy(false);
     if (ok) {
-      setNote({ ok: true, text: 'Attendance saved.' });
+      setNote({
+        ok: true,
+        text: data.dailyRegister
+          ? "Attendance saved, and the class's daily attendance with it."
+          : 'Attendance saved.',
+      });
       router.refresh();
     } else {
       setNote({
@@ -77,6 +87,11 @@ export function Sheet({
           absent · {count('leave')} leave
         </span>
       </div>
+      {firstLesson && (
+        <p className="hint">
+          First lesson of the day: saving also fills the class's daily attendance.
+        </p>
+      )}
       {students.length === 0 ? (
         <p className="empty-state">No students in this course yet.</p>
       ) : (
@@ -97,6 +112,7 @@ export function Sheet({
                           type="button"
                           className={value}
                           aria-pressed={marks[s.studentUserId] === value}
+                          {...hintProps(`attendance.mark.${value}`)}
                           onClick={() => setMarks((m) => ({ ...m, [s.studentUserId]: value }))}
                         >
                           {label}
@@ -116,6 +132,7 @@ export function Sheet({
             <button
               type="button"
               className="btn secondary small"
+              {...hintProps('attendance.all_present')}
               onClick={() =>
                 setMarks(Object.fromEntries(students.map((s) => [s.studentUserId, 'present'])))
               }
@@ -128,9 +145,18 @@ export function Sheet({
               </span>
             )}
           </div>
-          <button type="button" className="btn" onClick={save} disabled={busy}>
-            {busy ? 'Saving…' : alreadyMarked ? 'Update attendance' : 'Save attendance'}
-          </button>
+          <div className="row">
+            <button
+              type="button"
+              className="btn"
+              onClick={save}
+              disabled={busy}
+              {...hintProps('attendance.subject.save')}
+            >
+              {busy ? 'Saving…' : alreadyMarked ? 'Update attendance' : 'Save attendance'}
+            </button>
+            <InfoHint id="attendance.subject.save" />
+          </div>
         </div>
       )}
     </section>

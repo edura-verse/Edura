@@ -8,6 +8,7 @@ import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
 import { AttendancePrompt } from './attendance-prompt';
+import { HintLayer } from './hint-layer';
 import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
 import { PendingPaymentReminder } from './pending-payment-reminder';
@@ -48,6 +49,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <EduBackdrop quiet />
       <PageMotion />
       <UiSounds />
+      <HintLayer />
       <Topbar
         permissions={session.permissions}
         roles={session.roles}

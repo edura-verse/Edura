@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type HintText, hintAttrs, hintProps } from '../../lib/hints';
 import { Icon, type IconName } from '../icons';
 
 /** A button that opens its children in a pop-up. Closes by itself when a DataForm inside saves. */
@@ -10,6 +11,7 @@ export function ModalButton({
   children,
   className = 'btn',
   icon = 'plus',
+  hint,
 }: {
   label: string;
   title: string;
@@ -17,6 +19,8 @@ export function ModalButton({
   /** Button style, e.g. "btn secondary small" for a row action. */
   className?: string;
   icon?: IconName | null;
+  /** What the button does (lib/hints.ts). */
+  hint?: HintText;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -30,7 +34,12 @@ export function ModalButton({
 
   return (
     <>
-      <button type="button" className={className} onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className={className}
+        onClick={() => dialog.current?.showModal()}
+        {...hintAttrs(hint)}
+      >
         {icon && <Icon name={icon} size={18} />} {label}
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click is a mouse convenience; Esc closes a modal dialog natively */}
@@ -46,6 +55,7 @@ export function ModalButton({
             type="button"
             className="icon-btn"
             aria-label="Close"
+            {...hintProps('common.close')}
             onClick={() => dialog.current?.close()}
           >
             <Icon name="close" />

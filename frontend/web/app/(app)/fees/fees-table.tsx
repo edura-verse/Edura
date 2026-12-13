@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { ContinuousTabs } from '@/components/watermelon/continuous-tabs';
 import { messageFor, send } from '../../../lib/client';
 import { fmtDate, pkr } from '../../../lib/format';
+import { hintProps } from '../../../lib/hints';
 import { Icon } from '../../icons';
+import { InfoHint } from '../info-hint';
 import { Person } from '../people-ui';
 import { FEE_STATUS as STATUS } from './shared';
 
@@ -145,10 +147,17 @@ export function FeesTable({ rows, canManage }: { rows: Row[]; canManage: boolean
               className="btn secondary small"
               disabled={busy}
               onClick={() => setPicked(new Set())}
+              {...hintProps('common.clear')}
             >
               Clear
             </button>
-            <button type="button" className="btn small" disabled={busy} onClick={downloadChosen}>
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy}
+              onClick={downloadChosen}
+              {...hintProps('fees.download_selected')}
+            >
               {busy ? 'Working…' : 'Download PDFs'}
             </button>
             {removable.length > 0 && (
@@ -157,12 +166,14 @@ export function FeesTable({ rows, canManage }: { rows: Row[]; canManage: boolean
                 className="btn secondary small danger-text"
                 disabled={busy}
                 onClick={deleteChosen}
+                {...hintProps('fees.delete_selected')}
               >
                 {removable.length === chosen.length
                   ? 'Delete selected'
                   : `Delete ${removable.length} unpaid`}
               </button>
             )}
+            {removable.length > 0 && <InfoHint id="fees.delete_selected" />}
           </div>
         </div>
       )}

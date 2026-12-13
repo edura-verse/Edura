@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { fmtDate, pkr, todayPk } from '../../../../../lib/format';
+import { hintProps } from '../../../../../lib/hints';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { PaymentForm } from '../../../fees/[id]/payment-form';
 import {
@@ -48,7 +49,11 @@ export default async function CollectVoucherPage({
               <span className={`status ${tone}`}>{label}</span>
             </p>
           </div>
-          <Link className="btn secondary small" href={`/fees/${v.id}`}>
+          <Link
+            className="btn secondary small"
+            href={`/fees/${v.id}`}
+            {...hintProps('fees.collect.open')}
+          >
             Open voucher
           </Link>
         </div>

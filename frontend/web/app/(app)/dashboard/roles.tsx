@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { fmtDate, pkr, todayPk } from '../../../lib/format';
+import { type HintId, hintProps } from '../../../lib/hints';
 import type { Profile } from '../../../lib/learning';
 import { apiClasses, apiGet, hasFeature, type Session } from '../../../lib/session';
 import { Icon, type IconName } from '../../icons';
@@ -57,7 +58,7 @@ function Head({
   place: string;
   title: string;
   sub: ReactNode;
-  action?: { href: string; label: string; icon: IconName };
+  action?: { href: string; label: string; icon: IconName; hint: HintId };
 }) {
   return (
     <>
@@ -73,7 +74,7 @@ function Head({
           <p>{sub}</p>
         </div>
         {action && (
-          <Link className="btn" href={action.href}>
+          <Link className="btn" href={action.href} {...hintProps(action.hint)}>
             <Icon name={action.icon} size={18} />
             {action.label}
           </Link>
@@ -197,7 +198,12 @@ export async function TeacherDashboard({ session }: { session: Session }) {
         sub={`${longDate()} · A little planning. More room for teaching.`}
         action={
           session.permissions.includes('homework:manage')
-            ? { href: '/academics/homework', label: 'Set homework', icon: 'plus' }
+            ? {
+                href: '/academics/homework',
+                label: 'Set homework',
+                icon: 'plus',
+                hint: 'dashboard.homework',
+              }
             : undefined
         }
       />
@@ -285,7 +291,7 @@ export async function TeacherDashboard({ session }: { session: Session }) {
             ]}
           />
           {toMark.length > 0 && session.permissions.includes('attendance:mark') && (
-            <Link className="btn" href="/academics/attendance">
+            <Link className="btn" href="/academics/attendance" {...hintProps('attendance.take')}>
               <Icon name="check" size={18} />
               Take attendance
             </Link>
@@ -365,7 +371,16 @@ export async function StudentDashboard({ session }: { session: Session }) {
         place="Student"
         title={`A good day to learn, ${firstName(session.displayName)}`}
         sub={[cls, longDate({ year: 'numeric' })].filter(Boolean).join(' · ')}
-        action={me ? { href: '/learn', label: 'Continue learning', icon: 'arrow' } : undefined}
+        action={
+          me
+            ? {
+                href: '/learn',
+                label: 'Continue learning',
+                icon: 'arrow',
+                hint: 'dashboard.continue_learning',
+              }
+            : undefined
+        }
       />
       {hasFeature(session, 'phone_alerts') && (
         <p className="notice">
@@ -437,7 +452,11 @@ export async function StudentDashboard({ session }: { session: Session }) {
                       </span>
                     </>
                   )}
-                  <Link className="btn" href={`/learn/lesson/${next.id}`}>
+                  <Link
+                    className="btn"
+                    href={`/learn/lesson/${next.id}`}
+                    {...hintProps('dashboard.continue_lesson')}
+                  >
                     <Icon name="arrow" size={18} />
                     Continue lesson
                   </Link>
@@ -470,7 +489,11 @@ export async function StudentDashboard({ session }: { session: Session }) {
                   ? `You practised on ${me.streak.days} class days in a row. Small steps add up.`
                   : 'A few minutes of practice today starts a new streak.'}
               </p>
-              <Link className="btn secondary" href="/learn/pathways">
+              <Link
+                className="btn secondary"
+                href="/learn/pathways"
+                {...hintProps('dashboard.pathway')}
+              >
                 <Icon name="arrow" size={16} />
                 See your pathway
               </Link>
@@ -566,7 +589,12 @@ export async function GuardianDashboard({
         place="Guardian"
         title={`${name}’s day`}
         sub="Stay close to the little things that matter."
-        action={{ href: '/messages', label: 'Message a teacher', icon: 'chat' }}
+        action={{
+          href: '/messages',
+          label: 'Message a teacher',
+          icon: 'chat',
+          hint: 'dashboard.message_teacher',
+        }}
       />
       {kids.length > 1 && (
         <nav className="child-tabs" aria-label="Your children">
@@ -647,7 +675,7 @@ export async function GuardianDashboard({
               tone: EVENT_PILL[e.category] ?? 'info',
             }))}
           />
-          <Link className="btn secondary" href="/messages">
+          <Link className="btn secondary" href="/messages" {...hintProps('dashboard.messages')}>
             <Icon name="chat" size={16} />
             Open messages
           </Link>

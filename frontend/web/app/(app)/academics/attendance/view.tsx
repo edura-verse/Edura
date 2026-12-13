@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { fmtDate, todayPk } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
 import { DateInput } from '../../../date-input';
 import { Sheet } from '../../attendance/[courseId]/sheet';
@@ -106,6 +107,7 @@ export async function AttendanceView({
   const course = classId && sp.courseId ? courses.find((c) => c.id === sp.courseId) : undefined;
   const courseSheet = course
     ? await apiGet<{
+        firstLesson: boolean;
         students: { studentUserId: string; name: string; status: string | null }[];
       }>(`/attendance/sheet?courseId=${course.id}&date=${date}`)
     : null;
@@ -188,7 +190,7 @@ export async function AttendanceView({
             Date
             <DateInput name="date" defaultValue={date} max={todayPk()} />
           </label>
-          <button className="btn" type="submit">
+          <button className="btn" type="submit" {...hintProps('attendance.class.open')}>
             Open register
           </button>
         </form>
@@ -208,6 +210,7 @@ export async function AttendanceView({
             today={todayPk()}
             students={courseSheet.students}
             canMark={can(s, 'attendance:mark')}
+            firstLesson={courseSheet.firstLesson}
             datePicker={false}
           />
           <p>

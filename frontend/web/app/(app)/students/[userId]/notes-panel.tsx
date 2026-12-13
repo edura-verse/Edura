@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { hintProps } from '../../../../lib/hints';
 
 export interface Note {
   id: string;
@@ -65,7 +66,7 @@ export function NotesPanel({ studentId, notes }: { studentId: string; notes: Not
           />
         </label>
         <div className="row">
-          <button type="submit" className="btn small">
+          <button type="submit" className="btn small" {...hintProps('students.note.add')}>
             Add note
           </button>
         </div>

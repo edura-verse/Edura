@@ -12,6 +12,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/hints.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 import '../history/history.dart';
@@ -257,11 +258,14 @@ class _FamilyVoucher extends ConsumerWidget {
             'Amount ${pkr(v['amountMinor'])} · Still due ${pkr(v['balanceMinor'])}',
             style: const TextStyle(fontWeight: FontWeight.w500),
           ),
-          TextButton.icon(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
-            onPressed: () => openVoucherPdf(context, ref, '/me/fees/${v['id']}/pdf', v['voucherNo']),
-            icon: const EduIcon('print', size: 16, color: Edu.primary),
-            label: const Text('Download PDF'),
+          Tooltip(
+            message: Hints.feesDownload,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+              onPressed: () => openVoucherPdf(context, ref, '/me/fees/${v['id']}/pdf', v['voucherNo']),
+              icon: const EduIcon('print', size: 16, color: Edu.primary),
+              label: const Text('Download PDF'),
+            ),
           ),
         ],
       ),
@@ -313,12 +317,15 @@ class VoucherScreen extends ConsumerWidget {
             runSpacing: 8,
             children: [
               _pill(v['status']),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
-                onPressed: () =>
-                    openVoucherPdf(context, ref, '/fees/vouchers/${v['id']}/pdf', v['voucherNo']),
-                icon: const EduIcon('print', size: 16, color: Edu.primary),
-                label: const Text('Download PDF'),
+              Tooltip(
+                message: Hints.feesDownload,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
+                  onPressed: () =>
+                      openVoucherPdf(context, ref, '/fees/vouchers/${v['id']}/pdf', v['voucherNo']),
+                  icon: const EduIcon('print', size: 16, color: Edu.primary),
+                  label: const Text('Download PDF'),
+                ),
               ),
             ],
           ),
@@ -523,7 +530,10 @@ class _CollectFeeState extends ConsumerState<CollectFeeScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            FilledButton(onPressed: _busy ? null : _find, child: const Text('Find')),
+            Tooltip(
+              message: Hints.feesCollectFind,
+              child: FilledButton(onPressed: _busy ? null : _find, child: const Text('Find')),
+            ),
           ],
         ),
         if (_error != null) ...[
@@ -557,15 +567,21 @@ class _CollectFeeState extends ConsumerState<CollectFeeScreen> {
                   alignment: Alignment.centerLeft,
                   child: Wrap(
                     children: [
-                      TextButton(
-                        onPressed: () => context.go('/fees/${v['id']}'),
-                        child: const Text('Open voucher'),
+                      Tooltip(
+                        message: Hints.feesCollectOpen,
+                        child: TextButton(
+                          onPressed: () => context.go('/fees/${v['id']}'),
+                          child: const Text('Open voucher'),
+                        ),
                       ),
                       if (v['studentUserId'] != null &&
                           (ref.watch(sessionProvider).value?.can('people:read') ?? false))
-                        TextButton(
-                          onPressed: () => context.push('/students/${v['studentUserId']}'),
-                          child: const Text('Open student'),
+                        Tooltip(
+                          message: Hints.studentsOpen,
+                          child: TextButton(
+                            onPressed: () => context.push('/students/${v['studentUserId']}'),
+                            child: const Text('Open student'),
+                          ),
                         ),
                     ],
                   ),
@@ -593,18 +609,21 @@ class _CollectFeeState extends ConsumerState<CollectFeeScreen> {
                     child: Row(
                       children: [
                         Expanded(child: Text(fmtDate(_date))),
-                        TextButton(
-                          onPressed: () async {
-                            final today = DateTime.parse(isoDay(nowPk()));
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: DateTime.parse(_date),
-                              firstDate: today.subtract(const Duration(days: 366)),
-                              lastDate: today,
-                            );
-                            if (picked != null) setState(() => _date = isoDay(picked));
-                          },
-                          child: const Text('Change'),
+                        Tooltip(
+                          message: Hints.commonChangeDate,
+                          child: TextButton(
+                            onPressed: () async {
+                              final today = DateTime.parse(isoDay(nowPk()));
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: DateTime.parse(_date),
+                                firstDate: today.subtract(const Duration(days: 366)),
+                                lastDate: today,
+                              );
+                              if (picked != null) setState(() => _date = isoDay(picked));
+                            },
+                            child: const Text('Change'),
+                          ),
                         ),
                       ],
                     ),
@@ -633,9 +652,20 @@ class _CollectFeeState extends ConsumerState<CollectFeeScreen> {
                     const SizedBox(height: 8),
                   ],
                   const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: _busy ? null : _pay,
-                    child: Text(_busy ? 'Saving…' : 'Record payment'),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Tooltip(
+                          message: Hints.feesPaymentRecord,
+                          child: FilledButton(
+                            onPressed: _busy ? null : _pay,
+                            child: Text(_busy ? 'Saving…' : 'Record payment'),
+                          ),
+                        ),
+                      ),
+                      InfoHint(Hints.feesPaymentRecord),
+                    ],
                   ),
                 ],
               ),

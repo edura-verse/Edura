@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { fmtDate, pkr } from '../../../lib/format';
+import { hintProps } from '../../../lib/hints';
 import { apiGet, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { CountUp } from '../../motion-bits';
@@ -88,7 +89,7 @@ export default async function Dashboard({
         <strong>Two-step verification is required for your role.</strong> Turn it on to keep using
         Edura.
       </p>
-      <Link className="btn" href="/security">
+      <Link className="btn" href="/security" {...hintProps('account.mfa.setup')}>
         Set it up
       </Link>
     </div>
@@ -190,7 +191,7 @@ export default async function Dashboard({
           </p>
         </div>
         {session.permissions.includes('people:manage') && (
-          <Link className="btn" href="/store">
+          <Link className="btn" href="/store" {...hintProps('students.enrol')}>
             <Icon name="plus" size={18} />
             Enrol new students
           </Link>
@@ -319,6 +320,7 @@ export default async function Dashboard({
                     <Link
                       className="btn secondary small"
                       href={`/academics/attendance/register?classId=${c.id}`}
+                      {...hintProps('attendance.class.take')}
                     >
                       Take attendance
                     </Link>
@@ -422,7 +424,11 @@ export default async function Dashboard({
                 </li>
               ))}
             </ul>
-            <Link className="btn secondary" href={next.href}>
+            <Link
+              className="btn secondary"
+              href={next.href}
+              {...hintProps('dashboard.continue_setup')}
+            >
               Continue setup
             </Link>
           </Panel>

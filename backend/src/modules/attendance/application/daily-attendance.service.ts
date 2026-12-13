@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { recordAudit } from '../../../platform/audit/audit.js';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
@@ -12,10 +13,13 @@ import {
 } from '../../academics/infrastructure/schema.js';
 import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
 import { emitEvent } from '../../integrations/application/webhooks.js';
-import { percent } from './attendance.service.js';
 import { evaluatePhoneAlerts } from './phone-alerts.service.js';
 
 export type Status = 'present' | 'absent' | 'late' | 'leave';
+
+/** Share of days attended: present and late count as attended; no records means no percentage. */
+export const percent = (present: number, late: number, total: number): number | null =>
+  total ? Math.round(((present + late) / total) * 100) : null;
 export interface DailyScope extends Actor {
   /** Administrators (academics:manage) may use any class and correct finalised days. */
   admin: boolean;
@@ -87,111 +91,7 @@ export class DailyAttendanceService extends TenantService {
     return this.tenant(s, async (tx) => {
       await this.assertClass(tx, s, input.classId);
       if (input.date > (await todayFor(tx))) throw new AppError('ATTENDANCE_DATE_IN_FUTURE');
-      const fin =
-        (
-          await tx.execute(
-            sql`select 1 from class_attendance_days where class_id = ${input.classId} and on_date = ${input.date}::date`,
-          )
-        ).rows.length > 0;
-      if (fin && !s.admin) throw new AppError('ATTENDANCE_FINALIZED');
-      const sid = await classYear(tx, input.classId);
-      const enrolled = new Set(
-        (
-          await tx.execute<{ student_user_id: string }>(sql`
-        select e.student_user_id from class_enrolments e
-        join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
-        where e.class_id = ${input.classId} and e.session_id = ${sid} and e.status = 'enrolled'`)
-        ).rows.map((r) => r.student_user_id),
-      );
-      if (input.marks.some((m) => !enrolled.has(m.studentUserId)))
-        throw new AppError('STUDENT_NOT_IN_CLASS');
-      const prevAbsent = new Set(
-        (
-          await tx.execute<{ student_user_id: string }>(
-            sql`select student_user_id from class_attendance where class_id = ${input.classId} and on_date = ${input.date}::date and status = 'absent'`,
-          )
-        ).rows.map((r) => r.student_user_id),
-      );
-      if (input.marks.length) {
-        await tx
-          .insert(classAttendance)
-          .values(
-            input.marks.map((m) => ({
-              institutionId: s.institutionId,
-              classId: input.classId,
-              studentUserId: m.studentUserId,
-              onDate: input.date,
-              status: m.status,
-              markedBy: s.userId,
-            })),
-          )
-          .onConflictDoUpdate({
-            target: [
-              classAttendance.classId,
-              classAttendance.studentUserId,
-              classAttendance.onDate,
-            ],
-            set: {
-              status: sql`excluded.status`,
-              markedBy: sql`excluded.marked_by`,
-              markedAt: sql`now()`,
-            },
-          });
-      }
-      // Phone alerts: marking a student present or late today can complete a waiting alert.
-      if (input.date === (await todayFor(tx)))
-        await evaluatePhoneAlerts(
-          tx,
-          s.institutionId,
-          input.marks
-            .filter((m) => m.status === 'present' || m.status === 'late')
-            .map((m) => m.studentUserId),
-        );
-      if (input.finalize && !fin) {
-        await tx.insert(classAttendanceDays).values({
-          institutionId: s.institutionId,
-          classId: input.classId,
-          onDate: input.date,
-          finalizedBy: s.userId,
-        });
-      }
-      // Guardians hear about new absences straight away (in-app; other channels need a provider).
-      const absent = input.marks
-        .filter((m) => m.status === 'absent' && !prevAbsent.has(m.studentUserId))
-        .map((m) => m.studentUserId);
-      if (absent.length && !fin) {
-        const names = new Map(
-          (
-            await tx.execute<{ id: string; name: string }>(
-              sql`select id, display_name as name from users where id in (${sql.join(
-                absent.map((i) => sql`${i}`),
-                sql`, `,
-              )})`,
-            )
-          ).rows.map((r) => [r.id, r.name]),
-        );
-        for (const id of absent)
-          await notifyUsers(tx, s.institutionId, await guardiansOf(tx, [id]), {
-            kind: 'attendance_alert',
-            title: `${names.get(id) ?? 'Your child'} was absent`,
-            body: `Marked absent on ${input.date}.`,
-            link: '/academics/attendance',
-          });
-      }
-      await this.audit(
-        tx,
-        s,
-        fin ? 'attendance.corrected' : 'attendance.marked',
-        'class',
-        input.classId,
-        { date: input.date, count: input.marks.length, finalized: Boolean(input.finalize) },
-      );
-      await emitEvent(tx, s.institutionId, 'attendance.marked', {
-        classId: input.classId,
-        date: input.date,
-        count: input.marks.length,
-      });
-      return { saved: input.marks.length, finalized: fin || Boolean(input.finalize) };
+      return (await saveRegister(tx, s, input)) as { saved: number; finalized: boolean };
     });
   }
 
@@ -387,4 +287,153 @@ export class DailyAttendanceService extends TenantService {
       };
     });
   }
+}
+
+/**
+ * Saves a class register inside the caller's transaction: marks, phone alerts, finalising, guardian
+ * absence notices, audit and webhook. The caller has already checked the class and the date.
+ * `fromCourseId`: the copy made when a class's first lesson of the day is marked (course
+ * attendance). It never touches a finalised day (returns null) and skips students not in the class.
+ */
+export async function saveRegister(
+  tx: Tx,
+  s: DailyScope,
+  input: {
+    classId: string;
+    date: string;
+    marks: { studentUserId: string; status: Status }[];
+    finalize?: boolean;
+  },
+  fromCourseId?: string,
+) {
+  const fin =
+    (
+      await tx.execute(
+        sql`select 1 from class_attendance_days where class_id = ${input.classId} and on_date = ${input.date}::date`,
+      )
+    ).rows.length > 0;
+  if (fin && fromCourseId) return null;
+  if (fin && !s.admin) throw new AppError('ATTENDANCE_FINALIZED');
+  const sid = await classYear(tx, input.classId);
+  const enrolled = new Set(
+    (
+      await tx.execute<{ student_user_id: string }>(sql`
+      select e.student_user_id from class_enrolments e
+      join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
+      where e.class_id = ${input.classId} and e.session_id = ${sid} and e.status = 'enrolled'`)
+    ).rows.map((r) => r.student_user_id),
+  );
+  const inClass = (m: { studentUserId: string }) => enrolled.has(m.studentUserId);
+  if (!fromCourseId && !input.marks.every(inClass)) throw new AppError('STUDENT_NOT_IN_CLASS');
+  const marks = input.marks.filter(inClass);
+  if (fromCourseId && !marks.length) return null;
+  const prevAbsent = new Set(
+    (
+      await tx.execute<{ student_user_id: string }>(
+        sql`select student_user_id from class_attendance where class_id = ${input.classId} and on_date = ${input.date}::date and status = 'absent'`,
+      )
+    ).rows.map((r) => r.student_user_id),
+  );
+  if (marks.length) {
+    await tx
+      .insert(classAttendance)
+      .values(
+        marks.map((m) => ({
+          institutionId: s.institutionId,
+          classId: input.classId,
+          studentUserId: m.studentUserId,
+          onDate: input.date,
+          status: m.status,
+          markedBy: s.userId,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [classAttendance.classId, classAttendance.studentUserId, classAttendance.onDate],
+        set: {
+          status: sql`excluded.status`,
+          markedBy: sql`excluded.marked_by`,
+          markedAt: sql`now()`,
+        },
+      });
+  }
+  // Phone alerts: marking a student present or late today can complete a waiting alert.
+  if (input.date === (await todayFor(tx)))
+    await evaluatePhoneAlerts(
+      tx,
+      s.institutionId,
+      marks
+        .filter((m) => m.status === 'present' || m.status === 'late')
+        .map((m) => m.studentUserId),
+    );
+  if (input.finalize && !fin) {
+    await tx.insert(classAttendanceDays).values({
+      institutionId: s.institutionId,
+      classId: input.classId,
+      onDate: input.date,
+      finalizedBy: s.userId,
+    });
+  }
+  // Guardians hear about new absences straight away (in-app; other channels need a provider).
+  const absent = marks
+    .filter((m) => m.status === 'absent' && !prevAbsent.has(m.studentUserId))
+    .map((m) => m.studentUserId);
+  if (absent.length && !fin) {
+    const names = new Map(
+      (
+        await tx.execute<{ id: string; name: string }>(
+          sql`select id, display_name as name from users where id in (${sql.join(
+            absent.map((i) => sql`${i}`),
+            sql`, `,
+          )})`,
+        )
+      ).rows.map((r) => [r.id, r.name]),
+    );
+    for (const id of absent)
+      await notifyUsers(tx, s.institutionId, await guardiansOf(tx, [id]), {
+        kind: 'attendance_alert',
+        title: `${names.get(id) ?? 'Your child'} was absent`,
+        body: `Marked absent on ${input.date}.`,
+        link: '/academics/attendance',
+      });
+  }
+  await recordAudit(tx, {
+    institutionId: s.institutionId,
+    actorUserId: s.userId,
+    action: fin ? 'attendance.corrected' : 'attendance.marked',
+    entityType: 'class',
+    entityId: input.classId,
+    meta: {
+      date: input.date,
+      count: marks.length,
+      finalized: Boolean(input.finalize),
+      ...(fromCourseId && { fromCourseId }),
+    },
+  });
+  await emitEvent(tx, s.institutionId, 'attendance.marked', {
+    classId: input.classId,
+    date: input.date,
+    count: marks.length,
+  });
+  return { saved: marks.length, finalized: fin || Boolean(input.finalize) };
+}
+
+/**
+ * The class a course is taught to, when that course is the class's first lesson on the date's
+ * weekday (the earliest timetabled period that day, breaks and empty periods skipped). A lesson
+ * belongs to the course when it names the course's class and a subject of the course's name, the
+ * same link the timetable makes. Null when the course is not first, or has no class or timetable.
+ */
+export async function firstLessonClass(tx: Tx, courseId: string, date: string) {
+  const [r] = (
+    await tx.execute<{ class_id: string }>(sql`
+      select co.class_id from courses co
+      cross join lateral (
+        select e.subject_id from timetable_entries e
+        join timetable_periods p on p.id = e.period_id
+        where e.class_id = co.class_id and e.day = extract(isodow from ${date}::date) and not p.is_break
+        order by p.starts_at, p.period_no limit 1) f
+      join subjects sub on sub.id = f.subject_id
+      where co.id = ${courseId} and lower(sub.name) = lower(co.name)`)
+  ).rows;
+  return r?.class_id ?? null;
 }

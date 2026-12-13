@@ -1,3 +1,4 @@
+import { hintProps } from '../../../../lib/hints';
 import { requirePermission } from '../../../../lib/session';
 
 export const metadata = { title: 'Collect fee' };
@@ -34,7 +35,7 @@ export default async function CollectPage({
             required
           />
         </label>
-        <button type="submit" className="btn">
+        <button type="submit" className="btn" {...hintProps('fees.collect.find')}>
           Find voucher
         </button>
       </form>

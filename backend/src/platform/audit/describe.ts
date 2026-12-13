@@ -188,7 +188,7 @@ const tally = (m: Meta, keys: string[]) =>
 const examStep = (verb: string) => (m: Meta) => `${verb} ${s(m, 'exam') || 'an exam'}`;
 
 /** Sentence after the actor's name. Keep alphabetical by action. */
-const TEXT: Record<string, (m: Meta) => string> = {
+const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'academics.structure_copied': (m) =>
     `copied the sections, classes and subjects into ${the('academic year', m)}`,
   'assessment.created': (m) => `created ${the('assessment', m)}`,
@@ -196,9 +196,12 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'assessment.results_saved': (m) => `saved results for ${the('assessment', m)}`,
   // Never the question itself: a student's words are not shown to everyone who can read the log.
   'assistant.asked': () => 'asked Rahbar a question',
-  'attendance.corrected': (m) => `corrected the attendance of ${nm(m) || 'a class'}${onDay(m)}`,
-  'attendance.marked': (m) =>
-    `marked the attendance of ${nm(m) || 'a class'}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}`,
+  'attendance.corrected': (m) =>
+    `corrected the daily attendance of ${nm(m) || 'a class'}${onDay(m)}`,
+  // A course row is subject attendance; a class row is the daily register (filled by the first
+  // lesson of the day when it carries fromCourseId).
+  'attendance.marked': (m, type) =>
+    `marked the ${type === 'course' ? 'subject' : 'daily'} attendance of ${nm(m) || (type === 'course' ? 'a course' : 'a class')}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}${s(m, 'fromCourseId') ? ' from the first lesson' : ''}`,
   'auth.mfa_enabled': () => 'turned on two-step verification',
   'auth.session_started': () => 'signed in',
   'billing.plan_changed': (m) =>
@@ -502,7 +505,7 @@ export function describeEntry(e: {
     const m: Meta = isObj(e.meta) ? e.meta : {};
     const known = hasText(e.action) ? TEXT[e.action] : undefined;
     if (!known) return `${actor}: ${plainText({ action: e.action, meta: m })}`;
-    const body = known(m)
+    const body = known(m, e.entityType)
       .replace(/\s{2,}/g, ' ') // a missing value must not leave a double space
       .trim();
     const tail = [changeText(m.changes), marksText(m.marks)].filter(Boolean).join('; ');

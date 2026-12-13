@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { hintProps } from '../../../../lib/hints';
 
 export interface Family {
   guardians: { id: string; name: string; email: string | null; relationship: string }[];
@@ -43,6 +44,7 @@ export function FamilyPanel({
                 <button
                   type="button"
                   className="btn small secondary"
+                  {...hintProps('students.family.save')}
                   onClick={async () => {
                     setMsg(null);
                     const { ok, data } = await send('PATCH', '/student-tools/guardian-links', {

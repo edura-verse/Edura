@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { groupBy } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
@@ -12,11 +13,16 @@ interface Course {
   id: string;
   name: string;
   className: string | null;
+  sectionName: string | null;
   teacherName: string | null;
   students: number;
   campusId: string | null;
 }
-export default async function AttendancePage() {
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
   const session = await requireSession();
   if (!can(session, 'attendance:read')) {
     if (!isFamily(session))
@@ -57,16 +63,28 @@ export default async function AttendancePage() {
   }
 
   const courses = (await apiGet<Course[]>('/courses')) ?? [];
+  const view = (await searchParams).view === 'list' ? 'list' : 'cards';
   return (
     <div className="stack">
-      <div className="page-head">
-        <h1>Attendance</h1>
-        <p>Choose a course to take today’s attendance or see how it is going.</p>
+      <div className="page-head-row">
+        <div className="page-head">
+          <h1>Subject attendance</h1>
+          <p>Choose a course, then the class, to take its attendance or see how it is going.</p>
+        </div>
+        <nav className="seg" aria-label="View">
+          <Link href="?view=cards" aria-current={view === 'cards' ? 'page' : undefined}>
+            Cards
+          </Link>
+          <Link href="?view=list" aria-current={view === 'list' ? 'page' : undefined}>
+            List
+          </Link>
+        </nav>
       </div>
       {courses.length === 0 ? (
         <p className="empty-state card">No courses yet. Attendance is taken per course.</p>
       ) : (
         <CourseTiles
+          view={view}
           courses={courses.map((c) => ({
             ...c,
             campus: session.campuses.length > 1 ? campusLabel(c.campusId, session.campuses) : null,
