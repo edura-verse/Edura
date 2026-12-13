@@ -57,9 +57,17 @@ beforeAll(async () => {
   await lesson(ids.c2, ids.t1, ids.r2, 2, ids.p1);
 });
 
-const count = async (q: Record<string, string>) =>
-  (await h.ok<unknown[]>(h.call('GET', `/timetable/view?${new URLSearchParams(q)}`, h.adminA)))
-    .length;
+// `ids` values are typed string | undefined (indexed access); every one is set in beforeAll.
+const count = async (q: Record<string, string | undefined>) =>
+  (
+    await h.ok<unknown[]>(
+      h.call(
+        'GET',
+        `/timetable/view?${new URLSearchParams(q as Record<string, string>)}`,
+        h.adminA,
+      ),
+    )
+  ).length;
 
 describe('timetable filters combine', () => {
   it('one field shows its whole timetable', async () => {
