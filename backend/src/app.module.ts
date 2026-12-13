@@ -105,6 +105,11 @@ import { TenancyService } from './modules/tenancy/application/tenancy.service.js
 import { CampusesController } from './modules/tenancy/http/campuses.controller.js';
 import { SignupController } from './modules/tenancy/http/signup.controller.js';
 import { AiService } from './platform/ai/ai.service.js';
+import { ApprovalsService } from './platform/approvals/approvals.service.js'; // os-s1
+import { ApprovalsController } from './platform/approvals/approvals.controller.js'; // os-s1
+import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
+import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
+import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
 import { AuditController } from './platform/audit/audit.controller.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
 import { AccessCheck } from './platform/authz/access-check.js';
@@ -182,6 +187,8 @@ export class AppModule {
         IntegrationsController,
         PublicApiController,
         LettersController,
+        ApprovalsController, // os-s1
+        JobsController, // os-s1
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -261,9 +268,13 @@ export class AppModule {
         AccessCheck,
         IntegrationsService,
         WebhookWorker,
+        ApprovalsService, // os-s1
+        JobsService, // os-s1
+        JobsWorker, // os-s1
+        { provide: ProviderSecrets, useFactory: () => new ProviderSecrets(env) }, // os-s1
         ...MCP_PROVIDERS,
       ],
-      exports: [Db, TenancyService, SessionService],
+      exports: [Db, TenancyService, SessionService, ProviderSecrets], // os-s1
     };
   }
 }

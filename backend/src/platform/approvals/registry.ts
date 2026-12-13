@@ -1,6 +1,6 @@
-import type { Tx } from '../db/db.js';
 import type { Actor } from '../authz/actor.js';
 import { isPermission, type Permission } from '../authz/permissions.js';
+import type { Tx } from '../db/db.js';
 
 /** One step: a holder of `permission` decides. Skipped when the request's amount is below `minAmountMinor`. */
 export interface ApprovalStep {
@@ -82,7 +82,10 @@ export function policyProblem(p: ApprovalPolicy): string | null {
   // Without this a small amount could skip every step and need no approval at all.
   if (!p.steps.some((s) => s.minAmountMinor === undefined))
     return 'at least one step must apply to every amount (no minimum)';
-  if (p.escalateAfterDays != null && !(Number.isInteger(p.escalateAfterDays) && p.escalateAfterDays > 0))
+  if (
+    p.escalateAfterDays != null &&
+    !(Number.isInteger(p.escalateAfterDays) && p.escalateAfterDays > 0)
+  )
     return 'escalateAfterDays must be a whole number of days';
   return null;
 }

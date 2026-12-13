@@ -49,7 +49,12 @@ export function parseList<F extends Record<string, unknown> = Record<string, unk
   const base = z
     .object({
       page: z.coerce.number().int().min(1).max(100_000).default(1),
-      pageSize: z.coerce.number().int().min(1).max(maxSize).default(spec.defaultPageSize ?? 25),
+      pageSize: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(maxSize)
+        .default(spec.defaultPageSize ?? 25),
       sort: z.string().max(200).optional(),
       q: z
         .string()

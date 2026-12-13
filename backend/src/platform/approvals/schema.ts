@@ -33,7 +33,10 @@ export const approvalPolicies = pgTable(
   },
   (t) => [
     uniqueIndex('approval_policies_kind_key').on(t.institutionId, t.kind),
-    check('approval_policies_days', sql`${t.escalateAfterDays} is null or ${t.escalateAfterDays} > 0`),
+    check(
+      'approval_policies_days',
+      sql`${t.escalateAfterDays} is null or ${t.escalateAfterDays} > 0`,
+    ),
   ],
 );
 
@@ -125,4 +128,3 @@ export const approvalDelegations = pgTable(
     index('approval_delegations_to_idx').on(t.institutionId, t.toUserId),
   ],
 );
-

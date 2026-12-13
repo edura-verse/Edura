@@ -35,7 +35,16 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   {
     key: 'settings',
     label: 'Settings and plan',
-    prefixes: ['billing.', 'institution.', 'organization.', 'settings.', 'campus'],
+    prefixes: [
+      'billing.',
+      'institution.',
+      'organization.',
+      'settings.',
+      'campus',
+      'approval.', // os-s1
+      'job.', // os-s1
+      'provider_credential.', // os-s1
+    ],
   },
   {
     key: 'learning',
@@ -188,9 +197,27 @@ const tally = (m: Meta, keys: string[]) =>
 const examStep = (verb: string) => (m: Meta) => `${verb} ${s(m, 'exam') || 'an exam'}`;
 
 /** Sentence after the actor's name. Keep alphabetical by action. */
+/** `fee_refund` -> `fee refund` (the kind an approval entry is about). */
+const kindWords = (m: Meta) => (s(m, 'kind') || 'approval').replace(/_/g, ' '); // os-s1
+
 const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'academics.structure_copied': (m) =>
     `copied the sections, classes and subjects into ${the('academic year', m)}`,
+  // os-s1: approvals, background tasks and provider credentials
+  'approval.approved': (m) =>
+    `approved ${m.finished === false ? 'a step of ' : ''}a ${kindWords(m)} request`,
+  'approval.cancelled': (m) => `withdrew a ${kindWords(m)} request`,
+  'approval.delegated': (m) =>
+    `handed approvals over to a colleague${s(m, 'fromDate') ? ` from ${s(m, 'fromDate')} to ${s(m, 'toDate')}` : ''}`,
+  'approval.delegation_revoked': () => 'ended an approval delegation early',
+  'approval.escalated': (m) => `${kindWords(m)} request was flagged as overdue`,
+  'approval.policy_changed': (m) => `changed the approval rules for ${s(m, 'kind') || 'a request type'}`,
+  'approval.policy_reset': () => 'set an approval rule back to its default',
+  'approval.rejected': (m) => `rejected a ${kindWords(m)} request`,
+  'approval.requested': (m) => `asked for approval of a ${kindWords(m)} request`,
+  'job.retried': (m) => `retried the background task ${s(m, 'kind') || ''}`.trim(),
+  'provider_credential.removed': () => 'removed a saved provider credential',
+  'provider_credential.set': () => 'saved a provider credential',
   'assessment.created': (m) => `created ${the('assessment', m)}`,
   'assessment.published': (m) => `published ${the('assessment', m)}`,
   'assessment.results_saved': (m) => `saved results for ${the('assessment', m)}`,

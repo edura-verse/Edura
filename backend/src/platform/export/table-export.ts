@@ -46,9 +46,6 @@ export function sendExport<T>(
     reply.header('content-type', 'text/csv; charset=utf-8');
     return csvOf(cols, rows);
   }
-  reply.header(
-    'content-type',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  );
+  reply.header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   return xlsxOf(name, cols, rows);
 }

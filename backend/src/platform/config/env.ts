@@ -62,6 +62,12 @@ const schema = z.object({
   FACE_ENGINE: z.enum(['onnx', 'fake']).default('onnx'),
   // The webhook sender (modules/integrations). Tests turn it off and drive it by hand.
   WEBHOOK_WORKER: z.enum(['on', 'off']).default('on'),
+  // The background job runner (platform/jobs). The worker service runs it in production; the API runs
+  // it only where there is no worker (development). Tests turn it off and drive it by hand.
+  JOBS_WORKER: z.enum(['on', 'off']).default('on'), // os-s1
+  // 32 random bytes, base64: encrypts each institute's provider credentials (platform/secrets).
+  // Optional at boot; storing a credential without it is refused in production, dev uses a labelled dev key.
+  PROVIDER_SECRETS_KEY: z.preprocess(blank, z.string().min(40).max(64).optional()), // os-s1
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
   AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),
@@ -144,6 +150,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.APP_ENCRYPTION_KEY === 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=')
       throw new Error('APP_ENCRYPTION_KEY is the public local-dev key; generate a real one');
     if (env.FACE_ENGINE === 'fake') throw new Error('FACE_ENGINE=fake is for tests only');
+    if (process.env.EDURA_DEMO_APPROVALS === 'on') // os-s1
+      throw new Error('EDURA_DEMO_APPROVALS=on is for development and tests only');
     if (/:[^:@/]*_dev@/.test(env.DATABASE_URL))
       throw new Error('DATABASE_URL uses a public local-dev password; set a real one');
   }

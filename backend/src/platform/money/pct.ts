@@ -14,7 +14,8 @@ export function pct(amountMinor: number, bps: number): number {
   if (!Number.isSafeInteger(amountMinor)) throw new RangeError('amountMinor must be an integer');
   if (!Number.isSafeInteger(bps)) throw new RangeError('bps must be an integer');
   const product = amountMinor * bps;
-  if (!Number.isSafeInteger(product)) throw new RangeError('amount x bps is too large for pct(); use pctBig');
+  if (!Number.isSafeInteger(product))
+    throw new RangeError('amount x bps is too large for pct(); use pctBig');
   const half = Math.floor((Math.abs(product) + 5000) / 10_000);
   return product < 0 ? -half : half;
 }

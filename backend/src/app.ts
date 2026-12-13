@@ -8,6 +8,7 @@ import type { Env } from './platform/config/env.js';
 import { problem } from './platform/errors/app-error.js';
 import { originAllowed } from './platform/http/origin.js';
 import { ProblemFilter } from './platform/http/problem.js';
+import { loadRegistrations } from './platform/registrations.js'; // os-s1
 import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 
@@ -16,6 +17,7 @@ const SLOW_MS = 1000;
 const FRAME_ROUTES = new Set(['/v1/staff-attendance/check-in', '/v1/staff-attendance/face']);
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {
+  await loadRegistrations(); // os-s1: approval kinds and job handlers of every module
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(env),
     new FastifyAdapter({
