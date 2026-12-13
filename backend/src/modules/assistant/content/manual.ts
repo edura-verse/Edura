@@ -1530,7 +1530,7 @@ export const MANUAL: Manual[] = [
       '2. Everyone starts as present. Change the students who are late or absent.',
       '3. Save, then finalise the day. Guardians of absent students get a notification.',
       'Takes under a minute, and guardians know the same morning if their child is absent.',
-      "Tip: Once a day is finalised, teachers cannot change it. An administrator can correct it, and the correction is recorded. When the class has a timetable, the teacher of the day's first lesson fills this register by saving that lesson's subject attendance, so the class teacher may find it already marked.",
+      "Tip: Once a day is finalised, teachers cannot change it. An administrator can correct it, and the correction is recorded. Saving the class teacher's subject attendance fills this register too (on days the class teacher has no lesson, the day's first lesson does), so it may already be marked.",
     ],
   },
   {
@@ -1550,7 +1550,7 @@ export const MANUAL: Manual[] = [
       '3. Click the course to open it and see a row for each class that takes it, then click the class to open its register.',
       '4. Mark the students and save. See summaries per student.',
       'Know exactly which lessons each student missed.',
-      "Tip: The class's first lesson of the day (its earliest period in the timetable that day) is also its daily attendance. Its register says First lesson of the day, and saving it fills the class's daily attendance as well: guardians of absent students are told and the dashboard counts it. Students in the course who are not in the class are left out. A day already finalised is not changed. Later lessons count only for their subject.",
+      "Tip: One lesson a day is also the class's full-day (daily) attendance: the lesson of the class's class teacher, on days it is in the timetable (and on any day the class has no timetable). On days the class teacher has no lesson, or when the class has no class teacher, the class's first lesson of the day (its earliest period in the timetable) counts instead. That lesson's register shows a note, and saving asks you to confirm, because it also saves the class's daily attendance: guardians of absent students are told and the dashboard counts it. Students in the course who are not in the class are left out. A day already finalised is not changed. Other lessons count only for their subject.",
     ],
   },
   {

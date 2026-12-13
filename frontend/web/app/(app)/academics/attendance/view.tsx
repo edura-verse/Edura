@@ -107,7 +107,7 @@ export async function AttendanceView({
   const course = classId && sp.courseId ? courses.find((c) => c.id === sp.courseId) : undefined;
   const courseSheet = course
     ? await apiGet<{
-        firstLesson: boolean;
+        dailyRegister: 'classTeacher' | 'firstLesson' | null;
         students: { studentUserId: string; name: string; status: string | null }[];
       }>(`/attendance/sheet?courseId=${course.id}&date=${date}`)
     : null;
@@ -210,7 +210,7 @@ export async function AttendanceView({
             today={todayPk()}
             students={courseSheet.students}
             canMark={can(s, 'attendance:mark')}
-            firstLesson={courseSheet.firstLesson}
+            dailyRegister={courseSheet.dailyRegister}
             datePicker={false}
           />
           <p>
