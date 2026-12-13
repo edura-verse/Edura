@@ -61,6 +61,7 @@ export default async function StudentRatings({
                     name: 'rating',
                     label: `Rating (1-${r.maxRating})`,
                     type: 'select',
+                    numeric: true,
                     required: true,
                     defaultValue: r.rating?.toString() ?? '',
                     options: opts(

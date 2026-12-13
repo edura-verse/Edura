@@ -138,7 +138,7 @@ export class RemarksService extends TenantService {
       studentUserId: string;
       termId: string;
       rating: number;
-      comment?: string;
+      comment?: string | null;
     },
   ) {
     return this.tenant(s, async (tx) => {
