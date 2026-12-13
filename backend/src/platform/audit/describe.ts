@@ -198,10 +198,10 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'assistant.asked': () => 'asked Rahbar a question',
   'attendance.corrected': (m) =>
     `corrected the daily attendance of ${nm(m) || 'a class'}${onDay(m)}`,
-  // A course row is subject attendance; a class row is the daily register (filled by the first
-  // lesson of the day when it carries fromCourseId).
+  // A course row is subject attendance; a class row is the daily register (filled from a lesson's
+  // subject attendance when it carries fromCourseId).
   'attendance.marked': (m, type) =>
-    `marked the ${type === 'course' ? 'subject' : 'daily'} attendance of ${nm(m) || (type === 'course' ? 'a course' : 'a class')}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}${s(m, 'fromCourseId') ? ' from the first lesson' : ''}`,
+    `marked the ${type === 'course' ? 'subject' : 'daily'} attendance of ${nm(m) || (type === 'course' ? 'a course' : 'a class')}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}${s(m, 'fromCourseId') ? ' from subject attendance' : ''}`,
   'auth.mfa_enabled': () => 'turned on two-step verification',
   'auth.session_started': () => 'signed in',
   'billing.plan_changed': (m) =>

@@ -1,17 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness } from './harness.js';
 
-/** Owner rule 2026-12-12: the class's first lesson of the day is its daily attendance too. */
-describe('first lesson of the day fills the daily register', () => {
+/**
+ * Owner rules 2026-12-12/13: the class teacher's lesson is the class's daily attendance too; on days
+ * the class teacher has no lesson, or with no class teacher, the first lesson of the day is.
+ */
+describe('a lesson fills the daily register', () => {
   let h: Awaited<ReturnType<typeof harness>>;
   let classId: string;
   let first: string; // course taught in the class's first period today
   let second: string; // course taught later the same day
-  let teacher: Awaited<ReturnType<typeof h.teacher>>;
+  let teacher: Awaited<ReturnType<typeof h.teacher>>; // teaches the first lesson
+  let teacher2: Awaited<ReturnType<typeof h.teacher>>; // teaches the later lesson
   let inClass: string[]; // students of the class, enrolled in both courses
   let outsider: string; // in the first course, but not in the class
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay() || 7; // ISO: 1 = Monday ... 7 = Sunday
+  const daysAgo = (n: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  const lastWeek = daysAgo(7); // same weekday, same timetable
+  const yesterday = daysAgo(1); // a weekday with no lessons for the class
   const id = (r: { id: string }) => r.id;
 
   beforeAll(async () => {
@@ -36,16 +44,12 @@ describe('first lesson of the day fills the daily register', () => {
       id(await h.ok(h.call('POST', '/academics/classes', c, { sectionId: sec, name }), 201));
     classId = await cls('Grade 4');
     const other = await cls('Grade 5');
-    teacher = await h.teacher(c); // teaches both courses; not the class teacher
-    const course = async (name: string) =>
-      id(
-        await h.ok(
-          h.call('POST', '/courses', c, { name, classId, teacherUserId: teacher.userId }),
-          201,
-        ),
-      );
-    first = await course('Islamiat');
-    second = await course('Science');
+    teacher = await h.teacher(c);
+    teacher2 = await h.teacher(c);
+    const course = async (name: string, teacherUserId: string) =>
+      id(await h.ok(h.call('POST', '/courses', c, { name, classId, teacherUserId }), 201));
+    first = await course('Islamiat', teacher.userId);
+    second = await course('Science', teacher2.userId);
     const period = async (periodNo: number, startsAt: string, endsAt: string) =>
       id(
         await h.ok(
@@ -82,35 +86,40 @@ describe('first lesson of the day fills the daily register', () => {
   });
   afterAll(() => h.close());
 
-  const mark = (courseId: string, statuses: Record<string, string>) =>
+  const mark = (courseId: string, statuses: Record<string, string>, date = today) =>
     h.ok<{ saved: number; dailyRegister: boolean }>(
-      h.call('PUT', '/attendance', teacher.cookie, {
+      h.call('PUT', '/attendance', (courseId === first ? teacher : teacher2).cookie, {
         courseId,
-        date: today,
+        date,
         marks: Object.entries(statuses).map(([studentUserId, status]) => ({
           studentUserId,
           status,
         })),
       }),
     );
-  const daily = async () =>
+  const daily = async (date = today) =>
     Object.fromEntries(
       (
         await h.ok<{ students: { studentUserId: string; status: string | null }[] }>(
-          h.call('GET', `/class-attendance/sheet?classId=${classId}&date=${today}`, h.adminA),
+          h.call('GET', `/class-attendance/sheet?classId=${classId}&date=${date}`, h.adminA),
         )
       ).students.map((s) => [s.studentUserId, s.status]),
     );
-  const firstLesson = async (courseId: string) =>
+  const register = async (courseId: string, date = today) =>
     (
-      await h.ok<{ firstLesson: boolean }>(
-        h.call('GET', `/attendance/sheet?courseId=${courseId}&date=${today}`, teacher.cookie),
+      await h.ok<{ dailyRegister: string | null }>(
+        h.call('GET', `/attendance/sheet?courseId=${courseId}&date=${date}`, h.adminA),
       )
-    ).firstLesson;
+    ).dailyRegister;
+  const setClassTeacher = (userId: string) =>
+    h.ok(
+      h.call('PATCH', `/academics/classes/${classId}`, h.adminA, { classTeacherUserId: userId }),
+      204,
+    );
 
-  it('the course register says which lesson is the first of the day', async () => {
-    expect(await firstLesson(first)).toBe(true);
-    expect(await firstLesson(second)).toBe(false);
+  it('with no class teacher, the course register says which lesson is the first of the day', async () => {
+    expect(await register(first)).toBe('firstLesson');
+    expect(await register(second)).toBeNull();
   });
 
   it('the course list names the class and section of each course', async () => {
@@ -155,5 +164,35 @@ describe('first lesson of the day fills the daily register', () => {
     const r = await mark(first, { [a]: 'absent', [b]: 'absent' });
     expect(r.dailyRegister).toBe(false);
     expect(await daily()).toEqual({ [a]: 'present', [b]: 'present' });
+  });
+
+  it("the class teacher's lesson fills the register, even when it is not first", async () => {
+    const [a, b] = inClass as [string, string];
+    await setClassTeacher(teacher2.userId);
+    expect(await register(second, lastWeek)).toBe('classTeacher');
+    expect(await register(first, lastWeek)).toBeNull();
+    expect((await mark(first, { [a]: 'absent', [b]: 'absent' }, lastWeek)).dailyRegister).toBe(
+      false,
+    );
+    expect((await mark(second, { [a]: 'present', [b]: 'late' }, lastWeek)).dailyRegister).toBe(
+      true,
+    );
+    expect(await daily(lastWeek)).toEqual({ [a]: 'present', [b]: 'late' });
+  });
+
+  it("on a day with no lessons, the class teacher's course still fills the register", async () => {
+    expect(await register(second, yesterday)).toBe('classTeacher');
+    expect(await register(first, yesterday)).toBeNull();
+  });
+
+  it('a class teacher with no lesson that day leaves it to the first lesson', async () => {
+    const t3 = await h.teacher(h.adminA);
+    await h.ok(
+      h.call('POST', '/courses', h.adminA, { name: 'Urdu', classId, teacherUserId: t3.userId }),
+      201,
+    );
+    await setClassTeacher(t3.userId);
+    expect(await register(first, lastWeek)).toBe('firstLesson');
+    expect(await register(second, lastWeek)).toBeNull();
   });
 });

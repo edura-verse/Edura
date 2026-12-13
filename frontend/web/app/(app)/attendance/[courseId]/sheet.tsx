@@ -23,7 +23,7 @@ export function Sheet({
   today,
   students,
   canMark,
-  firstLesson = false,
+  dailyRegister = null,
   datePicker = true,
 }: {
   courseId: string;
@@ -31,8 +31,8 @@ export function Sheet({
   today: string;
   students: { studentUserId: string; name: string; status: string | null }[];
   canMark: boolean;
-  /** The class's first lesson of the day: saving it also fills the class's daily attendance. */
-  firstLesson?: boolean;
+  /** Why saving this lesson also fills the class's full-day attendance; null when it does not. */
+  dailyRegister?: 'classTeacher' | 'firstLesson' | null;
   /** Off when the page around it has its own date field (the daily attendance page). */
   datePicker?: boolean;
 }) {
@@ -46,7 +46,20 @@ export function Sheet({
   const [busy, setBusy] = useState(false);
   const count = (s: Status) => Object.values(marks).filter((v) => v === s).length;
 
+  const why =
+    dailyRegister === 'classTeacher'
+      ? "This is the class teacher's lesson"
+      : 'This is the first lesson of the day';
+
   async function save() {
+    // This register is the class's full-day attendance too: ask the teacher to check it first.
+    if (
+      dailyRegister &&
+      !window.confirm(
+        `${why}, so this attendance is also saved as the class's full-day attendance, and guardians of absent students are told. Please check every mark carefully before you save.`,
+      )
+    )
+      return;
     setBusy(true);
     setNote(null);
     const { ok, data } = await send('PUT', '/attendance', {
@@ -87,9 +100,9 @@ export function Sheet({
           absent · {count('leave')} leave
         </span>
       </div>
-      {firstLesson && (
-        <p className="hint">
-          First lesson of the day: saving also fills the class's daily attendance.
+      {dailyRegister && (
+        <p className="notice">
+          {why}: this attendance is also the class's full-day attendance. Mark it carefully.
         </p>
       )}
       {students.length === 0 ? (

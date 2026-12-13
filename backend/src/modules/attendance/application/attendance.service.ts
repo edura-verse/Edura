@@ -6,7 +6,7 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertCourse, type Scope } from '../../courses/application/courses.service.js';
 import { attendance } from '../infrastructure/schema.js';
-import { firstLessonClass, percent, saveRegister } from './daily-attendance.service.js';
+import { percent, registerLesson, saveRegister } from './daily-attendance.service.js';
 
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'leave';
 
@@ -41,8 +41,8 @@ export class AttendanceService {
       return {
         course: { id: c.id, name: c.name },
         date,
-        /** Saving this lesson also fills the class's daily register (first lesson of the day). */
-        firstLesson: (await firstLessonClass(tx, courseId, date)) !== null,
+        /** Why saving this lesson also fills the class's daily register; null when it does not. */
+        dailyRegister: (await registerLesson(tx, courseId, date))?.via ?? null,
         students: r.rows.map((x) => ({
           studentUserId: x.student_user_id,
           name: x.name,
@@ -110,8 +110,8 @@ export class AttendanceService {
         entityId: input.courseId,
         meta: { date: input.date, count: input.marks.length },
       });
-      // The class's first lesson of the day is its daily attendance too (owner rule 2026-12-12).
-      const classId = await firstLessonClass(tx, input.courseId, input.date);
+      // The class teacher's lesson, else the first lesson of the day, is the daily attendance too.
+      const classId = (await registerLesson(tx, input.courseId, input.date))?.classId;
       const daily =
         classId &&
         (await saveRegister(
