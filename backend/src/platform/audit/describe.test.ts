@@ -271,7 +271,7 @@ describe('describeEntry', () => {
         fromCourseId: 'x',
       }),
     ).toBe(
-      'Ayesha Khan marked the daily attendance of Grade 7 A on 1 Dec 2026 (18 students) from the first lesson',
+      'Ayesha Khan marked the daily attendance of Grade 7 A on 1 Dec 2026 (18 students) from subject attendance',
     );
     expect(line('class.students_enrolled', { name: 'Grade 7 A', added: 1, skipped: 0 })).toBe(
       'Ayesha Khan enrolled 1 student in Grade 7 A',

@@ -50,7 +50,7 @@ export const HINTS = {
   'attendance.mark.absent': { text: 'Marks the student absent.' },
   'attendance.mark.leave': { text: 'Marks the student on leave: an approved absence.' },
   'attendance.subject.save': {
-    text: "Saves this lesson's marks; you can change them later. For the class's first lesson of the day it also fills the class's daily attendance.",
+    text: "Saves this lesson's marks; you can change them later. When this is the class teacher's lesson (or, failing that, the day's first lesson) it also saves the class's full-day attendance, and asks you to confirm first.",
     info: true,
   },
 
