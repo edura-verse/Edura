@@ -11,6 +11,18 @@ import 'fake_api.dart';
 // os-s1: the Approvals queue on the phone (list, one request with its timeline, approve, reject with a
 // reason, withdraw), served by the same /approvals API as the website.
 
+/// The detail screen is a long lazy list: scroll to [f] before using it.
+Future<void> reveal(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapScrolling(WidgetTester tester, Finder f) async {
+  await reveal(tester, f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
 Map<String, Object?> item(String id, String summary, {String status = 'pending', String by = 'Sara Ahmed'}) =>
     {
       'id': id,
@@ -112,12 +124,14 @@ void main() {
     await tapVisible(tester, find.text('To decide'));
     await tapVisible(tester, find.text('Refund PKR 2,500 to Ali Raza'));
     expect(api.calls.last, 'GET /approvals/a1');
+    expect(find.text('Ali Raza'), findsOneWidget); // the module's own details, at the top
+    await reveal(tester, find.text('Who has to approve'));
     expect(find.text('Who has to approve'), findsOneWidget);
     expect(find.text('Finance – manage'), findsOneWidget); // step 1, as a person reads the permission
     expect(find.text('Approvals – manage'), findsOneWidget); // step 2
+    await reveal(tester, find.text('Timeline'));
     expect(find.text('Timeline'), findsOneWidget);
     expect(find.textContaining('Sara Ahmed asked for approval'), findsOneWidget);
-    expect(find.text('Ali Raza'), findsOneWidget); // the module's own details
   });
 
   testWidgets('approve sends the note; a refusal is shown in words', (tester) async {
@@ -131,12 +145,13 @@ void main() {
     }, secure: storedCookie);
     GoRouter.of(tester.element(find.byType(NavigationBar))).go('/approvals/a1');
     await tester.pumpAndSettle();
+    await reveal(tester, find.widgetWithText(TextField, 'Note (optional)'));
     await tester.enterText(find.widgetWithText(TextField, 'Note (optional)'), 'looks fine');
     refuse = true;
-    await tapVisible(tester, find.text('Approve'));
+    await tapScrolling(tester, find.text('Approve'));
     expect(find.textContaining('A different person has to approve this one'), findsOneWidget);
     refuse = false;
-    await tapVisible(tester, find.text('Approve'));
+    await tapScrolling(tester, find.text('Approve'));
     final post = api.requests.where((r) => r.method == 'POST').last;
     expect(post.path, '/approvals/a1/approve');
     expect(post.data, {'note': 'looks fine'});
@@ -151,7 +166,7 @@ void main() {
     }, secure: storedCookie);
     GoRouter.of(tester.element(find.byType(NavigationBar))).go('/approvals/a1');
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.text('Reject'));
+    await tapScrolling(tester, find.text('Reject'));
     expect(find.text('Why are you rejecting this?'), findsOneWidget);
     final send = find.widgetWithText(FilledButton, 'Reject request');
     expect(tester.widget<FilledButton>(send).onPressed, isNull); // no reason yet
@@ -181,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Approve'), findsNothing);
     expect(find.text('Reject'), findsNothing);
-    await tapVisible(tester, find.text('Withdraw request'));
+    await tapScrolling(tester, find.text('Withdraw request'));
     expect(find.text('Withdraw this request?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Withdraw'));
     await tester.pumpAndSettle();

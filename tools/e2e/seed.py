@@ -51,6 +51,7 @@ def main():
     ap.add_argument('code', help='the organization code (lowercase letters, digits, hyphens)')
     ap.add_argument('--roles', default='', help='comma list, e.g. teacher,accountant,hr,student,guardian')
     ap.add_argument('--role', action='append', default=[], help='key=perm,perm : a custom role of your own (and a person holding it)')
+    ap.add_argument('--approvals', type=int, default=0, help='make N demo approval requests (asked by the officer, decided by the owner); needs the officer role')
     ap.add_argument('--students', type=int, default=0, help='extra demo students for volume (dev seeder, 12 default per call)')
     ap.add_argument('--plan', default='enterprise')
     a = ap.parse_args()
@@ -130,6 +131,10 @@ def main():
                        env={**__import__('os').environ, **dict(l.split('=', 1) for l in (HOME / 'stack.env').read_text().splitlines() if '=' in l)})
         subprocess.run(['corepack', 'pnpm', 'exec', 'tsx', 'src/platform/db/activate-dev.ts', code], cwd=REPO / 'backend', check=True, capture_output=True,
                        env={**__import__('os').environ, **dict(l.split('=', 1) for l in (HOME / 'stack.env').read_text().splitlines() if '=' in l)})
+    if a.approvals and 'officer' in users():
+        env = {**__import__('os').environ, **dict(l.split('=', 1) for l in (HOME / 'stack.env').read_text().splitlines() if '=' in l)}
+        subprocess.run(['corepack', 'pnpm', 'exec', 'tsx', 'src/platform/db/seed-demo-approvals-dev.ts', code, ids['officer'], f'--count={a.approvals}'],
+                       cwd=REPO / 'backend', check=True, capture_output=True, env=env)
     (HOME / 'ids.json').write_text(json.dumps(ids, indent=2))
     print('ready:', code, '| people:', ', '.join(['owner'] + [r for r in wanted if r in users()]))
 

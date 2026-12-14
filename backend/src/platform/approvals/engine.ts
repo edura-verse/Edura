@@ -438,11 +438,12 @@ export async function createDelegation(
   const today = (await tx.execute<{ d: string }>(sql`select ${TODAY}::text as d`)).rows[0]
     ?.d as string;
   if (input.toDate < today) throw invalid('toDate', 'is already in the past');
-  const member = await tx.execute(
-    sql`select 1 from memberships where user_id = ${input.toUserId} and status = 'active'`,
-  );
-  if (!member.rows.length)
-    throw invalid('toUserId', 'is not an active member of this organization');
+  // Staff only: a student or guardian account must never decide on someone's behalf.
+  const member = await tx.execute(sql`
+    select 1 from memberships m where m.user_id = ${input.toUserId} and m.status = 'active'
+      and exists (select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+        where mr.membership_id = m.id and r.key not in ('student', 'guardian'))`);
+  if (!member.rows.length) throw invalid('toUserId', 'is not a staff member of this organization');
   const made = await tx.execute<{ id: string }>(sql`
     insert into approval_delegations (institution_id, from_user_id, to_user_id, from_date, to_date)
     values (${actor.institutionId}, ${actor.userId}, ${input.toUserId}, ${input.fromDate}, ${input.toDate}) returning id`);
