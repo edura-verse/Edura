@@ -56,7 +56,6 @@ class NavItem {
     this.staff = false, // os-s1
     this.student = false,
     this.guardian = false,
-    this.staff = false, // os-s3
     this.section,
   });
   final String label;
@@ -68,7 +67,6 @@ class NavItem {
   final bool staff; // os-s1: everyone signed in except students and guardians
   final bool student;
   final bool guardian;
-  final bool staff; // os-s3: anyone on staff (not a student or guardian)
   final String? section; // sub-heading inside the group, as on the website
 
   /// `visible()` in nav-config.ts.
@@ -81,8 +79,7 @@ class NavItem {
             (perm != null && s.can(perm!)) ||
             (family && (isStudent || isGuardian)) ||
             (student && isStudent) ||
-            (guardian && isGuardian) ||
-            (staff && !isStudent && !isGuardian)); // os-s3
+            (guardian && isGuardian));
   }
 }
 

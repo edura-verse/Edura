@@ -14,14 +14,10 @@ export interface NavItem {
   student?: boolean;
   /** Guardians only: their children's progress. */
   guardian?: boolean;
-  /** os-s3: Shown to every staff member (anyone who is not a student or guardian). */
-  staff?: boolean;
   /** Paid plan feature (plans.features); hidden when the school's plan lacks it. */
   feature?: string;
   /** Sub-heading inside the dropdown; shown above the first visible entry of each run. */
   section?: string;
-  /** Staff only (not students or guardians): things a staff member does for themselves. os-s4 */
-  staff?: boolean;
 }
 export interface NavGroup {
   label: string;
@@ -419,7 +415,6 @@ export function visible(
         (i.perm && permissions.includes(i.perm)) ||
         (i.family && family) ||
         (i.student && student) ||
-        (i.guardian && guardian) ||
-        (i.staff && !family)),
+        (i.guardian && guardian)),
   );
 }
