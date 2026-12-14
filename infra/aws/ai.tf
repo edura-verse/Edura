@@ -92,3 +92,23 @@ output "bedrock_key_expires" {
   value       = one(aws_iam_service_specific_credential.bedrock[*].expiration_date)
   description = "When the Bedrock API key stops working (empty while Bedrock is off)."
 }
+
+# ---------------------------------------------------------------- Gemini (the AI provider in use)
+# Edura's AI is Google Gemini on the free tier (backend/src/platform/ai/chain.ts). The key is made by
+# hand in Google AI Studio (https://aistudio.google.com/apikey), stored as the GitHub secret
+# GEMINI_API_KEY, and this puts it in Parameter Store, where up.sh reads it at every start. Empty =
+# no parameter = AI off. The Bedrock resources above stay off (repository variable BEDROCK_AI unset).
+variable "gemini_api_key" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Google AI Studio API key (GitHub secret GEMINI_API_KEY). Empty = the server runs with AI off."
+}
+
+resource "aws_ssm_parameter" "gemini_api_key" {
+  count       = nonsensitive(var.gemini_api_key != "") ? 1 : 0
+  name        = "/edura/gemini-api-key"
+  description = "Gemini API key for Rahbar and the AI tools, read by up.sh. Made by Terraform from a GitHub secret."
+  type        = "SecureString"
+  value       = var.gemini_api_key
+}
