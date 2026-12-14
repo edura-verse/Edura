@@ -158,7 +158,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Type a question, for example <i>\"meri attendance\"</i>, <i>\"how do I add a student\"</i> or <i>\"fees due\"</i>.",
        "Read the answer or follow the steps it gives. Press the speaker button beside an answer to hear it read aloud (see 3.11)."],
       "Quick answers without waiting for the office. Students can ask about their own attendance, results, fees and timetable.",
-      "To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Amazon Web Services), which only picks the matching help topic. Your organization's records are never sent, and every answer comes from Edura itself. At very busy times Rahbar answers from its built-in knowledge instead."),
+      "To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Google), which only picks the matching help topic. Your organization's records are never sent, and every answer comes from Edura itself. At very busy times Rahbar answers from its built-in knowledge instead."),
     F("Ads and your plan", "Any menu page", "Everyone at organizations on Basic or Standard",
       "Organizations on the Basic and Standard plans see a sponsored ad now and then, which keeps those plans affordable. The ad fills the screen when you open a page from the menu, before the page itself. On Basic it shows at most once every 3 minutes; on Standard at most once every 7.5 minutes (60% fewer). Enterprise organizations see no ads, and nobody sees ads during the free trial.",
       ["Click a page in the menu, for example <b>Academics &rarr; Timetables</b>.",

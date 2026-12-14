@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { FREE_TIER, parseModels } from '../ai/chain.js';
 
 /** A line left empty in .env (`KEY=`) means "not set". */
 const blank = (v: unknown) => (v === '' ? undefined : v);
@@ -70,7 +71,19 @@ const schema = z.object({
   PROVIDER_SECRETS_KEY: z.preprocess(blank, z.string().min(40).max(64).optional()), // os-s1
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
-  AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),
+  AI_PROVIDER: z.enum(['off', 'bedrock', 'gemini']).default('off'),
+  // Google AI Studio API key for the Gemini API (free tier). Backend only: never in the web app or Git.
+  GEMINI_API_KEY: z.preprocess(blank, z.string().min(20).optional()),
+  // The Gemini models tried in this order; when one is full the next answers at once (platform/ai/chain).
+  // "id, id@perMinute/perDay"; unset = every free-tier model (FREE_TIER in chain.ts).
+  AI_MODELS: z.preprocess(blank, z.string().optional()).transform((v, ctx) => {
+    try {
+      return v === undefined ? FREE_TIER : parseModels(v);
+    } catch (e) {
+      ctx.addIssue({ code: 'custom', message: (e as Error).message });
+      return z.NEVER;
+    }
+  }),
   // Amazon Bedrock API key (AWS's own variable name). Backend only: never in the web app or Git.
   AWS_BEARER_TOKEN_BEDROCK: z.preprocess(blank, z.string().min(20).optional()),
   AWS_BEDROCK_REGION: z
@@ -155,6 +168,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error('AI_PROVIDER=bedrock needs AWS_BEARER_TOKEN_BEDROCK (a Bedrock API key)');
   if (Boolean(env.TURNSTILE_SITE_KEY) !== Boolean(env.TURNSTILE_SECRET_KEY))
     throw new Error('TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together'); // os-s5
+  if (env.AI_PROVIDER === 'gemini' && !env.GEMINI_API_KEY)
+    throw new Error('AI_PROVIDER=gemini needs GEMINI_API_KEY (an API key from Google AI Studio)');
   if (env.NODE_ENV === 'production') {
     if (!env.SESSION_COOKIE_NAME.startsWith('__Host-')) {
       throw new Error('SESSION_COOKIE_NAME must start with __Host- in production');

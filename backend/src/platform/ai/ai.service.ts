@@ -7,6 +7,8 @@ import { ENV } from '../config/tokens.js';
 import { ALL_CAMPUSES, Db } from '../db/db.js';
 import { RateLimiter } from '../http/rate-limit.js';
 import { AiError, type AiErrorCode, converse, costMicroUsd, priceOf } from './bedrock.js';
+import { ModelChain } from './chain.js';
+import { geminiCall } from './gemini.js';
 
 export interface AiAsk {
   /** Which part of Edura is asking (`rahbar`, ...): usage and cost are reported per feature. */
@@ -104,7 +106,8 @@ export class AiService {
     utcDay: '',
     byTenant: new Map<string, { cost: number; at: number }>(),
   };
-  private readonly price: [number, number];
+  /** Set with AI_PROVIDER=gemini: the models tried in turn, the next one taking over when one is full. */
+  private readonly chain?: ModelChain;
   private pausedUntil = 0;
   private lastLimitLog = 0;
   private spent?: { day: number; month: number; utcDay: string; at: number };
@@ -118,11 +121,24 @@ export class AiService {
       Math.ceil(env.AI_MAX_REQUESTS_PER_MINUTE / TENANT_SHARE),
       MINUTE,
     );
-    this.price = priceOf(env.AI_MODEL, env.AI_PRICE_USD_PER_MTOK);
+    if (env.AI_PROVIDER === 'gemini')
+      this.chain = new ModelChain(env.AI_MODELS, geminiCall(env.GEMINI_API_KEY as string), {
+        log: (m) => this.log.warn(m),
+      });
   }
 
   get enabled(): boolean {
-    return this.env.AI_PROVIDER === 'bedrock';
+    return this.env.AI_PROVIDER !== 'off';
+  }
+
+  /**
+   * Estimated list price of a model, USD per million tokens. Gemini's free tier cannot charge
+   * anything, so it is free unless AI_PRICE_USD_PER_MTOK is set (a paid key).
+   */
+  private priceFor(model: string): [number, number] {
+    return this.chain
+      ? (this.env.AI_PRICE_USD_PER_MTOK ?? [0, 0])
+      : priceOf(model, this.env.AI_PRICE_USD_PER_MTOK);
   }
 
   /** The most a single answer of this feature may run to. Rahbar stays at 300; generations get more. */
@@ -143,7 +159,8 @@ export class AiService {
 
   generate(ask: AiAsk): Promise<AiReply> {
     if (!this.enabled) return Promise.reject(new AiRefused('off', 'AI is switched off'));
-    const model = this.env.AI_MODEL;
+    // With the chain, "the model" is whichever answers: rows that no model answered are kept under "gemini".
+    const model = this.chain ? 'gemini' : this.env.AI_MODEL;
     const cap = this.outputCap(ask.feature);
     const maxTokens = Math.min(ask.maxTokens ?? cap, cap);
     const temperature = ask.temperature ?? 0;
@@ -204,28 +221,34 @@ export class AiService {
       return refuse(limited);
     }
     try {
-      const r = await converse(
-        {
-          region: this.env.AWS_BEDROCK_REGION,
-          apiKey: this.env.AWS_BEARER_TOKEN_BEDROCK as string,
-          timeoutMs: isGeneration(ask.feature)
-            ? this.env.AI_GENERATION_TIMEOUT_MS
-            : this.env.AI_TIMEOUT_MS,
-        },
-        { model, system: ask.system, user: ask.user, maxTokens, temperature },
-      );
-      const cost = costMicroUsd(r.inputTokens, r.outputTokens, this.price);
+      const timeoutMs = isGeneration(ask.feature)
+        ? this.env.AI_GENERATION_TIMEOUT_MS
+        : this.env.AI_TIMEOUT_MS;
+      const r = this.chain
+        ? await this.chain.complete(
+            { system: ask.system, user: ask.user, maxTokens, temperature },
+            timeoutMs,
+          )
+        : await converse(
+            {
+              region: this.env.AWS_BEDROCK_REGION,
+              apiKey: this.env.AWS_BEARER_TOKEN_BEDROCK as string,
+              timeoutMs,
+            },
+            { model, system: ask.system, user: ask.user, maxTokens, temperature },
+          );
+      const cost = costMicroUsd(r.inputTokens, r.outputTokens, this.priceFor(r.model));
       if (this.spent) {
         this.spent.day += cost;
         this.spent.month += cost;
       }
       const t = this.tenantSpent.byTenant.get(ask.tenant);
       if (t) t.cost += cost;
-      await this.record(ask, model, 'requests', r.inputTokens, r.outputTokens, cost, reserved);
+      await this.record(ask, r.model, 'requests', r.inputTokens, r.outputTokens, cost, reserved);
       if (key) this.cache.set(key, r.text);
       return {
         text: r.text,
-        model,
+        model: r.model,
         inputTokens: r.inputTokens,
         outputTokens: r.outputTokens,
         costMicroUsd: cost,
