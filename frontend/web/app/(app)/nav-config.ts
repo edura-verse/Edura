@@ -8,6 +8,8 @@ export interface NavItem {
   family?: boolean;
   /** Shown to every signed-in person. */
   everyone?: boolean;
+  /** Staff: every signed-in person except students and guardians (os-s1). */
+  staff?: boolean;
   /** Students only (not guardians): things a student does for themselves, like taking a quiz. */
   student?: boolean;
   /** Guardians only: their children's progress. */
@@ -248,6 +250,9 @@ export const NAV: NavGroup[] = [
         feature: 'requisitions',
         perm: 'requisitions:request',
       },
+      { label: 'Approvals', href: '/approvals', staff: true }, // os-s1
+      { label: 'Approval Rules', href: '/admin/approval-rules', perm: 'approvals:manage' }, // os-s1
+      { label: 'Background Tasks', href: '/admin/background-tasks', perm: 'settings:manage' }, // os-s1
     ],
   },
   {
@@ -274,6 +279,7 @@ export function visible(
     (i) =>
       (!i.feature || features.includes(i.feature)) &&
       (i.everyone ||
+        (i.staff && !family) || // os-s1
         (i.perm && permissions.includes(i.perm)) ||
         (i.family && family) ||
         (i.student && student) ||

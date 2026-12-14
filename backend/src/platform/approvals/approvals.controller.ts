@@ -15,6 +15,7 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission, SessionOnly } from '../authz/access.js';
 import { actorOf } from '../authz/actor.js';
+import { PERMISSIONS } from '../authz/permissions.js';
 import { type ExportColumn, sendExport } from '../export/table-export.js';
 import { parseList } from '../http/list-query.js';
 import { APPROVAL_LIST, ApprovalsService, type ApprovalView } from './approvals.service.js';
@@ -75,6 +76,13 @@ export class ApprovalsController {
   @Get('rules')
   rules(@Auth() a: AuthContext) {
     return this.svc.rules(actor(a));
+  }
+
+  /** Every permission a step may name (for the Approval Rules form). */
+  @RequirePermission('approvals:manage')
+  @Get('rules/permissions')
+  permissions() {
+    return PERMISSIONS;
   }
 
   @RequirePermission('approvals:manage')

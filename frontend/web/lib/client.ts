@@ -13,6 +13,16 @@ const COMMON: Record<string, string> = {
   ORG_SUPER_ADMIN_ONLY: 'Only a Super Admin of the organization can do that.',
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   ORG_DEFAULT_PAYMENT_IN_USE: 'Make another entry the default before deleting this one.',
+  // os-s1: approvals and background tasks
+  APPROVAL_KIND_UNKNOWN: 'Edura does not know that kind of approval.',
+  APPROVAL_DISABLED: 'Approval is switched off for this, so it was applied without one.',
+  APPROVAL_ALREADY_PENDING: 'This is already waiting for approval.',
+  APPROVAL_NOT_PENDING: 'This request has already been decided or withdrawn.',
+  APPROVAL_OWN_REQUEST: 'You cannot decide your own request. Someone else has to.',
+  APPROVAL_NOT_ELIGIBLE: 'You are not one of the people who can decide this step.',
+  APPROVAL_SAME_APPROVER:
+    'You already approved an earlier step. A different person has to approve this one.',
+  JOB_NOT_RETRYABLE: 'Only a task that failed can be tried again.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
   LETTER_TEMPLATE_INVALID:

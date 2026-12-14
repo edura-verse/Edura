@@ -7731,3 +7731,47 @@ mark,
     align-items: flex-start;
   }
 }
+
+/* os-s1: Approvals pages (list, detail, rules). */
+.approval-gap {
+  margin-left: 0.75rem;
+}
+.approval-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+.approval-facts dt {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.approval-facts dd {
+  margin: 0;
+}
+.approval-steps,
+.approval-steps-inline {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.approval-steps li {
+  padding: 0.25rem 0;
+}
+.approval-steps-inline {
+  list-style: decimal;
+}
+.approval-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.approval-timeline li {
+  padding: 0.5rem 0 0.5rem 0.875rem;
+  border-left: 2px solid var(--border);
+}
+.approval-note {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
