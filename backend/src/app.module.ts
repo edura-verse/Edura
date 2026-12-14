@@ -108,6 +108,17 @@ import { IntegrationsService } from './modules/integrations/application/integrat
 import { WebhookWorker } from './modules/integrations/application/webhook-worker.js';
 import { IntegrationsController } from './modules/integrations/http/integrations.controller.js';
 import { PublicApiController } from './modules/integrations/http/public-api.controller.js';
+// os-s8: inventory and assets
+import { AssetsService } from './modules/inventory/application/assets.service.js';
+import { CatalogService } from './modules/inventory/application/catalog.service.js';
+import { PurchasingService } from './modules/inventory/application/purchasing.service.js';
+import { InventoryReportsService } from './modules/inventory/application/reports.service.js';
+import { StockService } from './modules/inventory/application/stock.service.js';
+import { AssetsController } from './modules/inventory/http/assets.controller.js';
+import { CatalogController } from './modules/inventory/http/catalog.controller.js';
+import { PurchasingController } from './modules/inventory/http/purchasing.controller.js';
+import { InventoryReportsController } from './modules/inventory/http/reports.controller.js';
+import { StockController } from './modules/inventory/http/stock.controller.js';
 import { AnalyticsService } from './modules/learning/application/analytics.service.js';
 import { LearningService } from './modules/learning/application/learning.service.js';
 import { LearningController } from './modules/learning/http/learning.controller.js';
@@ -263,6 +274,12 @@ export class AppModule {
         AdmissionsController, // os-s5
         PublicEnquiryController, // os-s5
         AdmissionFamilyController, // os-s5
+        // os-s8
+        CatalogController,
+        StockController,
+        PurchasingController,
+        AssetsController,
+        InventoryReportsController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -316,6 +333,12 @@ export class AppModule {
         AdmissionReportsService, // os-s5
         PublicEnquiryService, // os-s5
         AdmissionFamilyService, // os-s5
+        // os-s8
+        CatalogService,
+        StockService,
+        PurchasingService,
+        AssetsService,
+        InventoryReportsService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {

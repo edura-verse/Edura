@@ -5,6 +5,12 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { notifyUsers } from '../../communications/application/notify.js';
+import {
+  type ApprovalActor,
+  approvalStatusOf,
+  decideApproval,
+  requestApproval,
+} from '../../../platform/approvals/engine.js'; // os-s8: requisitions run on the approval engine
 
 export interface ReqScope extends Actor {
   /** Reviewers (requisitions:review) see every submitted request; everyone else only their own. */
@@ -66,14 +72,33 @@ export class RequisitionsService extends TenantService {
       estimatedCostMinor?: number;
       documentRef?: string;
       submit?: boolean;
+      /** os-s8: what is asked for, line by line (a catalog item, or free text). */
+      lines?: { description: string; qty: number; estUnitCostMinor?: number; itemId?: string }[];
     },
   ) {
     return this.tenant(a, async (tx) => {
-      const r = await tx.execute<{ id: string }>(sql`
+      const lines = input.lines ?? [];
+      // With lines, the totals come from them (unless the person typed an estimate themselves).
+      const quantity = lines.length ? lines.reduce((n, l) => n + l.qty, 0) : input.quantity;
+      const lineCost = lines.reduce((n, l) => n + l.qty * (l.estUnitCostMinor ?? 0), 0);
+      const estimate =
+        input.estimatedCostMinor ??
+        (lines.some((l) => l.estUnitCostMinor !== undefined) ? lineCost : undefined);
+      if (estimate !== undefined && estimate > 2_000_000_000)
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'estimatedCostMinor', message: 'Too large' },
+        ]);
+      const r = await tx.execute<{ id: string; campus: string }>(sql`
         insert into requisitions (institution_id, title, category, description, quantity, estimated_cost_minor, document_ref, status, requester_user_id)
-        values (${a.institutionId}, ${input.title}, ${input.category}, ${input.description ?? null}, ${input.quantity}, ${input.estimatedCostMinor ?? null}, ${input.documentRef ?? null},
-          ${input.submit ? 'submitted' : 'draft'}, ${a.userId}) returning id`);
+        values (${a.institutionId}, ${input.title}, ${input.category}, ${input.description ?? null}, ${quantity}, ${estimate ?? null}, ${input.documentRef ?? null},
+          ${input.submit ? 'submitted' : 'draft'}, ${a.userId}) returning id, campus_id as campus`);
       const id = r.rows[0]?.id as string;
+      const campusId = r.rows[0]?.campus as string;
+      let pos = 0;
+      for (const l of lines) {
+        await tx.execute(sql`insert into requisition_lines (institution_id, requisition_id, item_id, description, qty, est_unit_cost_minor, position)
+          values (${a.institutionId}, ${id}, ${l.itemId ?? null}, ${l.description}, ${l.qty}, ${l.estUnitCostMinor ?? null}, ${pos++})`);
+      }
       await this.audit(
         tx,
         a,
@@ -81,7 +106,16 @@ export class RequisitionsService extends TenantService {
         'requisition',
         id,
       );
-      if (input.submit) await this.tellReviewers(tx, a, input.title);
+      if (input.submit) {
+        await requestApproval(tx, a, {
+          kind: 'requisition',
+          subjectId: id,
+          summary: input.title,
+          amountMinor: estimate,
+          campusId,
+        });
+        await this.tellReviewers(tx, a, input.title);
+      }
       return { id };
     });
   }
@@ -112,8 +146,14 @@ export class RequisitionsService extends TenantService {
   ) {
     return this.tenant(a, async (tx) => {
       const [r] = (
-        await tx.execute<{ status: Status; requester: string; title: string }>(
-          sql`select status, requester_user_id as requester, title from requisitions where id = ${id} for update`,
+        await tx.execute<{
+          status: Status;
+          requester: string;
+          title: string;
+          est: number | null;
+          campus: string;
+        }>(
+          sql`select status, requester_user_id as requester, title, estimated_cost_minor as est, campus_id as campus from requisitions where id = ${id} for update`,
         )
       ).rows;
       if (!r) throw new AppError('RESOURCE_NOT_FOUND');
@@ -135,7 +175,16 @@ export class RequisitionsService extends TenantService {
         body: `${r.title}${rule.reason ? `: ${rule.reason}` : ''}`,
         link: '/requisitions',
       });
-      if (rule.to === 'submitted') await this.tellReviewers(tx, a, r.title);
+      if (rule.to === 'submitted') {
+        await requestApproval(tx, a, {
+          kind: 'requisition',
+          subjectId: id,
+          summary: r.title,
+          amountMinor: r.est ?? undefined,
+          campusId: r.campus,
+        });
+        await this.tellReviewers(tx, a, r.title);
+      }
     });
   }
 
@@ -145,23 +194,96 @@ export class RequisitionsService extends TenantService {
   startReview(a: Actor, id: string) {
     return this.step(a, id, { from: ['submitted'], to: 'under_review', who: 'reviewer' });
   }
-  approve(a: Actor, id: string) {
-    return this.step(a, id, {
-      from: ['submitted', 'under_review'],
-      to: 'approved',
-      who: 'reviewer',
+  approve(a: ApprovalActor, id: string) {
+    return this.decide(a, id, 'approve');
+  }
+  reject(a: ApprovalActor, id: string, reason: string) {
+    return this.decide(a, id, 'reject', reason);
+  }
+
+  /** An approver's decision, made through the approval engine (the same one the Approvals page uses). */
+  private decide(a: ApprovalActor, id: string, decision: 'approve' | 'reject', reason?: string) {
+    return this.tenant(a, async (tx) => {
+      const [r] = (
+        await tx.execute<{ status: Status; requester: string; title: string }>(
+          sql`select status, requester_user_id as requester, title from requisitions where id = ${id} for update`,
+        )
+      ).rows;
+      if (!r) throw new AppError('RESOURCE_NOT_FOUND');
+      if (r.requester === a.userId) throw new AppError('AUTHZ_PERMISSION_DENIED');
+      if (r.status !== 'submitted' && r.status !== 'under_review')
+        throw new AppError('REQUISITION_INVALID_TRANSITION');
+      const open = (await approvalStatusOf(tx, 'requisition', [id])).get(id);
+      if (open?.status !== 'pending') throw new AppError('REQUISITION_INVALID_TRANSITION');
+      await decideApproval(tx, a, open.id, { action: decision, note: reason });
     });
   }
-  reject(a: Actor, id: string, reason: string) {
-    return this.step(a, id, {
-      from: ['submitted', 'under_review'],
-      to: 'rejected',
-      who: 'reviewer',
-      reason,
-    });
-  }
+
   fulfil(a: Actor, id: string) {
     return this.step(a, id, { from: ['approved'], to: 'fulfilled', who: 'reviewer' });
+  }
+
+  /** One requisition with its lines and the purchase orders made from it. */
+  detail(s: ReqScope, id: string) {
+    return this.tenant(s, async (tx) => {
+      const [r] = (
+        await tx.execute<{
+          id: string;
+          title: string;
+          category: string;
+          description: string | null;
+          quantity: number;
+          est: number | null;
+          status: Status;
+          requester_id: string;
+          requester: string;
+          reason: string | null;
+        }>(sql`select r.id, r.title, r.category, r.description, r.quantity, r.estimated_cost_minor as est, r.status,
+            r.requester_user_id as requester_id, u.display_name as requester, r.rejection_reason as reason
+          from requisitions r join users u on u.id = r.requester_user_id where r.id = ${id}`)
+      ).rows;
+      if (!r || (!s.reviewer && r.requester_id !== s.userId))
+        throw new AppError('RESOURCE_NOT_FOUND');
+      const lines = (
+        await tx.execute<{
+          id: string;
+          item_id: string | null;
+          item: string | null;
+          description: string;
+          qty: number;
+          cost: number | null;
+        }>(sql`
+          select l.id, l.item_id, i.name as item, l.description, l.qty, l.est_unit_cost_minor as cost
+          from requisition_lines l left join inventory_items i on i.id = l.item_id
+          where l.requisition_id = ${id} order by l.position`)
+      ).rows;
+      const orders = (
+        await tx.execute<{ id: string; po_no: string; status: string }>(
+          sql`select id, po_no, status from purchase_orders where requisition_id = ${id} order by created_at`,
+        )
+      ).rows;
+      return {
+        id: r.id,
+        title: r.title,
+        category: r.category,
+        description: r.description,
+        quantity: r.quantity,
+        estimatedCostMinor: r.est,
+        status: r.status,
+        requester: r.requester,
+        requesterUserId: r.requester_id,
+        rejectionReason: r.reason,
+        lines: lines.map((l) => ({
+          id: l.id,
+          itemId: l.item_id,
+          item: l.item,
+          description: l.description,
+          qty: l.qty,
+          estUnitCostMinor: l.cost,
+        })),
+        purchaseOrders: orders.map((o) => ({ id: o.id, poNo: o.po_no, status: o.status })),
+      };
+    });
   }
 
   /** Every status change, from the audit trail. Visible to the requester and to reviewers. */

@@ -47,6 +47,8 @@ const ENTERPRISE = [
   'Discussions and the guardian child-progress view',
   'Early Literacy and Play & Learn games',
   'Integrations: API keys and webhooks for your own software',
+  // os-s8
+  'Inventory and assets: stock, purchase orders, asset tags with QR labels, and write-offs',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },

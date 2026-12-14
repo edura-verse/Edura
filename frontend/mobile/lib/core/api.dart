@@ -181,6 +181,10 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'APPRAISAL_CYCLE_STATE' => 'That is not possible in the appraisal cycle’s current state.',
   'APPRAISAL_LOCKED' => 'This appraisal belongs to a closed cycle, so it can no longer change.',
   'APPRAISAL_INCOMPLETE' => 'Rate every criterion before submitting.',
+  // os-s8
+  'INVENTORY_ASSET_INVALID_TRANSITION' => 'That is not possible from the asset’s current status. For example, take it back before assigning it again.',
+  'INVENTORY_ASSET_NOT_ASSIGNED' => 'Nobody has this asset right now.',
+  'INVENTORY_INSUFFICIENT_STOCK' => 'There is not enough stock for that. Check the quantity on hand.',
   'ORIGIN_NOT_ALLOWED' => 'Edura refused this request. Update the app and try again.',
   _ => _canonicalMessage(canonicalCode(e)),
 };
@@ -189,8 +193,7 @@ String friendlyError(Object e) => switch (errorCode(e)) {
 /// (same words as the website's lib/client.ts).
 String _canonicalMessage(String? canonical) => switch (canonical) {
   'INVALID_ARGUMENT' => 'Please check the details you entered.',
-  'FAILED_PRECONDITION' =>
-    'That cannot be done while it is in its current state. Refresh and check it.',
+  'FAILED_PRECONDITION' => 'That cannot be done while it is in its current state. Refresh and check it.',
   'NOT_FOUND' => 'That item was not found. It may have been removed.',
   'ALREADY_EXISTS' => 'That already exists. Use a different name or number.',
   'PERMISSION_DENIED' => 'You do not have permission to do that.',

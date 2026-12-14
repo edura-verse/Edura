@@ -73,6 +73,21 @@ const COMMON: Record<string, string> = {
   LIBRARY_NO_COPIES: 'No copies of that book are available right now.',
   LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
   LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
+  // os-s8: inventory and assets
+  INVENTORY_INSUFFICIENT_STOCK: 'There is not enough stock for that. Check the quantity on hand.',
+  INVENTORY_WRONG_ITEM_KIND:
+    'That works on counted stock only. Assets are tracked one by one in the Asset Register.',
+  INVENTORY_ARCHIVED: 'That item, place or supplier is archived. Restore it first.',
+  INVENTORY_NEGATIVE_STOCK_IN_USE:
+    'Some stock is already below zero. Correct it (receive stock or count it) before turning negative stock off.',
+  INVENTORY_PO_INVALID_TRANSITION: 'That is not possible from the purchase order’s current status.',
+  INVENTORY_RECEIPT_EXCEEDS_ORDER: 'That is more than is still outstanding on the purchase order.',
+  INVENTORY_ASSET_INVALID_TRANSITION:
+    'That is not possible from the asset’s current status. For example, return it before assigning it again.',
+  INVENTORY_ASSET_NOT_ASSIGNED: 'Nobody has this asset right now.',
+  INVENTORY_WRITE_OFF_NOT_PENDING: 'That write-off has already been decided.',
+  INVENTORY_LINE_NEEDS_ITEM:
+    'Every line needs an item from the Item Catalog before a purchase order can be made. Choose one for each line.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
   FEE_REFUND_EXCEEDS: 'That is more than was received on this voucher (counting refunds already asked for).', // os-s2
   FEE_REQUEST_NOT_PENDING: 'That request has already been decided or withdrawn.', // os-s2

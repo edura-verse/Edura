@@ -293,6 +293,38 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That change is not allowed from the requisition’s current status',
   },
+  // os-s8: inventory and assets
+  INVENTORY_INSUFFICIENT_STOCK: { status: 409, title: 'There is not enough stock for that' },
+  INVENTORY_WRONG_ITEM_KIND: {
+    status: 409,
+    title: 'That works on counted stock only; assets are tracked one by one',
+  },
+  INVENTORY_ARCHIVED: { status: 409, title: 'That item, place or supplier is archived' },
+  INVENTORY_NEGATIVE_STOCK_IN_USE: {
+    status: 409,
+    title: 'Some stock is already below zero; correct it before turning negative stock off',
+  },
+  INVENTORY_PO_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the purchase order’s current status',
+  },
+  INVENTORY_RECEIPT_EXCEEDS_ORDER: {
+    status: 409,
+    title: 'More was received than is still outstanding on the purchase order',
+  },
+  INVENTORY_ASSET_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the asset’s current status',
+  },
+  INVENTORY_ASSET_NOT_ASSIGNED: { status: 409, title: 'The asset is not assigned to anyone' },
+  INVENTORY_WRITE_OFF_NOT_PENDING: {
+    status: 409,
+    title: 'That write-off has already been decided',
+  },
+  INVENTORY_LINE_NEEDS_ITEM: {
+    status: 409,
+    title: 'Every line needs an item from the catalog before a purchase order can be made',
+  },
   PLAN_FEATURE_NOT_INCLUDED: { status: 403, title: 'Your plan does not include this feature' },
   PLAN_CAMPUS_LIMIT: {
     status: 409,

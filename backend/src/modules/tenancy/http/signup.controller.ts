@@ -41,6 +41,7 @@ export const RESERVED = new Set([
   'help',
   'home',
   'how-it-works',
+  'inventory', // os-s8
   'login',
   'mail',
   'meet',

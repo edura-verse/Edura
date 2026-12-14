@@ -17,6 +17,7 @@ import '../features/fees/receipts.dart'; // os-s2
 import '../features/hr/appraisals.dart'; // os-s3
 import '../features/hr/leave.dart';
 import '../features/hr/my_hr.dart';
+import '../features/inventory/inventory.dart'; // os-s8
 import '../features/letters/letters.dart';
 import '../features/notifications/notifications.dart';
 import '../features/payroll/payslips.dart'; // os-s4
@@ -144,6 +145,22 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          // os-s8: inventory and assets
+          GoRoute(
+            path: '/inventory/scan',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: ScanAssetScreen(code: state.uri.queryParameters['code']),
+            ),
+          ),
+          GoRoute(
+            path: '/inventory/my-assets',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyAssetsScreen()),
+          ),
+          GoRoute(
+            path: '/inventory/count',
+            pageBuilder: (_, _) => const NoTransitionPage(child: StockCountScreen()),
           ),
           GoRoute(
             path: '/letters',

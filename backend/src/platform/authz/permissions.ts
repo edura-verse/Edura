@@ -70,6 +70,9 @@ export const PERMISSIONS = [
   'admissions:manage',
   // Channel providers (email, SMS, WhatsApp), message automations and emergency notices. Owner and Institute Administrator only.
   'comms:configure', // os-s6
+  // os-s8: see stock, assets and purchase orders / change them (Store Keeper, administrators).
+  'inventory:read',
+  'inventory:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -216,6 +219,12 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'admission_officer',
     name: 'Admission Officer',
     permissions: ['admissions:read', 'admissions:manage', 'academics:read', 'requisitions:request'],
+  },
+  {
+    // os-s8
+    key: 'store_keeper',
+    name: 'Store Keeper',
+    permissions: ['people:read', 'inventory:read', 'inventory:manage', 'requisitions:request'],
   },
 ];
 

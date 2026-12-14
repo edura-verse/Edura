@@ -469,6 +469,84 @@ export const NAV: NavGroup[] = [
       { label: 'Approvals', href: '/approvals', staff: true }, // os-s1
       { label: 'Approval Rules', href: '/admin/approval-rules', perm: 'approvals:manage' }, // os-s1
       { label: 'Background Tasks', href: '/admin/background-tasks', perm: 'settings:manage' }, // os-s1
+      // os-s8: Inventory (Enterprise). The sub-pages are reached from the Inventory page's own tabs.
+      {
+        label: 'Inventory',
+        href: '/inventory',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Item Catalog',
+        href: '/inventory/items',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Stock Levels',
+        href: '/inventory/stock',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Issue / Transfer',
+        href: '/inventory/move',
+        feature: 'inventory',
+        perm: 'inventory:manage',
+        section: 'Inventory',
+      },
+      {
+        label: 'Receive Stock',
+        href: '/inventory/receive',
+        feature: 'inventory',
+        perm: 'inventory:manage',
+        section: 'Inventory',
+      },
+      {
+        label: 'Purchase Orders',
+        href: '/inventory/purchase-orders',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Suppliers',
+        href: '/inventory/suppliers',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Asset Register',
+        href: '/inventory/assets',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Asset Labels',
+        href: '/inventory/labels',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Inventory Reports',
+        href: '/inventory/reports',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
+      {
+        label: 'Inventory Settings',
+        href: '/inventory/settings',
+        feature: 'inventory',
+        perm: 'inventory:read',
+        section: 'Inventory',
+      },
     ],
   },
   {
@@ -479,6 +557,13 @@ export const NAV: NavGroup[] = [
       { label: 'Security', href: '/security', everyone: true },
       { label: 'Connected AI Apps', href: '/account/ai-apps', everyone: true },
       { label: 'My Payslips', href: '/payroll/my', staff: true }, // os-s4
+      // os-s8: staff see the equipment they hold.
+      {
+        label: 'My Assets',
+        href: '/inventory/my-assets',
+        feature: 'inventory',
+        perm: 'requisitions:request',
+      },
     ],
   },
 ];

@@ -43,6 +43,12 @@ GATE = {
  "14.7": P("admissions:manage"), "14.8": P("admissions:read"), "14.9": P("admissions:read"), "14.10": P("admissions:read"), "14.11": P("admissions:manage"), "14.12": R("guardian"),
  # os-s6: Communications hub (13.6 Compose, 13.7 Message templates, 13.8 Campaigns and the delivery report, 13.9 Scheduled messages, 13.10 Provider settings, 13.11 Notification preferences = everyone)
  "13.6": P("comms:send"), "13.7": P("comms:send"), "13.8": P("comms:send"), "13.9": P("comms:send"), "13.10": P("comms:configure"),
+#RENUMBER  # os-s8 (chapter 14, Inventory and assets): 14.1 Item catalog, 14.2 Stock levels and count, 14.3 Receive/issue/transfer,
+#RENUMBER  # 14.4 Suppliers and purchase orders, 14.5 Asset register, 14.6 Asset labels, 14.7 Maintenance and write-offs,
+#RENUMBER  # 14.8 Inventory reports, 14.9 Inventory settings, 14.10 My Assets
+#RENUMBER  "14.1": P("inventory:read"), "14.2": P("inventory:read"), "14.3": P("inventory:manage"), "14.4": P("inventory:read"),
+#RENUMBER  "14.5": P("inventory:read"), "14.6": P("inventory:read"), "14.7": P("inventory:manage"), "14.8": P("inventory:read"),
+#RENUMBER  "14.9": P("inventory:read"), "14.10": P("requisitions:request"),
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -65,7 +71,8 @@ for ci, ch in enumerate(g2["CHAPTERS"], 1):
                 q = clean(m.group(1)); add(f"faq{len(entries)}", {}, [q], q, [clean(m.group(2))])
 
 # quick-reference rows the word match gets wrong
-QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
+QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the stock": "inventory:manage", "Give equipment to a teacher": "inventory:manage", "See what equipment I hold": "requisitions:request", "Print asset labels": "inventory:read",  # os-s8
+           "Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
            "Hold a student back a year": "academics:manage", "See past students": "people:read",

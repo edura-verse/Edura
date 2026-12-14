@@ -29,7 +29,20 @@ describe('areaOf', () => {
     expect(areaOf('promotions.rollover')).toBe('people');
     expect(areaOf('member.role_assigned')).toBe('signin');
     expect(areaOf('role.created')).toBe('signin');
+    expect(areaOf('inventory.po_created')).toBe('inventory'); // os-s8
     expect(areaOf('something.new')).toBe('other');
+  });
+});
+
+// os-s8
+describe('inventory wording', () => {
+  it('reads as plain sentences', () => {
+    expect(
+      describeEntry(e('inventory.asset_assigned', { tagNo: 'LAP-000012', person: 'Sana Ali' })),
+    ).toBe('Ayesha Khan gave the asset LAP-000012 to Sana Ali');
+    expect(
+      describeEntry(e('inventory.po_submitted', { poNo: 'PO-000003', totalMinor: 150000 })),
+    ).toBe('Ayesha Khan sent purchase order PO-000003 (PKR 1,500) for approval');
   });
 });
 
@@ -327,7 +340,14 @@ describe('every audit action has wording', () => {
     'results.exam_': ['submitted', 'returned', 'approved', 'published'],
   };
   // Passed through a helper (`repost(..., 'quote.students_added')`), which the scan cannot see into.
-  const VIA_HELPER = ['quote.students_added', 'quote.student_removed'];
+  const VIA_HELPER = [
+    'quote.students_added',
+    'quote.student_removed',
+    // os-s8: PurchasingService.step(..., action)
+    'inventory.po_ordered',
+    'inventory.po_reopened',
+    'inventory.po_closed',
+  ];
 
   const found = new Set<string>(VIA_HELPER);
   const templates = new Set<string>();

@@ -25,6 +25,7 @@ String? appRoute(String href) {
     '/admissions/my', // os-s5
     '/admissions/enquiries', // os-s5
     '/admissions/follow-ups', // os-s5
+    '/inventory/my-assets', // os-s8
   };
   if (same.contains(path)) return path;
   // Issue keeps its query: ?classId=&top3= from the leaderboard.
@@ -32,6 +33,9 @@ String? appRoute(String href) {
     final q = Uri.parse(href).query;
     return q.isEmpty ? path : '$path?$q';
   }
+  // os-s8: a label's address (/inventory/assets/tag/<tag>) opens the asset in the app.
+  final tag = RegExp(r'^/inventory/assets/tag/([A-Za-z0-9-]{3,40})$').firstMatch(path);
+  if (tag != null) return '/inventory/scan?code=${tag.group(1)}';
   final mapped = const {
     '/academics/attendance': '/attendance',
     '/finance/collect': '/collect-fee',
@@ -287,6 +291,32 @@ const nav = [
     NavItem('Approvals', route: '/approvals', staff: true), // os-s1
     NavItem('Approval Rules', perm: 'approvals:manage'), // os-s1: website only
     NavItem('Background Tasks', perm: 'settings:manage'), // os-s1: website only
+    // os-s8: Inventory (Enterprise), as the website's Inventory section. Stock levels, receiving,
+    // purchase orders and reports are website-only; the app has the asset scan and the stock count.
+    NavItem('Inventory', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem('Item Catalog', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem('Stock Levels', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem(
+      'Stock Count',
+      route: '/inventory/count',
+      feature: 'inventory',
+      perm: 'inventory:manage',
+      section: 'Inventory',
+    ),
+    NavItem('Issue / Transfer', feature: 'inventory', perm: 'inventory:manage', section: 'Inventory'),
+    NavItem('Receive Stock', feature: 'inventory', perm: 'inventory:manage', section: 'Inventory'),
+    NavItem('Purchase Orders', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem('Suppliers', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem(
+      'Asset Register',
+      route: '/inventory/scan',
+      feature: 'inventory',
+      perm: 'inventory:read',
+      section: 'Inventory',
+    ),
+    NavItem('Asset Labels', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem('Inventory Reports', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
+    NavItem('Inventory Settings', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),
   ]),
   NavGroup('My Account', 'user', [
     NavItem('My Account', route: '/profile', everyone: true),
@@ -294,5 +324,11 @@ const nav = [
     NavItem('Change Password', everyone: true),
     NavItem('Security', everyone: true),
     NavItem('Connected AI Apps', everyone: true),
+    NavItem(
+      'My Assets',
+      route: '/inventory/my-assets',
+      feature: 'inventory',
+      perm: 'requisitions:request',
+    ), // os-s8
   ]),
 ];

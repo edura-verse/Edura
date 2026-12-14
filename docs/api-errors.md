@@ -215,6 +215,16 @@ Every error is `application/problem+json` (RFC 9457):
 | `LIBRARY_ALREADY_RETURNED` | 409 | `FAILED_PRECONDITION` | That loan has already been returned |
 | `LIBRARY_COPIES_IN_USE` | 409 | `FAILED_PRECONDITION` | More copies are on loan than the new total |
 | `REQUISITION_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the requisition’s current status |
+| `INVENTORY_INSUFFICIENT_STOCK` | 409 | `FAILED_PRECONDITION` | There is not enough stock for that |
+| `INVENTORY_WRONG_ITEM_KIND` | 409 | `FAILED_PRECONDITION` | That works on counted stock only; assets are tracked one by one |
+| `INVENTORY_ARCHIVED` | 409 | `FAILED_PRECONDITION` | That item, place or supplier is archived |
+| `INVENTORY_NEGATIVE_STOCK_IN_USE` | 409 | `FAILED_PRECONDITION` | Some stock is already below zero; correct it before turning negative stock off |
+| `INVENTORY_PO_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the purchase order’s current status |
+| `INVENTORY_RECEIPT_EXCEEDS_ORDER` | 409 | `FAILED_PRECONDITION` | More was received than is still outstanding on the purchase order |
+| `INVENTORY_ASSET_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the asset’s current status |
+| `INVENTORY_ASSET_NOT_ASSIGNED` | 409 | `FAILED_PRECONDITION` | The asset is not assigned to anyone |
+| `INVENTORY_WRITE_OFF_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | That write-off has already been decided |
+| `INVENTORY_LINE_NEEDS_ITEM` | 409 | `FAILED_PRECONDITION` | Every line needs an item from the catalog before a purchase order can be made |
 | `PLAN_FEATURE_NOT_INCLUDED` | 403 | `PERMISSION_DENIED` | Your plan does not include this feature |
 | `PLAN_CAMPUS_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | Your plan allows fewer campuses; archive a campus or choose a bigger plan |
 | `PLAN_STUDENT_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | Your plan allows fewer students; archive students or ask for a bigger plan |

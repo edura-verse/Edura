@@ -53,6 +53,7 @@ const PAGES = new Set([
   'finance',
   'home',
   'how-it-works',
+  'inventory', // os-s8
   'login',
   'meet',
   'meetings',

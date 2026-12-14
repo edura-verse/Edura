@@ -40,7 +40,9 @@ export type Feature =
   // Templates, audience builder, campaigns, scheduling, channel providers and delivery reports (Standard and up).
   | 'comms_channels' // os-s6
   // Timetable generator, scheduling setup and versions (Standard and up; the manual editor is on every plan). os-s7
-  | 'timetable_generator';
+  | 'timetable_generator'
+  // os-s8: stock, assets and purchase orders (Enterprise).
+  | 'inventory';
 
 const FEATURE_KEY = 'edura:feature';
 

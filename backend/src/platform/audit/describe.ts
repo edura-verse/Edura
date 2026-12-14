@@ -10,6 +10,7 @@ export type Area =
   | 'signin'
   | 'settings'
   | 'learning'
+  | 'inventory' // os-s8
   | 'other';
 export type Changes = Record<string, [unknown, unknown]>;
 type Meta = Record<string, unknown>;
@@ -73,6 +74,8 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
       'meeting.',
     ],
   },
+  // os-s8
+  { key: 'inventory', label: 'Inventory and assets', prefixes: ['inventory.'] },
 ];
 
 export const areaOf = (action: string): Area =>
@@ -411,6 +414,49 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'certificate_design.archived': (m) => `archived ${the('certificate design', m)}`,
   'certificate_design.created': (m) => `added ${the('certificate design', m)}`,
   'leaderboard.weights_changed': () => 'changed how the class leaderboard is weighted',
+  // os-s8: inventory and assets
+  'inventory.asset_added': (m) =>
+    `added the asset ${s(m, 'tagNo') || 'a new asset'} to the register`,
+  'inventory.asset_assigned': (m) =>
+    `gave the asset ${s(m, 'tagNo') || 'an asset'} to ${person(m, s(m, 'toKind') ? `a ${words(s(m, 'toKind'))}` : 'someone')}`,
+  'inventory.asset_changed': (m) =>
+    `changed the details of the asset ${s(m, 'tagNo') || 'an asset'}`,
+  'inventory.asset_returned': (m) =>
+    `took back the asset ${s(m, 'tagNo') || 'an asset'}${s(m, 'condition') ? ` (${s(m, 'condition')})` : ''}`,
+  'inventory.category_added': (m) => `added the stock category ${s(m, 'name') || ''}`.trim(),
+  'inventory.category_changed': () => 'changed a stock category',
+  'inventory.counted': () => 'booked a stock count',
+  'inventory.goods_received': (m) =>
+    `received goods${s(m, 'poNo') ? ` for purchase order ${s(m, 'poNo')}` : ''}`,
+  'inventory.issued': (m) =>
+    `issued ${num(m, 'qty') === undefined ? 'stock' : `${num(m, 'qty')} unit${num(m, 'qty') === 1 ? '' : 's'}`} from the store`,
+  'inventory.item_added': (m) => `added ${the('stock item', m)}`,
+  'inventory.item_changed': () => 'changed a stock item',
+  'inventory.location_added': (m) => `added ${the('store location', m)}`,
+  'inventory.location_changed': () => 'changed a store location',
+  'inventory.maintenance_finished': (m) =>
+    `finished the maintenance of the asset ${s(m, 'tagNo') || 'an asset'}`,
+  'inventory.maintenance_started': (m) =>
+    `sent the asset ${s(m, 'tagNo') || 'an asset'} for maintenance`,
+  'inventory.po_approved': (m) => `approved purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_cancelled': (m) => `cancelled purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_changed': () => 'changed a purchase order',
+  'inventory.po_closed': (m) => `closed purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_created': (m) => `created purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_ordered': (m) => `marked purchase order ${s(m, 'poNo')} as ordered`.trim(),
+  'inventory.po_rejected': (m) => `rejected purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_reopened': (m) => `reopened purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_submitted': (m) =>
+    `sent purchase order ${s(m, 'poNo')}${num(m, 'totalMinor') === undefined ? '' : ` (${money(m, 'totalMinor')})`} for approval`,
+  'inventory.settings_changed': () => 'changed the inventory settings',
+  'inventory.supplier_added': (m) => `added the supplier ${s(m, 'name')}`.trim(),
+  'inventory.supplier_changed': () => 'changed a supplier',
+  'inventory.transferred': () => 'moved stock between two store locations',
+  'inventory.write_off_approved': () => 'approved a write-off',
+  'inventory.write_off_cancelled': () => 'withdrew a write-off request',
+  'inventory.write_off_rejected': () => 'rejected a write-off',
+  'inventory.write_off_requested': (m) =>
+    `asked to write off ${s(m, 'summary') || 'stock or an asset'}`,
   'letters.issued': (m) => `issued ${s(m, 'title')} ${s(m, 'serial')} to ${who(m, 'someone')}`,
   'letters.revoked': (m) => `revoked letter ${s(m, 'serial')}`,
   'letters.template_archived': (m) => `archived the letter template ${s(m, 'title')}`,
