@@ -314,6 +314,23 @@ export const ERROR_CATALOG = {
   RECORDING_NOT_READY: { status: 409, title: 'This recording is still being made' },
   RECORDING_EXPIRED: { status: 410, title: 'This recording was deleted after 72 hours' },
 
+  // ── Admissions (os-s5) ───────────────────────────────────────────────────
+  ADMISSIONS_NOT_APPROVED: { status: 409, title: 'Only an approved enquiry can be enrolled' },
+  ADMISSIONS_ALREADY_ENROLLED: { status: 409, title: 'This enquiry has already been enrolled' },
+  ADMISSIONS_CLOSED: {
+    status: 409,
+    title: 'This enquiry is enrolled or merged and can no longer be changed',
+  },
+  ADMISSIONS_DECISION_PENDING: {
+    status: 409,
+    title: 'A decision on this enquiry is already waiting for approval',
+  },
+  ADMISSIONS_STAGE_IN_USE: {
+    status: 409,
+    title: 'Enquiries are in this stage, or it is the last one of its kind',
+  },
+  ADMISSIONS_BOT_CHECK_FAILED: { status: 400, title: 'The security check was not passed' },
+
   // ── Organizations ────────────────────────────────────────────────────────
   ORG_SUPER_ADMIN_ONLY: {
     status: 403,

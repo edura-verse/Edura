@@ -193,6 +193,54 @@ export const NAV: NavGroup[] = [
       { label: 'My HR Record', href: '/hr/my', feature: 'hr', staff: true },
     ],
   },
+  // os-s5: Admission CRM (Standard plan and up).
+  {
+    label: 'Admissions',
+    items: [
+      {
+        label: 'Admissions Dashboard',
+        href: '/admissions',
+        feature: 'admissions',
+        perm: 'admissions:read',
+      },
+      {
+        label: 'Enquiries',
+        href: '/admissions/enquiries',
+        feature: 'admissions',
+        perm: 'admissions:read',
+      },
+      {
+        label: 'Pipeline',
+        href: '/admissions/pipeline',
+        feature: 'admissions',
+        perm: 'admissions:read',
+      },
+      {
+        label: 'Follow-ups',
+        href: '/admissions/follow-ups',
+        feature: 'admissions',
+        perm: 'admissions:read',
+      },
+      {
+        label: 'Application Review',
+        href: '/admissions/review',
+        feature: 'admissions',
+        perm: 'admissions:read',
+      },
+      {
+        label: 'Admission Settings',
+        href: '/admissions/settings',
+        feature: 'admissions',
+        perm: 'admissions:read',
+      },
+      {
+        label: 'Application Status',
+        href: '/admissions/my',
+        feature: 'admissions',
+        guardian: true,
+      },
+    ],
+  },
   {
     label: 'Communication',
     items: [

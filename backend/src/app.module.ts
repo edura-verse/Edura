@@ -10,6 +10,19 @@ import { CalendarController } from './modules/academics/http/calendar.controller
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
 import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
 import { TimetableController } from './modules/academics/http/timetable.controller.js';
+import { AdmissionDecisionService } from './modules/admissions/application/decision.service.js'; // os-s5
+import { EnquiriesService } from './modules/admissions/application/enquiries.service.js'; // os-s5
+import { AdmissionEnrolService } from './modules/admissions/application/enrol.service.js'; // os-s5
+import { AdmissionExtrasService } from './modules/admissions/application/extras.service.js'; // os-s5
+import { AdmissionFamilyService } from './modules/admissions/application/family.service.js'; // os-s5
+import { PublicEnquiryService } from './modules/admissions/application/public.service.js'; // os-s5
+import { AdmissionReportsService } from './modules/admissions/application/reports.service.js'; // os-s5
+import { AdmissionSettingsService } from './modules/admissions/application/settings.service.js'; // os-s5
+import { AdmissionsController } from './modules/admissions/http/admissions.controller.js'; // os-s5
+import {
+  AdmissionFamilyController,
+  PublicEnquiryController,
+} from './modules/admissions/http/public-enquiry.controller.js'; // os-s5
 import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
 import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
 import { AssistantController } from './modules/assistant/assistant.controller.js';
@@ -230,6 +243,9 @@ export class AppModule {
         MyAppraisalsController,
         PayrollController, // os-s4
         PayslipsController, // os-s4
+        AdmissionsController, // os-s5
+        PublicEnquiryController, // os-s5
+        AdmissionFamilyController, // os-s5
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -275,6 +291,14 @@ export class AppModule {
         PayrollRunsService, // os-s4
         PayrollLoansService, // os-s4
         PayrollReportsService, // os-s4
+        EnquiriesService, // os-s5
+        AdmissionSettingsService, // os-s5
+        AdmissionExtrasService, // os-s5
+        AdmissionDecisionService, // os-s5
+        AdmissionEnrolService, // os-s5
+        AdmissionReportsService, // os-s5
+        PublicEnquiryService, // os-s5
+        AdmissionFamilyService, // os-s5
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {

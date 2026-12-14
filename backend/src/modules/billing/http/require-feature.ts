@@ -34,7 +34,9 @@ export type Feature =
   // os-s3: HR records, exit workflow and appraisals (Standard and up). Leave is on every plan.
   | 'hr'
   // os-s4: salary structures, payroll runs and payslips (Standard and up, decision D1).
-  | 'payroll';
+  | 'payroll'
+  // Admission CRM: enquiries, pipeline, public enquiry form (Standard and up; os-s5, D1).
+  | 'admissions';
 
 const FEATURE_KEY = 'edura:feature';
 

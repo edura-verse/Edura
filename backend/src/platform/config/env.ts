@@ -123,6 +123,11 @@ const schema = z.object({
       .regex(/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$|^localhost$/)
       .optional(),
   ),
+  // os-s5: Cloudflare Turnstile on the public enquiry form. Both unset = no check (honeypot and rate
+  // limits still apply). The site key is public (the page loads the widget with it); the secret is
+  // backend only. Setting one without the other is refused at boot.
+  TURNSTILE_SITE_KEY: z.preprocess(blank, z.string().min(8).max(100).optional()),
+  TURNSTILE_SECRET_KEY: z.preprocess(blank, z.string().min(8).max(200).optional()),
   WEB_ORIGINS: z
     .string()
     .default('http://localhost:3000')
@@ -140,6 +145,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const env = schema.parse(source);
   if (env.AI_PROVIDER === 'bedrock' && !env.AWS_BEARER_TOKEN_BEDROCK)
     throw new Error('AI_PROVIDER=bedrock needs AWS_BEARER_TOKEN_BEDROCK (a Bedrock API key)');
+  if (Boolean(env.TURNSTILE_SITE_KEY) !== Boolean(env.TURNSTILE_SECRET_KEY))
+    throw new Error('TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together'); // os-s5
   if (env.NODE_ENV === 'production') {
     if (!env.SESSION_COOKIE_NAME.startsWith('__Host-')) {
       throw new Error('SESSION_COOKIE_NAME must start with __Host- in production');

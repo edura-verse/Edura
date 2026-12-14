@@ -36,6 +36,7 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
       'hr.',
       'leave.',
       'appraisal.',
+      'admissions.', // os-s5
     ],
   },
   {
@@ -214,6 +215,34 @@ const kindWords = (m: Meta) => (s(m, 'kind') || 'approval').replace(/_/g, ' '); 
 const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'academics.structure_copied': (m) =>
     `copied the sections, classes and subjects into ${the('academic year', m)}`,
+  // os-s5: admissions
+  'admissions.activity_logged': () => 'logged a note or call on an admission enquiry',
+  'admissions.assessment_removed': () => 'removed an entrance test result from an enquiry',
+  'admissions.assessment_saved': () => 'saved an entrance test result on an enquiry',
+  'admissions.decision_not_approved': () => 'did not approve a proposed admission decision',
+  'admissions.decision_proposed': (m) =>
+    `proposed to ${s(m, 'decision') === 'reject' ? 'reject' : 'approve'} an admission enquiry (waiting for approval)`,
+  'admissions.decision_withdrawn': () => 'withdrew a proposed admission decision',
+  'admissions.document_added': () => 'added a document to an admission enquiry',
+  'admissions.document_removed': () => 'removed a document from an admission enquiry',
+  'admissions.document_viewed': () => 'opened a document on an admission enquiry',
+  'admissions.enquiry_approved': () => 'approved an admission enquiry',
+  'admissions.enquiry_created': () => 'added an admission enquiry',
+  'admissions.enquiry_enrolled': () => 'enrolled an admission enquiry as a student',
+  'admissions.enquiry_merged': () => 'merged two admission enquiries',
+  'admissions.enquiry_rejected': () => 'rejected an admission enquiry',
+  'admissions.enquiry_submitted_public': () => 'a family sent an enquiry from the public form',
+  'admissions.enquiry_updated': () => 'changed the details of an admission enquiry',
+  'admissions.exported': () => 'exported the admission enquiries',
+  'admissions.settings_changed': () => 'changed the admission settings',
+  'admissions.stage_archived': () => 'archived an admission stage',
+  'admissions.stage_changed': (m) =>
+    s(m, 'from') && s(m, 'to')
+      ? `moved an admission enquiry from ${s(m, 'from')} to ${s(m, 'to')}`
+      : 'moved an admission enquiry to another stage',
+  'admissions.stage_created': () => 'added an admission stage',
+  'admissions.stage_renamed': () => 'renamed an admission stage',
+  'admissions.stages_reordered': () => 'reordered the admission stages',
   // os-s1: approvals, background tasks and provider credentials
   'approval.approved': (m) =>
     `approved ${m.finished === false ? 'a step of ' : ''}a ${kindWords(m)} request`,

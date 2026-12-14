@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/shell.dart';
 import '../features/approvals/approvals.dart'; // os-s1
+import '../features/admissions/admissions.dart'; // os-s5
 import '../features/attendance/attendance.dart';
 import '../features/messages/messages.dart';
 import '../features/auth/action_screen.dart';
@@ -96,6 +97,19 @@ final routerProvider = Provider<GoRouter>((ref) {
               key: state.pageKey,
               child: StudentProfileScreen(state.pathParameters['userId']!),
             ),
+          ),
+          // os-s5: Admission CRM
+          GoRoute(
+            path: '/admissions/my',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyApplicationsScreen()),
+          ),
+          GoRoute(
+            path: '/admissions/enquiries',
+            pageBuilder: (_, _) => const NoTransitionPage(child: EnquiriesScreen()),
+          ),
+          GoRoute(
+            path: '/admissions/follow-ups',
+            pageBuilder: (_, _) => const NoTransitionPage(child: FollowUpsScreen()),
           ),
           GoRoute(
             // os-s1: Approvals queue, one request, approve / reject

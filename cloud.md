@@ -58,6 +58,10 @@ AWS_BEDROCK_REGION=ap-southeast-2
 AI_MODEL=amazon.nova-lite-v1:0
 AI_DAILY_BUDGET_USD=1
 AI_MONTHLY_BUDGET_USD=10
+# os-s5: public enquiry form bot check (Cloudflare Turnstile). Both or neither. Empty = the form relies on
+# its hidden field and per-address rate limit only. The secret is backend .env only, never in the web app.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
 # Docker Compose only (Option 2)
 POSTGRES_PASSWORD=$A
 RUNTIME_PASSWORD=$R

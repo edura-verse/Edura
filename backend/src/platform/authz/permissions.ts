@@ -64,6 +64,10 @@ export const PERMISSIONS = [
   'payroll:read',
   'payroll:manage',
   'payroll:approve',
+  // os-s5: see enquiries, the pipeline and admission reports of the campuses in your role.
+  'admissions:read',
+  // os-s5: add, move, decide and enrol enquiries (settings need settings:manage).
+  'admissions:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -201,6 +205,13 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
     key: 'librarian',
     name: 'Librarian',
     permissions: ['people:read', 'library:read', 'library:manage', 'requisitions:request'],
+  },
+  {
+    // os-s5: runs the admission desk. Enrolling creates the pending student and guardian itself, so
+    // the officer needs no people permission.
+    key: 'admission_officer',
+    name: 'Admission Officer',
+    permissions: ['admissions:read', 'admissions:manage', 'academics:read', 'requisitions:request'],
   },
 ];
 

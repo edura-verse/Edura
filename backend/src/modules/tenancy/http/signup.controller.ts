@@ -23,6 +23,8 @@ export const RESERVED = new Set([
   'account',
   'admin',
   'administrator',
+  'admissions', // os-s5
+  'enquire', // os-s5
   'api',
   'app',
   'assessments',

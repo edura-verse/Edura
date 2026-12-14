@@ -38,6 +38,9 @@ GATE = {
  # os-s3: HR (My Leave, My Appraisals, My HR record are for any staff: no gate)
  "6.15": P("hr:read"), "6.16": P("hr:read"), "6.17": P("hr:read"), "6.18": P("hr:manage"), "6.19": P("hr:manage"),
  "6.21": P("leave:approve"), "6.22": P("leave:approve"), "6.23": P("appraisals:manage"),
+ # os-s5: Admissions chapter ("Admissions: from first enquiry to enrolment")
+ "14.1": P("admissions:read"), "14.2": P("admissions:read"), "14.3": P("admissions:manage"), "14.4": P("admissions:read"), "14.5": P("admissions:read"), "14.6": P("admissions:read"),
+ "14.7": P("admissions:manage"), "14.8": P("admissions:read"), "14.9": P("admissions:read"), "14.10": P("admissions:read"), "14.11": P("admissions:manage"), "14.12": R("guardian"),
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -73,7 +76,8 @@ QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage",
            "Set the bank account or payment note on fee vouchers": "billing:manage", "Get told when a student or payment is added": "integrations:manage",
            # os-s3
            "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",
-           "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage"}
+           "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage",
+           "Record an admission enquiry": "admissions:manage", "See whom to call today": "admissions:read", "Enrol an approved child": "admissions:manage"}
 QR_STAFF = {"Apply for leave", "Rate myself in an appraisal", "See my own HR documents"}  # os-s3: any staff member
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):

@@ -169,6 +169,15 @@ const COMMON: Record<string, string> = {
   APPRAISAL_LOCKED: 'This appraisal belongs to a closed cycle, so it can no longer change.',
   APPRAISAL_WEIGHTS: 'The criteria weights must add up to exactly 100%.',
   APPRAISAL_INCOMPLETE: 'Rate every criterion before submitting.',
+  // os-s5: admissions
+  ADMISSIONS_NOT_APPROVED: 'Only an approved enquiry can be enrolled. Approve it first.',
+  ADMISSIONS_ALREADY_ENROLLED: 'This enquiry has already been enrolled as a student.',
+  ADMISSIONS_CLOSED: 'This enquiry is enrolled or merged, so it can no longer be changed.',
+  ADMISSIONS_DECISION_PENDING:
+    'A decision on this enquiry is waiting for approval. It cannot change until that is decided.',
+  ADMISSIONS_STAGE_IN_USE:
+    'Enquiries are still in this stage, or it is the last one of its kind. Move them first.',
+  ADMISSIONS_BOT_CHECK_FAILED: 'The security check did not pass. Please try again.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

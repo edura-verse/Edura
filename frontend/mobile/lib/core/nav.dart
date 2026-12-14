@@ -22,6 +22,9 @@ String? appRoute(String href) {
     '/hr/leave',
     '/hr/my',
     '/payroll/my', // os-s4
+    '/admissions/my', // os-s5
+    '/admissions/enquiries', // os-s5
+    '/admissions/follow-ups', // os-s5
   };
   if (same.contains(path)) return path;
   // Issue keeps its query: ?classId=&top3= from the leaderboard.
@@ -155,6 +158,16 @@ const nav = [
     NavItem('My Appraisals', route: '/appraisals', feature: 'hr', staff: true, section: 'Appraisals'),
     NavItem('Appraisal Cycles', feature: 'hr', perm: 'appraisals:manage', section: 'Appraisals'),
     NavItem('My HR Record', route: '/hr/my', feature: 'hr', staff: true),
+  ]),
+  // os-s5: Admission CRM (Standard plan and up), as on the website.
+  NavGroup('Admissions', 'cap', [
+    NavItem('Admissions Dashboard', feature: 'admissions', perm: 'admissions:read'),
+    NavItem('Enquiries', route: '/admissions/enquiries', feature: 'admissions', perm: 'admissions:read'),
+    NavItem('Pipeline', feature: 'admissions', perm: 'admissions:read'),
+    NavItem('Follow-ups', route: '/admissions/follow-ups', feature: 'admissions', perm: 'admissions:read'),
+    NavItem('Application Review', feature: 'admissions', perm: 'admissions:read'),
+    NavItem('Admission Settings', feature: 'admissions', perm: 'admissions:read'),
+    NavItem('Application Status', route: '/admissions/my', feature: 'admissions', guardian: true),
   ]),
   NavGroup('Communication', 'chat', [
     NavItem('Messages', route: '/messages', everyone: true),

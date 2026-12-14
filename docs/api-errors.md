@@ -226,6 +226,12 @@ Every error is `application/problem+json` (RFC 9457):
 | `RECORDING_NOT_RUNNING` | 409 | `FAILED_PRECONDITION` | Nothing is being recorded right now |
 | `RECORDING_NOT_READY` | 409 | `FAILED_PRECONDITION` | This recording is still being made |
 | `RECORDING_EXPIRED` | 410 | `NOT_FOUND` | This recording was deleted after 72 hours |
+| `ADMISSIONS_NOT_APPROVED` | 409 | `FAILED_PRECONDITION` | Only an approved enquiry can be enrolled |
+| `ADMISSIONS_ALREADY_ENROLLED` | 409 | `FAILED_PRECONDITION` | This enquiry has already been enrolled |
+| `ADMISSIONS_CLOSED` | 409 | `FAILED_PRECONDITION` | This enquiry is enrolled or merged and can no longer be changed |
+| `ADMISSIONS_DECISION_PENDING` | 409 | `FAILED_PRECONDITION` | A decision on this enquiry is already waiting for approval |
+| `ADMISSIONS_STAGE_IN_USE` | 409 | `FAILED_PRECONDITION` | Enquiries are in this stage, or it is the last one of its kind |
+| `ADMISSIONS_BOT_CHECK_FAILED` | 400 | `INVALID_ARGUMENT` | The security check was not passed |
 | `INTEGRATION_LIMIT` | 409 | `FAILED_PRECONDITION` | The organization already has the most API keys or webhooks allowed |
 | `WEBHOOK_URL_NOT_ALLOWED` | 400 | `INVALID_ARGUMENT` | The webhook address is not allowed |
 | `ORG_SUPER_ADMIN_ONLY` | 403 | `PERMISSION_DENIED` | Only a Super Admin of the organization can do this |

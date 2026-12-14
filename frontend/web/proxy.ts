@@ -23,9 +23,17 @@ const MASK = 'edura_mask';
 /** A page asked for while signed out (a meeting link), opened once right after signing in. */
 const NEXT = 'edura_next';
 /** Pages that exist while signed out. */
-const PUBLIC = /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing)?$/;
+const PUBLIC =
+  /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing|enquire\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9])?$/; // os-s5: enquire
 /** Public pages that still make sense while signed in. */
 const INFO = new Set(['/', '/home', '/how-it-works', '/pricing']);
+/**
+ * os-s5: an organization's public enquiry form. Its shareable address is /<code>/enquire (or /enquire
+ * on the organization's own address); the page that really renders is /enquire/<code>. Like the other
+ * public pages it is remembered in the view cookie and shown behind the mask.
+ */
+const ENQUIRE_URL = /^\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\/enquire$/;
+const ENQUIRE_PAGE = /^\/enquire\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 /** Main-site pages: on a school's own address they live on the main domain instead. */
 const MAIN_ONLY = /^\/(signup|pricing|how-it-works|home)$/;
 /** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
@@ -33,6 +41,8 @@ const PAGES = new Set([
   'academics',
   'account',
   'admin',
+  'admissions', // os-s5
+  'enquire', // os-s5
   'assessments',
   'attendance',
   'change-password',
@@ -119,7 +129,7 @@ function allowed(raw: string | undefined, me: Me | null): string | null {
     return plan && /^[a-z_]{2,30}$/.test(plan) ? `/signup?plan=${plan}` : u.pathname;
   }
   // sign-in pages make no sense while signed in; the home page does
-  if (isPublic && !INFO.has(u.pathname)) return null;
+  if (isPublic && !INFO.has(u.pathname) && !ENQUIRE_PAGE.test(u.pathname)) return null;
   return u.pathname === '/' || PAGES.has(u.pathname.split('/')[1]) ? u.pathname + u.search : null;
 }
 
@@ -192,7 +202,13 @@ export async function proxy(req: NextRequest) {
     : null;
   // A school's own address already names the school: its mask is just "/".
   const mask = school ? '/' : me?.institutionSlug ? `/${me.institutionSlug}` : '/';
-  const { pathname, search } = req.nextUrl;
+  const { search } = req.nextUrl;
+  // os-s5: /<code>/enquire (and /enquire on a school's own address) is the page /enquire/<code>.
+  const enquireCode =
+    ENQUIRE_URL.exec(req.nextUrl.pathname)?.[1] ??
+    (school && req.nextUrl.pathname === '/enquire' ? school : null);
+  const pathname =
+    enquireCode && !PAGES.has(enquireCode) ? `/enquire/${enquireCode}` : req.nextUrl.pathname;
   // Next strips its own navigation headers before the proxy runs; browsers mark page loads instead.
   const pageLoad = req.headers.get('sec-fetch-dest') === 'document';
 
