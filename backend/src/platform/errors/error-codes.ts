@@ -197,6 +197,25 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'The adjustment would take the voucher below zero or below what was already paid',
   },
+  // os-s2: fees and collections
+  FEE_REFUND_EXCEEDS: {
+    status: 409,
+    title: 'The refund is more than was received and not yet refunded for this voucher',
+  },
+  FEE_REQUEST_NOT_PENDING: { status: 409, title: 'That request was already decided' },
+  FEE_VOUCHER_SPLIT: {
+    status: 409,
+    title: 'This voucher cannot be split into installments',
+  },
+  FEE_HEAD_NAME_TAKEN: { status: 409, title: 'A fee head with that name already exists' },
+  PAYMENT_GATEWAY_NOT_AVAILABLE: {
+    status: 409,
+    title: 'Online payment is not available for this organization',
+  },
+  PAYMENT_WEBHOOK_REJECTED: {
+    status: 401,
+    title: 'The payment provider notification could not be verified',
+  },
   RESULTS_LOCKED: { status: 409, title: 'Marks can only be changed while the exam is a draft' },
   RESULTS_INVALID_TRANSITION: {
     status: 409,
@@ -394,6 +413,7 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   FACE_ALREADY_ENROLLED: 'ALREADY_EXISTS',
   CAMPUS_CODE_TAKEN: 'ALREADY_EXISTS',
   CAMPUS_KEY_CLASH: 'ALREADY_EXISTS',
+  FEE_HEAD_NAME_TAKEN: 'ALREADY_EXISTS', // os-s2
   MCP_CONNECTION_LIMIT: 'RESOURCE_EXHAUSTED',
   QUIZ_NO_ATTEMPTS_LEFT: 'RESOURCE_EXHAUSTED',
   PLAN_CAMPUS_LIMIT: 'RESOURCE_EXHAUSTED',

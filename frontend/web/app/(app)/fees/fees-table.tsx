@@ -231,7 +231,9 @@ export function FeesTable({ rows, canManage }: { rows: Row[]; canManage: boolean
                 <td>{pkr(v.amountMinor)}</td>
                 <td>{pkr(v.balanceMinor)}</td>
                 <td>
-                  <span className={`status ${STATUS[v.status]?.[1]}`}>{STATUS[v.status]?.[0]}</span>
+                  <span className={`status ${STATUS[v.status]?.[1]}`}>
+                    {v.isSplit ? 'Moved to installments' : STATUS[v.status]?.[0]}
+                  </span>
                 </td>
               </tr>
             ))}

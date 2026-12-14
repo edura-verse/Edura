@@ -28,13 +28,21 @@ type Detail = Voucher & {
     method: string;
     reference: string | null;
     recordedBy: string;
+    receiptNo: number | null;
   }[];
+  // os-s2
+  isSplit?: boolean;
+  installment?: { no: number; of: number } | null;
+  installments?: { id: string; voucherNo: number; no: number; dueOn: string }[];
+  parent?: { id: string; voucherNo: number } | null;
+  refunds?: { id: string; amountMinor: number; refundedOn: string; method: string; reason: string }[];
 };
 const METHOD: Record<string, string> = {
   cash: 'Cash',
   bank_transfer: 'Bank transfer',
   mobile_wallet: 'Mobile wallet',
   cheque: 'Cheque',
+  online: 'Online',
   other: 'Other',
 };
 
@@ -61,8 +69,14 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
             Voucher {v.voucherNo} · {v.studentName}
             {v.student && classLabel(v.student) ? ` · ${classLabel(v.student)}` : ''}
             {v.student?.rollNo ? ` · Roll ${v.student.rollNo}` : ''} · due {fmtDate(v.dueOn)} ·{' '}
-            <span className={`status ${tone}`}>{label}</span>
+            <span className={`status ${tone}`}>{v.isSplit ? 'Moved to installments' : label}</span>
+            {v.installment ? ` · installment ${v.installment.no} of ${v.installment.of}` : ''}
           </p>
+          {v.parent && (
+            <p className="muted">
+              Part of voucher <Link href={`/fees/${v.parent.id}`}>{v.parent.voucherNo}</Link>, which was split.
+            </p>
+          )}
         </div>
         <div className="row">
           <a
@@ -73,6 +87,12 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           >
             Download PDF
           </a>
+          {can(session, 'fees:manage') && !v.isSplit && !v.installment && v.balanceMinor > 0 && (
+            <ActionLink href={`/fees/${v.id}/installments`}>Split into installments</ActionLink>
+          )}
+          {can(session, 'finance:manage') && v.paidMinor > 0 && (
+            <ActionLink href={`/fees/${v.id}/refund`}>Request a refund</ActionLink>
+          )}
           {/* Only a voucher with nothing recorded against it; the server checks again. */}
           {can(session, 'fees:manage') && !v.paidMinor && !v.adjustmentsMinor && (
             <>
@@ -158,7 +178,9 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
                     <td className="muted">{p.reference ?? ''}</td>
                     <td className="muted">{p.recordedBy}</td>
                     <td className="actions">
-                      <ActionLink href={`/fees/receipt/${p.id}`}>Receipt</ActionLink>
+                      <ActionLink href={p.receiptNo ? `/fees/receipts/${p.receiptNo}` : `/fees/receipt/${p.id}`}>
+                        Receipt{p.receiptNo ? ` ${p.receiptNo}` : ''}
+                      </ActionLink>
                     </td>
                   </tr>
                 ))}
@@ -167,6 +189,52 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           </div>
         )}
       </section>
+
+      {(v.installments?.length ?? 0) > 0 && (
+        <section className="card">
+          <header>
+            <h2>Installments</h2>
+          </header>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>
+                {v.installments?.map((k) => (
+                  <tr key={k.id}>
+                    <td>
+                      <Link href={`/fees/${k.id}`}>
+                        Installment {k.no} (voucher {k.voucherNo})
+                      </Link>
+                    </td>
+                    <td>due {fmtDate(k.dueOn)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {(v.refunds?.length ?? 0) > 0 && (
+        <section className="card">
+          <header>
+            <h2>Refunds handed back</h2>
+          </header>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>
+                {v.refunds?.map((x) => (
+                  <tr key={x.id}>
+                    <td>{fmtDate(x.refundedOn)}</td>
+                    <td>{pkr(x.amountMinor)}</td>
+                    <td>{METHOD[x.method] ?? x.method}</td>
+                    <td className="muted">{x.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {adjustments.length > 0 && (
         <section className="card">

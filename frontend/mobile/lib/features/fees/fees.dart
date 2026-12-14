@@ -16,6 +16,7 @@ import '../../core/hints.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 import '../history/history.dart';
+import 'receipts.dart'; // os-s2
 
 /// Fee vouchers, read-only, as the website's Fees page (frontend/web/app/(app)/fees): staff with
 /// fees:read see every voucher with totals and each voucher's payments; students and guardians see
@@ -128,18 +129,23 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       value: ref.watch(vouchersProvider),
       reload: () => ref.invalidate(vouchersProvider),
       title: 'Fees',
-      sub: staff ? 'Vouchers for your students, and the payments you have recorded.' : 'Fee vouchers and what is still due. Pay at the office or the bank and quote the voucher number; the organization records the payment here.',
+      sub: staff ? 'Vouchers for your students, and the payments you have recorded.' : 'Fee vouchers and what is still due. Pay online if your organization offers it, or at the office or the bank and quote the voucher number; the organization records the payment here.',
       content: (List<Json> rows) => staff ? _staff(rows) : _family(rows),
     );
   }
 
   List<Widget> _family(List<Json> rows) {
-    if (rows.isEmpty) return const [Text('No fee vouchers yet.', style: TextStyle(color: Edu.muted))];
+    final receiptsLink = TextButton(
+      onPressed: () => context.go('/fees/receipts'),
+      child: const Text('Receipts and payment history'),
+    ); // os-s2
+    if (rows.isEmpty) return [const Text('No fee vouchers yet.', style: TextStyle(color: Edu.muted)), receiptsLink];
     final byStudent = <String, List<Json>>{};
     for (final v in rows) {
       (byStudent['${v['studentName'] ?? ''}'] ??= []).add(v);
     }
     return [
+      receiptsLink,
       for (final MapEntry(key: student, value: list) in byStudent.entries)
         SectionCard(
           title: student,
@@ -160,6 +166,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           v,
     ];
     return [
+      TextButton(onPressed: () => context.go('/fees/receipts'), child: const Text('Receipts')), // os-s2
       CardGrid([
         StatCard(label: 'Billed', value: pkr(billed), note: plural(rows.length, 'voucher')),
         StatCard(label: 'Collected', value: pkr(paid), note: 'Payments recorded'),
@@ -267,6 +274,8 @@ class _FamilyVoucher extends ConsumerWidget {
               label: const Text('Download PDF'),
             ),
           ),
+          if (ref.watch(payStatusProvider).value case final pay? when pay['available'] == true && n(v['balanceMinor']) > 0 && v['isSplit'] != true)
+            PayOnlineButton(voucher: v, sandbox: pay['sandbox'] == true), // os-s2
         ],
       ),
     );

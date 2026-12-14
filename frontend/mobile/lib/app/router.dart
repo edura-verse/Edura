@@ -12,6 +12,7 @@ import '../features/auth/session.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/fees/fees.dart';
+import '../features/fees/receipts.dart'; // os-s2
 import '../features/letters/letters.dart';
 import '../features/notifications/notifications.dart';
 import '../features/profile/profile_screen.dart';
@@ -76,6 +77,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/fees',
             pageBuilder: (_, _) => const NoTransitionPage(child: FeesScreen()),
             routes: [
+              // os-s2: a fixed path before ':id'
+              GoRoute(path: 'receipts', pageBuilder: (_, _) => const NoTransitionPage(child: ReceiptsScreen())),
               GoRoute(
                 path: ':id',
                 pageBuilder: (_, state) =>

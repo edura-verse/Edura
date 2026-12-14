@@ -25,6 +25,7 @@ const structure = z
     amountMinor: money,
     classId: uuid.optional(),
     studentUserId: uuid.optional(),
+    feeHeadId: uuid.optional(), // os-s2
   })
   .refine((s) => !(s.classId && s.studentUserId), {
     message: 'choose a class or a student, not both',
@@ -45,6 +46,7 @@ const adjustment = z.object({
     .int()
     .refine((n) => n !== 0 && Math.abs(n) <= MAX_MINOR, 'must be a non-zero amount'),
   reason: z.string().trim().min(3).max(300),
+  idempotencyKey: z.string().uuid().optional(), // os-s2
 });
 const lateFees = z.object({
   amountMinor: money,
@@ -165,11 +167,5 @@ export class FinanceController {
       uuid.parse(id),
       z.object({ reason: z.string().trim().min(3).max(300) }).parse(raw).reason,
     );
-  }
-
-  @RequirePermission('fees:read')
-  @Get('receipts/:id')
-  receipt(@Auth() a: AuthContext, @Param('id') id: string) {
-    return this.svc.receipt(actorOf(a), uuid.parse(id));
   }
 }

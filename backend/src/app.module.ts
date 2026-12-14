@@ -44,6 +44,18 @@ import { FilesService } from './modules/files/application/files.service.js';
 import { FilesController } from './modules/files/http/files.controller.js';
 import { FinanceService } from './modules/finance/application/finance.service.js';
 import { FinanceController } from './modules/finance/http/finance.controller.js';
+import { CollectionsService } from './modules/fees/application/collections.service.js'; // os-s2
+import { ConcessionsService } from './modules/fees/application/concessions.service.js'; // os-s2
+import { FeeHeadsService } from './modules/fees/application/fee-heads.service.js'; // os-s2
+import { FeeReportsService } from './modules/fees/application/fee-reports.service.js'; // os-s2
+import { OnlinePaymentsService } from './modules/fees/application/online-payments.service.js'; // os-s2
+import { ReceiptsService } from './modules/fees/application/receipts.service.js'; // os-s2
+import { ReconciliationService } from './modules/fees/application/reconciliation.service.js'; // os-s2
+import { RequestsService } from './modules/fees/application/requests.service.js'; // os-s2
+import { APPROVALS, EngineApprovals } from './modules/fees/application/approvals-port.js'; // os-s2
+import { CollectionsController } from './modules/fees/http/collections.controller.js'; // os-s2
+import { FeeReportsController } from './modules/fees/http/reports.controller.js'; // os-s2
+import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // os-s2
 import { GamesService } from './modules/games/application/games.service.js';
 import { GamesController } from './modules/games/http/games.controller.js';
 import { HomeworkService } from './modules/homework/application/homework.service.js';
@@ -146,6 +158,8 @@ export class AppModule {
         AttendanceController,
         AssessmentsController,
         FeesController,
+        CollectionsController, // os-s2
+        FeeReportsController, // os-s2
         MeController,
         RolesController,
         AcademicsController,
@@ -235,6 +249,17 @@ export class AppModule {
               : new OnnxFaceEngine(env.FACE_MODELS_DIR),
         },
         FeesService,
+        // os-s2: fees and collections
+        CollectionsService,
+        ConcessionsService,
+        FeeHeadsService,
+        FeeReportsService,
+        OnlinePaymentsService,
+        ReceiptsService,
+        ReconciliationService,
+        RequestsService,
+        { provide: APPROVALS, useClass: EngineApprovals },
+        { provide: GATEWAYS, useFactory: () => new GatewayRegistry(env) },
         AcademicsService,
         TimetableService,
         CalendarService,

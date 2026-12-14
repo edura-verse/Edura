@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
@@ -11,6 +11,8 @@ import { AttendanceService } from '../../attendance/application/attendance.servi
 import { DailyAttendanceService } from '../../attendance/application/daily-attendance.service.js';
 import { CoursesService } from '../../courses/application/courses.service.js';
 import { FeesService } from '../../fees/application/fees.service.js';
+import { OnlinePaymentsService } from '../../fees/application/online-payments.service.js'; // os-s2
+import { ReceiptsService } from '../../fees/application/receipts.service.js'; // os-s2
 import { sendPdf } from '../../fees/http/fees.controller.js';
 import { PeopleService } from '../../people/application/people.service.js';
 import { ResultsService } from '../../results/application/results.service.js';
@@ -31,6 +33,8 @@ export class MeController {
     @Inject(ResultsService) private readonly exams: ResultsService,
     @Inject(DailyAttendanceService) private readonly daily: DailyAttendanceService,
     @Inject(PromotionsService) private readonly promotions: PromotionsService,
+    @Inject(ReceiptsService) private readonly receipts: ReceiptsService, // os-s2
+    @Inject(OnlinePaymentsService) private readonly online: OnlinePaymentsService, // os-s2
   ) {}
 
   private async scope(a: AuthContext) {
@@ -90,6 +94,74 @@ export class MeController {
   ) {
     const s = await this.scope(a);
     return sendPdf(reply, await this.fees.pdf(s.actor, [z.string().uuid().parse(id)], s.ids));
+  }
+
+  // os-s2: payments, receipts and Pay online, for the caller's own or linked students only.
+  @SessionOnly()
+  @Get('fees/:id/payments')
+  async myFeePayments(@Auth() a: AuthContext, @Param('id') id: string) {
+    const s = await this.scope(a);
+    return this.receipts.paymentsOfVoucher(s.actor, z.string().uuid().parse(id), s.ids);
+  }
+
+  @SessionOnly()
+  @Get('receipts')
+  async myReceipts(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.receipts.list(s.actor, { onlyStudents: s.ids });
+  }
+
+  @SessionOnly()
+  @Get('receipts/:no')
+  async myReceipt(@Auth() a: AuthContext, @Param('no') no: string) {
+    const s = await this.scope(a);
+    return this.receipts.byNo(s.actor, z.coerce.number().int().min(1).max(2_147_483_647).parse(no), s.ids);
+  }
+
+  @SessionOnly()
+  @Get('receipts/:no/pdf')
+  async myReceiptPdf(
+    @Auth() a: AuthContext,
+    @Param('no') no: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const s = await this.scope(a);
+    const n = z.coerce.number().int().min(1).max(2_147_483_647).parse(no);
+    return sendPdf(reply, await this.receipts.pdf(s.actor, n, s.ids));
+  }
+
+  @SessionOnly()
+  @Get('payments/status')
+  async payStatus(@Auth() a: AuthContext) {
+    return this.online.availability((await this.scope(a)).actor);
+  }
+
+  @SessionOnly()
+  @Post('fees/:id/pay-online')
+  @HttpCode(201)
+  async payOnline(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    const s = await this.scope(a);
+    const b = z
+      .object({ amountMinor: z.number().int().min(1).max(2_147_483_647).optional(), idempotencyKey: z.string().uuid() })
+      .parse(raw);
+    return this.online.createIntent(s.actor, s.ids, z.string().uuid().parse(id), b);
+  }
+
+  @SessionOnly()
+  @Get('payments/:intentId')
+  async myPayment(@Auth() a: AuthContext, @Param('intentId') id: string) {
+    const s = await this.scope(a);
+    return this.online.intent(s.actor, s.ids, z.string().uuid().parse(id));
+  }
+
+  /** Sandbox only (refused in production): stands in for the provider and settles the payment. */
+  @SessionOnly()
+  @Post('payments/:intentId/sandbox')
+  @HttpCode(200)
+  async sandboxPay(@Auth() a: AuthContext, @Param('intentId') id: string, @Body() raw: unknown) {
+    const s = await this.scope(a);
+    const b = z.object({ outcome: z.enum(['success', 'fail']) }).parse(raw);
+    return this.online.sandboxComplete(s.actor, s.ids, z.string().uuid().parse(id), b.outcome);
   }
 
   @SessionOnly()

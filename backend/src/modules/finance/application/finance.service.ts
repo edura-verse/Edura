@@ -5,24 +5,18 @@ import { Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
+import { type AdjustmentKind, applyAdjustment, signed } from '../../fees/application/adjustments.js'; // os-s2
+import { APPROVALS, type ApprovalsPort } from '../../fees/application/approvals-port.js'; // os-s2
+import { applyStandingConcessions } from '../../fees/application/concessions.service.js'; // os-s2
 import { notifyVouchersIssued } from '../../fees/application/fees.service.js';
 import { accrueLateFees, MAX_MINOR } from '../../fees/application/late-fees.js';
+import { RequestsService } from '../../fees/application/requests.service.js'; // os-s2
 import { emitEvent } from '../../integrations/application/webhooks.js';
-import { feeAdjustments, feeStructures, ledgerEntries } from '../infrastructure/schema.js';
+import { feeStructures, ledgerEntries } from '../infrastructure/schema.js';
 
 export { MAX_MINOR };
 
-export type AdjustmentKind =
-  | 'scholarship'
-  | 'discount'
-  | 'sibling_discount'
-  | 'concession'
-  | 'waiver'
-  | 'late_fee'
-  | 'custom';
-/** Reductions are stored negative and charges positive, whatever sign the caller typed. */
-const sign = (k: AdjustmentKind, amount: number) =>
-  k === 'late_fee' ? Math.abs(amount) : k === 'custom' ? amount : -Math.abs(amount);
+export type { AdjustmentKind }; // os-s2: lives in fees/application/adjustments.ts
 
 const inList = (ids: string[]) =>
   sql.join(
@@ -32,7 +26,11 @@ const inList = (ids: string[]) =>
 
 @Injectable()
 export class FinanceService extends TenantService {
-  constructor(@Inject(Db) db: Db) {
+  constructor(
+    @Inject(Db) db: Db,
+    @Inject(APPROVALS) private readonly approvals: ApprovalsPort, // os-s2
+    @Inject(RequestsService) private readonly requests: RequestsService, // os-s2
+  ) {
     super(db);
   }
 
@@ -49,9 +47,13 @@ export class FinanceService extends TenantService {
           class_name: string | null;
           student_name: string | null;
           campus_id: string | null;
+          fee_head_id: string | null;
+          head_name: string | null;
         }>(sql`
-          select f.id, f.campus_id, f.name, f.kind, f.amount_minor, f.active, c.name as class_name, u.display_name as student_name
+          select f.id, f.campus_id, f.name, f.kind, f.amount_minor, f.active, c.name as class_name, u.display_name as student_name,
+            f.fee_head_id, h.name as head_name
           from fee_structures f left join classes c on c.id = f.class_id left join users u on u.id = f.student_user_id
+          left join fee_heads h on h.id = f.fee_head_id
           order by f.active desc, f.name`)
       ).rows.map((x) => ({
         id: x.id,
@@ -62,6 +64,8 @@ export class FinanceService extends TenantService {
         className: x.class_name,
         studentName: x.student_name,
         campusId: x.campus_id,
+        feeHeadId: x.fee_head_id,
+        headName: x.head_name,
       })),
     );
   }
@@ -74,6 +78,7 @@ export class FinanceService extends TenantService {
       amountMinor: number;
       classId?: string;
       studentUserId?: string;
+      feeHeadId?: string; // os-s2
     },
   ) {
     return this.tenant(a, async (tx) => {
@@ -132,13 +137,15 @@ export class FinanceService extends TenantService {
       }
       if (!ids.length) return { created: 0, skipped: 0 };
       const r = await tx.execute(sql`
-        insert into fee_vouchers (institution_id, student_user_id, title, amount_minor, due_on, created_by, structure_id, period)
-        select ${a.institutionId}, s, ${`${f.name} ${input.period}`}, ${f.amountMinor}, ${input.dueOn}::date, ${a.userId}, ${f.id}, ${input.period}
+        insert into fee_vouchers (institution_id, student_user_id, title, amount_minor, due_on, created_by, structure_id, period, fee_head_id)
+        select ${a.institutionId}, s, ${`${f.name} ${input.period}`}, ${f.amountMinor}, ${input.dueOn}::date, ${a.userId}, ${f.id}, ${input.period}, ${f.feeHeadId}
         from unnest(array[${inList(ids)}]::uuid[]) as s
         on conflict (institution_id, structure_id, student_user_id, period) where structure_id is not null do nothing
         returning id, student_user_id`);
       const created = r.rowCount ?? 0;
       const made = r.rows as { id: string; student_user_id: string }[];
+      // os-s2: standing concessions and the sibling rule, once, on the vouchers just made.
+      await applyStandingConcessions(this.db, tx, a, made.map((x) => x.id));
       if (created)
         await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
           voucherIds: made.map((x) => x.id),
@@ -165,52 +172,48 @@ export class FinanceService extends TenantService {
   adjust(
     a: Actor,
     voucherId: string,
-    input: { kind: AdjustmentKind; amountMinor: number; reason: string },
+    input: { kind: AdjustmentKind; amountMinor: number; reason: string; idempotencyKey?: string },
   ) {
     return this.tenant(a, async (tx) => {
-      await tx.execute(sql`select 1 from fee_vouchers where id = ${voucherId} for update`);
-      const [v] = (
-        await tx.execute<{
-          net: number;
-          paid: number;
-          voucher_no: number;
-          student_user_id: string;
-        }>(
-          sql`select b.net_minor as net, b.paid_minor as paid, b.student_user_id, v.voucher_no
-              from fee_voucher_balances b join fee_vouchers v on v.id = b.id where b.id = ${voucherId}`,
-        )
+      const delta = signed(input.kind, input.amountMinor);
+      // os-s2: a reduction above the institute's threshold (Approval Rules; none by default) waits
+      // for a fee_adjustment_high decision instead of applying at once.
+      const [cfg] = (
+        await tx.execute<{ t: number | null }>(sql`select adjustment_threshold_minor as t from fee_settings`)
       ).rows;
-      if (!v) throw new AppError('RESOURCE_NOT_FOUND');
-      const delta = sign(input.kind, input.amountMinor);
-      // A reduction may not take the voucher below what has already been paid (that would need a refund).
-      if (v.net + delta < Math.max(v.paid, 0) || v.net + delta < 0)
-        throw new AppError('FEE_ADJUSTMENT_EXCEEDS');
-      if (v.net + delta > MAX_MINOR)
-        throw new AppError('VALIDATION_FAILED', [
-          { path: 'amountMinor', message: 'would take the voucher above PKR 21,474,836.47' },
-        ]);
-      const [row] = await tx
-        .insert(feeAdjustments)
-        .values({
-          institutionId: a.institutionId,
-          voucherId,
+      if (
+        delta < 0 &&
+        cfg?.t != null &&
+        -delta >= cfg.t &&
+        (await this.approvals.required(tx, 'fee_adjustment_high'))
+      ) {
+        const r = await this.requests.requestAdjustment(tx, a, voucherId, {
           kind: input.kind,
-          amountMinor: delta,
+          delta,
           reason: input.reason,
-          authorizedBy: a.userId,
-        })
-        .returning({ id: feeAdjustments.id });
-      await this.audit(tx, a, 'finance.adjustment_added', 'fee_voucher', voucherId, {
-        voucherNo: v.voucher_no,
-        studentUserId: v.student_user_id,
+          idempotencyKey: input.idempotencyKey,
+        });
+        return { id: r.id, status: 'pending_approval' as const, netMinor: null };
+      }
+      const r = await applyAdjustment(tx, a, {
+        voucherId,
         kind: input.kind,
+        delta,
         reason: input.reason,
-        changes: {
-          [`${input.kind}Minor`]: [0, input.amountMinor],
-          totalMinor: [v.net, v.net + delta],
-        },
+        idempotencyKey: input.idempotencyKey,
       });
-      return { id: row?.id as string, netMinor: v.net + delta };
+      if (!r.replay)
+        await this.audit(tx, a, 'finance.adjustment_added', 'fee_voucher', voucherId, {
+          voucherNo: r.voucherNo,
+          studentUserId: r.studentUserId,
+          kind: input.kind,
+          reason: input.reason,
+          changes: {
+            [`${input.kind}Minor`]: [0, input.amountMinor],
+            totalMinor: [r.netBefore, r.netMinor],
+          },
+        });
+      return { id: r.id, status: 'applied' as const, netMinor: r.netMinor };
     });
   }
 
@@ -477,14 +480,16 @@ export class FinanceService extends TenantService {
           title: string;
           student: string;
           balance: number;
+          receipt_no: number;
           legal: string;
           display: string | null;
           address: string | null;
           phone: string | null;
         }>(sql`
         select p.id, p.amount_minor as amount, p.received_on::text, p.method, p.reference, cu.display_name as collector, v.title, su.display_name as student,
-          b.balance_minor as balance, i.legal_name as legal, s.display_name as display, s.address, s.phone
+          b.balance_minor as balance, rc.receipt_no, i.legal_name as legal, s.display_name as display, s.address, s.phone
         from fee_payments p join fee_vouchers v on v.id = p.voucher_id join fee_voucher_balances b on b.id = v.id
+        join fee_receipts rc on rc.id = p.receipt_id
         join users su on su.id = v.student_user_id join users cu on cu.id = p.recorded_by join institutions i on i.id = p.institution_id
         left join institution_settings s on s.institution_id = p.institution_id where p.id = ${paymentId}`)
       ).rows;
@@ -499,6 +504,7 @@ export class FinanceService extends TenantService {
         voucherTitle: r.title,
         student: r.student,
         balanceMinor: r.balance,
+        receiptNo: r.receipt_no,
         school: { name: r.display ?? r.legal, address: r.address, phone: r.phone },
       };
     });

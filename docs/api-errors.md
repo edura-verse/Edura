@@ -178,6 +178,12 @@ Every error is `application/problem+json` (RFC 9457):
 | `FACE_ENGINE_UNAVAILABLE` | 503 | `UNAVAILABLE` | Face check-in is not available right now |
 | `STUDENT_NOT_IN_CLASS` | 409 | `FAILED_PRECONDITION` | The student is not enrolled in that class |
 | `FEE_ADJUSTMENT_EXCEEDS` | 409 | `FAILED_PRECONDITION` | The adjustment would take the voucher below zero or below what was already paid |
+| `FEE_REFUND_EXCEEDS` | 409 | `FAILED_PRECONDITION` | The refund is more than was received and not yet refunded for this voucher |
+| `FEE_REQUEST_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | That request was already decided |
+| `FEE_VOUCHER_SPLIT` | 409 | `FAILED_PRECONDITION` | This voucher cannot be split into installments |
+| `FEE_HEAD_NAME_TAKEN` | 409 | `ALREADY_EXISTS` | A fee head with that name already exists |
+| `PAYMENT_GATEWAY_NOT_AVAILABLE` | 409 | `FAILED_PRECONDITION` | Online payment is not available for this organization |
+| `PAYMENT_WEBHOOK_REJECTED` | 401 | `UNAUTHENTICATED` | The payment provider notification could not be verified |
 | `RESULTS_LOCKED` | 409 | `FAILED_PRECONDITION` | Marks can only be changed while the exam is a draft |
 | `RESULTS_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the exam’s current status |
 | `RESULTS_INCOMPLETE` | 409 | `FAILED_PRECONDITION` | Every subject needs marks for every student before the exam can move on |

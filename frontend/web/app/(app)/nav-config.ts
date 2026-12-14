@@ -175,6 +175,34 @@ export const NAV: NavGroup[] = [
       { label: 'Fees', href: '/fees', perm: 'fees:read', family: true, section: 'Fees' },
       { label: 'Create Vouchers', href: '/fees/new', perm: 'fees:manage', section: 'Fees' },
       { label: 'Collect Fee', href: '/finance/collect', perm: 'fees:manage', section: 'Fees' },
+      // os-s2: receipts, fee heads, concessions, defaulters, refunds, reconciliation, reports, online payments
+      { label: 'Receipts', href: '/fees/receipts', perm: 'fees:read', family: true, section: 'Fees' },
+      { label: 'Fee Heads', href: '/finance/heads', perm: 'fees:read', section: 'Fees' }, // os-s2
+      {
+        label: 'Concessions & Scholarships',
+        href: '/finance/concessions',
+        perm: 'fees:read',
+        section: 'Fees',
+      }, // os-s2
+      { label: 'Defaulters', href: '/finance/defaulters', perm: 'finance:read', section: 'Fees' }, // os-s2
+      {
+        label: 'Refunds & Approvals',
+        href: '/finance/refunds',
+        perm: 'finance:read',
+        section: 'Fees',
+      }, // os-s2
+      {
+        label: 'Bank Reconciliation',
+        href: '/finance/reconciliation',
+        perm: 'finance:read',
+        section: 'Fees',
+      }, // os-s2
+      {
+        label: 'Online Payments',
+        href: '/finance/gateway',
+        perm: 'settings:manage',
+        section: 'Fees',
+      }, // os-s2
       {
         label: 'Student Fee Record',
         href: '/finance/students',
@@ -209,6 +237,12 @@ export const NAV: NavGroup[] = [
         perm: 'finance:read',
         section: 'Accounts',
       },
+      {
+        label: 'Finance Reports',
+        href: '/finance/reports',
+        perm: 'finance:read',
+        section: 'Accounts',
+      }, // os-s2
       {
         label: 'Income & Expenses',
         href: '/finance/ledger',

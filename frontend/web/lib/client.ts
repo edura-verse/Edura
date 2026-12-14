@@ -58,6 +58,11 @@ const COMMON: Record<string, string> = {
   LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
   LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
+  FEE_REFUND_EXCEEDS: 'That is more than was received on this voucher (counting refunds already asked for).', // os-s2
+  FEE_REQUEST_NOT_PENDING: 'That request has already been decided or withdrawn.', // os-s2
+  FEE_VOUCHER_SPLIT: 'This voucher was split into installments. Work with its installments instead.', // os-s2
+  FEE_HEAD_NAME_TAKEN: 'A fee head with that name already exists.', // os-s2
+  PAYMENT_GATEWAY_NOT_AVAILABLE: 'Online payment is not available for your organization right now.', // os-s2
   VOUCHER_HAS_RECORDS:
     'A payment or adjustment is recorded on this voucher, so it cannot be deleted. To cancel what is still owed, add a waiver in Fee Adjustments.',
   FEE_ADJUSTMENT_EXCEEDS:

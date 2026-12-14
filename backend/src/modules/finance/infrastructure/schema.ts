@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
@@ -23,7 +24,7 @@ import {
   tenantFk,
 } from '../../../platform/db/columns.js';
 import { classes } from '../../academics/infrastructure/schema.js';
-import { feeVouchers } from '../../fees/infrastructure/schema.js';
+import { feeHeads, feeVouchers } from '../../fees/infrastructure/schema.js';
 
 /** A recurring or one-off charge, for a whole class, one student, or everyone (neither set). */
 export const feeStructures = pgTable(
@@ -39,11 +40,14 @@ export const feeStructures = pgTable(
     studentUserId: uuid('student_user_id'),
     active: boolean('active').notNull().default(true),
     createdAt: createdAt(),
+    // os-s2: vouchers generated from this structure are for this fee head.
+    feeHeadId: uuid('fee_head_id'),
   },
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     unique('fee_structures_tenant_id_key').on(t.institutionId, t.id),
+    tenantFk(t, t.feeHeadId, feeHeads),
     tenantFk(t, t.classId, classes),
     memberFk(t, t.studentUserId),
     check('fee_structures_amount_positive', sql`${t.amountMinor} > 0`),
@@ -71,17 +75,22 @@ export const feeAdjustments = pgTable(
     reason: text('reason').notNull(),
     authorizedBy: uuid('authorized_by').notNull(),
     createdAt: createdAt(),
+    // os-s2: a repeat of the same client key returns the first adjustment.
+    idempotencyKey: uuid('idempotency_key'),
   },
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.id] }),
     tenantFk(t, t.voucherId, feeVouchers),
     memberFk(t, t.authorizedBy),
+    uniqueIndex('fee_adjustments_idempotency')
+      .on(t.institutionId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
     check('fee_adjustments_nonzero', sql`${t.amountMinor} <> 0`),
     check('fee_adjustments_reason', sql`length(trim(${t.reason})) > 0`),
     check(
       'fee_adjustments_kind',
-      sql`${t.kind} in ('scholarship', 'discount', 'sibling_discount', 'concession', 'waiver', 'late_fee', 'custom')`,
+      sql`${t.kind} in ('scholarship', 'discount', 'sibling_discount', 'concession', 'waiver', 'late_fee', 'custom', 'installment_split')`,
     ),
     index('fee_adjustments_voucher_idx').on(t.voucherId),
   ],

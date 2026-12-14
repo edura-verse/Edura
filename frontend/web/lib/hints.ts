@@ -143,6 +143,27 @@ export const HINTS = {
   'fees.adjustment.apply': {
     text: 'Applies a scholarship, discount, waiver or extra charge to this voucher and updates its balance.',
   },
+  'fees.pay_online': {
+    text: 'Opens the payment page of your organization\'s online payment provider to pay what is still due on this voucher.',
+    info: true,
+  },
+  'fees.receipt.download': { text: 'Downloads this receipt as a PDF to print or share.' },
+  'fees.sandbox.pay': {
+    text: 'Test only: completes this payment as if the provider had accepted it. No real money moves.',
+  },
+  'fees.sandbox.decline': {
+    text: 'Test only: ends this payment as if the provider had declined it. Nothing is charged.',
+  },
+  'fees.collect.student': {
+    text: 'Collects one amount from this student\'s family and spreads it over their oldest open vouchers.',
+  },
+  'fees.collect.preview': {
+    text: 'Shows which vouchers the amount would pay and what would still be due. Nothing is recorded yet.',
+  },
+  'fees.collect.confirm': {
+    text: 'Records the payment on those vouchers under one receipt. A recorded payment cannot be edited later.',
+    info: true,
+  },
   'fees.collect.find': { text: 'Finds the voucher with this number, to record a payment.' },
   'fees.collect.open': { text: 'Opens the voucher to record a payment or see its history.' },
 
