@@ -93,6 +93,16 @@ const COMMON: Record<string, string> = {
   TIMETABLE_TEACHER_CONFLICT: 'That teacher is already teaching another class in this slot.',
   TIMETABLE_ROOM_CONFLICT: 'That room is already in use by another class in this slot.',
   TIMETABLE_BREAK_PERIOD: 'Lessons cannot be placed in a break.',
+  // os-s7: timetable generator
+  TIMETABLE_NOT_WORKING_DAY: 'That is not a working day of your organization (see Settings).',
+  TIMETABLE_ROOM_TOO_SMALL: 'That room has fewer seats than the class has students.',
+  TIMETABLE_NOTHING_TO_GENERATE:
+    'There is nothing to generate yet. Set the periods per week for the subjects in Scheduling Setup first.',
+  TIMETABLE_VERSION_LOCKED:
+    'This timetable can no longer be changed (it is waiting for approval or already published).',
+  TIMETABLE_GENERATION_BUSY: 'A timetable is already being made for this campus. Wait for it to finish.',
+  TIMETABLE_PUBLISH_BLOCKED:
+    'This timetable breaks a rule (a double-booking, a closed day or a room that is too small), so it cannot be published.',
   ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
   ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
   STUDENT_NOT_IN_CLASS: 'That student is not in this class.',

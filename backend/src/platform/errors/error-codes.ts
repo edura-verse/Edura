@@ -207,6 +207,25 @@ export const ERROR_CATALOG = {
     title: 'The room is already used by another class in that slot',
   },
   TIMETABLE_BREAK_PERIOD: { status: 400, title: 'Lessons cannot be placed in a break period' },
+  // os-s7: timetable generator
+  TIMETABLE_NOT_WORKING_DAY: { status: 400, title: 'That day is not a working day of the institute' },
+  TIMETABLE_ROOM_TOO_SMALL: { status: 409, title: 'The room has fewer seats than the class has students' },
+  TIMETABLE_NOTHING_TO_GENERATE: {
+    status: 400,
+    title: 'No class has subjects with periods per week to schedule',
+  },
+  TIMETABLE_VERSION_LOCKED: {
+    status: 409,
+    title: 'Only a draft timetable version can be changed',
+  },
+  TIMETABLE_GENERATION_BUSY: {
+    status: 409,
+    title: 'A timetable is already being generated for that campus',
+  },
+  TIMETABLE_PUBLISH_BLOCKED: {
+    status: 409,
+    title: 'The version clashes with live lessons or breaks a rule, so it cannot be published',
+  },
   ATTENDANCE_FINALIZED: {
     status: 409,
     title: 'Attendance for that day is finalised; only an administrator can correct it',

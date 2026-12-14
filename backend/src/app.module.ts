@@ -23,6 +23,10 @@ import {
   AdmissionFamilyController,
   PublicEnquiryController,
 } from './modules/admissions/http/public-enquiry.controller.js'; // os-s5
+import { GenerationService } from './modules/academics/timetable-gen/application/generation.service.js'; // os-s7
+import { SchedulingService } from './modules/academics/timetable-gen/application/scheduling.service.js'; // os-s7
+import { VersionsService } from './modules/academics/timetable-gen/application/versions.service.js'; // os-s7
+import { TimetableGenController } from './modules/academics/timetable-gen/http/timetable-gen.controller.js'; // os-s7
 import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
 import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
 import { AssistantController } from './modules/assistant/assistant.controller.js';
@@ -206,6 +210,7 @@ export class AppModule {
         AcademicsController,
         BrandingController,
         TimetableController,
+        TimetableGenController, // os-s7
         CalendarController,
         PromotionsController,
         DailyAttendanceController,
@@ -334,6 +339,10 @@ export class AppModule {
         { provide: GATEWAYS, useFactory: () => new GatewayRegistry(env) },
         AcademicsService,
         TimetableService,
+        // os-s7: timetable generator
+        SchedulingService,
+        GenerationService,
+        VersionsService,
         CalendarService,
         PromotionsService,
         DailyAttendanceService,

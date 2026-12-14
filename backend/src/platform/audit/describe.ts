@@ -610,6 +610,7 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
     `created ${the('role', m)}${len(m, 'permissions') === undefined ? '' : ` with ${plural(len(m, 'permissions') as number, 'permission')}`}`,
   'role.template_added': (m) => `added the ${words(s(m, 'key')) || 'standard'} role`,
   'room.created': (m) => `added ${the('room', m)}`,
+  'room.updated': (m) => `updated ${the('room', m)}`, // os-s7
   'section.created': (m) => `created ${the('section', m)}`,
   'section.deleted': (m) => `deleted ${the('section', m)}`,
   'session.created': (m) => `created ${the('academic year', m)}`,
@@ -643,6 +644,23 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
     `set a lesson in the timetable of ${nm(m) || 'a class'}${weekday(m)}`,
   'timetable.period_created': (m) => `added ${the('timetable period', m)}`,
   'timetable.period_deleted': (m) => `deleted ${the('timetable period', m)}`,
+  // os-s7: timetable generator
+  'timetable.requirements_set': (m) => `set the weekly periods and rooms of ${plural(num(m, 'count') ?? 0, 'subject')} for the timetable`,
+  'timetable.availability_set': (m) => `set the hours ${nm(m) || 'a teacher'} can teach`,
+  'timetable.limits_set': (m) => `set the teaching limits of ${nm(m) || 'a teacher'}`,
+  'timetable.fixed_added': (m) => `pinned a lesson for ${nm(m) || 'a class'}${weekday(m)}`,
+  'timetable.fixed_removed': () => 'removed a pinned lesson',
+  'timetable.generation_started': (m) => `started making a timetable${s(m, 'name') ? ` (${s(m, 'name')})` : ''}`,
+  'timetable.generation_finished': (m) => `finished making a timetable${s(m, 'outcome') === 'partial' ? ' with some lessons left out' : ''}`,
+  'timetable.generation_failed': () => 'a timetable could not be made',
+  'timetable.version_created': () => 'started a timetable draft',
+  'timetable.version_entry_set': (m) => `set a lesson in a timetable draft${weekday(m)}`,
+  'timetable.version_entry_cleared': (m) => `cleared a lesson from a timetable draft${weekday(m)}`,
+  'timetable.version_deleted': (m) => `deleted the timetable draft ${s(m, 'name')}`.trim(),
+  'timetable.version_submitted': () => 'sent a timetable for approval',
+  'timetable.version_withdrawn': () => 'took a timetable back from approval',
+  'timetable.version_rejected': () => 'sent a timetable back for changes',
+  'timetable.version_published': (m) => `published the timetable ${s(m, 'name')}`.trim(),
 };
 
 /** True when the action has its own sentence (the test keeps every action in the code on this list). */

@@ -38,7 +38,9 @@ export type Feature =
   // Admission CRM: enquiries, pipeline, public enquiry form (Standard and up; os-s5, D1).
   | 'admissions'
   // Templates, audience builder, campaigns, scheduling, channel providers and delivery reports (Standard and up).
-  | 'comms_channels'; // os-s6
+  | 'comms_channels' // os-s6
+  // Timetable generator, scheduling setup and versions (Standard and up; the manual editor is on every plan). os-s7
+  | 'timetable_generator';
 
 const FEATURE_KEY = 'edura:feature';
 

@@ -220,6 +220,12 @@ export const classSubjects = pgTable(
     classId: uuid('class_id').notNull(),
     subjectId: uuid('subject_id').notNull(),
     teacherUserId: uuid('teacher_user_id'),
+    // os-s7: what the timetable generator needs. 0 = not scheduled by the generator.
+    periodsPerWeek: smallint('periods_per_week').notNull().default(0),
+    /** null = no special room (the class stays in its own); else classroom / lab / computer / hall. */
+    needsRoomType: text('needs_room_type'),
+    /** The subject may be taught twice in a day without a quality penalty. */
+    allowDouble: boolean('allow_double').notNull().default(false),
   },
   (t) => [
     campusFk(t),
@@ -227,6 +233,11 @@ export const classSubjects = pgTable(
     tenantFk(t, t.classId, classes),
     tenantFk(t, t.subjectId, subjects),
     memberFk(t, t.teacherUserId),
+    check('class_subjects_periods', sql`${t.periodsPerWeek} between 0 and 60`),
+    check(
+      'class_subjects_room_type',
+      sql`${t.needsRoomType} is null or ${t.needsRoomType} in ('classroom', 'lab', 'computer', 'hall')`,
+    ),
   ],
 );
 
@@ -304,11 +315,14 @@ export const rooms = pgTable(
     id: idCol(),
     name: text('name').notNull(),
     capacity: integer('capacity'),
+    // os-s7: what kind of room it is (the generator matches lessons that need a lab, a hall...).
+    roomType: text('room_type').notNull().default('classroom'),
     createdAt: createdAt(),
   },
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.id] }),
+    check('rooms_room_type', sql`${t.roomType} in ('classroom', 'lab', 'computer', 'hall')`),
     unique('rooms_tenant_id_key').on(t.institutionId, t.id),
     // One name per campus, ignoring case: "Lab 1" and "lab 1" are the same room.
     uniqueIndex('rooms_tenant_name_key').on(t.institutionId, t.campusId, sql`lower(${t.name})`),

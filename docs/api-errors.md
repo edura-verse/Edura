@@ -181,6 +181,12 @@ Every error is `application/problem+json` (RFC 9457):
 | `TIMETABLE_TEACHER_CONFLICT` | 409 | `FAILED_PRECONDITION` | The teacher is already teaching another class in that slot |
 | `TIMETABLE_ROOM_CONFLICT` | 409 | `FAILED_PRECONDITION` | The room is already used by another class in that slot |
 | `TIMETABLE_BREAK_PERIOD` | 400 | `INVALID_ARGUMENT` | Lessons cannot be placed in a break period |
+| `TIMETABLE_NOT_WORKING_DAY` | 400 | `INVALID_ARGUMENT` | That day is not a working day of the institute |
+| `TIMETABLE_ROOM_TOO_SMALL` | 409 | `FAILED_PRECONDITION` | The room has fewer seats than the class has students |
+| `TIMETABLE_NOTHING_TO_GENERATE` | 400 | `INVALID_ARGUMENT` | No class has subjects with periods per week to schedule |
+| `TIMETABLE_VERSION_LOCKED` | 409 | `FAILED_PRECONDITION` | Only a draft timetable version can be changed |
+| `TIMETABLE_GENERATION_BUSY` | 409 | `FAILED_PRECONDITION` | A timetable is already being generated for that campus |
+| `TIMETABLE_PUBLISH_BLOCKED` | 409 | `FAILED_PRECONDITION` | The version clashes with live lessons or breaks a rule, so it cannot be published |
 | `ATTENDANCE_FINALIZED` | 409 | `FAILED_PRECONDITION` | Attendance for that day is finalised; only an administrator can correct it |
 | `FACE_NOT_ENROLLED` | 409 | `FAILED_PRECONDITION` | Set up face check-in before checking in |
 | `FACE_ALREADY_ENROLLED` | 409 | `ALREADY_EXISTS` | A face is already on file; ask the Owner to allow a re-scan |

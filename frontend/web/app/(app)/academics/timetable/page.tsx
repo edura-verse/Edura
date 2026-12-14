@@ -14,7 +14,8 @@ type Sp = { classId?: string; teacherId?: string; roomId?: string };
 
 export default async function TimetablePage({ searchParams }: { searchParams: Promise<Sp> }) {
   const s = await requireSession();
-  const days = [1, 2, 3, 4, 5, 6];
+  // os-s7: the institute's working days (Settings), not a fixed Monday to Saturday.
+  const days = (await apiGet<{ days: number[] }>('/timetable/days'))?.days ?? [1, 2, 3, 4, 5, 6];
   const periods = (await apiGet<Period[]>('/timetable/periods')) ?? [];
 
   if (!s.permissions.includes('academics:read')) {
@@ -240,6 +241,17 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                   placeholder: 'e.g. Room 12, Science Lab',
                 },
                 { name: 'capacity', label: 'Capacity', type: 'number', min: 1 },
+                {
+                  name: 'roomType', // os-s7
+                  label: 'Type of room',
+                  type: 'select',
+                  options: [
+                    { value: 'classroom', label: 'Classroom' },
+                    { value: 'lab', label: 'Science lab' },
+                    { value: 'computer', label: 'Computer lab' },
+                    { value: 'hall', label: 'Hall' },
+                  ],
+                },
               ]}
             />
             <p className="muted">{roomOpts.map((r) => r.name).join(', ') || 'No rooms yet.'}</p>

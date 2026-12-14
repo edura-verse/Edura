@@ -77,7 +77,19 @@ const subjectPatch = z.object({
   description: text().nullable().optional(),
   active: z.boolean().optional(),
 });
-const room = z.object({ name, capacity: z.number().int().min(1).max(1000).optional() });
+const roomType = z.enum(['classroom', 'lab', 'computer', 'hall']);
+const room = z.object({
+  name,
+  capacity: z.number().int().min(1).max(1000).optional(),
+  roomType: roomType.optional(), // os-s7
+});
+const roomPatch = z
+  .object({
+    name: name.optional(),
+    capacity: z.number().int().min(1).max(1000).nullable().optional(),
+    roomType: roomType.optional(),
+  })
+  .refine((r) => Object.keys(r).length > 0, 'nothing to change');
 const settings = z.object({
   displayName: name.nullable().optional(),
   address: text().nullable().optional(),
@@ -384,5 +396,13 @@ export class AcademicsController {
   @HttpCode(201)
   createRoom(@Auth() a: AuthContext, @Body() raw: unknown) {
     return this.svc.createRoom(actorOf(a), room.parse(raw));
+  }
+
+  // os-s7: change a room's name, seats or type (the generator matches lessons to room types).
+  @RequirePermission('academics:manage')
+  @Patch('academics/rooms/:id')
+  @HttpCode(204)
+  async updateRoom(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    await this.svc.updateRoom(actorOf(a), uuid.parse(id), roomPatch.parse(raw));
   }
 }

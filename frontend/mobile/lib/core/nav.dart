@@ -99,7 +99,7 @@ const nav = [
     NavItem('Subjects', perm: 'academics:manage'),
     NavItem('Academic Periods', perm: 'academics:read'),
     NavItem('Calendar', everyone: true),
-    NavItem('Timetables', perm: 'academics:read', family: true),
+    NavItem('Timetables', route: '/timetable', perm: 'academics:read', family: true), // os-s7: the published timetable
     NavItem('Promotions', perm: 'academics:manage'),
     NavItem(
       'Attendance',

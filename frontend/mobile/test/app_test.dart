@@ -812,6 +812,50 @@ void main() {
       expect(find.text('School Leaving Certificate'), findsOneWidget);
     });
 
+    // os-s7: the published timetable (generating one is a website job).
+    testWidgets('student: Timetable lists the week by day with clock times', (tester) async {
+      final api = await start(tester, studentRoutes(), secure: storedCookie);
+      router(tester).go('/timetable');
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('GET /me/timetable'));
+      expect(find.text('Mathematics'), findsWidgets);
+      expect(find.text('08:00–08:45 · Grade 7 · Sana Malik · Room 4'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+    });
+
+    testWidgets('teacher: Timetable lists her own published lessons', (tester) async {
+      final api = await start(tester, teacherRoutes(), secure: storedCookie);
+      router(tester).go('/timetable');
+      await tester.pumpAndSettle();
+      expect(api.requests.where((r) => r.path == '/timetable/view').last.queryParameters, {
+        'teacherUserId': 't1',
+      });
+      expect(find.text('Science'), findsOneWidget);
+      expect(find.text('Mathematics'), findsOneWidget);
+    });
+
+    testWidgets('guardian: one chip per child, and an empty week says so', (tester) async {
+      await start(tester, {
+        ...guardianRoutes(),
+        'GET /me/timetable': (_) => ok([
+          {
+            'studentUserId': 's1',
+            'studentName': 'Ayesha Khan',
+            'entries': [
+              {'classId': 'k1', 'className': 'Grade 7', 'day': 1, 'periodId': 'p1', 'subject': 'English'},
+            ],
+          },
+          {'studentUserId': 's2', 'studentName': 'Bilal Khan', 'entries': <Object>[]},
+        ]),
+      }, secure: storedCookie);
+      router(tester).go('/timetable');
+      await tester.pumpAndSettle();
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Monday'), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Bilal Khan'));
+      expect(find.text('No timetable yet'), findsOneWidget);
+    });
+
     testWidgets('Rahbar: an answer can be read aloud, and stopped', (tester) async {
       final speaker = FakeSpeaker();
       await start(

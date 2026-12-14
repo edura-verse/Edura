@@ -36,6 +36,13 @@ export const NAV: NavGroup[] = [
       { label: 'Academic Periods', href: '/academics/periods', perm: 'academics:read' },
       { label: 'Calendar', href: '/academics/calendar', everyone: true },
       { label: 'Timetables', href: '/academics/timetable', perm: 'academics:read', family: true },
+      // os-s7: Standard plan and up; the manual editor above stays on every plan.
+      {
+        label: 'Timetable Generator',
+        href: '/academics/timetable/generator',
+        perm: 'academics:manage',
+        feature: 'timetable_generator',
+      },
       { label: 'Promotions', href: '/academics/promotions', perm: 'academics:manage' },
       { label: 'Attendance', href: '/academics/attendance', perm: 'attendance:read', family: true },
       { label: 'Subject Attendance', href: '/attendance', perm: 'attendance:read' },

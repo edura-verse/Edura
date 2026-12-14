@@ -26,6 +26,7 @@ import '../features/results/certificates.dart';
 import '../features/results/designs.dart';
 import '../features/results/leaderboard.dart';
 import '../features/students/student_profile.dart';
+import '../features/timetable/timetable.dart'; // os-s7
 
 /// Splash until settings load and the saved session is checked, sign-in until someone is signed
 /// in, a stop on the website first if the backend needs a password change or two-step
@@ -160,6 +161,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     NoTransitionPage(key: state.pageKey, child: PayslipScreen(state.pathParameters['id']!)),
               ),
             ],
+          ),
+          GoRoute(
+            path: '/timetable', // os-s7
+            pageBuilder: (_, _) => const NoTransitionPage(child: TimetableScreen()),
           ),
           GoRoute(
             path: '/collect-fee',
