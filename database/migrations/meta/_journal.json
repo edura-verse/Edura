@@ -463,6 +463,13 @@
       "when": 1797900000000,
       "tag": "0065_os7_timetable_gen",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0066_os8_inventory",
+      "breakpoints": true
     }
   ]
 }
