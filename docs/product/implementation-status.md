@@ -3,7 +3,7 @@
 Spec: `docs/superpowers/specs/2026-12-13-school-os-expansion-design.md`. Per-stage reports: `docs/product/stage-reports/stage-N.md`.
 Foundations contract for the stages: `docs/superpowers/specs/os-foundations-contracts.md`.
 
-**Nothing here is pushed, merged or deployed.** All work is committed locally on the branch chain below, waiting for the owner.
+**Nothing here is merged or deployed.** The branch chain below is opened as one pull request (`feat/os-s10-head-office` into `main`), waiting for the owner.
 
 ## How it was built
 
@@ -93,7 +93,7 @@ These were not caught by the stage agents' own runs. Each has a test or a check 
 
 ## What the owner needs to decide or do
 
-1. Review and merge the chain (one PR, or ten stacked PRs, `feat/os-s1-foundations` to `feat/os-s10-head-office`). Merging is the owner's call; nothing was pushed.
+1. Review and merge the chain (one PR, or ten stacked PRs, `feat/os-s1-foundations` to `feat/os-s10-head-office`). Merging is the owner's call; this is one PR (`feat/os-s10-head-office`), the ten stage branches stay local.
 2. Choose and sign up for the real providers (payments, SMS, WhatsApp, email) when wanted; then each stage's sandbox provider is replaced by one adapter.
 3. Put a Bedrock key in the local `.env` to try the AI Teacher against the real model before it is switched on.
 4. Decide whether the S10 Part B items (global search, `EXPLAIN` pass, accessibility sweep, security audit) are wanted before launch.
