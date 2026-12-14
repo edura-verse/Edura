@@ -477,6 +477,13 @@
       "when": 1798100000000,
       "tag": "0067_os9_ai_teacher",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0068_os10_head_office",
+      "breakpoints": true
     }
   ]
 }
