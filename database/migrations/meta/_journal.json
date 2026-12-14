@@ -442,6 +442,13 @@
       "when": 1797600000000,
       "tag": "0062_os4_payroll",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0063_os5_admissions",
+      "breakpoints": true
     }
   ]
 }
