@@ -49,6 +49,8 @@ const ENTERPRISE = [
   'Integrations: API keys and webhooks for your own software',
   // os-s8
   'Inventory and assets: stock, purchase orders, asset tags with QR labels, and write-offs',
+  // os-s9
+  'AI teacher tools: lesson plans, worksheets, exam questions and an academic assistant',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },

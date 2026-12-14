@@ -91,6 +91,7 @@ export const NAV: NavGroup[] = [
     label: 'Results',
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
+      { label: 'Exam Papers', href: '/results/papers', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
       { label: 'My Certificates', href: '/results/my-certificates', family: true },
       { label: 'My Class Rank', href: '/results/my-class', family: true },
@@ -144,6 +145,46 @@ export const NAV: NavGroup[] = [
         href: '/assessments',
         perm: 'assessments:read',
         family: true,
+      },
+    ],
+  },
+  // os-s9: the AI teacher suite (Enterprise plan feature `ai_teacher`, permission `ai:use`).
+  {
+    label: 'AI Teacher',
+    items: [
+      { label: 'AI Dashboard', href: '/ai', feature: 'ai_teacher', perm: 'ai:use' },
+      {
+        label: 'Lesson Planner',
+        href: '/ai/lesson-planner',
+        feature: 'ai_teacher',
+        perm: 'ai:use',
+      },
+      {
+        label: 'Worksheet Generator',
+        href: '/ai/worksheet',
+        feature: 'ai_teacher',
+        perm: 'ai:use',
+      },
+      { label: 'Academic Assistant', href: '/ai/assistant', feature: 'ai_teacher', perm: 'ai:use' },
+      { label: 'Exam Builder', href: '/results/papers', feature: 'ai_teacher', perm: 'ai:use' },
+      {
+        label: 'Saved Generations',
+        href: '/ai/generations',
+        feature: 'ai_teacher',
+        perm: 'ai:use',
+      },
+      { label: 'Template Library', href: '/ai/templates', feature: 'ai_teacher', perm: 'ai:use' },
+      {
+        label: 'AI Settings',
+        href: '/ai/settings',
+        feature: 'ai_teacher',
+        perm: 'settings:manage',
+      },
+      {
+        label: 'Usage Analytics',
+        href: '/ai/usage',
+        feature: 'ai_teacher',
+        perm: 'settings:manage',
       },
     ],
   },

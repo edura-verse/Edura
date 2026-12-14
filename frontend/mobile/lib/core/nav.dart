@@ -26,6 +26,8 @@ String? appRoute(String href) {
     '/admissions/enquiries', // os-s5
     '/admissions/follow-ups', // os-s5
     '/inventory/my-assets', // os-s8
+    '/ai/lesson-planner',
+    '/ai/generations',
   };
   if (same.contains(path)) return path;
   // Issue keeps its query: ?classId=&top3= from the leaderboard.
@@ -43,7 +45,7 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|messages|students|approvals|appraisals|results/certificate-designs|payroll/my)/([0-9a-f-]{36})$')
+  final id = RegExp(r'^/(fees|messages|students|approvals|appraisals|results/certificate-designs|payroll/my|ai/generations)/([0-9a-f-]{36})$')
       .firstMatch(path);
   return id == null ? null : path;
 }
@@ -178,6 +180,18 @@ const nav = [
     NavItem('Comment Bank', feature: 'report_cards', perm: 'results:read'),
     NavItem('Report Settings', perm: 'results:read'),
     NavItem('Assignments & Quizzes', perm: 'assessments:read', family: true),
+  ]),
+  // os-s9: the AI teacher suite; the phone has the Lesson Planner and Saved Generations.
+  NavGroup('AI Teacher', 'teacher', [
+    NavItem('AI Dashboard', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('Lesson Planner', route: '/ai/lesson-planner', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('Worksheet Generator', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('Academic Assistant', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('Exam Builder', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('Saved Generations', route: '/ai/generations', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('Template Library', feature: 'ai_teacher', perm: 'ai:use'),
+    NavItem('AI Settings', feature: 'ai_teacher', perm: 'settings:manage'),
+    NavItem('Usage Analytics', feature: 'ai_teacher', perm: 'settings:manage'),
   ]),
   NavGroup('People', 'students', [
     NavItem('Students', perm: 'people:read'),

@@ -26,8 +26,8 @@ GATE = {
  "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"), "7.10": P("attendance:mark"),
  "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("fees:manage"), "8.5": P("finance:read"), "8.6": P("fees:manage"),
  "8.7": P("comms:send"), "8.8": P("finance:read"), "8.9": P("finance:read"), "8.10": P("finance:read"), "8.11": P("fees:read"), "8.12": P("fees:read"),
- "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
- "9.8": P("results:read"), "9.9": P("results:manage"), "9.10": P("results:read"),
+ "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("papers:review"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
+ "9.8": P("results:read"), "9.9": P("results:read"), "9.10": P("results:read"), "9.11": P("results:manage"), "9.12": P("results:read"),
  "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
  **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
  "10.14": P("meetings:host"), "10.15": P("meetings:host"), "10.16": P("meetings:host"),
@@ -49,6 +49,8 @@ GATE = {
 #RENUMBER  "14.1": P("inventory:read"), "14.2": P("inventory:read"), "14.3": P("inventory:manage"), "14.4": P("inventory:read"),
 #RENUMBER  "14.5": P("inventory:read"), "14.6": P("inventory:read"), "14.7": P("inventory:manage"), "14.8": P("inventory:read"),
 #RENUMBER  "14.9": P("inventory:read"), "14.10": P("requisitions:request"),
+#RENUMBER  # os-s9: chapter 14 "AI teacher tools" (14.6 Exam Builder is not plan-gated)
+#RENUMBER  **{f"14.{i}": P("ai:use") for i in (1, 2, 3, 4, 5, 7)}, "14.6": P("results:read"), "14.8": P("settings:manage"), "14.9": P("settings:manage"),
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):

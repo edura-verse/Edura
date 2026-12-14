@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/shell.dart';
 import '../features/approvals/approvals.dart'; // os-s1
 import '../features/admissions/admissions.dart'; // os-s5
+import '../features/ai/ai.dart';
 import '../features/attendance/attendance.dart';
 import '../features/messages/messages.dart';
 import '../features/auth/action_screen.dart';
@@ -300,6 +301,23 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 pageBuilder: (_, state) =>
                     NoTransitionPage(key: state.pageKey, child: AppraisalScreen(state.pathParameters['id']!)),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/ai/lesson-planner',
+            pageBuilder: (_, _) => const NoTransitionPage(child: LessonPlannerScreen()),
+          ),
+          GoRoute(
+            path: '/ai/generations',
+            pageBuilder: (_, _) => const NoTransitionPage(child: GenerationsScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: GenerationScreen(state.pathParameters['id']!),
+                ),
               ),
             ],
           ),

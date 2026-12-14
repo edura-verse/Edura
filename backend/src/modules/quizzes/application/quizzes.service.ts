@@ -810,10 +810,11 @@ export class QuizzesService {
         media_file_id: string | null;
         media_kind: string | null;
         skill: string | null;
+        difficulty: string | null;
         owner: string;
         owner_id: string;
       }>(sql`
-        select b.id, b.type, b.prompt, b.body, b.points, b.explanation, b.tags, b.subject_id, sj.name as subject, b.media_file_id, (select kind from files f where f.id = b.media_file_id) as media_kind, b.skill,
+        select b.id, b.type, b.prompt, b.body, b.points, b.explanation, b.tags, b.subject_id, sj.name as subject, b.media_file_id, (select kind from files f where f.id = b.media_file_id) as media_kind, b.skill, b.difficulty,
                u.display_name as owner, b.owner_user_id as owner_id
         from question_bank b join users u on u.id = b.owner_user_id left join subjects sj on sj.id = b.subject_id
         where not b.archived
@@ -834,6 +835,7 @@ export class QuizzesService {
         mediaFileId: x.media_file_id,
         mediaKind: x.media_kind,
         skill: x.skill,
+        difficulty: x.difficulty,
         owner: x.owner,
         mine: x.owner_id === s.userId,
       }));
@@ -851,6 +853,7 @@ export class QuizzesService {
       subjectId?: string | null;
       mediaFileId?: string | null;
       skill?: string | null;
+      difficulty?: 'easy' | 'medium' | 'hard' | null;
       tags?: string[];
     },
   ) {
@@ -877,6 +880,7 @@ export class QuizzesService {
           subjectId: input.subjectId ?? null,
           mediaFileId: input.mediaFileId ?? null,
           skill: input.skill?.trim() || null,
+          difficulty: input.difficulty ?? null,
           type: input.type,
           prompt: input.prompt.trim(),
           body,

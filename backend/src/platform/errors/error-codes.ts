@@ -284,6 +284,26 @@ export const ERROR_CATALOG = {
     title: 'Every subject needs marks for every student before the exam can move on',
   },
   RESULTS_NOT_YOUR_SUBJECT: { status: 403, title: 'You do not teach that subject in this class' },
+  PAPER_LOCKED: {
+    status: 409,
+    title: 'The exam paper is submitted; it can be changed only after it is returned',
+  },
+  PAPER_EMPTY: { status: 409, title: 'Add at least one question before submitting the paper' },
+  // ── AI teacher suite (os-s9) ──────────────────────────────────────────────
+  AI_UNAVAILABLE: {
+    status: 503,
+    title: 'The AI service is not available right now; nothing was saved',
+  },
+  AI_QUOTA_EXCEEDED: {
+    status: 429,
+    title: 'The AI allowance for this period is used; nothing was saved',
+  },
+  AI_BAD_OUTPUT: {
+    status: 503,
+    title: 'The AI answered in a form that could not be used; nothing was saved',
+  },
+  AI_DISABLED: { status: 403, title: 'AI tools are switched off for you in AI Settings' },
+  AI_NOT_READY: { status: 409, title: 'That generation is still being written or has failed' },
 
   // ── Library, requisitions, incidents, plans ──────────────────────────────
   LIBRARY_NO_COPIES: { status: 409, title: 'No copy of that book is available' },

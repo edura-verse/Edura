@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   'results:approve',
   'results:publish',
   'results:manage',
+  // Assign exam paper setters, return papers to them for changes, approve them. Owner and administrators.
+  'papers:review',
   'finance:read',
   'finance:manage',
   'comms:send',
@@ -73,6 +75,8 @@ export const PERMISSIONS = [
   // os-s8: see stock, assets and purchase orders / change them (Store Keeper, administrators).
   'inventory:read',
   'inventory:manage',
+  // os-s9: AI teacher suite (lesson planner, worksheets, exam builder helpers). Teachers and administrators.
+  'ai:use',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -104,6 +108,7 @@ export const TEACHER_PERMISSIONS: Permission[] = [
   'requisitions:request',
   'incidents:report',
   'meetings:host',
+  'ai:use', // os-s9
 ];
 
 /** Standard staff roles an institution can add in one click (GET/POST /roles/templates). */

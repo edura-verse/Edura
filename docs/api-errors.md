@@ -211,6 +211,13 @@ Every error is `application/problem+json` (RFC 9457):
 | `RESULTS_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the exam’s current status |
 | `RESULTS_INCOMPLETE` | 409 | `FAILED_PRECONDITION` | Every subject needs marks for every student before the exam can move on |
 | `RESULTS_NOT_YOUR_SUBJECT` | 403 | `PERMISSION_DENIED` | You do not teach that subject in this class |
+| `PAPER_LOCKED` | 409 | `FAILED_PRECONDITION` | The exam paper is submitted; it can be changed only after it is returned |
+| `PAPER_EMPTY` | 409 | `FAILED_PRECONDITION` | Add at least one question before submitting the paper |
+| `AI_UNAVAILABLE` | 503 | `UNAVAILABLE` | The AI service is not available right now; nothing was saved |
+| `AI_QUOTA_EXCEEDED` | 429 | `RESOURCE_EXHAUSTED` | The AI allowance for this period is used; nothing was saved |
+| `AI_BAD_OUTPUT` | 503 | `UNAVAILABLE` | The AI answered in a form that could not be used; nothing was saved |
+| `AI_DISABLED` | 403 | `PERMISSION_DENIED` | AI tools are switched off for you in AI Settings |
+| `AI_NOT_READY` | 409 | `FAILED_PRECONDITION` | That generation is still being written or has failed |
 | `LIBRARY_NO_COPIES` | 409 | `FAILED_PRECONDITION` | No copy of that book is available |
 | `LIBRARY_ALREADY_RETURNED` | 409 | `FAILED_PRECONDITION` | That loan has already been returned |
 | `LIBRARY_COPIES_IN_USE` | 409 | `FAILED_PRECONDITION` | More copies are on loan than the new total |

@@ -211,6 +211,17 @@ const COMMON: Record<string, string> = {
   COMMS_SANDBOX_REFUSED: 'The sandbox provider cannot be used on the live service.', // os-s6
   COMMS_CAMPAIGN_STATE:
     'That cannot be done now: the message has already moved on. Refresh and check.', // os-s6
+  // os-s9: AI teacher suite and the exam builder
+  AI_UNAVAILABLE:
+    'The AI service is not available right now. Nothing was saved or counted. Please try again later.',
+  AI_QUOTA_EXCEEDED:
+    'Your organization has used all its AI generations for this month. An administrator can see the limit under AI Settings; it resets next month.',
+  AI_BAD_OUTPUT:
+    'The AI did not give a usable answer, even after a second try. Nothing was saved. Try again, or change the topic a little.',
+  AI_DISABLED:
+    'The AI tools are switched off for your organization or for your role. An administrator can change this under AI Settings.',
+  AI_NOT_READY: 'That is not finished yet, or it cannot be changed in its current state.',
+  PAPER_LOCKED: 'This paper is submitted and locked. It can be changed again once it is returned.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

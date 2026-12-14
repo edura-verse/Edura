@@ -87,6 +87,14 @@ const schema = z.object({
   AI_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(10),
   /** Calls to the provider per minute across all of Edura: stops a runaway loop or a flood. */
   AI_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // os-s9: AI teacher suite (modules/ai-tools). Generations are long answers, so they have their own
+  // output ceiling and timeout; Rahbar keeps AI_MAX_OUTPUT_TOKENS (300) and AI_TIMEOUT_MS.
+  AI_GENERATION_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(3000),
+  AI_GENERATION_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  /** Platform ceiling of AI generations per institute per month (an institute may set it lower). */
+  AI_TENANT_MONTHLY_QUOTA: z.coerce.number().int().nonnegative().default(300),
+  /** Generations one person may start per minute. */
+  AI_USER_PER_MINUTE: z.coerce.number().int().positive().default(6),
   // "input,output" in USD per million tokens, for a model whose price the code does not know.
   AI_PRICE_USD_PER_MTOK: z.preprocess(
     blank,

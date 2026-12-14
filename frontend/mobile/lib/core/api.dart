@@ -143,8 +143,19 @@ Object? _json(List<int> bytes) {
   }
 }
 
+/// os-s9: the AI teacher suite's refusals, in the website's words (frontend/web/lib/client.ts).
+const aiMessages = {
+  'AI_UNAVAILABLE':
+      'The AI service is not available right now. Nothing was saved or counted. Please try again later.',
+  'AI_QUOTA_EXCEEDED': 'Your organization has used all its AI generations for this month. An administrator can see the limit under AI Settings on the website.',
+  'AI_BAD_OUTPUT': 'The AI did not give a usable answer, even after a second try. Nothing was saved. Try again, or change the topic a little.',
+  'AI_DISABLED': 'The AI tools are switched off for your organization or for your role. An administrator can change this on the website under AI Settings.',
+  'AI_NOT_READY': 'That is not finished yet, or it cannot be changed in its current state.',
+};
+
 /// What to tell a person, in the website's words where it has them (frontend/web/app/login/login-form.tsx).
 String friendlyError(Object e) => switch (errorCode(e)) {
+  final c when aiMessages.containsKey(c) => aiMessages[c]!,
   'NETWORK' => 'Could not reach Edura. Check your connection and try again.',
   'RATE_LIMITED' => 'Too many attempts. Please wait a few minutes and try again.',
   'AUTH_INVALID_CREDENTIALS' =>

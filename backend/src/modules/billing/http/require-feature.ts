@@ -42,7 +42,9 @@ export type Feature =
   // Timetable generator, scheduling setup and versions (Standard and up; the manual editor is on every plan). os-s7
   | 'timetable_generator'
   // os-s8: stock, assets and purchase orders (Enterprise).
-  | 'inventory';
+  | 'inventory'
+  // os-s9: AI teacher suite (Enterprise, decision D1).
+  | 'ai_teacher';
 
 const FEATURE_KEY = 'edura:feature';
 

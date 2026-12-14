@@ -27,6 +27,13 @@ import { GenerationService } from './modules/academics/timetable-gen/application
 import { SchedulingService } from './modules/academics/timetable-gen/application/scheduling.service.js'; // os-s7
 import { VersionsService } from './modules/academics/timetable-gen/application/versions.service.js'; // os-s7
 import { TimetableGenController } from './modules/academics/timetable-gen/http/timetable-gen.controller.js'; // os-s7
+import { ExamBuilderService } from './modules/ai-tools/application/exam-builder.service.js'; // os-s9
+import { GenerationService as AiGenerationService } from './modules/ai-tools/application/generation.service.js'; // os-s9
+import { AiSettingsService } from './modules/ai-tools/application/settings.service.js'; // os-s9
+import { TemplatesService } from './modules/ai-tools/application/templates.service.js'; // os-s9
+import { UsageService } from './modules/ai-tools/application/usage.service.js'; // os-s9
+import { AiToolsController } from './modules/ai-tools/http/ai-tools.controller.js'; // os-s9
+import { ExamBuilderController } from './modules/ai-tools/http/exam-builder.controller.js'; // os-s9
 import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
 import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
 import { AssistantController } from './modules/assistant/assistant.controller.js';
@@ -164,9 +171,11 @@ import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
 import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
 import { LeaderboardService } from './modules/results/application/leaderboard.service.js';
+import { PapersService } from './modules/results/application/papers.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
 import { LeaderboardController } from './modules/results/http/leaderboard.controller.js';
+import { PapersController } from './modules/results/http/papers.controller.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
 import { CampusesService } from './modules/tenancy/application/campuses.service.js';
 import { TenancyService } from './modules/tenancy/application/tenancy.service.js';
@@ -230,6 +239,9 @@ export class AppModule {
         DashboardController,
         FinanceController,
         ResultsController,
+        PapersController,
+        AiToolsController, // os-s9
+        ExamBuilderController, // os-s9
         HomeworkController,
         LibraryController,
         CommunicationsController,
@@ -375,6 +387,12 @@ export class AppModule {
         DashboardService,
         FinanceService,
         ResultsService,
+        PapersService,
+        AiSettingsService, // os-s9
+        AiGenerationService, // os-s9
+        TemplatesService, // os-s9
+        UsageService, // os-s9
+        ExamBuilderService, // os-s9
         RemarksService,
         HomeworkService,
         LibraryService,

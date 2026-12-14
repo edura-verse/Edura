@@ -12,6 +12,7 @@ import 'package:edura_mobile/features/fees/fees.dart';
 import 'package:edura_mobile/features/results/leaderboard.dart';
 import 'package:edura_mobile/main.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -1617,5 +1618,128 @@ void main() {
     await tapVisible(tester, tab('Menu'));
     await tapVisible(tester, find.text('My Account'));
     expect(find.text('My Payslips'), findsNothing);
+  });
+
+  group('AI teacher suite (os-s9)', () {
+    final plan = {
+      'id': 'g1',
+      'kind': 'lesson_plan',
+      'kindLabel': 'Lesson plan',
+      'title': 'Lesson plan: Water cycle',
+      'status': 'done',
+      'errorCode': null,
+      'createdAt': '2026-12-14T08:00:00Z',
+      'updatedAt': '2026-12-14T08:01:00Z',
+      'output': {
+        'title': 'Water cycle',
+        'durationMinutes': 40,
+        'objectives': ['Name the stages'],
+        'sections': [
+          {
+            'id': 's1',
+            'heading': 'Starter',
+            'minutes': 5,
+            'steps': ['Ask a question'],
+          },
+        ],
+      },
+    };
+    Map<String, Answer Function(RequestOptions)> routes() => {
+      ...teacherRoutes(),
+      'GET /auth/me': (_) => ok({
+        ...roleMe('teacher', userId: 't1', permissions: ['ai:use']),
+        'plan': {
+          'features': ['ai_teacher'],
+        },
+      }),
+      'GET /ai-tools/generations': (_) => ok({
+        'rows': [plan],
+        'total': 1,
+      }),
+      'GET /ai-tools/generations/g1': (_) => ok(plan),
+    };
+
+    testWidgets('the menu has the AI Teacher group; Lesson Planner sends only curriculum inputs', (
+      tester,
+    ) async {
+      final api = await start(tester, {
+        ...routes(),
+        'POST /ai-tools/generations': (_) => const Answer(202, {'id': 'g1', 'status': 'queued'}),
+      }, secure: storedCookie);
+      await tapVisible(tester, tab('Menu'));
+      expect(find.text('AI Teacher'), findsOneWidget);
+      await tapVisible(tester, find.text('AI Teacher'));
+      expect(find.text('Saved Generations'), findsOneWidget);
+      await tapVisible(tester, find.text('Lesson Planner'));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Grade 7');
+      await tester.enterText(fields.at(1), 'Science');
+      await tester.enterText(fields.at(2), 'Water cycle');
+      await tester.enterText(fields.at(3), 'Name the stages');
+      await tapVisible(tester, find.text('Write the lesson plan'));
+      final sent =
+          api.requests.firstWhere((r) => r.method == 'POST' && r.path == '/ai-tools/generations').data as Map;
+      expect(sent['kind'], 'lesson_plan');
+      expect(sent['idempotencyKey'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(sent['inputs'], {
+        'gradeLevel': 'Grade 7',
+        'subject': 'Science',
+        'topic': 'Water cycle',
+        'language': 'en',
+        'objectives': ['Name the stages'],
+        'durationMinutes': 40,
+        'notes': '',
+      });
+      // It opens the generation, labelled as an AI draft.
+      expect(find.text('Lesson plan: Water cycle'), findsOneWidget);
+      expect(find.textContaining('AI-generated draft, check before use'), findsWidgets);
+    });
+
+    testWidgets('a refusal is explained and nothing opens', (tester) async {
+      await start(tester, {
+        ...routes(),
+        'POST /ai-tools/generations': (_) => problem(503, 'AI_UNAVAILABLE'),
+      }, secure: storedCookie);
+      GoRouter.of(tester.element(find.byType(NavigationBar))).go('/ai/lesson-planner');
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Grade 7');
+      await tester.enterText(fields.at(1), 'Science');
+      await tester.enterText(fields.at(2), 'Water cycle');
+      await tapVisible(tester, find.text('Write the lesson plan'));
+      expect(find.textContaining('Nothing was saved or counted'), findsOneWidget);
+      expect(find.text('Write the lesson plan'), findsOneWidget); // still on the form
+    });
+
+    testWidgets('Saved Generations: open one, share it, edit its text', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add('${(call.arguments as Map)['text']}');
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final api = await start(tester, {
+        ...routes(),
+        'PATCH /ai-tools/generations/g1': (_) => ok({...plan}),
+      }, secure: storedCookie);
+      GoRouter.of(tester.element(find.byType(NavigationBar))).go('/ai/generations');
+      await tester.pumpAndSettle();
+      expect(find.text('Lesson plan: Water cycle'), findsOneWidget);
+      await tapVisible(tester, find.text('Lesson plan: Water cycle'));
+      expect(find.textContaining('Starter'), findsOneWidget);
+      await tapVisible(tester, find.text('Share'));
+      expect(copied.single, contains('AI-generated draft, check before use'));
+      expect(copied.single, contains('Ask a question'));
+      await tapVisible(tester, find.text('Edit text'));
+      // The fields: name, then the plan's own texts. Change the heading.
+      final heading = find.widgetWithText(TextFormField, 'Heading');
+      await tester.enterText(heading, 'Warm-up');
+      await tapVisible(tester, find.text('Save changes'));
+      final sent = api.requests.lastWhere((r) => r.method == 'PATCH').data as Map;
+      expect(((sent['output'] as Map)['sections'] as List).first['heading'], 'Warm-up');
+      expect(((sent['output'] as Map)['sections'] as List).first['id'], 's1'); // ids stay
+    });
   });
 }
