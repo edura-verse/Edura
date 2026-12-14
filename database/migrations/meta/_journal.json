@@ -428,6 +428,13 @@
       "when": 1797400000000,
       "tag": "0060_os2_fees",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0061_os3_hr",
+      "breakpoints": true
     }
   ]
 }
