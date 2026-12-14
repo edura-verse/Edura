@@ -36,7 +36,9 @@ export type Feature =
   // os-s4: salary structures, payroll runs and payslips (Standard and up, decision D1).
   | 'payroll'
   // Admission CRM: enquiries, pipeline, public enquiry form (Standard and up; os-s5, D1).
-  | 'admissions';
+  | 'admissions'
+  // Templates, audience builder, campaigns, scheduling, channel providers and delivery reports (Standard and up).
+  | 'comms_channels'; // os-s6
 
 const FEATURE_KEY = 'edura:feature';
 

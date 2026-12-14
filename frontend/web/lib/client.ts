@@ -178,6 +178,14 @@ const COMMON: Record<string, string> = {
   ADMISSIONS_STAGE_IN_USE:
     'Enquiries are still in this stage, or it is the last one of its kind. Move them first.',
   ADMISSIONS_BOT_CHECK_FAILED: 'The security check did not pass. Please try again.',
+  COMMS_TEMPLATE_INVALID:
+    'The template has a problem. Check the placeholders, the subject and the WhatsApp rules.', // os-s6
+  COMMS_NO_RECIPIENTS: 'Nobody is in that audience. Change who it goes to.', // os-s6
+  COMMS_CHANNEL_NOT_READY:
+    'A channel you chose is not set up or switched on. Ask an administrator to check Provider Settings.', // os-s6
+  COMMS_SANDBOX_REFUSED: 'The sandbox provider cannot be used on the live service.', // os-s6
+  COMMS_CAMPAIGN_STATE:
+    'That cannot be done now: the message has already moved on. Refresh and check.', // os-s6
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

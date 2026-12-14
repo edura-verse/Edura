@@ -41,7 +41,17 @@ import { BillingService } from './modules/billing/application/billing.service.js
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CertificatesService } from './modules/certificates/application/certificates.service.js';
 import { CertificatesController } from './modules/certificates/http/certificates.controller.js';
+import { AutomationsService } from './modules/communications/application/automations.js'; // os-s6
+import { CampaignsService } from './modules/communications/application/campaigns.service.js'; // os-s6
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
+import { PlatformSecrets } from './modules/communications/application/ports.js'; // os-s6
+import { PreferencesService } from './modules/communications/application/preferences.service.js'; // os-s6
+import { ProvidersService } from './modules/communications/application/providers.service.js'; // os-s6
+import { setCommsRuntime } from './modules/communications/application/runtime.js'; // os-s6
+import { TemplatesService } from './modules/communications/application/templates.service.js'; // os-s6
+import { COMMS_SECRETS } from './modules/communications/application/tokens.js'; // os-s6
+import { CommsHubController } from './modules/communications/http/comms-hub.controller.js'; // os-s6
+import { CommsWebhooksController } from './modules/communications/http/comms-webhooks.controller.js'; // os-s6
 import { CommunicationsController } from './modules/communications/http/communications.controller.js';
 import { ContentService } from './modules/content/application/content.service.js';
 import { ContentController } from './modules/content/http/content.controller.js';
@@ -148,11 +158,8 @@ import { TenancyService } from './modules/tenancy/application/tenancy.service.js
 import { CampusesController } from './modules/tenancy/http/campuses.controller.js';
 import { SignupController } from './modules/tenancy/http/signup.controller.js';
 import { AiService } from './platform/ai/ai.service.js';
-import { ApprovalsService } from './platform/approvals/approvals.service.js'; // os-s1
 import { ApprovalsController } from './platform/approvals/approvals.controller.js'; // os-s1
-import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
-import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
-import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
+import { ApprovalsService } from './platform/approvals/approvals.service.js'; // os-s1
 import { AuditController } from './platform/audit/audit.controller.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
 import { AccessCheck } from './platform/authz/access-check.js';
@@ -166,6 +173,9 @@ import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
+import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
+import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
+import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
 import {
   createRecordingStore,
   createStore,
@@ -207,6 +217,8 @@ export class AppModule {
         HomeworkController,
         LibraryController,
         CommunicationsController,
+        CommsHubController, // os-s6
+        CommsWebhooksController, // os-s6
         RequisitionsController,
         IncidentsController,
         BillingController,
@@ -335,6 +347,21 @@ export class AppModule {
         HomeworkService,
         LibraryService,
         CommunicationsService,
+        CampaignsService, // os-s6
+        TemplatesService, // os-s6
+        ProvidersService, // os-s6
+        PreferencesService, // os-s6
+        AutomationsService, // os-s6
+        {
+          // os-s6: the hub's credentials are platform/secrets; background jobs get the same objects.
+          provide: COMMS_SECRETS,
+          inject: [ProviderSecrets, SecretBox],
+          useFactory: (ps: ProviderSecrets, box: SecretBox) => {
+            const secrets = new PlatformSecrets(ps);
+            setCommsRuntime({ box, secrets, nodeEnv: env.NODE_ENV });
+            return secrets;
+          },
+        },
         RequisitionsService,
         IncidentsService,
         BillingService,

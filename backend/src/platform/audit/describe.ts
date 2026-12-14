@@ -306,6 +306,28 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'class.subject_removed': (m) =>
     `removed ${s(m, 'subject') || 'a subject'} from ${nm(m) || 'a class'}`,
   'class.updated': (m) => `updated ${the('class', m)}`,
+  // os-s6: the Communications hub
+  'comms.automations_saved': () => 'changed the automatic fee reminders and absence alerts',
+  'comms.campaign_cancelled': () => 'cancelled a message before it was sent',
+  'comms.campaign_created': (m) =>
+    m.emergency ? 'wrote an emergency message' : 'wrote a message for a chosen audience',
+  'comms.campaign_deleted': () => 'deleted a draft message',
+  'comms.campaign_scheduled': (m) =>
+    s(m, 'at') ? `scheduled a message for ${s(m, 'at')}` : 'scheduled a message',
+  'comms.campaign_sent': (m) =>
+    `sent a message${num(m, 'recipients') === undefined ? '' : ` to ${plural(num(m, 'recipients') as number, 'person', 'people')}`}`,
+  'comms.emergency_sent': (m) =>
+    `sent an EMERGENCY message${num(m, 'recipients') === undefined ? '' : ` to ${plural(num(m, 'recipients') as number, 'person', 'people')}`}${(num(m, 'optOutBypassed') ?? 0) > 0 ? `, reaching ${plural(num(m, 'optOutBypassed') as number, 'delivery', 'deliveries')} that people had opted out of` : ''}`,
+  'comms.preference_changed': (m) =>
+    `${m.optedOut ? 'stopped' : 'allowed'} ${words(s(m, 'channel')) || 'outside'} messages for themselves`,
+  'comms.provider_saved': (m) =>
+    `${m.enabled ? 'set up' : 'switched off'} ${words(s(m, 'channel')) || 'a message channel'}${s(m, 'provider') ? ` with ${s(m, 'provider')}` : ''}`,
+  'comms.retry_failed': (m) =>
+    `asked to send ${num(m, 'requeued') === undefined ? 'the failed messages' : plural(num(m, 'requeued') as number, 'failed message')} again`,
+  'comms.template_archived': () => 'archived a message template',
+  'comms.template_created': (m) => `created the message template ${s(m, 'name')}`,
+  'comms.template_restored': () => 'restored a message template',
+  'comms.template_updated': (m) => `updated ${the('message template', m)}`,
   'comms.fee_reminders': (m) =>
     `sent fee reminders${num(m, 'vouchers') === undefined ? '' : ` for ${plural(num(m, 'vouchers') as number, 'voucher')}`}`,
   'comms.sent': (m) =>

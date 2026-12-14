@@ -20,6 +20,7 @@ import '../features/hr/my_hr.dart';
 import '../features/letters/letters.dart';
 import '../features/notifications/notifications.dart';
 import '../features/payroll/payslips.dart'; // os-s4
+import '../features/notifications/preferences.dart'; // os-s6
 import '../features/profile/profile_screen.dart';
 import '../features/results/certificates.dart';
 import '../features/results/designs.dart';
@@ -41,30 +42,46 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final at = state.matchedLocation;
       final session = ref.read(sessionProvider);
-      if (ref.read(prefsProvider).isLoading || !session.hasValue) return at == '/splash' ? null : '/splash';
+      if (ref.read(prefsProvider).isLoading || !session.hasValue)
+        return at == '/splash' ? null : '/splash';
       final s = session.value;
       if (s == null) return at == '/login' ? null : '/login';
-      if (s.mustChangePassword || s.needsMfa) return at == '/action' ? null : '/action';
-      return const {'/splash', '/login', '/action'}.contains(at) ? '/dashboard' : null;
+      if (s.mustChangePassword || s.needsMfa)
+        return at == '/action' ? null : '/action';
+      return const {'/splash', '/login', '/action'}.contains(at)
+          ? '/dashboard'
+          : null;
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/action', builder: (_, _) => const ActionScreen()),
       ShellRoute(
-        builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),
+        builder: (_, state, child) =>
+            AppShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(
             path: '/dashboard',
-            pageBuilder: (_, _) => const NoTransitionPage(child: DashboardScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: DashboardScreen()),
           ),
           GoRoute(
             path: '/notifications',
-            pageBuilder: (_, _) => const NoTransitionPage(child: NotificationsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: NotificationsScreen()),
+            routes: [
+              GoRoute(
+                path: 'preferences', // os-s6
+                pageBuilder: (_, _) => const NoTransitionPage(
+                  child: NotificationPreferencesScreen(),
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/attendance',
-            pageBuilder: (_, _) => const NoTransitionPage(child: AttendanceScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: AttendanceScreen()),
             routes: [
               GoRoute(
                 path: ':classId',
@@ -86,8 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(path: 'receipts', pageBuilder: (_, _) => const NoTransitionPage(child: ReceiptsScreen())),
               GoRoute(
                 path: ':id',
-                pageBuilder: (_, state) =>
-                    NoTransitionPage(key: state.pageKey, child: VoucherScreen(state.pathParameters['id']!)),
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: VoucherScreen(state.pathParameters['id']!),
+                ),
               ),
             ],
           ),
@@ -127,7 +146,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/letters',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyLettersScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyLettersScreen()),
           ),
           // os-s4: a staff member's own payslips.
           GoRoute(
@@ -143,37 +163,45 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/collect-fee',
-            pageBuilder: (_, _) => const NoTransitionPage(child: CollectFeeScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: CollectFeeScreen()),
           ),
           GoRoute(
             path: '/messages',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MessagesScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MessagesScreen()),
             routes: [
               // Before :id, so "new" is never read as a conversation id.
               GoRoute(
                 path: 'new',
-                pageBuilder: (_, _) => const NoTransitionPage(child: NewMessageScreen()),
+                pageBuilder: (_, _) =>
+                    const NoTransitionPage(child: NewMessageScreen()),
               ),
               GoRoute(
                 path: ':id',
-                pageBuilder: (_, state) =>
-                    NoTransitionPage(key: state.pageKey, child: ThreadScreen(state.pathParameters['id']!)),
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: ThreadScreen(state.pathParameters['id']!),
+                ),
               ),
             ],
           ),
           GoRoute(
             path: '/results/leaderboard',
-            pageBuilder: (_, _) => const NoTransitionPage(child: LeaderboardScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: LeaderboardScreen()),
             routes: [
               GoRoute(
                 path: 'weights',
-                pageBuilder: (_, _) => const NoTransitionPage(child: WeightsScreen()),
+                pageBuilder: (_, _) =>
+                    const NoTransitionPage(child: WeightsScreen()),
               ),
             ],
           ),
           GoRoute(
             path: '/results/certificates',
-            pageBuilder: (_, _) => const NoTransitionPage(child: CertificatesScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: CertificatesScreen()),
             routes: [
               GoRoute(
                 path: 'new',
@@ -181,7 +209,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   key: state.pageKey,
                   child: IssueScreen(
                     classId: state.uri.queryParameters['classId'],
-                    top3: [...?state.uri.queryParameters['top3']?.split(',').where((id) => id.isNotEmpty)],
+                    top3: [
+                      ...?state.uri.queryParameters['top3']
+                          ?.split(',')
+                          .where((id) => id.isNotEmpty),
+                    ],
                   ),
                 ),
               ),
@@ -189,21 +221,26 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/results/my-certificates',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyCertificatesScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyCertificatesScreen()),
           ),
           GoRoute(
             path: '/results/my-class',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyClassScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyClassScreen()),
           ),
           GoRoute(
             path: '/results/certificate-designs',
-            pageBuilder: (_, _) => const NoTransitionPage(child: DesignsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: DesignsScreen()),
             routes: [
               // Before :id, so "new" is never read as a design id.
               GoRoute(
                 path: 'new',
-                pageBuilder: (_, state) =>
-                    NoTransitionPage(key: state.pageKey, child: const DesignEditorScreen()),
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: const DesignEditorScreen(),
+                ),
               ),
               GoRoute(
                 path: ':id',
@@ -246,7 +283,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/profile',
-            pageBuilder: (_, _) => const NoTransitionPage(child: ProfileScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: ProfileScreen()),
           ),
         ],
       ),

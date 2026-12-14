@@ -137,8 +137,9 @@ export class CommunicationsService extends TenantService {
             link: string | null;
             read: boolean;
             at: string;
+            emergency: boolean;
           }>(sql`
-          select id, kind, title, body, link, read_at is not null as read, created_at::text as at from notifications
+          select id, kind, title, body, link, read_at is not null as read, created_at::text as at, emergency from notifications
           where recipient_user_id = ${a.userId} order by created_at desc limit 100`)
         ).rows,
     );

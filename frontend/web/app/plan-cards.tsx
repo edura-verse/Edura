@@ -37,6 +37,7 @@ const STANDARD = [
   'Library, incidents and requisitions',
   'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
   'Admissions: enquiries, pipeline, follow-ups, public enquiry form and enrolment', // os-s5
+  'Communication hub: templates, audiences, scheduled messages, email, SMS and WhatsApp with delivery reports', // os-s6
 ];
 const ENTERPRISE = [
   'Organizations: several schools, academies or colleges under one Super Admin and one bill',

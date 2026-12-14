@@ -216,6 +216,11 @@ Every error is `application/problem+json` (RFC 9457):
 | `PLAN_INSTITUTE_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | Only the Enterprise plan has more than one institute in an organization |
 | `MEETING_NOT_LIVE` | 409 | `FAILED_PRECONDITION` | The meeting has not started or has already ended |
 | `MEETING_BANNED` | 403 | `PERMISSION_DENIED` | The teacher has removed you from this meeting |
+| `COMMS_TEMPLATE_INVALID` | 400 | `INVALID_ARGUMENT` | The message template is not valid |
+| `COMMS_NO_RECIPIENTS` | 400 | `INVALID_ARGUMENT` | The audience has nobody in it |
+| `COMMS_CHANNEL_NOT_READY` | 409 | `FAILED_PRECONDITION` | A chosen channel is not set up and switched on |
+| `COMMS_SANDBOX_REFUSED` | 403 | `PERMISSION_DENIED` | The sandbox provider cannot be used in production |
+| `COMMS_CAMPAIGN_STATE` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the campaign’s current status |
 | `MEETING_LOCKED` | 403 | `PERMISSION_DENIED` | The teacher has locked this meeting |
 | `MEETING_NOT_IN_ROOM` | 409 | `FAILED_PRECONDITION` | Join the meeting before doing this |
 | `MEETING_SCREEN_BUSY` | 409 | `FAILED_PRECONDITION` | Someone else is already sharing their screen |

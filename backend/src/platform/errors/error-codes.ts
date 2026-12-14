@@ -300,6 +300,18 @@ export const ERROR_CATALOG = {
   // ── Live meetings ────────────────────────────────────────────────────────
   MEETING_NOT_LIVE: { status: 409, title: 'The meeting has not started or has already ended' },
   MEETING_BANNED: { status: 403, title: 'The teacher has removed you from this meeting' },
+  // os-s6: communication hub
+  COMMS_TEMPLATE_INVALID: { status: 400, title: 'The message template is not valid' }, // os-s6
+  COMMS_NO_RECIPIENTS: { status: 400, title: 'The audience has nobody in it' }, // os-s6
+  COMMS_CHANNEL_NOT_READY: { status: 409, title: 'A chosen channel is not set up and switched on' }, // os-s6
+  COMMS_SANDBOX_REFUSED: {
+    status: 403,
+    title: 'The sandbox provider cannot be used in production',
+  }, // os-s6
+  COMMS_CAMPAIGN_STATE: {
+    status: 409,
+    title: 'That change is not allowed from the campaign’s current status',
+  }, // os-s6
   MEETING_LOCKED: { status: 403, title: 'The teacher has locked this meeting' },
   MEETING_NOT_IN_ROOM: { status: 409, title: 'Join the meeting before doing this' },
   MEETING_SCREEN_BUSY: { status: 409, title: 'Someone else is already sharing their screen' },

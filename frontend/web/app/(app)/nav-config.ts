@@ -246,6 +246,36 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Messages', href: '/messages', everyone: true },
       { label: 'Communications', href: '/communications', perm: 'comms:send' },
+      {
+        label: 'Compose',
+        href: '/communications/compose',
+        perm: 'comms:send',
+        feature: 'comms_channels',
+      }, // os-s6
+      {
+        label: 'Campaigns',
+        href: '/communications/campaigns',
+        perm: 'comms:send',
+        feature: 'comms_channels',
+      }, // os-s6
+      {
+        label: 'Scheduled',
+        href: '/communications/scheduled',
+        perm: 'comms:send',
+        feature: 'comms_channels',
+      }, // os-s6
+      {
+        label: 'Message Templates',
+        href: '/communications/templates',
+        perm: 'comms:send',
+        feature: 'comms_channels',
+      }, // os-s6
+      {
+        label: 'Provider Settings',
+        href: '/communications/providers',
+        perm: 'comms:configure',
+        feature: 'comms_channels',
+      }, // os-s6
       { label: 'Notifications', href: '/communications/inbox', everyone: true },
       { label: 'Review Chats', href: '/messages/review', perm: 'settings:manage' },
     ],

@@ -9,9 +9,9 @@ import type { Env } from './platform/config/env.js';
 import { problem } from './platform/errors/app-error.js';
 import { originAllowed } from './platform/http/origin.js';
 import { ProblemFilter } from './platform/http/problem.js';
-import { loadRegistrations } from './platform/registrations.js'; // os-s1
 import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
+import { loadRegistrations } from './platform/registrations.js'; // os-s1
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SLOW_MS = 1000;
@@ -33,7 +33,8 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
       requestTimeout: 30_000,
       connectionTimeout: 30_000,
     }),
-    { logger: env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
+    // rawBody: provider callbacks (os-s6, delivery receipts) are signed over the exact bytes received.
+    { logger: env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'], rawBody: true },
   );
   await app.register(fastifyCookie as never);
   app.setGlobalPrefix('v1', { exclude: ['healthz', 'readyz'] });

@@ -68,6 +68,8 @@ export const PERMISSIONS = [
   'admissions:read',
   // os-s5: add, move, decide and enrol enquiries (settings need settings:manage).
   'admissions:manage',
+  // Channel providers (email, SMS, WhatsApp), message automations and emergency notices. Owner and Institute Administrator only.
+  'comms:configure', // os-s6
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -119,6 +121,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'payroll:read', // os-s4
           'payroll:manage', // os-s4
           'payroll:approve', // os-s4
+          'comms:configure', // os-s6
         ].includes(p),
     ),
   },
@@ -143,6 +146,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'payroll:read', // os-s4
           'payroll:manage', // os-s4
           'payroll:approve', // os-s4
+          'comms:configure', // os-s6
         ].includes(p),
     ),
   },

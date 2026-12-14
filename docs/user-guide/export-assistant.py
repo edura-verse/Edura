@@ -41,6 +41,8 @@ GATE = {
  # os-s5: Admissions chapter ("Admissions: from first enquiry to enrolment")
  "14.1": P("admissions:read"), "14.2": P("admissions:read"), "14.3": P("admissions:manage"), "14.4": P("admissions:read"), "14.5": P("admissions:read"), "14.6": P("admissions:read"),
  "14.7": P("admissions:manage"), "14.8": P("admissions:read"), "14.9": P("admissions:read"), "14.10": P("admissions:read"), "14.11": P("admissions:manage"), "14.12": R("guardian"),
+ # os-s6: Communications hub (13.6 Compose, 13.7 Message templates, 13.8 Campaigns and the delivery report, 13.9 Scheduled messages, 13.10 Provider settings, 13.11 Notification preferences = everyone)
+ "13.6": P("comms:send"), "13.7": P("comms:send"), "13.8": P("comms:send"), "13.9": P("comms:send"), "13.10": P("comms:configure"),
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -73,12 +75,14 @@ QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage",
            "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
            "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
            "Connect another system with an API key": "integrations:manage",
-           "Set the bank account or payment note on fee vouchers": "billing:manage", "Get told when a student or payment is added": "integrations:manage",
+           "Set the bank account or payment note on fee vouchers": "billing:manage", "Send a message to chosen families or staff": "comms:send", "Connect email, WhatsApp or SMS": "comms:configure",  # os-s6
+           "Get told when a student or payment is added": "integrations:manage",
            # os-s3
            "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",
            "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage",
            "Record an admission enquiry": "admissions:manage", "See whom to call today": "admissions:read", "Enrol an approved child": "admissions:manage"}
 QR_STAFF = {"Apply for leave", "Rate myself in an appraisal", "See my own HR documents"}  # os-s3: any staff member
+QR_OPEN = {"Stop email, WhatsApp or SMS messages to me"}  # os-s6: everyone signed in
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):
     best, gate = 0, {"role": "staff"}
@@ -100,7 +104,7 @@ for head, rows in CAP:
             t, path, who = clean(t), clean(path), clean(who)
             w = who.lower()  # a family-only task is gated by portal; a staff task inherits the gate of the feature it points at
             fam = "family" if "student" in w and "guardian" in w else w if w in ("student", "guardian") else None
-            gate = {"role": fam} if fam else {"role": "staff"} if t in QR_STAFF else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
+            gate = {} if t in QR_OPEN else {"role": fam} if fam else {"role": "staff"} if t in QR_STAFF else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
             add(f"qr-{len(entries)}", gate, [t, f"how do I {t.lower()}"], t, [f"Go to: {path}", f"Usually done by: {who}"])
     elif head[0] == "Type":  # quiz question types: (type, student does, marked by)
         add("gl-question-types", {"perm": "assessments:read"}, ["question types", "what types of questions can a quiz have", "quiz question types", "kinds of quiz questions"],
