@@ -5,6 +5,7 @@ import { recordAudit } from '../audit/audit.js';
 import { isPermission } from '../authz/permissions.js';
 import { Db, type Tx } from '../db/db.js';
 import { inList } from '../db/in-list.js';
+import { iso, isoOrNull } from '../db/iso.js';
 import { TenantService } from '../db/tenant-service.js';
 import { AppError, invalid } from '../errors/app-error.js';
 import {
@@ -144,7 +145,7 @@ export class ApprovalsService extends TenantService {
         on_behalf: string | null;
         target: string | null;
         note: string | null;
-        created_at: Date;
+        created_at: Date | string;
         actor_id: string | null;
       }>(sql`
         select x.id, x.action, x.step, x.actor_user_id as actor_id, au.display_name as actor, ou.display_name as on_behalf,
@@ -195,7 +196,7 @@ export class ApprovalsService extends TenantService {
           onBehalfOf: x.on_behalf,
           target: x.target,
           note: x.note,
-          at: x.created_at.toISOString(),
+          at: iso(x.created_at),
         })),
         details: extra?.details ?? [],
         link: extra?.link ?? null,
@@ -356,8 +357,8 @@ type ListRow = {
   steps: { permission: string; minAmountMinor?: number }[];
   requested_by: string;
   requester: string;
-  created_at: Date;
-  decided_at: Date | null;
+  created_at: Date | string;
+  decided_at: Date | string | null;
 };
 type DetailRow = ListRow &
   Parameters<typeof mapRequest>[0] & {
@@ -378,8 +379,8 @@ const listItem = (r: ListRow) => ({
   waitingFor: r.status === 'pending' ? (r.steps[r.current_step]?.permission ?? null) : null,
   requestedBy: r.requested_by,
   requester: r.requester,
-  createdAt: r.created_at.toISOString(),
-  decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
+  createdAt: iso(r.created_at),
+  decidedAt: isoOrNull(r.decided_at),
 });
 
 const normalise = (p: ApprovalPolicy): EffectivePolicy => ({

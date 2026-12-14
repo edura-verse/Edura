@@ -211,7 +211,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
     `handed approvals over to a colleague${s(m, 'fromDate') ? ` from ${s(m, 'fromDate')} to ${s(m, 'toDate')}` : ''}`,
   'approval.delegation_revoked': () => 'ended an approval delegation early',
   'approval.escalated': (m) => `${kindWords(m)} request was flagged as overdue`,
-  'approval.policy_changed': (m) => `changed the approval rules for ${s(m, 'kind') || 'a request type'}`,
+  'approval.policy_changed': (m) =>
+    `changed the approval rules for ${s(m, 'kind') || 'a request type'}`,
   'approval.policy_reset': () => 'set an approval rule back to its default',
   'approval.rejected': (m) => `rejected a ${kindWords(m)} request`,
   'approval.requested': (m) => `asked for approval of a ${kindWords(m)} request`,

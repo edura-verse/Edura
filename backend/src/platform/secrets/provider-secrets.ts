@@ -4,6 +4,7 @@ import { recordAudit } from '../audit/audit.js';
 import type { Actor } from '../authz/actor.js';
 import { SecretBox } from '../crypto/secretbox.js';
 import type { Tx } from '../db/db.js';
+import { iso } from '../db/iso.js';
 import { AppError, invalid } from '../errors/app-error.js';
 
 const NAME_RE = /^[a-z][a-z0-9_]{1,40}$/;
@@ -66,7 +67,7 @@ export class ProviderSecrets {
       `${actor.institutionId}:${provider}:${keyName}`,
     );
     const last4 = value.length >= 12 ? value.slice(-4) : '';
-    const r = await tx.execute<{ set_at: Date }>(sql`
+    const r = await tx.execute<{ set_at: Date | string }>(sql`
       insert into provider_credentials (institution_id, provider, key_name, ciphertext, last4, set_by)
       values (${actor.institutionId}, ${provider}, ${keyName}, ${sealed}, ${last4}, ${actor.userId})
       on conflict (institution_id, provider, key_name)
@@ -84,7 +85,7 @@ export class ProviderSecrets {
       keyName,
       set: true,
       last4: last4 || null,
-      setAt: (r.rows[0] as { set_at: Date }).set_at.toISOString(),
+      setAt: iso((r.rows[0] as { set_at: Date | string }).set_at),
     };
   }
 
@@ -108,7 +109,7 @@ export class ProviderSecrets {
 
   /** What the settings page may show: which credentials are set, and the last 4 characters. */
   async describe(tx: Tx, provider: string): Promise<CredentialInfo[]> {
-    const r = await tx.execute<{ key_name: string; last4: string; set_at: Date }>(
+    const r = await tx.execute<{ key_name: string; last4: string; set_at: Date | string }>(
       sql`select key_name, last4, set_at from provider_credentials where provider = ${provider} order by key_name`,
     );
     return r.rows.map((x) => ({
@@ -116,7 +117,7 @@ export class ProviderSecrets {
       keyName: x.key_name,
       set: true as const,
       last4: x.last4 || null,
-      setAt: x.set_at.toISOString(),
+      setAt: iso(x.set_at),
     }));
   }
 

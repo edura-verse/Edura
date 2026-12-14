@@ -18,7 +18,10 @@ describe('CSV export', () => {
   });
 
   it('writes a header row, a BOM and CRLF line ends', () => {
-    const out = csvOf([{ header: 'Name', value: (r: { n: string }) => r.n }], [{ n: 'Ali' }, { n: '=x' }]);
+    const out = csvOf(
+      [{ header: 'Name', value: (r: { n: string }) => r.n }],
+      [{ n: 'Ali' }, { n: '=x' }],
+    );
     expect(out).toBe("﻿Name\r\nAli\r\n'=x\r\n");
   });
 

@@ -43,7 +43,11 @@ describe('pct: basis points of paisa, half away from zero', () => {
     expect(pctBig(10_004n, 1250)).toBe(1251n);
     expect(pctBig(-10_004n, 1250n)).toBe(-1251n);
     expect(pctBig(90_000_000_000_000_000n, 1250)).toBe(11_250_000_000_000_000n);
-    for (const [a, b] of [[3, 5000], [101, 3333], [99, 3333]] as const)
+    for (const [a, b] of [
+      [3, 5000],
+      [101, 3333],
+      [99, 3333],
+    ] as const)
       expect(pctBig(BigInt(a), b)).toBe(BigInt(pct(a, b)));
   });
 });

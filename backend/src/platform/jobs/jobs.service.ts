@@ -1,23 +1,44 @@
-import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import type { Actor } from '../authz/actor.js';
 import type { Env } from '../config/env.js';
 import { ENV } from '../config/tokens.js';
-import type { Actor } from '../authz/actor.js';
 import { Db } from '../db/db.js';
+import { iso, isoOrNull } from '../db/iso.js';
 import { TenantService } from '../db/tenant-service.js';
 import { AppError } from '../errors/app-error.js';
-import { containsPattern, envelope, type ListParams, type ListSpec, limitOffset, orderBy } from '../http/list-query.js';
-import { JobRunner } from './runner.js';
+import {
+  containsPattern,
+  envelope,
+  type ListParams,
+  type ListSpec,
+  limitOffset,
+  orderBy,
+} from '../http/list-query.js';
 import { jobHandler } from './registry.js';
+import { JobRunner } from './runner.js';
 
 export const JOB_LIST: ListSpec = {
-  sorts: { createdAt: 'j.created_at', runAt: 'j.run_at', kind: 'j.kind', status: 'j.status', attempts: 'j.attempts' },
+  sorts: {
+    createdAt: 'j.created_at',
+    runAt: 'j.run_at',
+    kind: 'j.kind',
+    status: 'j.status',
+    attempts: 'j.attempts',
+  },
   defaultSort: '-createdAt',
   tiebreak: 'j.id',
   filters: {
     // "attention" = what needs a person: failed (will retry) and dead (gave up).
-    status: z.enum(['attention', 'queued', 'running', 'done', 'failed', 'dead', 'all']).default('attention'),
+    status: z
+      .enum(['attention', 'queued', 'running', 'done', 'failed', 'dead', 'all'])
+      .default('attention'),
     kind: z
       .string()
       .regex(/^[a-z][a-z0-9_.]{1,60}$/)
@@ -39,26 +60,34 @@ export class JobsService extends TenantService {
       if (s === 'attention') where.push(sql`j.status in ('failed', 'dead')`);
       else if (s !== 'all') where.push(sql`j.status = ${s}`);
       if (p.filters.kind) where.push(sql`j.kind = ${p.filters.kind}`);
-      if (p.q) where.push(sql`(j.kind ilike ${containsPattern(p.q)} or j.last_error ilike ${containsPattern(p.q)})`);
+      if (p.q)
+        where.push(
+          sql`(j.kind ilike ${containsPattern(p.q)} or j.last_error ilike ${containsPattern(p.q)})`,
+        );
       const cond = sql.join(where, sql` and `);
-      const total = Number((await tx.execute<{ n: string }>(sql`select count(*) as n from jobs j where ${cond}`)).rows[0]?.n ?? 0);
+      const total = Number(
+        (await tx.execute<{ n: string }>(sql`select count(*) as n from jobs j where ${cond}`))
+          .rows[0]?.n ?? 0,
+      );
       const rows = await tx.execute<{
         id: string;
         kind: string;
         status: string;
         attempts: number;
         max_attempts: number;
-        run_at: Date;
+        run_at: Date | string;
         last_error: string | null;
-        created_at: Date;
-        finished_at: Date | null;
+        created_at: Date | string;
+        finished_at: Date | string | null;
         campus: string | null;
       }>(sql`
         select j.id, j.kind, j.status, j.attempts, j.max_attempts, j.run_at, j.last_error, j.created_at, j.finished_at, c.name as campus
         from jobs j left join campuses c on c.id = j.campus_id and c.institution_id = j.institution_id
         where ${cond} order by ${orderBy(p, JOB_LIST)} ${limitOffset(p)}`);
       const counts = (
-        await tx.execute<{ status: string; n: string }>(sql`select status, count(*) as n from jobs group by status`)
+        await tx.execute<{ status: string; n: string }>(
+          sql`select status, count(*) as n from jobs group by status`,
+        )
       ).rows;
       return {
         ...envelope(
@@ -69,10 +98,10 @@ export class JobsService extends TenantService {
             status: r.status,
             attempts: r.attempts,
             maxAttempts: r.max_attempts,
-            runAt: r.run_at.toISOString(),
+            runAt: iso(r.run_at),
             lastError: r.last_error,
-            createdAt: r.created_at.toISOString(),
-            finishedAt: r.finished_at ? r.finished_at.toISOString() : null,
+            createdAt: iso(r.created_at),
+            finishedAt: isoOrNull(r.finished_at),
             campus: r.campus,
           })),
           total,

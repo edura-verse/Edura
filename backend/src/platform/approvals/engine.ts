@@ -4,6 +4,7 @@ import { recordAudit } from '../audit/audit.js';
 import type { Actor } from '../authz/actor.js';
 import type { Tx } from '../db/db.js';
 import { inList } from '../db/in-list.js';
+import { iso, isoOrNull } from '../db/iso.js';
 import { AppError, invalid } from '../errors/app-error.js';
 import {
   type ApprovalPolicy,
@@ -33,8 +34,8 @@ type ReqRow = {
   steps: ApprovalStep[];
   campus_id: string;
   requested_by: string;
-  created_at: Date;
-  decided_at: Date | null;
+  created_at: Date | string;
+  decided_at: Date | string | null;
   allow_same_approver: boolean;
   escalate_after_days: number | null;
 };
@@ -50,8 +51,8 @@ export const mapRequest = (r: ReqRow): ApprovalRequest => ({
   steps: r.steps,
   campusId: r.campus_id,
   requestedBy: r.requested_by,
-  createdAt: r.created_at.toISOString(),
-  decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
+  createdAt: iso(r.created_at),
+  decidedAt: isoOrNull(r.decided_at),
 });
 
 const REQ_COLS = sql.raw(

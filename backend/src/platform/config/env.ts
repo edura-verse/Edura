@@ -150,7 +150,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.APP_ENCRYPTION_KEY === 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=')
       throw new Error('APP_ENCRYPTION_KEY is the public local-dev key; generate a real one');
     if (env.FACE_ENGINE === 'fake') throw new Error('FACE_ENGINE=fake is for tests only');
-    if (process.env.EDURA_DEMO_APPROVALS === 'on') // os-s1
+    if (process.env.EDURA_DEMO_APPROVALS === 'on')
+      // os-s1
       throw new Error('EDURA_DEMO_APPROVALS=on is for development and tests only');
     if (/:[^:@/]*_dev@/.test(env.DATABASE_URL))
       throw new Error('DATABASE_URL uses a public local-dev password; set a real one');

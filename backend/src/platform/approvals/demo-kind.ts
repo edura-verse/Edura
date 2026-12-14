@@ -19,7 +19,11 @@ export const demoEvents: {
   note?: string;
 }[] = [];
 
-const DEMO_ACTION = { approved: 'demo.approved', rejected: 'demo.rejected', cancelled: 'demo.cancelled' } as const;
+const DEMO_ACTION = {
+  approved: 'demo.approved',
+  rejected: 'demo.rejected',
+  cancelled: 'demo.cancelled',
+} as const;
 
 const hook = (event: 'approved' | 'rejected' | 'cancelled') => async (c: ApprovalHookContext) => {
   if (c.request.summary.includes(`FAIL_ON_${event === 'approved' ? 'APPROVE' : 'REJECT'}`))
