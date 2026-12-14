@@ -353,6 +353,43 @@ export const ERROR_CATALOG = {
   }, // os-s1
   WEBHOOK_SIGNATURE_INVALID: { status: 401, title: 'The webhook signature is not valid' }, // os-s1
   WEBHOOK_TOO_OLD: { status: 400, title: 'The webhook is outside the allowed time window' }, // os-s1
+  // ── Payroll (os-s4) ──────────────────────────────────────────────────────
+  PAYROLL_RUN_EXISTS: {
+    status: 409,
+    title: 'This campus already has a payroll run for that month',
+  },
+  PAYROLL_RUN_NOT_DRAFT: { status: 409, title: 'Only a draft payroll run can be changed' },
+  PAYROLL_RUN_LOCKED: {
+    status: 409,
+    title: 'An approved payroll run is locked; correct it with an adjustment run',
+  },
+  PAYROLL_RUN_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the payroll run’s current status',
+  },
+  PAYROLL_RUN_EMPTY: { status: 409, title: 'The payroll run has no payslips' },
+  PAYROLL_NEGATIVE_NET: {
+    status: 409,
+    title: 'A payslip has a negative net pay; fix it before submitting the run',
+  },
+  PAYROLL_NOT_APPROVED: { status: 409, title: 'Only an approved payroll run can be paid' },
+  PAYROLL_ALREADY_PAID: { status: 409, title: 'That payslip has already been paid' },
+  PAYROLL_STALE_RUN: {
+    status: 409,
+    title: 'Loans or pay changed since this run was calculated; recalculate it',
+  },
+  PAYROLL_ADJUSTMENT_TARGET: {
+    status: 409,
+    title: 'Only an approved or paid payroll run can be corrected by an adjustment run',
+  },
+  PAYROLL_LOAN_STATE: {
+    status: 409,
+    title: 'That change is not possible for the loan as it stands',
+  },
+  PAYROLL_NOT_CONFIGURED: {
+    status: 409,
+    title: 'Approvals are not available yet, so a payroll run cannot be submitted',
+  },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That organization code is not available' },
@@ -464,6 +501,8 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
   STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',
   RECORDING_EXPIRED: 'NOT_FOUND',
+  PAYROLL_RUN_EXISTS: 'ALREADY_EXISTS', // os-s4
+  PAYROLL_ALREADY_PAID: 'ALREADY_EXISTS', // os-s4
 };
 
 export const canonicalCode = (code: ErrorCode): CanonicalCode =>

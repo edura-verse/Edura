@@ -1493,4 +1493,85 @@ void main() {
     });
     expect(find.text('Weights saved.'), findsOneWidget);
   });
+
+  // os-s4: a staff member's own payslips.
+  testWidgets('staff: My Payslips in the menu lists hers, opens one and its PDF', (tester) async {
+    final opened = <String>[];
+    final api = await start(
+      tester,
+      {
+        'GET /auth/me': (_) => ok(adminMe()),
+        'GET /dashboard': (_) => ok(dashboard),
+        'GET /audit': (_) => ok(<Object>[]),
+        'GET /communications/notifications': (_) => ok(<Object>[]),
+        'GET /me/payslips': (_) => ok([
+          {
+            'id': 'p1',
+            'period': '2026-11',
+            'periodLabel': 'November 2026',
+            'kind': 'regular',
+            'campusName': 'Main campus',
+            'grossMinor': 9000000,
+            'deductionsMinor': 1000000,
+            'netMinor': 8000000,
+            'paidOn': '2026-12-01',
+          },
+        ]),
+        'GET /me/payslips/p1': (_) => ok({
+          'id': 'p1',
+          'period': '2026-11',
+          'periodLabel': 'November 2026',
+          'campusName': 'Main campus',
+          'grossMinor': 9000000,
+          'deductionsMinor': 1000000,
+          'netMinor': 8000000,
+          'paid': {'on': '2026-12-01', 'method': 'bank_transfer', 'reference': null},
+          'lines': [
+            {
+              'id': 'l1',
+              'kind': 'earning',
+              'label': 'Basic pay',
+              'amountMinor': 9000000,
+              'explanation': 'Monthly basic',
+            },
+            {
+              'id': 'l2',
+              'kind': 'deduction',
+              'label': 'Provident fund',
+              'amountMinor': 1000000,
+              'explanation': '10% of basic',
+            },
+          ],
+        }),
+        'GET /me/payslips/p1/pdf': (_) => ok('%PDF-1.7'),
+      },
+      secure: storedCookie,
+      overrides: [
+        pdfOpenerProvider.overrideWithValue((bytes, name) async {
+          opened.add(name);
+          return null;
+        }),
+      ],
+    );
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('My Account'));
+    await tapVisible(tester, find.text('My Payslips'));
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('Main campus · Paid 2026-12-01'), findsOneWidget);
+    expect(find.text('PKR 80,000'), findsOneWidget);
+    await tapVisible(tester, find.text('November 2026'));
+    expect(api.calls.last, 'GET /me/payslips/p1');
+    expect(find.text('Provident fund'), findsOneWidget);
+    expect(find.text('10% of basic'), findsOneWidget);
+    await tapVisible(tester, find.text('Open the PDF'));
+    expect(api.calls.last, 'GET /me/payslips/p1/pdf');
+    expect(opened.single, 'payslip-2026-11.pdf');
+  });
+
+  testWidgets('guardian: no My Payslips in the menu', (tester) async {
+    await start(tester, guardianRoutes(), secure: storedCookie);
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('My Account'));
+    expect(find.text('My Payslips'), findsNothing);
+  });
 }

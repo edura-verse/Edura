@@ -60,6 +60,10 @@ export const PERMISSIONS = [
   'leave:approve',
   // os-s3: appraisal cycles, criteria, reviewers and everyone's results.
   'appraisals:manage',
+  // os-s4: payroll. read = see pay and payslips of everyone; manage = set pay, run payroll; approve = approve a run.
+  'payroll:read',
+  'payroll:manage',
+  'payroll:approve',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -108,6 +112,9 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'faces:manage',
           'integrations:manage',
           'approvals:manage',
+          'payroll:read', // os-s4
+          'payroll:manage', // os-s4
+          'payroll:approve', // os-s4
         ].includes(p),
     ),
   },
@@ -129,6 +136,9 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'hr:read',
           'hr:manage',
           'appraisals:manage',
+          'payroll:read', // os-s4
+          'payroll:manage', // os-s4
+          'payroll:approve', // os-s4
         ].includes(p),
     ),
   },
@@ -168,6 +178,8 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
       'finance:read',
       'finance:manage',
       'requisitions:request',
+      'payroll:read', // os-s4
+      'payroll:manage', // os-s4
     ],
   },
   {

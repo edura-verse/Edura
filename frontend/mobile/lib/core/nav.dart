@@ -21,6 +21,7 @@ String? appRoute(String href) {
     '/appraisals',
     '/hr/leave',
     '/hr/my',
+    '/payroll/my', // os-s4
   };
   if (same.contains(path)) return path;
   // Issue keeps its query: ?classId=&top3= from the leaderboard.
@@ -35,7 +36,7 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|messages|students|approvals|appraisals|results/certificate-designs)/([0-9a-f-]{36})$')
+  final id = RegExp(r'^/(fees|messages|students|approvals|appraisals|results/certificate-designs|payroll/my)/([0-9a-f-]{36})$')
       .firstMatch(path);
   return id == null ? null : path;
 }
@@ -174,6 +175,16 @@ const nav = [
     NavItem('Fee Collectors', feature: 'finance', perm: 'finance:read', section: 'Fees'),
     NavItem('Financial Overview', feature: 'finance', perm: 'finance:read', section: 'Accounts'),
     NavItem('Income & Expenses', feature: 'finance', perm: 'finance:read', section: 'Accounts'),
+    // os-s4: Payroll (the pages stay on the website; My Payslips is in the app)
+    NavItem('Payroll Dashboard', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Run Payroll', feature: 'payroll', perm: 'payroll:manage', section: 'Payroll'),
+    NavItem('Payroll History', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Salary Profiles', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Salary Components', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Salary Structures', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Loans & Advances', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Payroll Reports', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
+    NavItem('Payroll Settings', feature: 'payroll', perm: 'payroll:read', section: 'Payroll'),
     NavItem('Upgrade Plan', perm: 'settings:read', section: 'Subscription'),
   ]),
   NavGroup('Admin', 'settings', [
@@ -189,6 +200,7 @@ const nav = [
   ]),
   NavGroup('My Account', 'user', [
     NavItem('My Account', route: '/profile', everyone: true),
+    NavItem('My Payslips', route: '/payroll/my', staff: true), // os-s4
     NavItem('Change Password', everyone: true),
     NavItem('Security', everyone: true),
     NavItem('Connected AI Apps', everyone: true),

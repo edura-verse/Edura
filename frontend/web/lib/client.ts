@@ -1,5 +1,21 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
+  // os-s4: payroll
+  PAYROLL_RUN_EXISTS:
+    'This campus already has a payroll run for that month. Open it from Payroll History.',
+  PAYROLL_RUN_NOT_DRAFT: 'Only a draft payroll run can be changed.',
+  PAYROLL_RUN_LOCKED: 'This payroll run is approved and locked. Correct it with an adjustment run.',
+  PAYROLL_RUN_INVALID_TRANSITION: 'That step is not possible from the run’s current status.',
+  PAYROLL_RUN_EMPTY: 'The run has no payslips. Set up salary profiles for staff first.',
+  PAYROLL_NEGATIVE_NET:
+    'A payslip has a negative net pay. Fix it (for example skip a loan installment), then submit again.',
+  PAYROLL_NOT_APPROVED: 'Only an approved payroll run can be paid.',
+  PAYROLL_ALREADY_PAID: 'That payslip has already been paid.',
+  PAYROLL_STALE_RUN: 'Pay or loans changed after this run was calculated. Recalculate it first.',
+  PAYROLL_ADJUSTMENT_TARGET: 'Only an approved or paid payroll run can be corrected.',
+  PAYROLL_LOAN_STATE:
+    'That change is not possible for this loan right now (another change may be waiting for approval).',
+  PAYROLL_NOT_CONFIGURED: 'Approvals are not available yet, so the run cannot be submitted.',
   PLAN_FEATURE_NOT_INCLUDED:
     'Your plan does not include this feature. The super admin can upgrade under Finance → Upgrade Plan.',
   PLAN_CAMPUS_LIMIT:

@@ -20,6 +20,8 @@ export interface NavItem {
   feature?: string;
   /** Sub-heading inside the dropdown; shown above the first visible entry of each run. */
   section?: string;
+  /** Staff only (not students or guardians): things a staff member does for themselves. os-s4 */
+  staff?: boolean;
 }
 export interface NavGroup {
   label: string;
@@ -285,6 +287,70 @@ export const NAV: NavGroup[] = [
         perm: 'finance:read',
         section: 'Accounts',
       },
+      // os-s4: Payroll
+      {
+        label: 'Payroll Dashboard',
+        href: '/payroll',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Run Payroll',
+        href: '/payroll/run',
+        feature: 'payroll',
+        perm: 'payroll:manage',
+        section: 'Payroll',
+      },
+      {
+        label: 'Payroll History',
+        href: '/payroll/runs',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Salary Profiles',
+        href: '/payroll/profiles',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Salary Components',
+        href: '/payroll/components',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Salary Structures',
+        href: '/payroll/structures',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Loans & Advances',
+        href: '/payroll/loans',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Payroll Reports',
+        href: '/payroll/reports',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
+      {
+        label: 'Payroll Settings',
+        href: '/payroll/settings',
+        feature: 'payroll',
+        perm: 'payroll:read',
+        section: 'Payroll',
+      },
       {
         label: 'Upgrade Plan',
         href: '/admin/subscription',
@@ -331,6 +397,7 @@ export const NAV: NavGroup[] = [
       { label: 'Change Password', href: '/account/password', everyone: true },
       { label: 'Security', href: '/security', everyone: true },
       { label: 'Connected AI Apps', href: '/account/ai-apps', everyone: true },
+      { label: 'My Payslips', href: '/payroll/my', staff: true }, // os-s4
     ],
   },
 ];

@@ -32,7 +32,9 @@ export type Feature =
   // Public API keys and webhooks (Enterprise, spec 2026-12-08 §6).
   | 'integrations'
   // os-s3: HR records, exit workflow and appraisals (Standard and up). Leave is on every plan.
-  | 'hr';
+  | 'hr'
+  // os-s4: salary structures, payroll runs and payslips (Standard and up, decision D1).
+  | 'payroll';
 
 const FEATURE_KEY = 'edura:feature';
 

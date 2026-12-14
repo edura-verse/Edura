@@ -231,3 +231,20 @@ Every error is `application/problem+json` (RFC 9457):
 | `ORG_SUPER_ADMIN_ONLY` | 403 | `PERMISSION_DENIED` | Only a Super Admin of the organization can do this |
 | `ORG_LAST_SUPER_ADMIN` | 409 | `FAILED_PRECONDITION` | An organization must keep at least one Super Admin |
 | `ORG_DEFAULT_PAYMENT_IN_USE` | 409 | `FAILED_PRECONDITION` | Make another payment entry the default before deleting this one |
+
+## Payroll (os-s4)
+
+| Code | HTTP | Google | Meaning |
+| ---- | ---- | ------ | ------- |
+| `PAYROLL_RUN_EXISTS` | 409 | `ALREADY_EXISTS` | This campus already has a payroll run for that month |
+| `PAYROLL_RUN_NOT_DRAFT` | 409 | `FAILED_PRECONDITION` | Only a draft payroll run can be changed |
+| `PAYROLL_RUN_LOCKED` | 409 | `FAILED_PRECONDITION` | An approved payroll run is locked; correct it with an adjustment run |
+| `PAYROLL_RUN_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the payroll run’s current status |
+| `PAYROLL_RUN_EMPTY` | 409 | `FAILED_PRECONDITION` | The payroll run has no payslips |
+| `PAYROLL_NEGATIVE_NET` | 409 | `FAILED_PRECONDITION` | A payslip has a negative net pay; fix it before submitting the run |
+| `PAYROLL_NOT_APPROVED` | 409 | `FAILED_PRECONDITION` | Only an approved payroll run can be paid |
+| `PAYROLL_ALREADY_PAID` | 409 | `ALREADY_EXISTS` | That payslip has already been paid |
+| `PAYROLL_STALE_RUN` | 409 | `FAILED_PRECONDITION` | Loans or pay changed since this run was calculated; recalculate it |
+| `PAYROLL_ADJUSTMENT_TARGET` | 409 | `FAILED_PRECONDITION` | Only an approved or paid payroll run can be corrected by an adjustment run |
+| `PAYROLL_LOAN_STATE` | 409 | `FAILED_PRECONDITION` | That change is not possible for the loan as it stands |
+| `PAYROLL_NOT_CONFIGURED` | 409 | `FAILED_PRECONDITION` | Approvals are not available yet, so a payroll run cannot be submitted |

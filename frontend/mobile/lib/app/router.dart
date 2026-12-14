@@ -18,6 +18,7 @@ import '../features/hr/leave.dart';
 import '../features/hr/my_hr.dart';
 import '../features/letters/letters.dart';
 import '../features/notifications/notifications.dart';
+import '../features/payroll/payslips.dart'; // os-s4
 import '../features/profile/profile_screen.dart';
 import '../features/results/certificates.dart';
 import '../features/results/designs.dart';
@@ -113,6 +114,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/letters',
             pageBuilder: (_, _) => const NoTransitionPage(child: MyLettersScreen()),
+          ),
+          // os-s4: a staff member's own payslips.
+          GoRoute(
+            path: '/payroll/my',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyPayslipsScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: PayslipScreen(state.pathParameters['id']!)),
+              ),
+            ],
           ),
           GoRoute(
             path: '/collect-fee',

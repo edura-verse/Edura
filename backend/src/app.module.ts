@@ -103,6 +103,14 @@ import { OrganizationsController } from './modules/organizations/organizations.c
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import { PathwaysService } from './modules/pathways/application/pathways.service.js';
 import { PathwaysController } from './modules/pathways/http/pathways.controller.js';
+// os-s4: payroll
+import { PayrollConfigService } from './modules/payroll/application/config.service.js';
+import { PayrollLoansService } from './modules/payroll/application/loans.service.js';
+import { PayrollPorts } from './modules/payroll/application/ports.js';
+import { PayrollReportsService } from './modules/payroll/application/reports.service.js';
+import { PayrollRunsService } from './modules/payroll/application/runs.service.js';
+import { PayrollController } from './modules/payroll/http/payroll.controller.js';
+import { PayslipsController } from './modules/payroll/http/payslips.controller.js';
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
@@ -220,6 +228,8 @@ export class AppModule {
         MyLeaveController,
         AppraisalsController,
         MyAppraisalsController,
+        PayrollController, // os-s4
+        PayslipsController, // os-s4
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -260,6 +270,11 @@ export class AppModule {
         HrService,
         LeaveService,
         AppraisalsService,
+        PayrollPorts, // os-s4
+        PayrollConfigService, // os-s4
+        PayrollRunsService, // os-s4
+        PayrollLoansService, // os-s4
+        PayrollReportsService, // os-s4
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {

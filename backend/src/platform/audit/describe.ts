@@ -16,7 +16,7 @@ type Meta = Record<string, unknown>;
 
 export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   { key: 'fees', label: 'Fees', prefixes: ['fees.'] },
-  { key: 'finance', label: 'Finance', prefixes: ['finance.'] },
+  { key: 'finance', label: 'Finance', prefixes: ['finance.', 'payroll.'] }, // os-s4: payroll.
   {
     key: 'results',
     label: 'Results and marks',
@@ -481,6 +481,41 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
     const t = tally(m, ['promoted', 'repeated', 'transferred', 'left']);
     return `recorded year-end decisions for ${nm(m) || 'a class'}${t ? ` (${t})` : ''}`;
   },
+  // os-s4: payroll
+  'payroll.adjustment_added': (m) =>
+    `added ${m.kind === 'earning' ? 'an earning' : 'a deduction'}${s(m, 'label') ? ` (${s(m, 'label')})` : ''} to a payroll correction`,
+  'payroll.adjustment_removed': () => 'removed a line from a payroll correction',
+  'payroll.bank_file_exported': (m) =>
+    `downloaded the bank transfer file for payroll ${s(m, 'period')}${num(m, 'rows') === undefined ? '' : ` (${plural(num(m, 'rows') as number, 'payment')})`}`,
+  'payroll.component_saved': (m) => `saved the salary component ${nm(m)}`,
+  'payroll.loan_cancelled': () => 'cancelled a staff loan before anything was deducted',
+  'payroll.loan_change_applied': (m) =>
+    `approved ${m.kind === 'skip' ? 'skipping a month of' : 'settling early'} a staff loan`,
+  'payroll.loan_change_rejected': (m) =>
+    `declined a change to a staff loan${s(m, 'note') ? ` (${s(m, 'note')})` : ''}`,
+  'payroll.loan_change_requested': (m) =>
+    `asked to ${m.kind === 'skip' ? 'skip a month of' : 'settle early'} a staff loan${reason(m)}`,
+  'payroll.loan_created': (m) =>
+    `gave ${m.kind === 'advance' ? 'a salary advance' : 'a loan'} to be repaid in ${plural(num(m, 'installments') ?? 1, 'installment')}`,
+  'payroll.profile_saved': (m) =>
+    `saved a salary profile${s(m, 'effectiveFrom') ? ` effective ${day(s(m, 'effectiveFrom'))}` : ''}`,
+  'payroll.register_exported': (m) => `downloaded the payroll register for ${s(m, 'period')}`,
+  'payroll.run_approved': (m) =>
+    `approved payroll ${s(m, 'period')}${money(m, 'netMinor') ? ` (net ${money(m, 'netMinor')})` : ''}, which is now locked`,
+  'payroll.run_calculated': (m) => `recalculated the draft payroll for ${s(m, 'period')}`,
+  'payroll.run_created': (m) =>
+    `started ${m.kind === 'adjustment' ? 'a payroll correction' : 'the payroll'} for ${s(m, 'period')}`,
+  'payroll.run_discarded': (m) => `discarded the draft payroll for ${s(m, 'period')}`,
+  'payroll.run_paid': (m) =>
+    `finished paying payroll ${s(m, 'period')} (${money(m, 'amountMinor')} recorded under Salaries)`,
+  'payroll.run_rejected': (m) => `sent payroll ${s(m, 'period')} back${reason(m)}`,
+  'payroll.run_submitted': (m) =>
+    `sent payroll ${s(m, 'period')} for approval${money(m, 'netMinor') ? ` (net ${money(m, 'netMinor')})` : ''}`,
+  'payroll.settings_saved': () => 'changed the payroll settings',
+  'payroll.slip_paid': (m) =>
+    `recorded ${plural(num(m, 'count') ?? 0, 'salary payment')} by ${METHOD[s(m, 'method')] ?? 'another method'}`,
+  'payroll.structure_saved': (m) => `saved the salary structure ${nm(m)}`,
+  'payroll.tax_table_saved': (m) => `saved the tax table ${nm(m)}`,
   'promotions.hold_set': (m) =>
     `${m.holdBack ? 'held back' : 'cleared the hold on'} ${nm(m) || 'a student'} at year end`,
   'promotions.rollover': (m) => {
