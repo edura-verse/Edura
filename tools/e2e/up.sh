@@ -50,7 +50,7 @@ if ! up "http://127.0.0.1:$E2E_API_PORT/healthz"; then
 fi
 up "http://127.0.0.1:$E2E_API_PORT/healthz" || { echo "api did not start: see $E2E_HOME/logs/api.log" >&2; exit 1; }
 if ! up "http://127.0.0.1:$E2E_WEB_PORT/"; then
-  run "$E2E_HOME/logs/web.log" "$E2E_REPO/frontend/web" env WATCHPACK_POLLING=true corepack pnpm exec next dev --webpack -H 127.0.0.1 -p "$E2E_WEB_PORT"
+  run "$E2E_HOME/logs/web.log" "$E2E_REPO/frontend/web" env WATCHPACK_POLLING=true NODE_OPTIONS=--max-old-space-size=1536 corepack pnpm exec next dev --webpack -H 127.0.0.1 -p "$E2E_WEB_PORT"
   for _ in $(seq 120); do up "http://127.0.0.1:$E2E_WEB_PORT/" && break; sleep 2; done
 fi
 echo "db $E2E_DB_PORT | api $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$E2E_API_PORT/healthz") | web $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$E2E_WEB_PORT/") | data $E2E_HOME"

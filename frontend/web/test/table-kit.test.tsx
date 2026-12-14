@@ -127,6 +127,33 @@ describe('Table: server mode', () => {
     expect(form.querySelector('[name=page]')).toBeNull();
   });
 
+  it('the empty choice of a filter can say what it means (allLabel)', () => {
+    render(
+      <Table
+        cols={scols}
+        rows={rows(2)}
+        empty="x"
+        id={id}
+        server={{
+          ...server(),
+          filters: [
+            {
+              name: 'status',
+              label: 'Show',
+              value: '',
+              allLabel: 'Needs attention (3)',
+              options: [{ value: 'all', label: 'Everything' }],
+            },
+          ],
+        }}
+      />,
+    );
+    const options = [...(screen.getByLabelText('Show') as HTMLSelectElement).options].map(
+      (o) => `${o.value}|${o.textContent}`,
+    );
+    expect(options).toEqual(['|Needs attention (3)', 'all|Everything']);
+  });
+
   it('no Clear link when nothing is filtered', () => {
     render(
       <Table

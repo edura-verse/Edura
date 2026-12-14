@@ -14,6 +14,8 @@ export interface TableFilter {
   options: { value: string; label: string }[];
   /** The current value ("" = all). */
   value?: string;
+  /** What the empty choice says (default "All"): e.g. "Needs attention" when empty is a page's default view. */
+  allLabel?: string;
 }
 
 export interface TableServer {
@@ -128,7 +130,7 @@ export function FilterBar({ server }: { server: TableServer }) {
         <label key={f.name} className="filter">
           <span>{f.label}</span>
           <select name={f.name} defaultValue={f.value ?? ''}>
-            <option value="">All</option>
+            <option value="">{f.allLabel ?? 'All'}</option>
             {f.options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}

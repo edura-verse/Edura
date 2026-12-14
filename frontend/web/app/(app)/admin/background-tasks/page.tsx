@@ -27,12 +27,12 @@ type SP = { status?: string; q?: string; page?: string; pageSize?: string; sort?
 
 const STATUS = [
   ['attention', 'Needs attention'],
+  ['all', 'Everything'],
   ['queued', 'Waiting to run'],
   ['running', 'Running'],
   ['done', 'Done'],
   ['failed', 'Failed, will try again'],
   ['dead', 'Gave up'],
-  ['all', 'All'],
 ] as const;
 const WORD: Record<string, string> = {
   queued: 'Waiting',
@@ -50,6 +50,7 @@ const TONE: Record<string, 'ok' | 'warn' | 'danger' | undefined> = {
 export default async function BackgroundTasks({ searchParams }: { searchParams: Promise<SP> }) {
   await requirePermission('settings:manage');
   const sp = await searchParams;
+  // An empty choice = what needs attention (the default view); "all" is its own choice.
   const status = STATUS.some(([v]) => v === sp.status) ? (sp.status as string) : 'attention';
   const query = new URLSearchParams({
     status,
@@ -85,13 +86,11 @@ export default async function BackgroundTasks({ searchParams }: { searchParams: 
               {
                 name: 'status',
                 label: 'Show',
-                value: status,
-                options: STATUS.map(([value, label]) => ({
+                value: status === 'attention' ? '' : status,
+                allLabel: `Needs attention (${(data.counts.failed ?? 0) + (data.counts.dead ?? 0)})`,
+                options: STATUS.filter(([v]) => v !== 'attention').map(([value, label]) => ({
                   value,
-                  label:
-                    value === 'attention'
-                      ? `${label} (${(data.counts.failed ?? 0) + (data.counts.dead ?? 0)})`
-                      : label,
+                  label,
                 })),
               },
             ],
