@@ -40,6 +40,8 @@ async function load(modulesDir: string): Promise<string[]> {
       const p = m.isDirectory() && find(join(modulesDir, m.name, 'register'));
       if (p) files.push(p);
     }
-  for (const f of files) await import(pathToFileURL(f).href);
+  // A plain path (not a file:// URL) so a test runner's own module graph, not Node's, loads it: the
+  // registries must be the same instances the caller imported.
+  for (const f of files) await import(process.platform === 'win32' ? pathToFileURL(f).href : f);
   return files;
 }
