@@ -20,6 +20,8 @@ export function PaymentForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Made when the form opens and renewed after each saved payment: a double click records one payment.
+  const [key, setKey] = useState(() => crypto.randomUUID());
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,10 +34,13 @@ export function PaymentForm({
       receivedOn: String(f.get('date') ?? ''),
       method: String(f.get('method') ?? ''),
       ...(ref ? { reference: ref } : {}),
+      idempotencyKey: key,
     });
     setBusy(false);
-    if (ok) router.refresh();
-    else
+    if (ok) {
+      setKey(crypto.randomUUID());
+      router.refresh();
+    } else
       setError(
         messageFor(data.code, {
           FEE_OVERPAYMENT: `That is more than the ${pkr(balanceMinor)} still due.`,

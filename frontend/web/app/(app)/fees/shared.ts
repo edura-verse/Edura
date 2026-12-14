@@ -21,6 +21,9 @@ export interface Voucher {
   charges: { label: string; amountMinor: number }[];
   lateFee: LateFee | null;
   lateFeeChargedMinor: number;
+  // os-s2
+  isSplit?: boolean;
+  installment?: { no: number; of: number } | null;
 }
 export const lateRule = (l: LateFee) =>
   l.mode === 'once'

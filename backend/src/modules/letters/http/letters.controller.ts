@@ -35,6 +35,10 @@ const inputs = z.object({
   conduct: z.string().trim().max(100).optional(),
   leaving_date: isoDate.optional(),
   note: z.string().trim().max(1000).optional(),
+  // os-s3: HR letters
+  new_designation: z.string().trim().max(100).optional(),
+  effective_date: isoDate.optional(),
+  new_contract_end: isoDate.optional(),
 });
 const newTemplate = z.object({ title, audience: z.enum(['student', 'staff']), body });
 const editTemplate = z.object({ title, body });

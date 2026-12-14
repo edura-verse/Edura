@@ -1,8 +1,10 @@
+import Link from 'next/link';
 import { fmtDate } from '../../../lib/format';
 import { apiClasses, apiGet, can, hasFeature, requirePermission } from '../../../lib/session';
 import { ActionButton, DataForm } from '../kit';
 import { ReadAloud } from '../read-aloud';
-import { Card, opts, PageHead, Pill, Table } from '../ui';
+import { Card, opts, PageHead, Pill, Stat, Table } from '../ui';
+import { CHANNEL_LABEL, HubTabs, SandboxBanner, StatusPill } from './hub-ui';
 
 export const metadata = { title: 'Communications' };
 
@@ -18,15 +20,135 @@ interface H {
   recipients: number;
   deliveries: { channel: string; status: string; n: number }[];
 }
+interface Dash {
+  last30Days: { channel: string; status: string; n: number }[];
+  campaigns: Record<string, number>;
+  channels: {
+    channel: string;
+    provider: string | null;
+    ready: boolean;
+    sandbox: boolean;
+    problem?: string;
+  }[];
+}
+interface Campaign {
+  id: string;
+  title: string;
+  status: string;
+  channels: string[];
+  recipients: number | null;
+  scheduledAt: string | null;
+  createdAt: string;
+  createdBy: string;
+}
+
+const sum = (rows: Dash['last30Days'], status: string, channel?: string) =>
+  rows
+    .filter((r) => r.status === status && (!channel || r.channel === channel))
+    .reduce((t, r) => t + r.n, 0);
 
 export default async function Communications() {
+  const s = await requirePermission('comms:send');
+  if (!hasFeature(s, 'comms_channels')) return <SimpleMessages />;
+  const [dash, recent] = await Promise.all([
+    apiGet<Dash>('/communications/dashboard'),
+    apiGet<{ items: Campaign[] }>('/communications/campaigns?pageSize=8'),
+  ]);
+  const rows = dash?.last30Days ?? [];
+  const external = ['email', 'sms', 'whatsapp'];
+  return (
+    <div className="stack">
+      <PageHead
+        title="Communications"
+        sub="Send messages to staff, students and guardians, schedule them, and see exactly what reached whom. The last 30 days are counted below."
+        actions={
+          <Link className="btn" href="/communications/compose">
+            Compose a message
+          </Link>
+        }
+      />
+      <HubTabs configure={can(s, 'comms:configure')} />
+      {dash?.channels.some((c) => c.sandbox) && <SandboxBanner />}
+      <dl className="stats">
+        <Stat
+          label="Delivered (with receipt)"
+          value={sum(rows, 'delivered')}
+          icon="check"
+          hue="green"
+        />
+        <Stat label="Sent, waiting for a receipt" value={sum(rows, 'sent')} icon="chat" />
+        <Stat label="Failed" value={sum(rows, 'failed')} icon="info" hue="red" />
+        <Stat label="Scheduled campaigns" value={dash?.campaigns.scheduled ?? 0} icon="calendar" />
+      </dl>
+      <Card title="Channels">
+        <ul className="plain-list">
+          <li>
+            <strong>In-app</strong> <Pill tone="ok">Always on</Pill>
+          </li>
+          {(dash?.channels ?? []).map((c) => (
+            <li key={c.channel}>
+              <strong>{CHANNEL_LABEL[c.channel]}</strong>{' '}
+              {c.ready ? (
+                <Pill tone="ok">Ready{c.sandbox ? ' (sandbox)' : ''}</Pill>
+              ) : (
+                <Pill tone="warn">Not set up</Pill>
+              )}{' '}
+              {!c.ready && c.problem && <span className="muted">{c.problem}</span>}
+              {c.ready && (
+                <span className="muted">
+                  {' '}
+                  Delivered: {sum(rows, 'delivered', c.channel)}, failed:{' '}
+                  {sum(rows, 'failed', c.channel)}
+                </span>
+              )}
+            </li>
+          ))}
+          <li>
+            <strong>Push</strong> <Pill tone="warn">Not available</Pill>{' '}
+            <span className="muted">
+              It needs a Firebase project. In-app messages still arrive live.
+            </span>
+          </li>
+        </ul>
+        {can(s, 'comms:configure') &&
+          external.some((c) => !dash?.channels.find((x) => x.channel === c)?.ready) && (
+            <p>
+              <Link href="/communications/providers">
+                Set up the missing channels in Provider settings
+              </Link>
+            </p>
+          )}
+      </Card>
+      <h2>Recent campaigns</h2>
+      <Table
+        rows={recent?.items ?? []}
+        id={(c) => c.id}
+        empty="Nothing sent yet. Compose your first message."
+        cols={[
+          {
+            h: 'Message',
+            r: (c) => <Link href={`/communications/campaigns/${c.id}`}>{c.title}</Link>,
+          },
+          { h: 'Status', r: (c) => <StatusPill status={c.status} /> },
+          { h: 'Channels', r: (c) => c.channels.map((x) => CHANNEL_LABEL[x] ?? x).join(', ') },
+          { h: 'Reached', r: (c) => c.recipients ?? '—' },
+          { h: 'When', r: (c) => fmtDate((c.scheduledAt ?? c.createdAt).slice(0, 10)) },
+          { h: 'By', r: (c) => c.createdBy },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** Basic plan: the original in-app messages (outside channels come with Standard). */
+async function SimpleMessages() {
   const s = await requirePermission('comms:send');
   const [hist, classes] = await Promise.all([apiGet<H[]>('/communications/history'), apiClasses()]);
   return (
     <div className="stack">
       <PageHead
         title="Communications"
-        sub="Announcements, notices and class messages. Everyone reached gets an in-app notification. Email, SMS and WhatsApp are recorded but not sent until a provider is connected."
+        sub="Announcements, notices and class messages. Everyone reached gets an in-app notification. Email, SMS and WhatsApp, templates, scheduling and delivery reports come with the Standard plan."
       />
       <div className="grid-2">
         <Card title="New message">
@@ -74,20 +196,9 @@ export default async function Communications() {
                 ),
                 hint: 'With a class chosen, only its students and their guardians receive it.',
               },
-              {
-                name: 'channels',
-                label: 'Also try (needs a provider)',
-                type: 'checks',
-                options: [
-                  { value: 'email', label: 'Email' },
-                  { value: 'sms', label: 'SMS' },
-                  { value: 'whatsapp', label: 'WhatsApp' },
-                ],
-              },
             ]}
           />
         </Card>
-        {/* Fee reminders belong to the Finance plan feature (the API refuses them without it). */}
         {can(s, 'finance:manage') && hasFeature(s, 'finance') && (
           <Card title="Fee reminders">
             <p>

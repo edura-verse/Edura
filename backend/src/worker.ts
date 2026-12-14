@@ -9,6 +9,8 @@ import { WebhookWorker } from './modules/integrations/application/webhook-worker
 import { loadEnv } from './platform/config/env.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb } from './platform/db/db.js';
+import { JobRunner } from './platform/jobs/runner.js'; // os-s1
+import { loadRegistrations } from './platform/registrations.js'; // os-s1
 
 const TICK_MS = 10_000; // as the loop inside the API
 const MAX_WAIT_MS = 5 * 60_000;
@@ -20,6 +22,8 @@ const env = loadEnv();
 // Two connections: one pass at a time, never more than a short claim or update transaction.
 const db = createDb(env.DATABASE_URL, undefined, env.DATABASE_SSL, 2);
 const webhooks = new WebhookWorker(db, env, new SecretBox(env.APP_ENCRYPTION_KEY));
+const jobs = new JobRunner(db); // os-s1
+await loadRegistrations(); // os-s1: approval kinds and job handlers of every module
 const log = (level: 'info' | 'error', msg: string) =>
   (level === 'error' ? console.error : console.log)(`[worker] ${msg}`);
 
@@ -46,10 +50,12 @@ function run() {
   passStarted = Date.now();
   pass = webhooks
     .runOnce()
-    .then((n) => {
+    .then(async (n) => {
+      if (n) log('info', `sent ${n} webhook deliveries`);
+      const j = await jobs.tick(); // os-s1
+      if (j.claimed) log('info', `jobs: ${j.done} done, ${j.failed} to retry, ${j.dead} dead`); // os-s1
       if (failures) log('info', 'database reachable again');
       failures = 0;
-      if (n) log('info', `sent ${n} webhook deliveries`);
     })
     .catch((e: unknown) => {
       failures++;

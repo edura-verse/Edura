@@ -193,7 +193,7 @@ export function Topbar({
                   <ul>
                     {g.items.map((i, n) => (
                       <Fragment key={i.href}>
-                        {g.split && i.section !== g.items[n - 1]?.section && (
+                        {g.split && i.section && i.section !== g.items[n - 1]?.section && (
                           <li className="sb-section">{i.section}</li>
                         )}
                         <li>

@@ -15,7 +15,9 @@ const securityHeaders = [
     // ponytail: 'unsafe-inline' scripts/styles until nonce-based CSP is added; tighten before production.
     value: [
       "default-src 'self'",
-      `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
+      // os-s5: Cloudflare Turnstile on the public enquiry form loads its script and frame from here.
+      `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"} https://challenges.cloudflare.com`,
+      'frame-src https://challenges.cloudflare.com',
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
       // Meeting recordings go straight between the browser and R2 through signed links.

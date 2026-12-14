@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   'results:approve',
   'results:publish',
   'results:manage',
+  // Assign exam paper setters, return papers to them for changes, approve them. Owner and administrators.
+  'papers:review',
   'finance:read',
   'finance:manage',
   'comms:send',
@@ -51,6 +53,33 @@ export const PERMISSIONS = [
   'letters:manage',
   // API keys and webhooks (Enterprise). Owner and Institute Administrator only.
   'integrations:manage',
+  // Edit Approval Rules (who must approve what, and when a request is escalated). Owner and Institute Administrator only.
+  'approvals:manage',
+  // os-s3: employment records, documents and the exit workflow (Standard plan and up).
+  'hr:read',
+  'hr:manage',
+  // os-s3: approve or reject staff leave in the member's campus (leave is on every plan).
+  'leave:approve',
+  // os-s3: appraisal cycles, criteria, reviewers and everyone's results.
+  'appraisals:manage',
+  // os-s4: payroll. read = see pay and payslips of everyone; manage = set pay, run payroll; approve = approve a run.
+  'payroll:read',
+  'payroll:manage',
+  'payroll:approve',
+  // os-s5: see enquiries, the pipeline and admission reports of the campuses in your role.
+  'admissions:read',
+  // os-s5: add, move, decide and enrol enquiries (settings need settings:manage).
+  'admissions:manage',
+  // Channel providers (email, SMS, WhatsApp), message automations and emergency notices. Owner and Institute Administrator only.
+  'comms:configure', // os-s6
+  // os-s8: see stock, assets and purchase orders / change them (Store Keeper, administrators).
+  'inventory:read',
+  'inventory:manage',
+  // os-s9: AI teacher suite (lesson planner, worksheets, exam builder helpers). Teachers and administrators.
+  'ai:use',
+  // os-s10: organization reports, campus comparison, shared library and franchise billing.
+  // Super Admins (the Owner role) only; the service also checks organization_admins.
+  'org:reports',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -82,6 +111,7 @@ export const TEACHER_PERMISSIONS: Permission[] = [
   'requisitions:request',
   'incidents:report',
   'meetings:host',
+  'ai:use', // os-s9
 ];
 
 /** Standard staff roles an institution can add in one click (GET/POST /roles/templates). */
@@ -98,6 +128,12 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'billing:manage',
           'faces:manage',
           'integrations:manage',
+          'approvals:manage',
+          'payroll:read', // os-s4
+          'payroll:manage', // os-s4
+          'payroll:approve', // os-s4
+          'comms:configure', // os-s6
+          'org:reports', // os-s10
         ].includes(p),
     ),
   },
@@ -114,6 +150,16 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'billing:manage',
           'faces:manage',
           'integrations:manage',
+          'approvals:manage',
+          // os-s3: a campus runs its own leave queue; HR records and appraisals stay organization level.
+          'hr:read',
+          'hr:manage',
+          'appraisals:manage',
+          'payroll:read', // os-s4
+          'payroll:manage', // os-s4
+          'payroll:approve', // os-s4
+          'comms:configure', // os-s6
+          'org:reports', // os-s10
         ].includes(p),
     ),
   },
@@ -153,12 +199,42 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
       'finance:read',
       'finance:manage',
       'requisitions:request',
+      'payroll:read', // os-s4
+      'payroll:manage', // os-s4
+    ],
+  },
+  {
+    // os-s3: HR officer (employment records, leave, appraisals, HR letters).
+    key: 'hr',
+    name: 'HR Manager',
+    permissions: [
+      'people:read',
+      'hr:read',
+      'hr:manage',
+      'leave:approve',
+      'appraisals:manage',
+      'letters:issue',
+      'staffattendance:manage',
+      'requisitions:request',
     ],
   },
   {
     key: 'librarian',
     name: 'Librarian',
     permissions: ['people:read', 'library:read', 'library:manage', 'requisitions:request'],
+  },
+  {
+    // os-s5: runs the admission desk. Enrolling creates the pending student and guardian itself, so
+    // the officer needs no people permission.
+    key: 'admission_officer',
+    name: 'Admission Officer',
+    permissions: ['admissions:read', 'admissions:manage', 'academics:read', 'requisitions:request'],
+  },
+  {
+    // os-s8
+    key: 'store_keeper',
+    name: 'Store Keeper',
+    permissions: ['people:read', 'inventory:read', 'inventory:manage', 'requisitions:request'],
   },
 ];
 
@@ -170,6 +246,6 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
 export const INSTITUTE_ADMIN = {
   key: 'institute_admin',
   name: 'Institute Administrator',
-  permissions: PERMISSIONS.filter((p) => p !== 'billing:manage'),
+  permissions: PERMISSIONS.filter((p) => p !== 'billing:manage' && p !== 'org:reports'), // os-s10
   requiresMfa: true,
 };

@@ -34,6 +34,8 @@ export interface Field {
   defaultValue?: string | number | boolean | string[];
   /** Rupees typed by the person, sent as paisa. */
   money?: boolean;
+  /** A percentage typed by the person (12.5), sent as basis points (1250). os-s4 */
+  percent?: boolean;
   /** A select whose value is sent as a number. */
   numeric?: boolean;
 }
@@ -147,7 +149,7 @@ export function DataForm({
           fd.type === 'datetime-local'
             ? new Date(raw).toISOString()
             : fd.type === 'number'
-              ? fd.money
+              ? fd.money || fd.percent
                 ? Math.round(Number(raw) * 100)
                 : Number(raw)
               : fd.numeric

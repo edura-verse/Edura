@@ -46,6 +46,7 @@ services:
       DATABASE_SSL: require
       SESSION_COOKIE_NAME: __Host-edura_session
       WEBHOOK_WORKER: "off" # the worker service sends webhooks
+      JOBS_WORKER: "off" # the worker service runs background jobs (os-s1)
     volumes: ["./run/ca.pem:/run/edura/ca.pem:ro"]
     mem_limit: 384m
     stop_grace_period: 20s

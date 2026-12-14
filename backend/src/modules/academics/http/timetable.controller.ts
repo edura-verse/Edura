@@ -11,7 +11,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  SessionOnly,
+} from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { TimetableService } from '../application/timetable.service.js';
 import { hhmm, name, uuid } from './schemas.js';
@@ -55,6 +60,13 @@ const viewQ = z.object({
 @Controller('timetable')
 export class TimetableController {
   constructor(@Inject(TimetableService) private readonly svc: TimetableService) {}
+
+  /** Working days of the institute (ISO weekdays). Any signed-in member: the grid needs it. */
+  @SessionOnly()
+  @Get('days')
+  async days(@Auth() a: AuthContext) {
+    return { days: await this.svc.workingDays(actorOf(a)) };
+  }
 
   @RequirePermission('academics:read')
   @Get('periods')

@@ -614,16 +614,17 @@ export class AcademicsService extends TenantService {
             id: string;
             name: string;
             capacity: number | null;
+            roomType: string;
             campusName: string;
           }>(
-            sql`select r.id, r.name, r.capacity, c.name as "campusName"
+            sql`select r.id, r.name, r.capacity, r.room_type as "roomType", c.name as "campusName"
               from rooms r join campuses c on c.id = r.campus_id order by r.name, c.name`,
           )
         ).rows,
     );
   }
 
-  createRoom(a: Actor, input: { name: string; capacity?: number }) {
+  createRoom(a: Actor, input: { name: string; capacity?: number; roomType?: string }) {
     return this.tenant(a, async (tx) => {
       const [row] = await tx
         .insert(rooms)
@@ -631,6 +632,22 @@ export class AcademicsService extends TenantService {
         .returning({ id: rooms.id });
       await this.audit(tx, a, 'room.created', 'room', row?.id);
       return { id: row?.id as string };
+    });
+  }
+
+  updateRoom(
+    a: Actor,
+    id: string,
+    input: { name?: string; capacity?: number | null; roomType?: string },
+  ) {
+    return this.tenant(a, async (tx) => {
+      const r = await tx
+        .update(rooms)
+        .set(input)
+        .where(eq(rooms.id, id))
+        .returning({ id: rooms.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'room.updated', 'room', id, input);
     });
   }
 

@@ -235,6 +235,8 @@ export const questionBank = pgTable(
     explanation: text('explanation'),
     mediaFileId: uuid('media_file_id'),
     skill: text('skill'),
+    /** os-s9: easy | medium | hard, for pulling a balanced paper from the bank. Null = not rated. */
+    difficulty: text('difficulty'),
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     archived: boolean('archived').notNull().default(false),
     createdAt: createdAt(),
@@ -248,6 +250,10 @@ export const questionBank = pgTable(
     tenantFk(t, t.mediaFileId, files),
     memberFk(t, t.ownerUserId),
     check('question_bank_points', sql`${t.points} between 1 and 100`),
+    check(
+      'question_bank_difficulty',
+      sql`${t.difficulty} is null or ${t.difficulty} in ('easy', 'medium', 'hard')`,
+    ),
     check('question_bank_type', sql`length(${t.type}) between 1 and 30`),
   ],
 );

@@ -22,6 +22,7 @@ const id = z.string().uuid();
 const rupees = z.number().int().min(1).max(10_000_000);
 const createBody = z
   .object({
+    feeHeadId: id.optional(), // os-s2
     title: z.string().trim().min(2).max(120),
     amountPkr: rupees,
     dueOn: isoDate,
@@ -56,6 +57,7 @@ const payBody = z.object({
   receivedOn: isoDate,
   method: z.enum(['cash', 'bank_transfer', 'mobile_wallet', 'cheque', 'other']),
   reference: z.string().trim().max(80).optional(),
+  idempotencyKey: z.string().uuid().optional(), // os-s2: a repeat returns the first payment
 });
 
 const actor = actorOf;
@@ -76,6 +78,7 @@ export class FeesController {
   create(@Auth() a: AuthContext, @Body() raw: unknown) {
     const b = createBody.parse(raw);
     return this.fees.create(actor(a), {
+      feeHeadId: b.feeHeadId,
       title: b.title,
       amountMinor: b.amountPkr * 100,
       dueOn: b.dueOn,
@@ -157,6 +160,7 @@ export class FeesController {
       receivedOn: b.receivedOn,
       method: b.method,
       reference: b.reference,
+      idempotencyKey: b.idempotencyKey,
     });
   }
 }

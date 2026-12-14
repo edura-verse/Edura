@@ -1,5 +1,21 @@
 // Browser-side helper for writes. The browser only ever talks to this origin (/api is proxied).
 const COMMON: Record<string, string> = {
+  // os-s4: payroll
+  PAYROLL_RUN_EXISTS:
+    'This campus already has a payroll run for that month. Open it from Payroll History.',
+  PAYROLL_RUN_NOT_DRAFT: 'Only a draft payroll run can be changed.',
+  PAYROLL_RUN_LOCKED: 'This payroll run is approved and locked. Correct it with an adjustment run.',
+  PAYROLL_RUN_INVALID_TRANSITION: 'That step is not possible from the run’s current status.',
+  PAYROLL_RUN_EMPTY: 'The run has no payslips. Set up salary profiles for staff first.',
+  PAYROLL_NEGATIVE_NET:
+    'A payslip has a negative net pay. Fix it (for example skip a loan installment), then submit again.',
+  PAYROLL_NOT_APPROVED: 'Only an approved payroll run can be paid.',
+  PAYROLL_ALREADY_PAID: 'That payslip has already been paid.',
+  PAYROLL_STALE_RUN: 'Pay or loans changed after this run was calculated. Recalculate it first.',
+  PAYROLL_ADJUSTMENT_TARGET: 'Only an approved or paid payroll run can be corrected.',
+  PAYROLL_LOAN_STATE:
+    'That change is not possible for this loan right now (another change may be waiting for approval).',
+  PAYROLL_NOT_CONFIGURED: 'Approvals are not available yet, so the run cannot be submitted.',
   PLAN_FEATURE_NOT_INCLUDED:
     'Your plan does not include this feature. The super admin can upgrade under Finance → Upgrade Plan.',
   PLAN_CAMPUS_LIMIT:
@@ -13,6 +29,27 @@ const COMMON: Record<string, string> = {
   ORG_SUPER_ADMIN_ONLY: 'Only a Super Admin of the organization can do that.',
   ORG_LAST_SUPER_ADMIN: 'The organization must keep at least one Super Admin.',
   ORG_DEFAULT_PAYMENT_IN_USE: 'Make another entry the default before deleting this one.',
+  // os-s1: approvals and background tasks
+  APPROVAL_KIND_UNKNOWN: 'Edura does not know that kind of approval.',
+  APPROVAL_DISABLED: 'Approval is switched off for this, so it was applied without one.',
+  APPROVAL_ALREADY_PENDING: 'This is already waiting for approval.',
+  APPROVAL_NOT_PENDING: 'This request has already been decided or withdrawn.',
+  APPROVAL_OWN_REQUEST: 'You cannot decide your own request. Someone else has to.',
+  APPROVAL_NOT_ELIGIBLE: 'You are not one of the people who can decide this step.',
+  APPROVAL_SAME_APPROVER:
+    'You already approved an earlier step. A different person has to approve this one.',
+  JOB_NOT_RETRYABLE: 'Only a task that failed can be tried again.',
+  // os-s10: head office, franchise billing and the reports hub
+  ORG_SHARED_KIND_UNAVAILABLE: 'This kind of shared item cannot be copied into an institute yet.',
+  FRANCHISE_INVOICE_EXISTS: 'That month has already been invoiced for this institute.',
+  FRANCHISE_OVERPAYMENT: 'That is more than the invoice still owes.',
+  FRANCHISE_INVOICE_VOID: 'This invoice has been voided.',
+  FRANCHISE_HAS_PAYMENTS:
+    'An invoice with payments cannot be voided. Record a credit adjustment instead.',
+  REPORT_UNKNOWN: 'There is no such report.',
+  REPORT_TOO_LARGE: 'That report is too big to export. Narrow the dates or pick one campus.',
+  REPORT_RECIPIENT_NOT_ALLOWED:
+    'Every recipient must be a staff member who is allowed to open this report.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
   LETTER_TEMPLATE_INVALID:
@@ -47,7 +84,29 @@ const COMMON: Record<string, string> = {
   LIBRARY_NO_COPIES: 'No copies of that book are available right now.',
   LIBRARY_ALREADY_RETURNED: 'That book has already been returned.',
   LIBRARY_COPIES_IN_USE: 'Some copies are still lent out, so the total cannot go below that.',
+  // os-s8: inventory and assets
+  INVENTORY_INSUFFICIENT_STOCK: 'There is not enough stock for that. Check the quantity on hand.',
+  INVENTORY_WRONG_ITEM_KIND:
+    'That works on counted stock only. Assets are tracked one by one in the Asset Register.',
+  INVENTORY_ARCHIVED: 'That item, place or supplier is archived. Restore it first.',
+  INVENTORY_NEGATIVE_STOCK_IN_USE:
+    'Some stock is already below zero. Correct it (receive stock or count it) before turning negative stock off.',
+  INVENTORY_PO_INVALID_TRANSITION: 'That is not possible from the purchase order’s current status.',
+  INVENTORY_RECEIPT_EXCEEDS_ORDER: 'That is more than is still outstanding on the purchase order.',
+  INVENTORY_ASSET_INVALID_TRANSITION:
+    'That is not possible from the asset’s current status. For example, return it before assigning it again.',
+  INVENTORY_ASSET_NOT_ASSIGNED: 'Nobody has this asset right now.',
+  INVENTORY_WRITE_OFF_NOT_PENDING: 'That write-off has already been decided.',
+  INVENTORY_LINE_NEEDS_ITEM:
+    'Every line needs an item from the Item Catalog before a purchase order can be made. Choose one for each line.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
+  FEE_REFUND_EXCEEDS:
+    'That is more than was received on this voucher (counting refunds already asked for).', // os-s2
+  FEE_REQUEST_NOT_PENDING: 'That request has already been decided or withdrawn.', // os-s2
+  FEE_VOUCHER_SPLIT:
+    'This voucher was split into installments. Work with its installments instead.', // os-s2
+  FEE_HEAD_NAME_TAKEN: 'A fee head with that name already exists.', // os-s2
+  PAYMENT_GATEWAY_NOT_AVAILABLE: 'Online payment is not available for your organization right now.', // os-s2
   VOUCHER_HAS_RECORDS:
     'A payment or adjustment is recorded on this voucher, so it cannot be deleted. To cancel what is still owed, add a waiver in Fee Adjustments.',
   FEE_ADJUSTMENT_EXCEEDS:
@@ -62,6 +121,17 @@ const COMMON: Record<string, string> = {
   TIMETABLE_TEACHER_CONFLICT: 'That teacher is already teaching another class in this slot.',
   TIMETABLE_ROOM_CONFLICT: 'That room is already in use by another class in this slot.',
   TIMETABLE_BREAK_PERIOD: 'Lessons cannot be placed in a break.',
+  // os-s7: timetable generator
+  TIMETABLE_NOT_WORKING_DAY: 'That is not a working day of your organization (see Settings).',
+  TIMETABLE_ROOM_TOO_SMALL: 'That room has fewer seats than the class has students.',
+  TIMETABLE_NOTHING_TO_GENERATE:
+    'There is nothing to generate yet. Set the periods per week for the subjects in Scheduling Setup first.',
+  TIMETABLE_VERSION_LOCKED:
+    'This timetable can no longer be changed (it is waiting for approval or already published).',
+  TIMETABLE_GENERATION_BUSY:
+    'A timetable is already being made for this campus. Wait for it to finish.',
+  TIMETABLE_PUBLISH_BLOCKED:
+    'This timetable breaks a rule (a double-booking, a closed day or a room that is too small), so it cannot be published.',
   ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',
   ATTENDANCE_DATE_IN_FUTURE: 'Attendance cannot be marked for a future date.',
   STUDENT_NOT_IN_CLASS: 'That student is not in this class.',
@@ -116,6 +186,56 @@ const COMMON: Record<string, string> = {
   STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this organization yet.',
   UNSUPPORTED_MEDIA_TYPE: 'That file type is not allowed.',
   PAYLOAD_TOO_LARGE: 'That is too large.',
+  // os-s3: HR, leave and appraisals
+  HR_EXITED_USE_REHIRE:
+    'This person left through the HR exit. Use Rehire on their HR page to bring them back.',
+  HR_EXIT_ALREADY_STARTED: 'An exit is already in progress for this person.',
+  HR_EXIT_NOT_STARTED: 'No exit is in progress for this person.',
+  HR_EXIT_NOT_DUE: 'The last working day has not come yet, so the exit cannot be completed.',
+  HR_CLEARANCE_INCOMPLETE:
+    'Some clearance items are still open. Clear or waive each one (with a reason) first.',
+  HR_NOT_REHIREABLE: 'Only someone who has left can be rehired.',
+  LEAVE_INSUFFICIENT_BALANCE:
+    'There is not enough leave left for those days. Check the balance, or choose unpaid leave.',
+  LEAVE_OVERLAP: 'Leave is already booked on one of those days.',
+  LEAVE_NO_WORKING_DAYS: 'Those dates have no working days (days off and holidays do not count).',
+  LEAVE_DOCUMENT_REQUIRED:
+    'Leave this long needs a supporting document, such as a medical certificate. Attach one.',
+  LEAVE_NOT_PENDING: 'That leave has already been decided or cancelled. Refresh the page.',
+  LEAVE_OWN_REQUEST: 'You cannot decide your own leave. Ask another approver.',
+  LEAVE_CANNOT_CANCEL: 'That leave has already started. Ask an approver to cancel it.',
+  APPRAISAL_CYCLE_STATE: 'That is not possible in the appraisal cycle’s current state.',
+  APPRAISAL_LOCKED: 'This appraisal belongs to a closed cycle, so it can no longer change.',
+  APPRAISAL_WEIGHTS: 'The criteria weights must add up to exactly 100%.',
+  APPRAISAL_INCOMPLETE: 'Rate every criterion before submitting.',
+  // os-s5: admissions
+  ADMISSIONS_NOT_APPROVED: 'Only an approved enquiry can be enrolled. Approve it first.',
+  ADMISSIONS_ALREADY_ENROLLED: 'This enquiry has already been enrolled as a student.',
+  ADMISSIONS_CLOSED: 'This enquiry is enrolled or merged, so it can no longer be changed.',
+  ADMISSIONS_DECISION_PENDING:
+    'A decision on this enquiry is waiting for approval. It cannot change until that is decided.',
+  ADMISSIONS_STAGE_IN_USE:
+    'Enquiries are still in this stage, or it is the last one of its kind. Move them first.',
+  ADMISSIONS_BOT_CHECK_FAILED: 'The security check did not pass. Please try again.',
+  COMMS_TEMPLATE_INVALID:
+    'The template has a problem. Check the placeholders, the subject and the WhatsApp rules.', // os-s6
+  COMMS_NO_RECIPIENTS: 'Nobody is in that audience. Change who it goes to.', // os-s6
+  COMMS_CHANNEL_NOT_READY:
+    'A channel you chose is not set up or switched on. Ask an administrator to check Provider Settings.', // os-s6
+  COMMS_SANDBOX_REFUSED: 'The sandbox provider cannot be used on the live service.', // os-s6
+  COMMS_CAMPAIGN_STATE:
+    'That cannot be done now: the message has already moved on. Refresh and check.', // os-s6
+  // os-s9: AI teacher suite and the exam builder
+  AI_UNAVAILABLE:
+    'The AI service is not available right now. Nothing was saved or counted. Please try again later.',
+  AI_QUOTA_EXCEEDED:
+    'Your organization has used all its AI generations for this month. An administrator can see the limit under AI Settings; it resets next month.',
+  AI_BAD_OUTPUT:
+    'The AI did not give a usable answer, even after a second try. Nothing was saved. Try again, or change the topic a little.',
+  AI_DISABLED:
+    'The AI tools are switched off for your organization or for your role. An administrator can change this under AI Settings.',
+  AI_NOT_READY: 'That is not finished yet, or it cannot be changed in its current state.',
+  PAPER_LOCKED: 'This paper is submitted and locked. It can be changed again once it is returned.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../../lib/session';
 import { ActionButton } from '../../../kit';
 import { Card, PageHead, Pill, Table } from '../../../ui';
+import { PAPER_STATUS } from '../../papers/paper-view';
 import { STATUS } from '../../status';
+import { SetterPicker } from './setter-picker';
 
 export const metadata = { title: 'Exam' };
 
@@ -26,6 +28,19 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   const b = await apiGet<B>(`/results/exams/${id}/broadsheet`);
   if (!b) notFound();
   const st = b.exam.status;
+  const reviewer = can(s, 'papers:review');
+  const [papers, staff] = await Promise.all([
+    apiGet<{ examId: string; subjectId: string; setterUserId: string | null; status: string }[]>(
+      '/results/papers',
+    ),
+    reviewer
+      ? apiGet<{ userId: string; name: string; role: string; status: string }[]>('/people/staff')
+      : Promise.resolve(null),
+  ]);
+  const paperOf = new Map(
+    (papers ?? []).filter((p) => p.examId === id).map((p) => [p.subjectId, p]),
+  );
+  const teachers = (staff ?? []).filter((t) => t.role === 'teacher' && t.status === 'active');
   return (
     <div className="stack">
       <PageHead
@@ -75,6 +90,32 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
           { h: 'Subject', r: (x) => x.name },
           { h: 'Max', r: (x) => x.maxMarks },
           { h: 'Pass', r: (x) => x.passMarks },
+          {
+            h: 'Exam paper',
+            r: (x) => {
+              const p = paperOf.get(x.id);
+              return (
+                <span className="row">
+                  {reviewer && (
+                    <SetterPicker
+                      endpoint={`/results/exams/${id}/papers/${x.id}`}
+                      teachers={teachers}
+                      current={p?.setterUserId ?? null}
+                      locked={p?.status === 'submitted' || p?.status === 'approved'}
+                    />
+                  )}
+                  {p && (
+                    <Pill tone={PAPER_STATUS[p.status]?.[1]}>{PAPER_STATUS[p.status]?.[0]}</Pill>
+                  )}
+                  {p && (
+                    <Link className="btn small secondary" href={`/results/papers/${id}/${x.id}`}>
+                      {reviewer ? 'Open paper' : 'Write paper'}
+                    </Link>
+                  )}
+                </span>
+              );
+            },
+          },
           {
             h: '',
             right: true,

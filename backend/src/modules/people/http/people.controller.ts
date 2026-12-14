@@ -141,10 +141,10 @@ export class PeopleController {
     const rows = await this.people.listStaff(this.actor(a), {
       archived: listQ.parse(q).archived === 'true',
     });
-    // Salaries are for the people who manage staff, not everyone who can see the staff list.
-    return a.permissions.has('people:manage')
+    // Salaries belong to payroll (os-s4): only payroll:read holders see them, and each person their own.
+    return a.permissions.has('payroll:read')
       ? rows
-      : rows.map((r) => ({ ...r, salaryMinor: null }));
+      : rows.map((r) => ({ ...r, salaryMinor: r.userId === a.userId ? r.salaryMinor : null }));
   }
 
   @RequirePermission('people:read')

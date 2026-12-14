@@ -30,7 +30,24 @@ export type Feature =
   // More than one institute in the organization (Enterprise).
   | 'organizations'
   // Public API keys and webhooks (Enterprise, spec 2026-12-08 §6).
-  | 'integrations';
+  | 'integrations'
+  // os-s3: HR records, exit workflow and appraisals (Standard and up). Leave is on every plan.
+  | 'hr'
+  // os-s4: salary structures, payroll runs and payslips (Standard and up, decision D1).
+  | 'payroll'
+  // Admission CRM: enquiries, pipeline, public enquiry form (Standard and up; os-s5, D1).
+  | 'admissions'
+  // Templates, audience builder, campaigns, scheduling, channel providers and delivery reports (Standard and up).
+  | 'comms_channels' // os-s6
+  // Timetable generator, scheduling setup and versions (Standard and up; the manual editor is on every plan). os-s7
+  | 'timetable_generator'
+  // os-s8: stock, assets and purchase orders (Enterprise).
+  | 'inventory'
+  // os-s9: AI teacher suite (Enterprise, decision D1).
+  | 'ai_teacher'
+  // os-s10: organization reports, comparison and shared library; franchise billing (Enterprise, D1).
+  | 'org_reports'
+  | 'franchise';
 
 const FEATURE_KEY = 'edura:feature';
 

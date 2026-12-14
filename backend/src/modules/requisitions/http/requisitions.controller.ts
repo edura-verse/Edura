@@ -27,6 +27,18 @@ const create = z.object({
   estimatedCostMinor: z.number().int().min(0).max(100_000_000_00).optional(),
   documentRef: text(300).optional(),
   submit: z.boolean().optional(),
+  // os-s8: item lines (a catalog item, or free text).
+  lines: z
+    .array(
+      z.object({
+        description: z.string().trim().min(1).max(200),
+        qty: z.number().int().min(1).max(100000),
+        estUnitCostMinor: z.number().int().min(0).max(100_000_000_00).optional(),
+        itemId: uuid.optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
 });
 
 @RequireFeature('requisitions')
@@ -45,6 +57,12 @@ export class RequisitionsController {
   @HttpCode(201)
   create(@Auth() a: AuthContext, @Body() raw: unknown) {
     return this.svc.create(actorOf(a), create.parse(raw));
+  }
+
+  @RequirePermission('requisitions:request')
+  @Get(':id')
+  detail(@Auth() a: AuthContext, @Param('id') id: string) {
+    return this.svc.detail(scope(a), uuid.parse(id));
   }
 
   @RequirePermission('requisitions:request')
@@ -71,7 +89,7 @@ export class RequisitionsController {
   @Post(':id/approve')
   @HttpCode(204)
   async approve(@Auth() a: AuthContext, @Param('id') id: string) {
-    await this.svc.approve(actorOf(a), uuid.parse(id));
+    await this.svc.approve({ ...actorOf(a), permissions: a.permissions }, uuid.parse(id));
   }
 
   @RequirePermission('requisitions:review')
@@ -79,7 +97,7 @@ export class RequisitionsController {
   @HttpCode(204)
   async reject(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
     await this.svc.reject(
-      actorOf(a),
+      { ...actorOf(a), permissions: a.permissions },
       uuid.parse(id),
       z.object({ reason: z.string().trim().min(3).max(300) }).parse(raw).reason,
     );

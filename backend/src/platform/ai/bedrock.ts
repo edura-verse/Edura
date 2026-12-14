@@ -9,6 +9,8 @@ export interface AiRequest {
   system?: string;
   user: string;
   maxTokens: number;
+  /** 0 (the default) gives the same answer to the same question; more is more varied. */
+  temperature?: number;
 }
 
 export interface AiResult {
@@ -69,7 +71,7 @@ export async function converse(cfg: BedrockConfig, req: AiRequest): Promise<AiRe
   const body = JSON.stringify({
     messages: [{ role: 'user', content: [{ text: req.user }] }],
     ...(req.system ? { system: [{ text: req.system }] } : {}),
-    inferenceConfig: { maxTokens: req.maxTokens, temperature: 0 },
+    inferenceConfig: { maxTokens: req.maxTokens, temperature: req.temperature ?? 0 },
   });
   const tries = 1 + (cfg.retries ?? 2);
   let last: AiError | undefined;

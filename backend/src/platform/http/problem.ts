@@ -29,6 +29,7 @@ const PG_FK_VIOLATION = '23503';
 const PG_CHECK_VIOLATION = '23514';
 const PG_NOT_NULL_VIOLATION = '23502';
 const PG_RLS_VIOLATION = '42501';
+const PG_DATA_EXCEPTION = '22';
 
 function pgField(err: unknown, key: 'column' | 'constraint'): string | undefined {
   for (let e: unknown = err; e; e = (e as { cause?: unknown }).cause) {
@@ -75,7 +76,8 @@ export class ProblemFilter implements ExceptionFilter {
       body = problem('AUTHZ_PERMISSION_DENIED', undefined, requestId);
     } else if (pgCode(err) === PG_UNIQUE_VIOLATION || pgCode(err) === PG_FK_VIOLATION) {
       body = problem('RESOURCE_CONFLICT', undefined, requestId);
-    } else if (pgCode(err) === PG_CHECK_VIOLATION) {
+    } else if (pgCode(err) === PG_CHECK_VIOLATION || pgCode(err)?.startsWith(PG_DATA_EXCEPTION)) {
+      // Class 22 is bad input that got past the checks: a NUL byte, a date that does not exist, a number too large.
       body = problem('VALIDATION_FAILED', undefined, requestId);
     } else {
       const status =

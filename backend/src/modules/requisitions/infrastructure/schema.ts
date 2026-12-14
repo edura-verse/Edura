@@ -7,6 +7,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
@@ -40,6 +41,8 @@ export const requisitions = pgTable(
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.id] }),
+    // os-s8: purchase orders and requisition lines point at a requisition of the SAME institute.
+    unique('requisitions_tenant_id_key').on(t.institutionId, t.id),
     memberFk(t, t.requesterUserId),
     memberFk(t, t.reviewerUserId),
     check('requisitions_quantity', sql`${t.quantity} > 0`),

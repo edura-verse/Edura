@@ -10,7 +10,12 @@ const KEY = 'AIza-FAKE-0123456789abcdefghij';
 // m-a may send 2 a minute by Edura's own count; m-b has no count and answers what it is asked.
 const ON = { AI_PROVIDER: 'gemini', GEMINI_API_KEY: KEY, AI_MODELS: 'm-a@2/100,m-b' };
 
-let calls: { model: string; prompt: string; url: string }[] = [];
+let calls: {
+  model: string;
+  prompt: string;
+  url: string;
+  config: { temperature?: number; maxOutputTokens: number };
+}[] = [];
 /** What "Google" answers next, by model id and the prompt it was sent. */
 let answer: (model: string, prompt: string) => { status: number; body: unknown };
 const says = (text: string, prompt = 400, out = 2) => ({
@@ -44,7 +49,7 @@ beforeEach(() => {
     const body = JSON.parse(init.body as string);
     const model = decodeURIComponent(url.split('/models/')[1]?.split(':')[0] ?? '');
     const prompt = body.contents[0].parts[0].text as string;
-    calls.push({ model, prompt, url });
+    calls.push({ model, prompt, url, config: body.generationConfig });
     const a = answer(model, prompt);
     return new Response(JSON.stringify(a.body), { status: a.status });
   });
@@ -144,6 +149,24 @@ describe('central AI service with the Gemini chain', () => {
     await service({ AI_PRICE_USD_PER_MTOK: '0.3,2.5' }).complete(ask('g-paid', 'paid'));
     // 1000 x $0.30 + 100 x $2.50 per million tokens = $0.00055
     expect(await usage('g-paid')).toMatchObject([{ costUsd: 0.00055 }]);
+  });
+});
+
+describe('the AI teacher through the Gemini chain', () => {
+  it('generate() sees which model answered, and its own temperature, output ceiling and timeout apply', async () => {
+    answer = (model) => (model === 'm-a' ? full() : says('lesson plan', 500, 300));
+    const ai = service();
+    const r = await ai.generate({
+      ...ask('teacher.lesson', 'plan a lesson on fractions'),
+      temperature: 0.7,
+      fresh: true,
+    });
+    expect(r).toMatchObject({ text: 'lesson plan', model: 'm-b', cached: false });
+    expect(calls.map((c) => c.model)).toEqual(['m-a', 'm-b']);
+    // The long ceiling of generations (plus the room for thinking), not Rahbar's 300; the asked temperature.
+    expect(calls[1]?.config.maxOutputTokens).toBe(ai.outputCap('teacher.lesson') + 128);
+    expect(calls[1]?.config.temperature).toBe(0.7);
+    expect(await usage('teacher.lesson')).toMatchObject([{ model: 'm-b', requests: 1 }]);
   });
 });
 

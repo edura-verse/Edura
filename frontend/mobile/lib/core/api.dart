@@ -143,8 +143,19 @@ Object? _json(List<int> bytes) {
   }
 }
 
+/// os-s9: the AI teacher suite's refusals, in the website's words (frontend/web/lib/client.ts).
+const aiMessages = {
+  'AI_UNAVAILABLE':
+      'The AI service is not available right now. Nothing was saved or counted. Please try again later.',
+  'AI_QUOTA_EXCEEDED': 'Your organization has used all its AI generations for this month. An administrator can see the limit under AI Settings on the website.',
+  'AI_BAD_OUTPUT': 'The AI did not give a usable answer, even after a second try. Nothing was saved. Try again, or change the topic a little.',
+  'AI_DISABLED': 'The AI tools are switched off for your organization or for your role. An administrator can change this on the website under AI Settings.',
+  'AI_NOT_READY': 'That is not finished yet, or it cannot be changed in its current state.',
+};
+
 /// What to tell a person, in the website's words where it has them (frontend/web/app/login/login-form.tsx).
 String friendlyError(Object e) => switch (errorCode(e)) {
+  final c when aiMessages.containsKey(c) => aiMessages[c]!,
   'NETWORK' => 'Could not reach Edura. Check your connection and try again.',
   'RATE_LIMITED' => 'Too many attempts. Please wait a few minutes and try again.',
   'AUTH_INVALID_CREDENTIALS' =>
@@ -169,6 +180,22 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'STORAGE_NOT_CONFIGURED' => 'File storage is not set up for this organization yet. Ask Edura support.',
   'PAYLOAD_TOO_LARGE' => 'That file is too large. Pictures can be up to 5 MB.',
   'UNSUPPORTED_MEDIA_TYPE' => 'Pick a PNG or JPEG picture.',
+  // os-s3: HR (same words as frontend/web/lib/client.ts)
+  'HR_EXITED_USE_REHIRE' => 'This person has left. Use Rehire on their HR record instead.',
+  'LEAVE_INSUFFICIENT_BALANCE' => 'There are not enough leave days left for that. Check your balance.',
+  'LEAVE_OVERLAP' => 'Leave is already booked on one of those days.',
+  'LEAVE_NO_WORKING_DAYS' => 'Those dates have no working days (days off and holidays do not count).',
+  'LEAVE_DOCUMENT_REQUIRED' => 'This leave needs a supporting document, for example a medical certificate.',
+  'LEAVE_NOT_PENDING' => 'That leave has already been decided or cancelled. Refresh the page.',
+  'LEAVE_OWN_REQUEST' => 'You cannot decide your own leave. Ask another approver.',
+  'LEAVE_CANNOT_CANCEL' => 'That leave has already started. Ask an approver to cancel it.',
+  'APPRAISAL_CYCLE_STATE' => 'That is not possible in the appraisal cycle’s current state.',
+  'APPRAISAL_LOCKED' => 'This appraisal belongs to a closed cycle, so it can no longer change.',
+  'APPRAISAL_INCOMPLETE' => 'Rate every criterion before submitting.',
+  // os-s8
+  'INVENTORY_ASSET_INVALID_TRANSITION' => 'That is not possible from the asset’s current status. For example, take it back before assigning it again.',
+  'INVENTORY_ASSET_NOT_ASSIGNED' => 'Nobody has this asset right now.',
+  'INVENTORY_INSUFFICIENT_STOCK' => 'There is not enough stock for that. Check the quantity on hand.',
   'ORIGIN_NOT_ALLOWED' => 'Edura refused this request. Update the app and try again.',
   _ => _canonicalMessage(canonicalCode(e)),
 };
@@ -177,8 +204,7 @@ String friendlyError(Object e) => switch (errorCode(e)) {
 /// (same words as the website's lib/client.ts).
 String _canonicalMessage(String? canonical) => switch (canonical) {
   'INVALID_ARGUMENT' => 'Please check the details you entered.',
-  'FAILED_PRECONDITION' =>
-    'That cannot be done while it is in its current state. Refresh and check it.',
+  'FAILED_PRECONDITION' => 'That cannot be done while it is in its current state. Refresh and check it.',
   'NOT_FOUND' => 'That item was not found. It may have been removed.',
   'ALREADY_EXISTS' => 'That already exists. Use a different name or number.',
   'PERMISSION_DENIED' => 'You do not have permission to do that.',

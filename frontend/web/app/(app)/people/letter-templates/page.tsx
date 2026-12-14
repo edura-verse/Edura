@@ -9,12 +9,23 @@ const PLACEHOLDERS: [string, string][] = [
   ['name, father_name', 'The person’s name; the father’s name (else the first guardian)'],
   ['admission_no, class, date_of_birth, gender', 'From the student record'],
   ['employee_id, designation, joined_on', 'From the staff profile'],
+  [
+    'department, reporting_manager, employment_status, contract_type, contract_start, contract_end, probation_end, contract_terms',
+    'From the staff member’s HR employment record (HR)',
+  ],
+  [
+    'leave_type, leave_from, leave_to, leave_days',
+    'From the staff member’s most recent approved leave (HR)',
+  ],
   ['fees_status', '“all fees are paid” or “PKR 1,500 is outstanding”'],
   [
     'school, campus, today, serial',
     'The organization, the campus, today’s date, the letter number',
   ],
-  ['reason, conduct, leaving_date, note', 'Typed by the person issuing the letter'],
+  [
+    'reason, conduct, leaving_date, note, new_designation, effective_date, new_contract_end',
+    'Typed by the person issuing the letter',
+  ],
 ];
 
 interface Field {

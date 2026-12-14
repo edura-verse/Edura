@@ -143,6 +143,36 @@ export const HINTS = {
   'fees.adjustment.apply': {
     text: 'Applies a scholarship, discount, waiver or extra charge to this voucher and updates its balance.',
   },
+  'fees.pay_online': {
+    text: "Opens the payment page of your organization's online payment provider to pay what is still due on this voucher.",
+  },
+  'fees.receipt.download': { text: 'Downloads this receipt as a PDF to print or share.' },
+  'fees.sandbox.pay': {
+    text: 'Test only: completes this payment as if the provider had accepted it. No real money moves.',
+  },
+  'fees.sandbox.decline': {
+    text: 'Test only: ends this payment as if the provider had declined it. Nothing is charged.',
+  },
+  'fees.collect.student': {
+    text: "Collects one amount from this student's family and spreads it over their oldest open vouchers.",
+  },
+  'fees.collect.preview': {
+    text: 'Shows which vouchers the amount would pay and what would still be due. Nothing is recorded yet.',
+  },
+  'fees.collect.confirm': {
+    text: 'Records the payment on those vouchers under one receipt. A recorded payment cannot be edited later.',
+    info: true,
+  },
+  'fees.installments.split': {
+    text: 'Splits this voucher into the installments shown. The original voucher is kept as the record; each installment becomes its own voucher.',
+  },
+  'fees.refund.send': {
+    text: 'Sends this refund request for approval. Nothing is handed back until it is approved.',
+  },
+  'fees.receipts.open': { text: 'Opens your receipts and the history of what has been paid.' },
+  'fees.sandbox.copy_address': {
+    text: "Copies the payment provider's page address so you can open it in your phone's browser.",
+  },
   'fees.collect.find': { text: 'Finds the voucher with this number, to record a payment.' },
   'fees.collect.open': { text: 'Opens the voucher to record a payment or see its history.' },
 
