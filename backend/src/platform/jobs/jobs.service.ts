@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { Actor } from '../authz/actor.js';
 import type { Env } from '../config/env.js';
 import { ENV } from '../config/tokens.js';
-import { Db } from '../db/db.js';
+import { ALL_CAMPUSES, Db } from '../db/db.js';
 import { iso, isoOrNull } from '../db/iso.js';
 import { TenantService } from '../db/tenant-service.js';
 import { AppError } from '../errors/app-error.js';
@@ -112,15 +112,25 @@ export class JobsService extends TenantService {
     });
   }
 
-  /** Puts a failed or dead task back in the queue with a fresh set of attempts. Audited. */
+  /**
+   * Puts a failed or dead task back in the queue with a fresh set of attempts. Audited.
+   * Jobs enqueued at organization level (no campus) can only be updated from an all-campuses
+   * context, so this runs as one and limits itself to the caller's own campus plus organization-level jobs.
+   */
   retry(a: Actor, id: string) {
-    return this.tenant(a, async (tx) => {
+    const org = { tenantId: a.institutionId, actorUserId: a.userId, campus: ALL_CAMPUSES };
+    const campusId = 'campusId' in a.campus ? a.campus.campusId : null;
+    return this.db.withTenant(org, async (tx) => {
       const r = await tx.execute<{ kind: string }>(sql`
         update jobs set status = 'queued', run_at = now(), attempts = 0, locked_until = null, finished_at = null
-        where id = ${id} and status in ('failed', 'dead') returning kind`);
+        where id = ${id} and status in ('failed', 'dead')
+          and (${campusId}::uuid is null or campus_id is null or campus_id = ${campusId}::uuid)
+        returning kind`);
       const row = r.rows[0];
       if (!row) {
-        const exists = await tx.execute(sql`select 1 from jobs where id = ${id}`);
+        const exists = await tx.execute(
+          sql`select 1 from jobs where id = ${id} and (${campusId}::uuid is null or campus_id is null or campus_id = ${campusId}::uuid)`,
+        );
         throw new AppError(exists.rows.length ? 'JOB_NOT_RETRYABLE' : 'RESOURCE_NOT_FOUND');
       }
       await this.audit(tx, a, 'job.retried', 'job', id, { kind: row.kind });

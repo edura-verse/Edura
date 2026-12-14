@@ -123,18 +123,21 @@ export class ApprovalsController {
 
   @SessionOnly()
   @Post(':id/approve')
+  @HttpCode(200)
   async approve(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
     return this.svc.decide(actor(a), uuid.parse(id), 'approve', note.parse(raw ?? {}).note);
   }
 
   @SessionOnly()
   @Post(':id/reject')
+  @HttpCode(200)
   async reject(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
     return this.svc.decide(actor(a), uuid.parse(id), 'reject', reason.parse(raw ?? {}).reason);
   }
 
   @SessionOnly()
   @Post(':id/cancel')
+  @HttpCode(200)
   async cancel(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
     return this.svc.cancel(actor(a), uuid.parse(id), note.parse(raw ?? {}).note);
   }
