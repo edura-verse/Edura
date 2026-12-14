@@ -286,6 +286,26 @@ export async function canDecide(
   }
 }
 
+/**
+ * The latest request of each subject, for a module's own list page ("Pending approval", "Approved
+ * by ...", "Rejected"). One query for the whole page; subjects with no request are left out of the map.
+ * Reads under the caller's campus scope like any other approval query.
+ */
+export async function approvalStatusOf(
+  tx: Tx,
+  kind: string,
+  subjectIds: string[],
+): Promise<Map<string, ApprovalRequest>> {
+  const out = new Map<string, ApprovalRequest>();
+  if (!subjectIds.length) return out;
+  const r = await tx.execute<ReqRow>(sql`
+    select distinct on (r.subject_id) ${REQ_COLS} from approval_requests r
+    where r.kind = ${kind} and r.subject_id in (${inList(subjectIds)})
+    order by r.subject_id, r.created_at desc, r.id desc`);
+  for (const row of r.rows) out.set(row.subject_id, mapRequest(row));
+  return out;
+}
+
 export interface Decision {
   action: 'approve' | 'reject';
   /** Required (3+ characters) for a rejection. */

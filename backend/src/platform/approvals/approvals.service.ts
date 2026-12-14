@@ -26,6 +26,7 @@ import {
   decideApproval,
   type EffectivePolicy,
   effectivePolicy,
+  holdsSql,
   mapRequest,
   revokeDelegation,
 } from './engine.js';
@@ -155,6 +156,22 @@ export class ApprovalsService extends TenantService {
         left join users ou on ou.id = x.on_behalf_of
         left join users tu on tu.id = x.target_user_id
         where x.request_id = ${id} order by x.created_at, x.id`);
+      // Not everyone in the campus may read a request: its amount and summary can be about a person.
+      // The requester, holders of any step's permission, anyone who already acted, a current
+      // delegate and approvals managers may; for everybody else it does not exist (404, no leak).
+      const delegate = await tx.execute(sql`
+        select 1 from approval_delegations d
+        where d.to_user_id = ${a.userId} and d.revoked_at is null and ${TODAY} between d.from_date and d.to_date
+          and d.from_user_id <> ${row.requested_by}
+          and ${holdsSql(sql`d.from_user_id`, sql`${row.steps[row.current_step]?.permission ?? ''}`, sql`${row.campus_id}::uuid`)}
+        limit 1`);
+      const allowed =
+        row.requested_by === a.userId ||
+        a.permissions.has('approvals:manage') ||
+        row.steps.some((s) => a.permissions.has(s.permission)) ||
+        acts.rows.some((x) => x.actor_id === a.userId) ||
+        delegate.rows.length > 0;
+      if (!allowed) throw new AppError('RESOURCE_NOT_FOUND');
       const def = approvalKind(row.kind);
       let extra: { details?: { label: string; value: string }[]; link?: string } | undefined;
       try {

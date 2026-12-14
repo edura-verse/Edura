@@ -208,11 +208,18 @@ describe('deciding over HTTP', () => {
       cannotDecide: 'APPROVAL_OWN_REQUEST',
       canCancel: true,
     });
+    // a signed-in colleague with no part in it does not even learn that it exists
+    expect((await h.call('GET', `/approvals/${r.id}`, cookies.nobody as string)).statusCode).toBe(
+      404,
+    );
+    // the other holder of the first step may read it (and cannot decide only if they already did)
     expect(
       await h.ok<Record<string, unknown>>(
-        h.call('GET', `/approvals/${r.id}`, cookies.nobody as string),
+        h.call('GET', `/approvals/${r.id}`, cookies.fin2 as string),
       ),
-    ).toMatchObject({ canDecide: false, cannotDecide: 'APPROVAL_NOT_ELIGIBLE' });
+    ).toMatchObject({ canDecide: true });
+    // an approvals manager may read every request
+    await h.ok(h.call('GET', `/approvals/${r.id}`, cookies.mgr as string));
     expect((await h.call('GET', `/approvals/${r.id}`, h.adminB)).statusCode).toBe(404); // another institute
     expect(
       (await h.call('GET', `/approvals/${randomUUID()}`, cookies.fin as string)).statusCode,
@@ -419,6 +426,9 @@ describe('delegations over HTTP', () => {
         await h.ok<Page>(h.call('GET', '/approvals?view=queue', cookies.nobody as string))
       ).items.map((x) => x.id),
     ).not.toContain(r.id);
+    expect((await h.call('GET', `/approvals/${r.id}`, cookies.nobody as string)).statusCode).toBe(
+      404,
+    );
     const d = await h.ok<{ id: string }>(
       h.call('POST', '/approvals/delegations', cookies.fin as string, {
         toUserId: ids.nobody,
@@ -432,6 +442,8 @@ describe('delegations over HTTP', () => {
         await h.ok<Page>(h.call('GET', '/approvals?view=queue', cookies.nobody as string))
       ).items.map((x) => x.id),
     ).toContain(r.id);
+    // the delegate may now open it too (their delegator could decide it); before, it did not exist for them
+    await h.ok(h.call('GET', `/approvals/${r.id}`, cookies.nobody as string));
     const mine = await h.ok<{ given: { id: string; active: boolean }[]; received: unknown[] }>(
       h.call('GET', '/approvals/delegations', cookies.fin as string),
     );

@@ -5,6 +5,7 @@ import { ApprovalsService } from '../src/platform/approvals/approvals.service.js
 import { demoEvents, registerDemoKind } from '../src/platform/approvals/demo-kind.js';
 import {
   type ApprovalActor,
+  approvalStatusOf,
   cancelApproval,
   canDecide,
   commentOnApproval,
@@ -154,6 +155,26 @@ describe('requesting', () => {
     await decide('fin', first.id, 'approve');
     const again = await request('requester', { subject });
     expect(again.id).not.toBe(first.id);
+  });
+
+  it('approvalStatusOf gives the latest request per subject, in one query, and only this kind', async () => {
+    const s1 = uid();
+    const s2 = uid();
+    const s3 = uid();
+    const first = await request('requester', { subject: s1 });
+    await decide('fin', first.id, 'reject', 'not now');
+    const again = await request('requester', { subject: s1 });
+    const other = await request('requester', { subject: s2 });
+    const map = await inTx<Map<string, { id: string; status: string }>>(who('requester'), (tx) =>
+      approvalStatusOf(tx, 'demo', [s1, s2, s3]),
+    );
+    expect(map.get(s1)).toMatchObject({ id: again.id, status: 'pending' });
+    expect(map.get(s2)?.id).toBe(other.id);
+    expect(map.has(s3)).toBe(false);
+    const none = await inTx<Map<string, unknown>>(who('requester'), (tx) =>
+      approvalStatusOf(tx, 'demo', []),
+    );
+    expect(none.size).toBe(0);
   });
 
   it('refuses an unknown kind, a bad summary, a bad amount and a missing campus', async () => {
