@@ -787,7 +787,7 @@ describe('loans and advances', () => {
       link: `/payroll/loans/${loanId}`,
     });
     // Nothing has moved yet, and a second request waits for the first.
-    let now = await h.ok<{ schedule: { status: string }[] }>(
+    let now = await h.ok<{ schedule: { status: string; period?: string }[] }>(
       h.call('GET', `/payroll/loans/${loanId}`, owner),
     );
     expect(now.schedule.map((s) => s.status)).toEqual(['deducted', 'scheduled', 'scheduled']);

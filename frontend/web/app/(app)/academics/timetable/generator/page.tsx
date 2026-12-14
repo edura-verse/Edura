@@ -12,8 +12,8 @@ export default async function GeneratorPage() {
       <div className="stack">
         <PageHead title="Timetable Generator" />
         <p className="empty-state card">
-          The Timetable Generator is part of the Standard plan and above. The manual timetable editor
-          stays available on every plan.{' '}
+          The Timetable Generator is part of the Standard plan and above. The manual timetable
+          editor stays available on every plan.{' '}
           <Link href="/academics/timetable">Open Timetables</Link>
         </p>
       </div>
@@ -75,7 +75,11 @@ export default async function GeneratorPage() {
                 return <Pill tone={st.tone}>{st.label}</Pill>;
               },
             },
-            { h: 'Quality', r: (v) => (v.quality === null ? '—' : `${v.quality} / 100`), right: true },
+            {
+              h: 'Quality',
+              r: (v) => (v.quality === null ? '—' : `${v.quality} / 100`),
+              right: true,
+            },
             { h: 'Lessons', r: (v) => v.lessons, right: true },
             { h: 'Not placed', r: (v) => v.unplaced, right: true },
             { h: 'Made by', r: (v) => v.createdBy ?? '—' },

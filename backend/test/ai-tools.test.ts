@@ -11,7 +11,10 @@ import {
   mode,
   newKey,
   recorded,
-  resetAdapter, settle, track } from './ai-tools-world.js';
+  resetAdapter,
+  settle,
+  track,
+} from './ai-tools-world.js';
 import { PASSWORD, seedTenant } from './fixtures.js';
 import { harness } from './harness.js';
 

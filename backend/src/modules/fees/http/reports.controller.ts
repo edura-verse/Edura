@@ -13,19 +13,24 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { Auth, type AuthContext, Public, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  Public,
+  RequirePermission,
+} from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { isoDate } from '../../../platform/http/iso-date.js';
 import { buildXlsx } from '../../../platform/export/xlsx.js';
+import { isoDate } from '../../../platform/http/iso-date.js';
 import { CommunicationsService } from '../../communications/application/communications.service.js';
-import { type Cell, toCsv } from '../domain/export.js';
-import { DATE_FORMATS } from '../domain/statement.js';
-import { FeeReportsService } from '../application/fee-reports.service.js';
 import { ConcessionsService } from '../application/concessions.service.js';
+import { FeeReportsService } from '../application/fee-reports.service.js';
 import { MAX_MINOR } from '../application/late-fees.js';
 import { OnlinePaymentsService } from '../application/online-payments.service.js';
 import { ReconciliationService } from '../application/reconciliation.service.js';
+import { type Cell, toCsv } from '../domain/export.js';
+import { DATE_FORMATS } from '../domain/statement.js';
 
 const id = z.string().uuid();
 const paging = z.object({
@@ -53,13 +58,21 @@ const mapping = z.object({
 });
 const upload = z.object({
   filename: z.string().trim().min(1).max(200),
-  csv: z.string().min(10).max(2 * 1024 * 1024),
+  csv: z
+    .string()
+    .min(10)
+    .max(2 * 1024 * 1024),
   mapping: mapping.optional(),
   saveMapping: z.boolean().optional(),
 });
 
 /** Sends a report as a CSV or an Excel download. Cells that look like formulas are neutralised. */
-function sendTable(reply: FastifyReply, name: string, rows: Cell[][], format: 'csv' | 'xlsx'): Buffer | string {
+function sendTable(
+  reply: FastifyReply,
+  name: string,
+  rows: Cell[][],
+  format: 'csv' | 'xlsx',
+): Buffer | string {
   reply.header('cache-control', 'no-store');
   if (format === 'xlsx') {
     reply
@@ -86,10 +99,19 @@ export class FeeReportsController {
 
   @RequirePermission('finance:read')
   @Get('fees/reports/defaulters')
-  async defaulters(@Auth() a: AuthContext, @Query() q: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+  async defaulters(
+    @Auth() a: AuthContext,
+    @Query() q: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     const f = defaulters.parse(q);
     if (!f.format) return this.reports.defaulters(actorOf(a), f);
-    return sendTable(reply, 'defaulters', await this.reports.defaultersTable(actorOf(a), f), f.format);
+    return sendTable(
+      reply,
+      'defaulters',
+      await this.reports.defaultersTable(actorOf(a), f),
+      f.format,
+    );
   }
 
   /** In-app reminders to the guardians of the chosen students (those that still owe something overdue). */
@@ -105,10 +127,19 @@ export class FeeReportsController {
 
   @RequirePermission('finance:read')
   @Get('fees/reports/collection')
-  async collection(@Auth() a: AuthContext, @Query() q: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+  async collection(
+    @Auth() a: AuthContext,
+    @Query() q: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     const f = collection.parse(q);
     if (!f.format) return this.reports.collection(actorOf(a), f);
-    return sendTable(reply, `collection-by-${f.by}`, await this.reports.collectionTable(actorOf(a), f), f.format);
+    return sendTable(
+      reply,
+      `collection-by-${f.by}`,
+      await this.reports.collectionTable(actorOf(a), f),
+      f.format,
+    );
   }
 
   @RequirePermission('finance:read')
@@ -137,7 +168,7 @@ export class FeeReportsController {
     const b = upload.parse(raw);
     return this.recon.upload(actorOf(a), {
       ...b,
-      mapping: b.mapping && { ...b.mapping, reference: b.mapping.reference ?? null } as never,
+      mapping: b.mapping && ({ ...b.mapping, reference: b.mapping.reference ?? null } as never),
     });
   }
 
@@ -150,7 +181,11 @@ export class FeeReportsController {
   @RequirePermission('finance:read')
   @Get('fees/reconciliation/statements/:id')
   lines(@Auth() a: AuthContext, @Param('id') sid: string, @Query() q: unknown) {
-    const f = paging.extend({ status: z.enum(['unmatched', 'suggested', 'ambiguous', 'confirmed', 'ignored']).optional() }).parse(q);
+    const f = paging
+      .extend({
+        status: z.enum(['unmatched', 'suggested', 'ambiguous', 'confirmed', 'ignored']).optional(),
+      })
+      .parse(q);
     return this.recon.lines(actorOf(a), id.parse(sid), f);
   }
 
@@ -164,7 +199,11 @@ export class FeeReportsController {
   @Post('fees/reconciliation/lines/:id/confirm')
   @HttpCode(200)
   confirm(@Auth() a: AuthContext, @Param('id') lid: string, @Body() raw: unknown) {
-    return this.recon.confirm(actorOf(a), id.parse(lid), z.object({ paymentId: id.optional() }).parse(raw ?? {}).paymentId);
+    return this.recon.confirm(
+      actorOf(a),
+      id.parse(lid),
+      z.object({ paymentId: id.optional() }).parse(raw ?? {}).paymentId,
+    );
   }
 
   @RequirePermission('finance:manage')
@@ -185,7 +224,9 @@ export class FeeReportsController {
   @Put('fees/adjustment-threshold')
   @HttpCode(204)
   async setThreshold(@Auth() a: AuthContext, @Body() raw: unknown) {
-    const b = z.object({ thresholdMinor: z.number().int().min(1).max(MAX_MINOR).nullable() }).parse(raw);
+    const b = z
+      .object({ thresholdMinor: z.number().int().min(1).max(MAX_MINOR).nullable() })
+      .parse(raw);
     await this.settings.setAdjustmentThreshold(actorOf(a), b.thresholdMinor);
   }
 
@@ -202,7 +243,9 @@ export class FeeReportsController {
   async setGateway(@Auth() a: AuthContext, @Body() raw: unknown) {
     await this.online.setSettings(
       actorOf(a),
-      z.object({ provider: z.string().trim().min(2).max(30).nullable(), enabled: z.boolean() }).parse(raw),
+      z
+        .object({ provider: z.string().trim().min(2).max(30).nullable(), enabled: z.boolean() })
+        .parse(raw),
     );
   }
 
@@ -231,9 +274,17 @@ export class FeeReportsController {
   @Public()
   @Post('payments/webhooks/:provider/:institutionId')
   @HttpCode(200)
-  webhook(@Param('provider') provider: string, @Param('institutionId') institutionId: string, @Req() req: FastifyRequest) {
+  webhook(
+    @Param('provider') provider: string,
+    @Param('institutionId') institutionId: string,
+    @Req() req: FastifyRequest,
+  ) {
     const raw = (req as FastifyRequest & { rawBody?: Buffer }).rawBody;
-    if (!raw || !/^[a-z][a-z0-9_]{1,30}$/.test(provider) || !z.uuid().safeParse(institutionId).success)
+    if (
+      !raw ||
+      !/^[a-z][a-z0-9_]{1,30}$/.test(provider) ||
+      !z.uuid().safeParse(institutionId).success
+    )
       throw new AppError('PAYMENT_WEBHOOK_REJECTED');
     return this.online.handleWebhook(provider, institutionId, { headers: req.headers, body: raw });
   }

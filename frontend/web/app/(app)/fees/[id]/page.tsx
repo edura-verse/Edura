@@ -35,7 +35,13 @@ type Detail = Voucher & {
   installment?: { no: number; of: number } | null;
   installments?: { id: string; voucherNo: number; no: number; dueOn: string }[];
   parent?: { id: string; voucherNo: number } | null;
-  refunds?: { id: string; amountMinor: number; refundedOn: string; method: string; reason: string }[];
+  refunds?: {
+    id: string;
+    amountMinor: number;
+    refundedOn: string;
+    method: string;
+    reason: string;
+  }[];
 };
 const METHOD: Record<string, string> = {
   cash: 'Cash',
@@ -74,7 +80,8 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
           </p>
           {v.parent && (
             <p className="muted">
-              Part of voucher <Link href={`/fees/${v.parent.id}`}>{v.parent.voucherNo}</Link>, which was split.
+              Part of voucher <Link href={`/fees/${v.parent.id}`}>{v.parent.voucherNo}</Link>, which
+              was split.
             </p>
           )}
         </div>
@@ -178,7 +185,11 @@ export default async function VoucherPage({ params }: { params: Promise<{ id: st
                     <td className="muted">{p.reference ?? ''}</td>
                     <td className="muted">{p.recordedBy}</td>
                     <td className="actions">
-                      <ActionLink href={p.receiptNo ? `/fees/receipts/${p.receiptNo}` : `/fees/receipt/${p.id}`}>
+                      <ActionLink
+                        href={
+                          p.receiptNo ? `/fees/receipts/${p.receiptNo}` : `/fees/receipt/${p.id}`
+                        }
+                      >
                         Receipt{p.receiptNo ? ` ${p.receiptNo}` : ''}
                       </ActionLink>
                     </td>

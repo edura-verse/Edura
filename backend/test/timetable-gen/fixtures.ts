@@ -51,7 +51,11 @@ interface Pool {
 export function bigFixture(): GenInput {
   const grades = [6, 7, 8, 9, 10];
   const classes: GenClass[] = grades.flatMap((g) =>
-    ['A', 'B', 'C', 'D'].map((s, i) => ({ id: `c-${g}${s}`, name: `${g}-${s}`, size: 30 + ((g + i) % 6) })),
+    ['A', 'B', 'C', 'D'].map((s, i) => ({
+      id: `c-${g}${s}`,
+      name: `${g}-${s}`,
+      size: 30 + ((g + i) % 6),
+    })),
   );
   const upper = (g: number) => g >= 9;
   const pools: Pool[] = [
@@ -75,7 +79,13 @@ export function bigFixture(): GenInput {
     for (let i = 0; i < p.teachers; i++) {
       const id = `t-${p.subject.toLowerCase().replace(/\s+/g, '')}-${i + 1}`;
       ids.push(id);
-      teachers.push({ id, name: `${p.subject} Teacher ${i + 1}`, maxPerDay: null, maxPerWeek: null, maxConsecutive: null });
+      teachers.push({
+        id,
+        name: `${p.subject} Teacher ${i + 1}`,
+        maxPerDay: null,
+        maxPerWeek: null,
+        maxConsecutive: null,
+      });
     }
     byPool.set(p.subject, ids);
   }
@@ -126,7 +136,11 @@ export function bigFixture(): GenInput {
     }
     // The science practical: one period (two in grades 9-10) in a lab, taught by the class's chemistry
     // or general-science teacher.
-    const sci = requirements.find((r) => r.classId === c.id && (r.subjectName === 'Chemistry' || r.subjectName === 'General Science'));
+    const sci = requirements.find(
+      (r) =>
+        r.classId === c.id &&
+        (r.subjectName === 'Chemistry' || r.subjectName === 'General Science'),
+    );
     requirements.push({
       id: `q-${c.id}-Practical`,
       classId: c.id,
@@ -159,11 +173,28 @@ export function bigFixture(): GenInput {
     day('t-english-2', 6, hm(8), hm(10, 20)),
   ];
   const fixed: GenFixed[] = [
-    { classId: 'c-6A', subjectId: 's-physicaleducation', day: 1, periodId: 'per-P8', teacherId: 't-physicaleducation-1', roomId: 'r-hall' },
-    { classId: 'c-10D', subjectId: 's-computer', day: 3, periodId: 'per-P4', teacherId: null, roomId: null },
+    {
+      classId: 'c-6A',
+      subjectId: 's-physicaleducation',
+      day: 1,
+      periodId: 'per-P8',
+      teacherId: 't-physicaleducation-1',
+      roomId: 'r-hall',
+    },
+    {
+      classId: 'c-10D',
+      subjectId: 's-computer',
+      day: 3,
+      periodId: 'per-P4',
+      teacherId: null,
+      roomId: null,
+    },
   ].map((f) => ({
     ...f,
-    teacherId: f.teacherId ?? (requirements.find((r) => r.classId === f.classId && r.subjectId === f.subjectId)?.teacherId ?? null),
+    teacherId:
+      f.teacherId ??
+      requirements.find((r) => r.classId === f.classId && r.subjectId === f.subjectId)?.teacherId ??
+      null,
   }));
   return {
     days: [1, 2, 3, 4, 5, 6],
@@ -201,10 +232,46 @@ export function tinyFixture(): GenInput {
     ],
     rooms: [{ id: 'lab', name: 'Lab', type: 'lab', capacity: 22 }],
     requirements: [
-      { id: 'A-m', classId: 'A', subjectId: 'math', subjectName: 'Maths', teacherId: 'tm', periodsPerWeek: 3, roomType: null, allowDouble: false },
-      { id: 'A-e', classId: 'A', subjectId: 'eng', subjectName: 'English', teacherId: 'te', periodsPerWeek: 3, roomType: null, allowDouble: false },
-      { id: 'B-m', classId: 'B', subjectId: 'math', subjectName: 'Maths', teacherId: 'tm', periodsPerWeek: 3, roomType: null, allowDouble: false },
-      { id: 'B-e', classId: 'B', subjectId: 'eng', subjectName: 'English', teacherId: 'te', periodsPerWeek: 3, roomType: null, allowDouble: false },
+      {
+        id: 'A-m',
+        classId: 'A',
+        subjectId: 'math',
+        subjectName: 'Maths',
+        teacherId: 'tm',
+        periodsPerWeek: 3,
+        roomType: null,
+        allowDouble: false,
+      },
+      {
+        id: 'A-e',
+        classId: 'A',
+        subjectId: 'eng',
+        subjectName: 'English',
+        teacherId: 'te',
+        periodsPerWeek: 3,
+        roomType: null,
+        allowDouble: false,
+      },
+      {
+        id: 'B-m',
+        classId: 'B',
+        subjectId: 'math',
+        subjectName: 'Maths',
+        teacherId: 'tm',
+        periodsPerWeek: 3,
+        roomType: null,
+        allowDouble: false,
+      },
+      {
+        id: 'B-e',
+        classId: 'B',
+        subjectId: 'eng',
+        subjectName: 'English',
+        teacherId: 'te',
+        periodsPerWeek: 3,
+        roomType: null,
+        allowDouble: false,
+      },
     ],
     unavailable: [],
     externalBusy: [],
@@ -214,7 +281,10 @@ export function tinyFixture(): GenInput {
 }
 
 /** Planted impossibilities, each with the issue code a correct solver must report. */
-export function infeasibleFixture(): { input: GenInput; expect: { code: string; teacherId?: string; classId?: string }[] } {
+export function infeasibleFixture(): {
+  input: GenInput;
+  expect: { code: string; teacherId?: string; classId?: string }[];
+} {
   const base = tinyFixture();
   // 6 days x 8 periods = 48 slots.
   const periods = schoolDay().filter((p) => !p.isBreak);

@@ -33,7 +33,12 @@ export class GatewayRegistry {
 
   providers(): ProviderInfo[] {
     return [
-      ...[...this.built.values()].map((g) => ({ key: g.key, label: g.label, sandbox: g.sandbox, built: true })),
+      ...[...this.built.values()].map((g) => ({
+        key: g.key,
+        label: g.label,
+        sandbox: g.sandbox,
+        built: true,
+      })),
       ...PLANNED,
     ];
   }

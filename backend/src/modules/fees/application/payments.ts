@@ -45,7 +45,12 @@ export async function receiptByKey(
     sql`select pg_advisory_xact_lock(hashtextextended(${`fee-receipt:${who.institutionId}:${key}`}, 0))`,
   );
   const [old] = (
-    await tx.execute<{ id: string; receipt_no: number; total_minor: number; student_user_id: string }>(
+    await tx.execute<{
+      id: string;
+      receipt_no: number;
+      total_minor: number;
+      student_user_id: string;
+    }>(
       sql`select id, receipt_no, total_minor, student_user_id from fee_receipts where idempotency_key = ${key}`,
     )
   ).rows;
@@ -93,13 +98,22 @@ export async function recordPayments(
     }
   }
   const ids = [...new Set(input.allocations.map((x) => x.voucherId))].sort();
-  if (!ids.length || ids.length !== input.allocations.length) throw new AppError('VALIDATION_FAILED');
+  if (!ids.length || ids.length !== input.allocations.length)
+    throw new AppError('VALIDATION_FAILED');
   const vouchers = (
-    await tx.execute<{ id: string; student_user_id: string; campus_id: string; voucher_no: number }>(
+    await tx.execute<{
+      id: string;
+      student_user_id: string;
+      campus_id: string;
+      voucher_no: number;
+    }>(
       sql`select id, student_user_id, campus_id, voucher_no from fee_vouchers where id in (${inList(ids)}) order by id for update`,
     )
   ).rows;
-  if (vouchers.length !== ids.length || vouchers.some((v) => v.student_user_id !== input.studentUserId))
+  if (
+    vouchers.length !== ids.length ||
+    vouchers.some((v) => v.student_user_id !== input.studentUserId)
+  )
     throw new AppError('RESOURCE_NOT_FOUND');
   const balance = new Map(
     (

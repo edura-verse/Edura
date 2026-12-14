@@ -20,7 +20,9 @@ export function PayOnlineButton({ voucherId, sandbox }: { voucherId: string; san
         onClick={async () => {
           setBusy(true);
           setError(null);
-          const res = await send('POST', `/me/fees/${voucherId}/pay-online`, { idempotencyKey: key });
+          const res = await send('POST', `/me/fees/${voucherId}/pay-online`, {
+            idempotencyKey: key,
+          });
           if (res.ok && typeof res.data.checkoutUrl === 'string') {
             window.location.assign(res.data.checkoutUrl);
             return;

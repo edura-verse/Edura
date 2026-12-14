@@ -20,9 +20,9 @@ export default async function FeesPage() {
         <div className="page-head">
           <h1>Fees</h1>
           <p>
-            Fee vouchers and what is still due. {pay?.available ? 'Pay online, or pay' : 'Pay'} at the office or the
-            bank and quote the voucher number; the organization records the payment here.{' '}
-            <Link href="/fees/receipts">Receipts and payment history</Link>
+            Fee vouchers and what is still due. {pay?.available ? 'Pay online, or pay' : 'Pay'} at
+            the office or the bank and quote the voucher number; the organization records the
+            payment here. <Link href="/fees/receipts">Receipts and payment history</Link>
           </p>
         </div>
         {pay?.available && pay.sandbox && (

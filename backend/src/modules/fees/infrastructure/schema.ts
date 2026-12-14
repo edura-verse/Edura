@@ -185,7 +185,10 @@ export const feeSettings = pgTable(
       'fee_settings_bps',
       sql`${t.siblingSecondBps} between 0 and 10000 and ${t.siblingThirdBps} between 0 and 10000`,
     ),
-    check('fee_settings_threshold', sql`${t.adjustmentThresholdMinor} is null or ${t.adjustmentThresholdMinor} > 0`),
+    check(
+      'fee_settings_threshold',
+      sql`${t.adjustmentThresholdMinor} is null or ${t.adjustmentThresholdMinor} > 0`,
+    ),
   ],
 );
 
@@ -274,7 +277,10 @@ export const feeRequests = pgTable(
     tenantFk(t, t.voucherId, feeVouchers),
     check('fee_requests_kind', sql`${t.kind} in ('refund', 'adjustment')`),
     check('fee_requests_amount', sql`${t.amountMinor} <> 0`),
-    check('fee_requests_status', sql`${t.status} in ('pending', 'approved', 'rejected', 'cancelled')`),
+    check(
+      'fee_requests_status',
+      sql`${t.status} in ('pending', 'approved', 'rejected', 'cancelled')`,
+    ),
     check('fee_requests_reason', sql`length(trim(${t.reason})) > 0`),
     uniqueIndex('fee_requests_idempotency')
       .on(t.institutionId, t.idempotencyKey)

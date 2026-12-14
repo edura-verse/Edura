@@ -60,7 +60,10 @@ const enrolBody = (over: Record<string, unknown> = {}) => ({
 });
 async function approved(cookie: string) {
   const e = await mk(cookie);
-  await h.ok(h.call('POST', `/admissions/enquiries/${e.id}/decision`, cookie, { decision: 'approve' }), 200);
+  await h.ok(
+    h.call('POST', `/admissions/enquiries/${e.id}/decision`, cookie, { decision: 'approve' }),
+    201,
+  );
   return e;
 }
 
@@ -78,10 +81,7 @@ beforeAll(async () => {
   const kid = await h.student(h.adminA, { guardianEmail: email });
   guardian = { cookie: await h.signIn({ email }, kid.guardianTemp as string), email };
   student = {
-    cookie: await h.signIn(
-      { school: h.A.slug, username: kid.username },
-      kid.tempPassword,
-    ),
+    cookie: await h.signIn({ school: h.A.slug, username: kid.username }, kid.tempPassword),
   };
   south = await addCampus(h.db, h.A, 'South Campus');
   const scoped = async (label: string, campusId: string | null, perms: string[]) => {
@@ -99,7 +99,11 @@ beforeAll(async () => {
     'admissions:manage',
     'academics:read',
   ]);
-  southOfficer = await scoped('adv-south', south, ['admissions:read', 'admissions:manage', 'academics:read']);
+  southOfficer = await scoped('adv-south', south, [
+    'admissions:read',
+    'admissions:manage',
+    'academics:read',
+  ]);
   readOnly = await scoped('adv-readonly', h.A.campusId, ['admissions:read']);
   noSettings = await scoped('adv-nosettings', h.A.campusId, [
     'admissions:read',
@@ -143,7 +147,11 @@ describe('another organization', () => {
       ['POST', `/admissions/enquiries/${e.id}/decision`, { decision: 'approve' }],
       ['POST', `/admissions/enquiries/${e.id}/merge`, { intoId: mine.id }],
       ['POST', `/admissions/enquiries/${mine.id}/merge`, { intoId: e.id }],
-      ['POST', `/admissions/enquiries/${e.id}/assessments`, { heldOn: '2030-01-01', result: 'pass' }],
+      [
+        'POST',
+        `/admissions/enquiries/${e.id}/assessments`,
+        { heldOn: '2030-01-01', result: 'pass' },
+      ],
       ['PUT', `/admissions/assessments/${a.id}`, { heldOn: '2030-01-01', result: 'fail' }],
       ['DELETE', `/admissions/assessments/${a.id}`, undefined],
       ['GET', `/admissions/documents/${docId}`, undefined],
@@ -157,8 +165,11 @@ describe('another organization', () => {
     // a stage of org A used on org B's enquiry is "not found" too
     const aStage = await stageOf(h.adminA, 'open', 'contacted');
     expect(
-      (await h.call('POST', `/admissions/enquiries/${mine.id}/stage`, h.adminB, { stageId: aStage }))
-        .statusCode,
+      (
+        await h.call('POST', `/admissions/enquiries/${mine.id}/stage`, h.adminB, {
+          stageId: aStage,
+        })
+      ).statusCode,
     ).toBe(404);
     // nothing changed on A's enquiry
     const d = (await get(main.cookie, e.id)).json() as Json;
@@ -171,7 +182,12 @@ describe('another organization', () => {
       method: 'POST',
       url: `/v1/enquire/${h.B.slug}`,
       headers: { 'content-type': 'application/json', ...ORIGIN },
-      payload: { childName: 'Cross Tenant', guardianName: 'G P', guardianPhone: phoneOf() },
+      payload: {
+        childName: 'Cross Tenant',
+        guardianName: 'G P',
+        guardianPhone: phoneOf(),
+        idempotencyKey: crypto.randomUUID(),
+      },
     });
     // B has not opened its form: refused, and nothing appears in A or B
     expect(r.statusCode).toBe(404);
@@ -192,9 +208,17 @@ describe('roles and permissions', () => {
       ['POST', `/admissions/enquiries/${e.id}/activities`, { kind: 'note', body: 'x' }],
       ['POST', `/admissions/enquiries/${e.id}/decision`, { decision: 'approve' }],
       ['POST', `/admissions/enquiries/${e.id}/merge`, { intoId: e.id }],
-      ['POST', `/admissions/enquiries/${e.id}/assessments`, { heldOn: '2030-01-01', result: 'pass' }],
+      [
+        'POST',
+        `/admissions/enquiries/${e.id}/assessments`,
+        { heldOn: '2030-01-01', result: 'pass' },
+      ],
       ['POST', `/admissions/enquiries/${e.id}/enrol`, enrolBody()],
-      ['PUT', '/admissions/settings', { decisionApproval: true, publicFormEnabled: true, sources: ['x'] }],
+      [
+        'PUT',
+        '/admissions/settings',
+        { decisionApproval: true, publicFormEnabled: true, sources: ['x'] },
+      ],
     ] as const)
       expect((await h.call(m, u, readOnly.cookie, b)).statusCode, `${m} ${u}`).toBe(403);
     const up = await h.app.inject({
@@ -210,7 +234,11 @@ describe('roles and permissions', () => {
     const s = await settings(noSettings.cookie); // reading is fine
     const stage = (s.stages as Json[])[0];
     for (const [m, u, b] of [
-      ['PUT', '/admissions/settings', { decisionApproval: true, publicFormEnabled: true, sources: ['x'] }],
+      [
+        'PUT',
+        '/admissions/settings',
+        { decisionApproval: true, publicFormEnabled: true, sources: ['x'] },
+      ],
       ['POST', '/admissions/stages', { name: 'Sneaky', kind: 'open' }],
       ['PATCH', `/admissions/stages/${stage.id}`, { name: 'Renamed' }],
       ['DELETE', `/admissions/stages/${stage.id}`, undefined],
@@ -255,14 +283,14 @@ describe('hostile text', () => {
     '"><img src=x onerror=alert(1)>',
     "'; drop table enquiries; --",
     '{{7*7}} ${7*7} #{7*7}',
-    '=cmd|\' /C calc\'!A0',
+    "=cmd|' /C calc'!A0",
     '@SUM(1+1)',
     '+1+1',
     '-2+3',
     '\t=1+1',
     '‮evil',
     'Zoë 🎓 名前',
-    '\\\\ \\\' %_',
+    "\\\\ \\' %_",
   ];
 
   it('stores every free-text field as plain text and returns it unchanged', async () => {
@@ -296,7 +324,9 @@ describe('hostile text', () => {
       expect(JSON.stringify(dd)).toContain(JSON.stringify(text).slice(1, -1));
     }
     // the table is intact after the injection attempts
-    const n = await h.db.withPlatform(P, (tx) => tx.execute(sql`select count(*)::int n from enquiries`));
+    const n = await h.db.withPlatform(P, (tx) =>
+      tx.execute(sql`select count(*)::int n from enquiries`),
+    );
     expect((n.rows[0] as Json).n).toBeGreaterThan(HOSTILE.length);
   });
 
@@ -309,7 +339,11 @@ describe('hostile text', () => {
         desiredClass: `${lead}${tag}`,
       });
     }
-    const r = await h.call('GET', `/admissions/enquiries/export?q=${tag}&pageSize=100`, main.cookie);
+    const r = await h.call(
+      'GET',
+      `/admissions/enquiries/export?q=${tag}&pageSize=100`,
+      main.cookie,
+    );
     expect(r.statusCode, r.body).toBe(200);
     expect(r.headers['content-type']).toContain('text/csv');
     const cells = r.body
@@ -326,11 +360,17 @@ describe('hostile text', () => {
     const a = await mk(main.cookie, { childName: `Per%cent ${tag}` });
     await mk(main.cookie, { childName: `Perxcent ${tag}` });
     const find = async (q: string) =>
-      ((await h.ok(h.call('GET', `/admissions/enquiries?q=${encodeURIComponent(q)}`, main.cookie))) as Json)
-        .rows as Json[];
+      (
+        (await h.ok(
+          h.call('GET', `/admissions/enquiries?q=${encodeURIComponent(q)}`, main.cookie),
+        )) as Json
+      ).rows as Json[];
     expect((await find(`Per%cent ${tag}`)).map((r) => r.id)).toEqual([a.id]);
     for (const q of ['%', '_', '\\', "'", '"', "%' or '1'='1", ';select pg_sleep(5)', '\u0000x'])
-      never500(await h.call('GET', `/admissions/enquiries?q=${encodeURIComponent(q)}`, main.cookie), q);
+      never500(
+        await h.call('GET', `/admissions/enquiries?q=${encodeURIComponent(q)}`, main.cookie),
+        q,
+      );
     expect((await find("x' or 1=1 --")).length).toBe(0);
   });
 
@@ -392,10 +432,17 @@ describe('hostile text', () => {
       'followUp=someday',
       'view=everything',
     ])
-      expect((await h.call('GET', `/admissions/enquiries?${q}`, main.cookie)).statusCode, q).toBe(400);
+      expect((await h.call('GET', `/admissions/enquiries?${q}`, main.cookie)).statusCode, q).toBe(
+        400,
+      );
     expect(
-      (await h.call('POST', '/admissions/enquiries', main.cookie, { ...body(), isAdmin: true, id: crypto.randomUUID() }))
-        .statusCode,
+      (
+        await h.call('POST', '/admissions/enquiries', main.cookie, {
+          ...body(),
+          isAdmin: true,
+          id: crypto.randomUUID(),
+        })
+      ).statusCode,
     ).toBe(400);
   });
 
@@ -409,7 +456,9 @@ describe('hostile text', () => {
         payload: b,
       });
     expect((await up(Buffer.from('MZ\u0090\u0000exe-bytes'), 'invoice.pdf')).statusCode).toBe(415);
-    expect((await up(Buffer.from('<html><script>alert(1)</script></html>'), 'a.png')).statusCode).toBe(415);
+    expect(
+      (await up(Buffer.from('<html><script>alert(1)</script></html>'), 'a.png')).statusCode,
+    ).toBe(415);
     expect((await up(Buffer.alloc(0))).statusCode).toBe(415);
     const ok = await up(PNG, '<script>alert(1)</script>.png');
     expect(ok.statusCode, ok.body).toBe(201);
@@ -438,14 +487,26 @@ describe('invalid transitions and double actions', () => {
         kind,
       ).toBe(400);
     }
-    await h.ok(h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, { decision: 'approve' }), 200);
+    await h.ok(
+      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
+        decision: 'approve',
+      }),
+      201,
+    );
     await h.ok(enrol(e.id), 201);
     const code = async (r: Promise<{ json(): unknown }>) => ((await r).json() as Json).code;
-    expect(await code(h.call('PATCH', `/admissions/enquiries/${e.id}`, main.cookie, { desiredClass: 'late' }))).toBe(
-      'ADMISSIONS_CLOSED',
-    );
     expect(
-      await code(h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, { decision: 'reject', note: 'x' })),
+      await code(
+        h.call('PATCH', `/admissions/enquiries/${e.id}`, main.cookie, { desiredClass: 'late' }),
+      ),
+    ).toBe('ADMISSIONS_CLOSED');
+    expect(
+      await code(
+        h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
+          decision: 'reject',
+          note: 'x',
+        }),
+      ),
     ).toBeDefined();
     const d = (await get(main.cookie, e.id)).json() as Json;
     expect(d.stageKind).toBe('enrolled');
@@ -454,14 +515,22 @@ describe('invalid transitions and double actions', () => {
   it('reject needs a reason; a rejected enquiry cannot be enrolled', async () => {
     const e = await mk(main.cookie);
     expect(
-      (await h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, { decision: 'reject' })).statusCode,
+      (
+        await h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
+          decision: 'reject',
+        })
+      ).statusCode,
     ).toBe(400);
     await h.ok(
-      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, { decision: 'reject', note: 'No seat' }),
-      200,
+      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
+        decision: 'reject',
+        note: 'No seat',
+      }),
+      201,
     );
     expect(
-      (await h.call('POST', `/admissions/enquiries/${e.id}/enrol`, main.cookie, enrolBody())).statusCode,
+      (await h.call('POST', `/admissions/enquiries/${e.id}/enrol`, main.cookie, enrolBody()))
+        .statusCode,
     ).toBe(409);
   });
 
@@ -472,7 +541,7 @@ describe('invalid transitions and double actions', () => {
       h.call('POST', `/admissions/enquiries/${from}/merge`, main.cookie, { intoId: into });
     never500(await merge(a.id, a.id), 'self');
     expect((await merge(a.id, a.id)).statusCode).toBeGreaterThanOrEqual(400);
-    await h.ok(merge(a.id, b.id), 200);
+    await h.ok(merge(a.id, b.id), 204);
     const back = await merge(b.id, a.id); // a is merged away: cannot be a target
     expect(back.statusCode).toBeGreaterThanOrEqual(400);
     expect(back.statusCode).toBeLessThan(500);
@@ -501,7 +570,10 @@ describe('races', () => {
     const name = `Race ${uniq()}`;
     const rs = await Promise.all(
       Array.from({ length: 8 }, () =>
-        h.call('POST', '/admissions/enquiries', main.cookie, { ...body({ childName: name }), idempotencyKey: key }),
+        h.call('POST', '/admissions/enquiries', main.cookie, {
+          ...body({ childName: name }),
+          idempotencyKey: key,
+        }),
       ),
     );
     for (const r of rs) expect([200, 201], r.body).toContain(r.statusCode);
@@ -539,7 +611,9 @@ describe('races', () => {
     );
     expect((g.rows[0] as Json).n).toBe(1);
     const st = await h.db.withPlatform(P, (tx) =>
-      tx.execute(sql`select count(*)::int n from enquiries where id = ${e.id}::uuid and student_id is not null`),
+      tx.execute(
+        sql`select count(*)::int n from enquiries where id = ${e.id}::uuid and student_id is not null`,
+      ),
     );
     expect((st.rows[0] as Json).n).toBe(1);
   });
@@ -547,8 +621,13 @@ describe('races', () => {
   it('approve and reject at the same moment end in one consistent decision', async () => {
     const e = await mk(main.cookie);
     const rs = await Promise.all([
-      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, { decision: 'approve' }),
-      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, { decision: 'reject', note: 'No seat' }),
+      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
+        decision: 'approve',
+      }),
+      h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
+        decision: 'reject',
+        note: 'No seat',
+      }),
     ]);
     for (const r of rs) never500(r, 'decision race');
     const d = (await get(main.cookie, e.id)).json() as Json;
@@ -577,7 +656,12 @@ describe('volume', () => {
   it('250 enquiries page, sort and export consistently', async () => {
     const tag = uniq();
     const make = (i: number) =>
-      h.call('POST', '/admissions/enquiries', main.cookie, body({ childName: `Vol ${tag} ${String(i).padStart(3, '0')}` }));
+      h.call(
+        'POST',
+        '/admissions/enquiries',
+        main.cookie,
+        body({ childName: `Vol ${tag} ${String(i).padStart(3, '0')}` }),
+      );
     for (let i = 0; i < 250; i += 25) {
       const rs = await Promise.all(Array.from({ length: 25 }, (_, k) => make(i + k)));
       for (const r of rs) expect(r.statusCode, r.body).toBe(201);
@@ -586,7 +670,11 @@ describe('volume', () => {
     let total = 0;
     for (let page = 1; page <= 3; page++) {
       const r = (await h.ok(
-        h.call('GET', `/admissions/enquiries?q=${tag}&pageSize=100&page=${page}&sort=name&dir=asc`, main.cookie),
+        h.call(
+          'GET',
+          `/admissions/enquiries?q=${tag}&pageSize=100&page=${page}&sort=name&dir=asc`,
+          main.cookie,
+        ),
       )) as Json;
       total = r.total;
       expect(r.rows.length).toBe(page < 3 ? 100 : 50);
@@ -605,7 +693,8 @@ describe('volume', () => {
 describe('time', () => {
   it('follow-up filters agree with the institute day: yesterday overdue, today due, tomorrow neither', async () => {
     const today = (
-      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select current_date::text d`))).rows[0] as Json
+      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select current_date::text d`)))
+        .rows[0] as Json
     ).d as string;
     const add = (n: number) => {
       const d = new Date(`${today}T00:00:00Z`);
@@ -617,7 +706,13 @@ describe('time', () => {
     const t = await mk(main.cookie, { childName: `Time ${tag} t`, nextFollowUpOn: add(0) });
     const m = await mk(main.cookie, { childName: `Time ${tag} m`, nextFollowUpOn: add(1) });
     const ids = async (f: string) =>
-      (((await h.ok(h.call('GET', `/admissions/enquiries?q=${tag}&followUp=${f}`, main.cookie))) as Json).rows as Json[])
+      (
+        (
+          (await h.ok(
+            h.call('GET', `/admissions/enquiries?q=${tag}&followUp=${f}`, main.cookie),
+          )) as Json
+        ).rows as Json[]
+      )
         .map((r) => r.id)
         .sort();
     expect(await ids('overdue')).toEqual([y.id]);
@@ -649,7 +744,8 @@ describe('the public enquiry form under attack', () => {
   it('keeps hostile text as text, ignores spoofed fields and writes no account', async () => {
     await openForm();
     const before = (
-      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select count(*)::int n from users`))).rows[0] as Json
+      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select count(*)::int n from users`)))
+        .rows[0] as Json
     ).n;
     const r = await post({
       childName: '<img src=x onerror=alert(1)>',
@@ -657,17 +753,39 @@ describe('the public enquiry form under attack', () => {
       guardianPhone: '0300 1234567',
       message: '<script>alert(1)</script>',
       campusId: h.A.campusId,
+      idempotencyKey: crypto.randomUUID(),
     });
     expect(r.statusCode, r.body).toBeLessThan(300);
     const after = (
-      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select count(*)::int n from users`))).rows[0] as Json
+      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select count(*)::int n from users`)))
+        .rows[0] as Json
     ).n;
     expect(after).toBe(before);
     for (const bad of [
-      { childName: 'Kid', guardianName: 'Mum', guardianPhone: '0300 1234567', stageId: crypto.randomUUID() },
-      { childName: 'Kid', guardianName: 'Mum', guardianPhone: '0300 1234567', ownerUserId: main.userId },
-      { childName: 'Kid', guardianName: 'Mum', guardianPhone: '0300 1234567', campusId: crypto.randomUUID() },
-      { childName: 'Kid', guardianName: 'Mum', guardianPhone: '0300 1234567', decision: 'approved' },
+      {
+        childName: 'Kid',
+        guardianName: 'Mum',
+        guardianPhone: '0300 1234567',
+        stageId: crypto.randomUUID(),
+      },
+      {
+        childName: 'Kid',
+        guardianName: 'Mum',
+        guardianPhone: '0300 1234567',
+        ownerUserId: main.userId,
+      },
+      {
+        childName: 'Kid',
+        guardianName: 'Mum',
+        guardianPhone: '0300 1234567',
+        campusId: crypto.randomUUID(),
+      },
+      {
+        childName: 'Kid',
+        guardianName: 'Mum',
+        guardianPhone: '0300 1234567',
+        decision: 'approved',
+      },
     ]) {
       const x = await post(bad, {}, '10.9.8.8');
       expect(x.statusCode, JSON.stringify(bad)).toBe(400);
@@ -693,10 +811,13 @@ describe('the public enquiry form under attack', () => {
         }),
         type,
       );
-    for (const slug of ["' or 1=1 --", '../../etc/passwd', 'x'.repeat(300), '%00'])
-      expect([400, 404], slug).toContain(
-        (await h.app.inject({ method: 'GET', url: `/v1/enquire/${encodeURIComponent(slug)}`, headers: ORIGIN }))
-          .statusCode,
-      );
+    for (const slug of ["' or 1=1 --", '../../etc/passwd', 'x'.repeat(300), '%00']) {
+      const r = await h.app.inject({
+        method: 'GET',
+        url: `/v1/enquire/${encodeURIComponent(slug)}`,
+        headers: ORIGIN,
+      });
+      expect([400, 404, 414], slug.slice(0, 20)).toContain(r.statusCode);
+    }
   });
 });

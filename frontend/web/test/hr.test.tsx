@@ -100,8 +100,14 @@ describe('HR navigation and messages', () => {
 
   it('shows the HR pages only with the permission and the hr plan feature', () => {
     expect(hrRoot.length).toBeGreaterThan(2);
+    // the staff's own pages (My Leave, My HR Record) are for every staff member: not what this checks
     const some = (perms: string[], features: string[]) =>
-      visible(hrRoot, perms, ['hr'], features).length;
+      visible(
+        hrRoot.filter((i) => !i.staff),
+        perms,
+        ['hr'],
+        features,
+      ).length;
     expect(some(['hr:read', 'hr:manage', 'leave:approve', 'appraisals:manage'], [])).toBe(0);
     expect(some([], ['hr'])).toBe(0);
     expect(some(['hr:read'], ['hr'])).toBeGreaterThan(0);

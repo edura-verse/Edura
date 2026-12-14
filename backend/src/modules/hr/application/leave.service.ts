@@ -241,7 +241,6 @@ const audit = (
     meta,
   });
 
-
 /** Locks one application and returns it (FOR UPDATE), so decisions and cancellations take turns. */
 async function lockApp(tx: Tx, id: string) {
   const [x] = (
@@ -507,7 +506,11 @@ export class LeaveService extends TenantService {
   }
 
   balances(a: Actor, userId: string, year: number) {
-    return this.tenant(a, (tx) => this.balancesIn(tx, a, userId, year));
+    return this.tenant(a, async (tx) => {
+      // 404 for someone who is not staff here (another organization, or a campus the actor cannot see)
+      await assertStaff(tx, userId, true);
+      return this.balancesIn(tx, a, userId, year);
+    });
   }
 
   /** Everyone's balance, one row per person and type (HR). */

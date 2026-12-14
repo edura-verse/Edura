@@ -47,12 +47,22 @@ export async function loadGenInput(
   const names = new Map<string, string>();
 
   const settings = (
-    await tx.execute<{ working_days: number[] }>(sql`select working_days from institution_settings limit 1`)
+    await tx.execute<{ working_days: number[] }>(
+      sql`select working_days from institution_settings limit 1`,
+    )
   ).rows[0];
-  const days = settings?.working_days?.length ? settings.working_days.map(Number) : [1, 2, 3, 4, 5, 6];
+  const days = settings?.working_days?.length
+    ? settings.working_days.map(Number)
+    : [1, 2, 3, 4, 5, 6];
 
   const periods: GenPeriod[] = (
-    await tx.execute<{ id: string; period_no: number; starts_at: string; ends_at: string; is_break: boolean }>(
+    await tx.execute<{
+      id: string;
+      period_no: number;
+      starts_at: string;
+      ends_at: string;
+      is_break: boolean;
+    }>(
       sql`select id, period_no, starts_at::text, ends_at::text, is_break from timetable_periods
           where campus_id = ${campusId} or campus_id is null order by starts_at`,
     )
@@ -150,7 +160,11 @@ export async function loadGenInput(
   }
 
   const teacherIds = [
-    ...new Set([...requirements.map((r) => r.teacherId), ...fixed.map((f) => f.teacherId)].filter((t): t is string => Boolean(t))),
+    ...new Set(
+      [...requirements.map((r) => r.teacherId), ...fixed.map((f) => f.teacherId)].filter(
+        (t): t is string => Boolean(t),
+      ),
+    ),
   ];
   const teachers: GenTeacher[] = teacherIds.length
     ? (
@@ -197,13 +211,24 @@ export async function loadGenInput(
   });
 
   const avail = (
-    await tx.execute<{ staff_user_id: string; day: number; kind: string; starts_at: string; ends_at: string }>(
+    await tx.execute<{
+      staff_user_id: string;
+      day: number;
+      kind: string;
+      starts_at: string;
+      ends_at: string;
+    }>(
       sql`select ta.staff_user_id, ta.day, ta.kind, p.starts_at::text, p.ends_at::text
           from teacher_availability ta join timetable_periods p on p.id = ta.period_id
           where ta.campus_id = ${campusId}`,
     )
   ).rows;
-  const iv = (r: { staff_user_id: string; day: number; starts_at: string; ends_at: string }): GenInterval => ({
+  const iv = (r: {
+    staff_user_id: string;
+    day: number;
+    starts_at: string;
+    ends_at: string;
+  }): GenInterval => ({
     teacherId: r.staff_user_id,
     day: Number(r.day),
     startMin: toMin(r.starts_at),

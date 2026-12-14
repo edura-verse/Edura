@@ -32,7 +32,10 @@ const STATUS: [string, string, 'ok' | 'warn' | undefined][] = [
   ['confirmed', 'Confirmed', 'ok'],
   ['ignored', 'Set aside', undefined],
 ];
-const WAY: Record<string, string> = { voucher_no: 'voucher number', amount_date: 'amount and date' };
+const WAY: Record<string, string> = {
+  voucher_no: 'voucher number',
+  amount_date: 'amount and date',
+};
 const SIZE = 100;
 
 export default async function StatementPage({
@@ -52,17 +55,27 @@ export default async function StatementPage({
   );
   if (!d) return <p className="empty-state">That statement was not found.</p>;
   const manage = can(s, 'finance:manage');
-  const total = status ? (d.counts[status] ?? 0) : Object.values(d.counts).reduce((a, b) => a + b, 0);
-  const href = (st: string | undefined, p = 1) => `/finance/reconciliation/${id}?${st ? `status=${st}&` : ''}page=${p}`;
+  const total = status
+    ? (d.counts[status] ?? 0)
+    : Object.values(d.counts).reduce((a, b) => a + b, 0);
+  const href = (st: string | undefined, p = 1) =>
+    `/finance/reconciliation/${id}?${st ? `status=${st}&` : ''}page=${p}`;
   return (
     <div className="stack">
-      <PageHead title={d.filename} sub="Check each suggestion before confirming it. A confirmed line is a record that the bank received that payment." />
+      <PageHead
+        title={d.filename}
+        sub="Check each suggestion before confirming it. A confirmed line is a record that the bank received that payment."
+      />
       <div className="row">
         <Link className={status ? 'btn small secondary' : 'btn small'} href={href(undefined)}>
           All
         </Link>
         {STATUS.map(([k, label]) => (
-          <Link key={k} className={status === k ? 'btn small' : 'btn small secondary'} href={href(k)}>
+          <Link
+            key={k}
+            className={status === k ? 'btn small' : 'btn small secondary'}
+            href={href(k)}
+          >
             {label} ({d.counts[k] ?? 0})
           </Link>
         ))}
@@ -106,13 +119,21 @@ export default async function StatementPage({
                   h: '',
                   right: true,
                   r: (r: Line) =>
-                    r.status === 'suggested' || r.status === 'ambiguous' || r.status === 'unmatched' ? (
+                    r.status === 'suggested' ||
+                    r.status === 'ambiguous' ||
+                    r.status === 'unmatched' ? (
                       <span className="row">
                         {r.status === 'suggested' && (
-                          <ActionButton label="Confirm" endpoint={`/fees/reconciliation/lines/${r.id}/confirm`} />
+                          <ActionButton
+                            label="Confirm"
+                            endpoint={`/fees/reconciliation/lines/${r.id}/confirm`}
+                          />
                         )}
                         {r.status !== 'suggested' && (
-                          <Link className="btn small secondary" href={`/finance/reconciliation/lines/${r.id}`}>
+                          <Link
+                            className="btn small secondary"
+                            href={`/finance/reconciliation/lines/${r.id}`}
+                          >
                             Choose payment
                           </Link>
                         )}

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
@@ -146,14 +146,23 @@ export const deliveryKey = (institutionId: string, notificationId: string, chann
     .digest('hex')
     .slice(0, 48);
 
-const BUCKET_MS = 1_000;
-/** Asks the worker to look at this institute's queued deliveries (now, or at `runAt` for a retry). */
+/**
+ * Asks the worker to look at this institute's queued deliveries (now, or at `runAt` for a retry).
+ * Skipped only while a run that has not started is already due by then: a run that finished (or is
+ * running) may have missed this delivery, and the platform queue never reuses an idempotency key,
+ * so every wake that is really needed gets its own key.
+ */
 export async function wakeDispatcher(tx: Tx, institutionId: string, runAt = new Date()) {
+  const due = await tx.execute(sql`
+    select 1 from jobs
+    where institution_id = ${institutionId} and kind = 'comms.dispatch' and status = 'queued' and run_at <= ${runAt.toISOString()}::timestamptz
+    limit 1`);
+  if (due.rows.length) return;
   await enqueueJob(tx, institutionId, {
     kind: 'comms.dispatch',
     payload: {},
     runAt,
-    idempotencyKey: `comms.dispatch:${Math.floor(runAt.getTime() / BUCKET_MS)}`,
+    idempotencyKey: `comms.dispatch:${runAt.getTime()}:${randomUUID().slice(0, 8)}`,
   });
 }
 

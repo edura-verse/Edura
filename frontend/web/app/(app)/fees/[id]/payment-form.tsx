@@ -40,8 +40,7 @@ export function PaymentForm({
     if (ok) {
       setKey(crypto.randomUUID());
       router.refresh();
-    }
-    else
+    } else
       setError(
         messageFor(data.code, {
           FEE_OVERPAYMENT: `That is more than the ${pkr(balanceMinor)} still due.`,

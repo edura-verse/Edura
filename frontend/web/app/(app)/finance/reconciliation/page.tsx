@@ -37,7 +37,10 @@ export default async function Reconciliation() {
         id={(r) => r.id}
         empty="No statements uploaded yet."
         cols={[
-          { h: 'File', r: (r) => <Link href={`/finance/reconciliation/${r.id}`}>{r.filename}</Link> },
+          {
+            h: 'File',
+            r: (r) => <Link href={`/finance/reconciliation/${r.id}`}>{r.filename}</Link>,
+          },
           { h: 'Uploaded', r: (r) => fmtDateTime(r.createdAt) },
           { h: 'By', r: (r) => r.importedBy },
           { h: 'Money-in lines', r: (r) => r.lineCount },

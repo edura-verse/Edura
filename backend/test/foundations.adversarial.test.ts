@@ -3,8 +3,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoEvents } from '../src/platform/approvals/demo-kind.js';
 import { requestApproval } from '../src/platform/approvals/engine.js';
-import { csvCell } from '../src/platform/export/table-export.js';
 import type { PERMISSIONS } from '../src/platform/authz/permissions.js';
+import { csvCell } from '../src/platform/export/table-export.js';
 import { enqueueJob } from '../src/platform/jobs/queue.js';
 import { registerJobHandler } from '../src/platform/jobs/registry.js';
 import { ProviderSecrets } from '../src/platform/secrets/provider-secrets.js';
@@ -30,7 +30,12 @@ const ctxA = (userId?: string) => ({
   actorUserId: userId,
   campus: { campusId: h.A.campusId },
 });
-const ask = (by: string, summary = 'Adversarial request', amount = 2500, subject = randomUUID()) => {
+const ask = (
+  by: string,
+  summary = 'Adversarial request',
+  amount = 2500,
+  subject = randomUUID(),
+) => {
   const actor = {
     institutionId: h.A.institutionId,
     userId: id[by] as string,
@@ -114,7 +119,9 @@ describe('who can call at all', () => {
       toDate: day(1),
     });
     expect(res.statusCode).toBe(400);
-    const staff = await h.ok<{ userId: string }[]>(h.call('GET', '/approvals/delegates', c.fin as string));
+    const staff = await h.ok<{ userId: string }[]>(
+      h.call('GET', '/approvals/delegates', c.fin as string),
+    );
     expect(staff.some((x) => x.userId === stu.userId)).toBe(false);
   });
 });
@@ -180,13 +187,20 @@ describe('hostile input to the list endpoints', () => {
       [r1, xss],
       [r2, sqli],
     ] as const) {
-      const d = await h.ok<{ summary: string }>(h.call('GET', `/approvals/${r.id}`, c.mgr as string));
+      const d = await h.ok<{ summary: string }>(
+        h.call('GET', `/approvals/${r.id}`, c.mgr as string),
+      );
       expect(d.summary).toBe(text);
     }
   });
 
   it('a spreadsheet formula in a summary is defused in the CSV export', async () => {
-    const evil = ['=HYPERLINK("http://evil.test","click")', "+cmd|' /C calc'!A0", '@SUM(1+1)', '-2+3'];
+    const evil = [
+      '=HYPERLINK("http://evil.test","click")',
+      "+cmd|' /C calc'!A0",
+      '@SUM(1+1)',
+      '-2+3',
+    ];
     for (const e of evil) await ask('requester', e);
     const res = await h.call('GET', '/approvals?view=mine&format=csv', c.requester as string);
     expect(res.statusCode).toBe(200);
@@ -211,44 +225,62 @@ describe('invalid transitions and bad bodies', () => {
     const r = await ask('requester', 'One shot', 1000);
     await h.ok(h.call('POST', `/approvals/${r.id}/approve`, c.fin as string, {}));
     for (const act of ['approve', 'cancel'])
-      expect(await status(h.call('POST', `/approvals/${r.id}/${act}`, c.mgr as string, {})), act).toBe(
-        409,
-      );
+      expect(
+        await status(h.call('POST', `/approvals/${r.id}/${act}`, c.mgr as string, {})),
+        act,
+      ).toBe(409);
     expect(
-      await status(h.call('POST', `/approvals/${r.id}/reject`, c.mgr as string, { reason: 'too late' })),
+      await status(
+        h.call('POST', `/approvals/${r.id}/reject`, c.mgr as string, { reason: 'too late' }),
+      ),
     ).toBe(409);
     expect(
-      await status(h.call('POST', `/approvals/${r.id}/comment`, c.mgr as string, { note: 'hello' })),
+      await status(
+        h.call('POST', `/approvals/${r.id}/comment`, c.mgr as string, { note: 'hello' }),
+      ),
     ).toBe(409);
     const rej = await ask('requester', 'Reject once', 1000);
     await h.ok(h.call('POST', `/approvals/${rej.id}/reject`, c.fin as string, { reason: 'wrong' }));
-    expect(await status(h.call('POST', `/approvals/${rej.id}/approve`, c.fin2 as string, {}))).toBe(409);
+    expect(await status(h.call('POST', `/approvals/${rej.id}/approve`, c.fin2 as string, {}))).toBe(
+      409,
+    );
   });
 
   it('bad ids, missing reasons and oversized notes are 400s', async () => {
     const r = await ask('requester', 'Body checks', 1000);
     for (const bad of ['not-a-uuid', '1', "' or 1=1", '../../etc/passwd', '%00'])
-      expect(await status(h.call('GET', `/approvals/${encodeURIComponent(bad)}`, c.mgr as string)), bad).toBe(
-        400,
-      );
-    expect(await status(h.call('POST', `/approvals/${r.id}/reject`, c.fin as string, {}))).toBe(400);
-    expect(await status(h.call('POST', `/approvals/${r.id}/reject`, c.fin as string, { reason: 'x' }))).toBe(400);
+      expect(
+        await status(h.call('GET', `/approvals/${encodeURIComponent(bad)}`, c.mgr as string)),
+        bad,
+      ).toBe(400);
+    expect(await status(h.call('POST', `/approvals/${r.id}/reject`, c.fin as string, {}))).toBe(
+      400,
+    );
     expect(
-      await status(h.call('POST', `/approvals/${r.id}/reject`, c.fin as string, { reason: ' \n\t  ' })),
+      await status(h.call('POST', `/approvals/${r.id}/reject`, c.fin as string, { reason: 'x' })),
     ).toBe(400);
     expect(
-      await status(h.call('POST', `/approvals/${r.id}/approve`, c.fin as string, { note: 'n'.repeat(501) })),
+      await status(
+        h.call('POST', `/approvals/${r.id}/reject`, c.fin as string, { reason: ' \n\t  ' }),
+      ),
+    ).toBe(400);
+    expect(
+      await status(
+        h.call('POST', `/approvals/${r.id}/approve`, c.fin as string, { note: 'n'.repeat(501) }),
+      ),
     ).toBe(400);
     expect(
       await status(h.call('POST', `/approvals/${r.id}/comment`, c.fin as string, { note: '' })),
     ).toBe(400);
     expect(
-      await status(h.call('POST', `/approvals/${r.id}/approve`, c.fin as string, { note: { $ne: 1 } })),
+      await status(
+        h.call('POST', `/approvals/${r.id}/approve`, c.fin as string, { note: { $ne: 1 } }),
+      ),
     ).toBe(400);
     // none of that changed it
-    expect((await h.ok<{ status: string }>(h.call('GET', `/approvals/${r.id}`, c.mgr as string))).status).toBe(
-      'pending',
-    );
+    expect(
+      (await h.ok<{ status: string }>(h.call('GET', `/approvals/${r.id}`, c.mgr as string))).status,
+    ).toBe('pending');
   });
 
   it('twelve people clicking Approve at once: one decision, the hook ran once', async () => {
@@ -278,7 +310,8 @@ describe('invalid transitions and bad bodies', () => {
 });
 
 describe('rules and delegations: hostile bodies', () => {
-  const put = (body: unknown, cookie = c.mgr as string) => h.call('PUT', '/approvals/rules/demo', cookie, body);
+  const put = (body: unknown, cookie = c.mgr as string) =>
+    h.call('PUT', '/approvals/rules/demo', cookie, body);
   it('unusable rules are refused and the old rule stays', async () => {
     const before = (await h.ok<unknown[]>(h.call('GET', '/approvals/rules', c.mgr as string)))[0];
     const bad: unknown[] = [
@@ -300,11 +333,15 @@ describe('rules and delegations: hostile bodies', () => {
     for (const b of bad) expect(await status(put(b)), JSON.stringify(b)).toBe(400);
     for (const k of ['../etc', 'DEMO', 'a b', 'x'.repeat(80)])
       expect([400, 404], k).toContain(
-        await status(h.call('PUT', `/approvals/rules/${encodeURIComponent(k)}`, c.mgr as string, {
-          steps: [{ permission: 'finance:manage' }],
-        })),
+        await status(
+          h.call('PUT', `/approvals/rules/${encodeURIComponent(k)}`, c.mgr as string, {
+            steps: [{ permission: 'finance:manage' }],
+          }),
+        ),
       );
-    expect((await h.ok<unknown[]>(h.call('GET', '/approvals/rules', c.mgr as string)))[0]).toEqual(before);
+    expect((await h.ok<unknown[]>(h.call('GET', '/approvals/rules', c.mgr as string)))[0]).toEqual(
+      before,
+    );
   });
 
   it('extra fields in a rule body (another institute, a status) change nothing', async () => {
@@ -338,25 +375,41 @@ describe('rules and delegations: hostile bodies', () => {
     for (const d of ['2026-13-45', 'tomorrow', '2026/12/01', '', '2026-12-01T00:00:00Z'])
       expect(await status(post({ ...ok, fromDate: d })), d).toBe(400);
     // a delegate cannot pass a delegation on: C gets nothing from B's "delegation" of nothing
-    const r = await ask('requester', 'Chain test', 1000);
+    // asked by someone else, so the end of the chain (requester) is a stranger to it
+    const r = await ask('admin', 'Chain test', 1000);
     await h.ok(post({ ...ok, toUserId: id.nobody }), 201);
-    expect(await status(post({ toUserId: id.requester, fromDate: day(0), toDate: day(1) }, 'nobody'))).toBe(201);
+    expect(
+      await status(post({ toUserId: id.requester, fromDate: day(0), toDate: day(1) }, 'nobody')),
+    ).toBe(201);
     const cDetail = await h.call('GET', `/approvals/${r.id}`, c.requester as string);
     expect(cDetail.statusCode).toBe(404); // the end of a chain cannot even see it
     expect(
       await status(h.call('POST', `/approvals/${r.id}/approve`, c.requester as string, {})),
     ).toBeGreaterThanOrEqual(403);
     // somebody else's delegation cannot be ended
-    const mine = await h.ok<{ given: { id: string }[] }>(h.call('GET', '/approvals/delegations', c.fin as string));
+    const mine = await h.ok<{ given: { id: string }[] }>(
+      h.call('GET', '/approvals/delegations', c.fin as string),
+    );
     const did = mine.given[0]?.id as string;
-    expect(await status(h.call('DELETE', `/approvals/delegations/${did}`, c.fin2 as string))).toBe(403);
-    expect(await status(h.call('DELETE', `/approvals/delegations/${did}`, h.adminB))).toBeGreaterThanOrEqual(403);
+    expect(await status(h.call('DELETE', `/approvals/delegations/${did}`, c.fin2 as string))).toBe(
+      403,
+    );
+    expect(
+      await status(h.call('DELETE', `/approvals/delegations/${did}`, h.adminB)),
+    ).toBeGreaterThanOrEqual(403);
   });
 });
 
 describe('background tasks: hostile input and other institutes', () => {
   it('bad filters are 400, retry of a job that is not failed is 409, other institutes get 404', async () => {
-    for (const q of ['status=bogus', 'pageSize=1000000', 'page=0', 'kind=Bad Kind', "kind=x'--", 'sort=nope'])
+    for (const q of [
+      'status=bogus',
+      'pageSize=1000000',
+      'page=0',
+      'kind=Bad Kind',
+      "kind=x'--",
+      'sort=nope',
+    ])
       expect(await status(h.call('GET', `/jobs?${q}`, c.admin as string)), q).toBe(400);
     const made = await h.db.withTenant(ctxA(), (tx) =>
       enqueueJob(tx, { institutionId: h.A.institutionId }, { kind: 'adv.job' }),
@@ -368,7 +421,11 @@ describe('background tasks: hostile input and other institutes', () => {
   });
 
   it('a job’s payload and key are data: nothing in them runs, a bad key kind is refused', async () => {
-    const payload = { a: "'; drop table jobs; --", __proto__: { polluted: true }, deep: { x: [1, 2, 3] } };
+    const payload = {
+      a: "'; drop table jobs; --",
+      __proto__: { polluted: true },
+      deep: { x: [1, 2, 3] },
+    };
     const r = await h.db.withTenant(ctxA(), async (tx) => {
       const made = await enqueueJob(
         tx,
@@ -407,7 +464,7 @@ describe('provider credentials and webhook helpers', () => {
     userId: t.ownerUserId,
     campus: { campusId: t.campusId },
   });
-  const inTenant = <T,>(t: H['A'], fn: Parameters<H['db']['withTenant']>[1]) =>
+  const inTenant = <T>(t: H['A'], fn: Parameters<H['db']['withTenant']>[1]) =>
     h.db.withTenant(
       { tenantId: t.institutionId, actorUserId: t.ownerUserId, campus: { campusId: t.campusId } },
       fn as never,
@@ -416,24 +473,34 @@ describe('provider credentials and webhook helpers', () => {
   it('a credential is invisible to another institute and is not plain text in the database or audit log', async () => {
     const secret = 'sk_live_ThisIsAVeryLongSecretValue_0123456789';
     await inTenant(h.A, (tx) => secrets.set(tx, actorOf(h.A), 'gateway', 'api_key', secret));
-    expect(await inTenant(h.B, (tx) => secrets.reveal(tx, h.B.institutionId, 'gateway', 'api_key'))).toBeNull();
     expect(
-      await inTenant<unknown[]>(h.B, (tx) => secrets.describe(tx, 'gateway')),
-    ).toEqual([]);
+      await inTenant(h.B, (tx) => secrets.reveal(tx, h.B.institutionId, 'gateway', 'api_key')),
+    ).toBeNull();
+    expect(await inTenant<unknown[]>(h.B, (tx) => secrets.describe(tx, 'gateway'))).toEqual([]);
     const dump = await inTenant<string>(h.A, async (tx) => {
       const rows = await tx.execute(sql`select ciphertext::text as c from provider_credentials`);
-      const audit = await tx.execute(sql`select meta::text as m, entity_id from audit_log where action like 'provider_credential.%'`);
+      const audit = await tx.execute(
+        sql`select meta::text as m, entity_id from audit_log where action like 'provider_credential.%'`,
+      );
       return JSON.stringify([rows.rows, audit.rows]);
     });
     expect(dump).not.toContain(secret);
     expect(dump).not.toContain('ThisIsAVeryLong');
     // the sealed value is bound to its institute: another one cannot open it even with the same names
     const stolen = await inTenant<string>(h.A, async (tx) => {
-      const r = await tx.execute<{ c: string }>(sql`select ciphertext as c from provider_credentials limit 1`);
+      const r = await tx.execute<{ c: string }>(
+        sql`select ciphertext as c from provider_credentials limit 1`,
+      );
       return (r.rows[0] as { c: string }).c;
     });
     expect(stolen.length).toBeGreaterThan(20);
-    for (const bad of ["x'; drop table provider_credentials; --", 'Has Space', '', 'a', 'x'.repeat(60)])
+    for (const bad of [
+      "x'; drop table provider_credentials; --",
+      'Has Space',
+      '',
+      'a',
+      'x'.repeat(60),
+    ])
       await expect(
         inTenant(h.A, (tx) => secrets.set(tx, actorOf(h.A), bad, 'api_key', 'value')),
       ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
@@ -454,10 +521,25 @@ describe('provider credentials and webhook helpers', () => {
 
   it('signature checks never throw on odd input and never accept it', () => {
     const body = '{"event":"paid"}';
-    const odd = [undefined, null, '', 'x', 'a'.repeat(10_000), '0'.repeat(64), 'sha256=' + '0'.repeat(64)];
+    const odd = [
+      undefined,
+      null,
+      '',
+      'x',
+      'a'.repeat(10_000),
+      '0'.repeat(64),
+      'sha256=' + '0'.repeat(64),
+    ];
     for (const s of odd) expect(verifyHmac('secret', body, s as never)).toBe(false);
     expect(verifyHmac('secret', body, ['abc'] as never)).toBe(false);
-    for (const ts of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0, Date.now() / 1000 + 86_400, Date.now()])
+    for (const ts of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      -1,
+      0,
+      Date.now() / 1000 + 86_400,
+      Date.now(),
+    ])
       expect(() => assertFresh(ts), String(ts)).toThrow();
     expect(() => assertFresh(Math.floor(Date.now() / 1000))).not.toThrow();
   });

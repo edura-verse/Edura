@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { PERMISSIONS } from '../authz/permissions.js';
-import { cancelApproval, decideApproval, requestApproval } from '../approvals/engine.js';
 import { registerDemoKind } from '../approvals/demo-kind.js';
+import { cancelApproval, decideApproval, requestApproval } from '../approvals/engine.js';
+import { PERMISSIONS } from '../authz/permissions.js';
 import { createDb } from './db.js';
 
 /**
@@ -14,10 +14,9 @@ import { createDb } from './db.js';
 if (process.env.NODE_ENV === 'production')
   throw new Error('seed-demo-approvals is for local development only');
 const [slug, email] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-if (!slug || !email) throw new Error('usage: seed-demo-approvals-dev <school-code> <requester-email>');
-const count = Number(
-  process.argv.find((a) => a.startsWith('--count='))?.slice(8) ?? 8,
-);
+if (!slug || !email)
+  throw new Error('usage: seed-demo-approvals-dev <school-code> <requester-email>');
+const count = Number(process.argv.find((a) => a.startsWith('--count='))?.slice(8) ?? 8);
 if (!Number.isInteger(count) || count < 1 || count > 200) throw new Error('--count must be 1..200');
 const need = (k: string): string => {
   const v = process.env[k];
@@ -48,7 +47,8 @@ try {
       return r.rows[0];
     },
   );
-  if (!who?.owner || !who.requester || !who.campus) throw new Error('institution, owner, requester or campus not found');
+  if (!who?.owner || !who.requester || !who.campus)
+    throw new Error('institution, owner, requester or campus not found');
   const campus = { campusId: who.campus };
   const requester = { institutionId: who.institution_id, userId: who.requester, campus };
   const owner = {
@@ -81,9 +81,26 @@ try {
     made.push(r.id);
   }
   // one half-approved, one rejected, one withdrawn
-  if (made[0]) await db.withTenant(ctx(owner.userId), (tx) => decideApproval(tx, owner, made[0] as string, { action: 'approve' }));
-  if (made[1]) await db.withTenant(ctx(owner.userId), (tx) => decideApproval(tx, owner, made[1] as string, { action: 'reject', note: 'Please attach the receipt first' }));
-  if (made[2]) await db.withTenant(ctx(requester.userId), (tx) => cancelApproval(tx, { ...requester, permissions: new Set() }, made[2] as string, 'Asked by mistake'));
+  if (made[0])
+    await db.withTenant(ctx(owner.userId), (tx) =>
+      decideApproval(tx, owner, made[0] as string, { action: 'approve' }),
+    );
+  if (made[1])
+    await db.withTenant(ctx(owner.userId), (tx) =>
+      decideApproval(tx, owner, made[1] as string, {
+        action: 'reject',
+        note: 'Please attach the receipt first',
+      }),
+    );
+  if (made[2])
+    await db.withTenant(ctx(requester.userId), (tx) =>
+      cancelApproval(
+        tx,
+        { ...requester, permissions: new Set() },
+        made[2] as string,
+        'Asked by mistake',
+      ),
+    );
   console.log(`made ${made.length} demo approval request(s) in ${slug}`);
 } finally {
   await db.close();

@@ -68,7 +68,9 @@ export async function runTimetableGeneration(ctx: JobContext<GenerateJobPayload>
       if (!v) return null; // the version is gone
       who = { campusId: v.campus_id, userId: v.created_by };
       // A retry after a crash finds it 'running': start again. 'done' and 'failed' are left alone.
-      const r = await tx.execute<{ params: { classIds: string[]; timeBudgetSec: number; seed: number } }>(
+      const r = await tx.execute<{
+        params: { classIds: string[]; timeBudgetSec: number; seed: number };
+      }>(
         sql`update timetable_versions set generation_status = 'running', progress = 1, stage = 'Checking the inputs'
             where id = ${versionId} and generation_status in ('queued', 'running') returning params`,
       );
@@ -125,7 +127,8 @@ export async function runTimetableGeneration(ctx: JobContext<GenerateJobPayload>
       });
     });
   } catch (e) {
-    const message = e instanceof AppError ? e.code : 'The generator stopped unexpectedly. Try again.';
+    const message =
+      e instanceof AppError ? e.code : 'The generator stopped unexpectedly. Try again.';
     const userId = (who as { userId: string } | null)?.userId;
     await run(async (tx) => {
       await tx.execute(

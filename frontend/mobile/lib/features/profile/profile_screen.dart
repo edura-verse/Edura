@@ -124,8 +124,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(sessionProvider).value;
-    if (s == null)
+    if (s == null) {
       return const SizedBox(); // signing out: the router is already moving away
+    }
     final t = Theme.of(context).textTheme;
     final account = ref.watch(accountProvider);
     final a = account.value ?? const {};

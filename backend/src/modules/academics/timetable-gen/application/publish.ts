@@ -57,7 +57,10 @@ export async function loadVersion(tx: Tx, id: string, lock = false): Promise<Ver
 /** Re-checks every rule against the version as it stands, with the independent validator. */
 export async function checkVersion(tx: Tx, id: string): Promise<Checked> {
   const v = await loadVersion(tx, id);
-  const loaded = await loadGenInput(tx, { campusId: v.campus_id, classIds: v.params.classIds ?? null });
+  const loaded = await loadGenInput(tx, {
+    campusId: v.campus_id,
+    classIds: v.params.classIds ?? null,
+  });
   const rows = (
     await tx.execute<{
       class_id: string;
@@ -87,13 +90,7 @@ export async function checkVersion(tx: Tx, id: string): Promise<Checked> {
   };
 }
 
-const audit = (
-  tx: Tx,
-  a: Actor,
-  action: string,
-  id: string,
-  meta?: Record<string, unknown>,
-) =>
+const audit = (tx: Tx, a: Actor, action: string, id: string, meta?: Record<string, unknown>) =>
   recordAudit(tx, {
     institutionId: a.institutionId,
     actorUserId: a.userId,
@@ -115,11 +112,17 @@ export async function publishVersion(
   opts: { note?: string; direct?: boolean } = {},
 ): Promise<void> {
   const c = await checkVersion(tx, v.id);
-  if (c.hard.length) throw new AppError('TIMETABLE_PUBLISH_BLOCKED', { problems: c.hard.slice(0, 20) });
+  if (c.hard.length)
+    throw new AppError('TIMETABLE_PUBLISH_BLOCKED', { problems: c.hard.slice(0, 20) });
   const classIds = v.params.classIds ?? [];
   if (classIds.length) {
-    const list = sql.join(classIds.map((x) => sql`${x}`), sql`, `);
-    await tx.execute(sql`delete from timetable_entries where campus_id = ${v.campus_id} and class_id in (${list})`);
+    const list = sql.join(
+      classIds.map((x) => sql`${x}`),
+      sql`, `,
+    );
+    await tx.execute(
+      sql`delete from timetable_entries where campus_id = ${v.campus_id} and class_id in (${list})`,
+    );
   }
   try {
     await tx.execute(
@@ -156,7 +159,10 @@ export async function publishVersion(
           decision_note = ${opts.note?.trim() || null}, published_by = ${a.userId}, published_at = now(), locked_at = now()
         where id = ${v.id}`,
   );
-  await audit(tx, a, 'timetable.version_published', v.id, { name: v.name, direct: opts.direct === true });
+  await audit(tx, a, 'timetable.version_published', v.id, {
+    name: v.name,
+    direct: opts.direct === true,
+  });
 }
 
 /** A submitted version goes back to being a draft (rejected, or taken back by the submitter). */
@@ -174,7 +180,13 @@ export async function reopenVersion(
               decision_note = ${how.note?.trim() || null}, submitted_by = null, submitted_at = null where id = ${id}`
       : sql`update timetable_versions set status = 'draft', submitted_by = null, submitted_at = null where id = ${id}`,
   );
-  await audit(tx, a, how.rejected ? 'timetable.version_rejected' : 'timetable.version_withdrawn', id, {
-    note: how.rejected ? how.note : undefined,
-  });
+  await audit(
+    tx,
+    a,
+    how.rejected ? 'timetable.version_rejected' : 'timetable.version_withdrawn',
+    id,
+    {
+      note: how.rejected ? how.note : undefined,
+    },
+  );
 }

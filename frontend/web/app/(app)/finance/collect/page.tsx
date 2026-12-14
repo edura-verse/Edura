@@ -16,7 +16,13 @@ export const metadata = { title: 'Collect fee' };
 type Detail = Voucher & {
   studentUserId: string;
   student: FeeStudent | null;
-  payments: { id: string; amountMinor: number; receivedOn: string; method: string; receiptNo: number | null }[];
+  payments: {
+    id: string;
+    amountMinor: number;
+    receivedOn: string;
+    method: string;
+    receiptNo: number | null;
+  }[];
 };
 
 /** The counter: the family reads out the voucher number, staff type it and record the payment. */
@@ -133,7 +139,13 @@ export default async function CollectPage({
                         <td>{fmtDate(p.receivedOn)}</td>
                         <td>{pkr(p.amountMinor)}</td>
                         <td>
-                          <Link href={p.receiptNo ? `/fees/receipts/${p.receiptNo}` : `/fees/receipt/${p.id}`}>
+                          <Link
+                            href={
+                              p.receiptNo
+                                ? `/fees/receipts/${p.receiptNo}`
+                                : `/fees/receipt/${p.id}`
+                            }
+                          >
                             Print receipt
                           </Link>
                         </td>

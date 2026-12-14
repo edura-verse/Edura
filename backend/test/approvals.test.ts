@@ -643,8 +643,10 @@ describe('escalation', () => {
     await age(waiting.id, 'step_started_at', 5);
     const runner = new JobRunner(db);
     expect(await runner.scheduleDue(new Date('2031-01-05T09:00:00Z'))).toBeGreaterThanOrEqual(2); // one per institution
-    const pass = await runDueJobs(db);
-    expect(pass.done).toBeGreaterThanOrEqual(2);
+    // One pass works at most 100 organizations (jobs_due_institutions, by id) and this database holds
+    // every organization the other test files made, so pass until this one's job has run.
+    let passes = 0;
+    while ((await actions(waiting.id)).length === 0 && passes++ < 50) await runDueJobs(db);
     expect((await actions(done.id)).map((x) => x.action)).toEqual(['approve']);
     expect((await actions(waiting.id)).map((x) => x.action)).toEqual(['escalate']);
   });

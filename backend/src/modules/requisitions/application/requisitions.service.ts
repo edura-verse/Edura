@@ -1,16 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import type { Actor } from '../../../platform/authz/actor.js';
-import { Db, type Tx } from '../../../platform/db/db.js';
-import { TenantService } from '../../../platform/db/tenant-service.js';
-import { AppError } from '../../../platform/errors/app-error.js';
-import { notifyUsers } from '../../communications/application/notify.js';
 import {
   type ApprovalActor,
   approvalStatusOf,
   decideApproval,
   requestApproval,
 } from '../../../platform/approvals/engine.js'; // os-s8: requisitions run on the approval engine
+import type { Actor } from '../../../platform/authz/actor.js';
+import { Db, type Tx } from '../../../platform/db/db.js';
+import { TenantService } from '../../../platform/db/tenant-service.js';
+import { AppError } from '../../../platform/errors/app-error.js';
+import { notifyUsers } from '../../communications/application/notify.js';
 
 export interface ReqScope extends Actor {
   /** Reviewers (requisitions:review) see every submitted request; everyone else only their own. */

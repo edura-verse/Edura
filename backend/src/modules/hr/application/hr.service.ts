@@ -11,7 +11,7 @@ import { assertRoomToRestore } from '../../billing/application/billing.service.j
 import { FilesService, sniff } from '../../files/application/files.service.js';
 import { clearanceProviders } from '../domain/clearance-registry.js';
 import { MANUAL_ITEMS, registerBuiltInClearance } from './clearance-providers.js';
-import { assertStaff, campusOf } from './scope.js';
+import { assertStaff, campusOf, HERE } from './scope.js';
 
 export type ContractType = 'permanent' | 'fixed_term' | 'part_time' | 'visiting';
 export type ExitKind = 'resignation' | 'termination' | 'retirement' | 'end_of_contract';
@@ -27,7 +27,7 @@ export interface EmploymentInput {
   designation?: string | null;
   department?: string | null;
   /** The day a new designation or department takes effect (default today). */
-  effectiveFrom?: string;
+  effectiveFrom?: string | null;
 }
 
 export interface DirectoryFilter {
@@ -72,7 +72,7 @@ export class HrService extends TenantService {
       const today = await todayFor(tx);
       const where = sql`where m.status in ('active', 'suspended')
         and exists (select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-                    where mr.membership_id = m.id and r.key not in ('student', 'guardian'))
+                    where mr.membership_id = m.id and r.key not in ('student', 'guardian') and ${HERE})
         ${f.status ? sql`and coalesce(e.status, 'active') = ${f.status}` : sql``}
         ${f.department ? sql`and p.department = ${f.department}` : sql``}
         ${f.q ? sql`and (u.display_name ilike ${`%${f.q}%`} or p.employee_id ilike ${`%${f.q}%`} or p.designation ilike ${`%${f.q}%`})` : sql``}`;

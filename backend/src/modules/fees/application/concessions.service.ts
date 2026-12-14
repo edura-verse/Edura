@@ -129,7 +129,10 @@ export async function applyStandingConcessions(db: Db, tx: Tx, a: Actor, voucher
       });
     const left = v.amount_minor + taken.reduce((n, r) => n + r.amountMinor, 0);
     const family = families.get(v.student_user_id) ?? [];
-    const bps = rule.headId === null || rule.headId === v.fee_head_id ? siblingBps(rule, family, v.student_user_id) : 0;
+    const bps =
+      rule.headId === null || rule.headId === v.fee_head_id
+        ? siblingBps(rule, family, v.student_user_id)
+        : 0;
     const take = Math.min(pct(v.amount_minor, bps), left);
     if (bps > 0 && take > 0) {
       const rank = bps === rule.secondBps && family.length >= 2 ? 2 : 3;
@@ -238,8 +241,13 @@ export class ConcessionsService extends TenantService {
       ).rows;
       if (!st) throw new AppError('RESOURCE_NOT_FOUND');
       if (input.feeHeadId) {
-        const h = await tx.execute(sql`select 1 from fee_heads where id = ${input.feeHeadId} and active`);
-        if (!h.rows.length) throw new AppError('VALIDATION_FAILED', [{ path: 'feeHeadId', message: 'choose an active fee head' }]);
+        const h = await tx.execute(
+          sql`select 1 from fee_heads where id = ${input.feeHeadId} and active`,
+        );
+        if (!h.rows.length)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'feeHeadId', message: 'choose an active fee head' },
+          ]);
       }
       const [row] = (
         await tx.execute<{ id: string }>(sql`
@@ -251,7 +259,9 @@ export class ConcessionsService extends TenantService {
           returning id`)
       ).rows;
       const id = row?.id as string;
-      const what = input.bps ? `${(input.bps / 100).toFixed(2)}%` : `PKR ${(input.fixedMinor as number) / 100}`;
+      const what = input.bps
+        ? `${(input.bps / 100).toFixed(2)}%`
+        : `PKR ${(input.fixedMinor as number) / 100}`;
       const done = !(await this.approvals.required(tx, 'fee_concession'));
       if (!done)
         await this.approvals.request(tx, a, {
@@ -305,7 +315,10 @@ export class ConcessionsService extends TenantService {
     return this.tenant(a, async (tx) => {
       if (r.headId) {
         const h = await tx.execute(sql`select 1 from fee_heads where id = ${r.headId} and active`);
-        if (!h.rows.length) throw new AppError('VALIDATION_FAILED', [{ path: 'headId', message: 'choose an active fee head' }]);
+        if (!h.rows.length)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'headId', message: 'choose an active fee head' },
+          ]);
       }
       await tx.execute(sql`
         insert into fee_settings (institution_id, sibling_enabled, sibling_second_bps, sibling_third_bps, sibling_head_id)
@@ -321,7 +334,9 @@ export class ConcessionsService extends TenantService {
   adjustmentThreshold(a: Actor) {
     return this.tenant(a, async (tx) => {
       const [r] = (
-        await tx.execute<{ t: number | null }>(sql`select adjustment_threshold_minor as t from fee_settings`)
+        await tx.execute<{ t: number | null }>(
+          sql`select adjustment_threshold_minor as t from fee_settings`,
+        )
       ).rows;
       return { thresholdMinor: r?.t ?? null };
     });
@@ -332,7 +347,9 @@ export class ConcessionsService extends TenantService {
       await tx.execute(sql`
         insert into fee_settings (institution_id, adjustment_threshold_minor) values (${a.institutionId}, ${thresholdMinor})
         on conflict (institution_id) do update set adjustment_threshold_minor = excluded.adjustment_threshold_minor, updated_at = now()`);
-      await this.audit(tx, a, 'fees.adjustment_threshold_set', undefined, undefined, { thresholdMinor });
+      await this.audit(tx, a, 'fees.adjustment_threshold_set', undefined, undefined, {
+        thresholdMinor,
+      });
     });
   }
 }

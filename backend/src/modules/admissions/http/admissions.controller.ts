@@ -56,13 +56,15 @@ const enquiryFields = {
   ownerUserId: opt(id),
   nextFollowUpOn: opt(isoDate),
 };
-const newEnquiry = z.object({
-  ...enquiryFields,
-  note: opt(z.string().trim().max(2000)),
-  idempotencyKey: opt(id),
-  campusId: id.optional(),
-});
-const patchEnquiry = z.object(enquiryFields).partial();
+const newEnquiry = z
+  .object({
+    ...enquiryFields,
+    note: opt(z.string().trim().max(2000)),
+    idempotencyKey: opt(id),
+    campusId: id.optional(),
+  })
+  .strict();
+const patchEnquiry = z.object(enquiryFields).strict().partial();
 
 const listQuery = z.object({
   view: z.enum(['open', 'closed', 'all']).default('open'),

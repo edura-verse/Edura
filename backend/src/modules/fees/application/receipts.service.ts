@@ -30,7 +30,10 @@ export class ReceiptsService extends TenantService {
     super(db);
   }
 
-  list(a: Actor, f: { studentUserId?: string; from?: string; to?: string; onlyStudents?: string[] }) {
+  list(
+    a: Actor,
+    f: { studentUserId?: string; from?: string; to?: string; onlyStudents?: string[] },
+  ) {
     if (f.onlyStudents && !f.onlyStudents.length) return Promise.resolve([]);
     return this.tenant(a, async (tx) =>
       (
@@ -72,7 +75,13 @@ export class ReceiptsService extends TenantService {
           select s.user_id, u.display_name as name, ${STUDENT} from students s join users u on u.id = s.user_id where s.user_id = ${r.student_user_id}`)
       ).rows;
       const lines = (
-        await tx.execute<{ voucher_id: string; voucher_no: number; title: string; amount_minor: number; balance_minor: number }>(sql`
+        await tx.execute<{
+          voucher_id: string;
+          voucher_no: number;
+          title: string;
+          amount_minor: number;
+          balance_minor: number;
+        }>(sql`
           select p.voucher_id, v.voucher_no, v.title, p.amount_minor, b.balance_minor
           from fee_payments p join fee_vouchers v on v.id = p.voucher_id join fee_voucher_balances b on b.id = v.id
           where p.receipt_id = ${r.id} order by v.voucher_no`)
@@ -158,7 +167,14 @@ export class ReceiptsService extends TenantService {
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
       const rows = (
-        await tx.execute<{ id: string; amount_minor: number; received_on: string; method: string; reference: string | null; receipt_no: number }>(sql`
+        await tx.execute<{
+          id: string;
+          amount_minor: number;
+          received_on: string;
+          method: string;
+          reference: string | null;
+          receipt_no: number;
+        }>(sql`
           select p.id, p.amount_minor, p.received_on::text as received_on, p.method, p.reference, r.receipt_no
           from fee_payments p join fee_receipts r on r.id = p.receipt_id where p.voucher_id = ${voucherId}
           order by p.received_on, p.recorded_at`)

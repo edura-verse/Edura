@@ -211,7 +211,9 @@ export class SchedulingService extends TenantService {
         );
         if (!done.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
       }
-      await this.audit(tx, a, 'timetable.requirements_set', 'class', undefined, { count: rows.length });
+      await this.audit(tx, a, 'timetable.requirements_set', 'class', undefined, {
+        count: rows.length,
+      });
       return { updated: rows.length };
     });
   }
@@ -221,13 +223,17 @@ export class SchedulingService extends TenantService {
     const campusId = this.campusOf(a);
     return this.tenant(a, async (tx) => {
       const days = await workingDaysOf(tx);
-      for (const c of cells) if (!days.includes(c.day)) throw new AppError('TIMETABLE_NOT_WORKING_DAY');
+      for (const c of cells)
+        if (!days.includes(c.day)) throw new AppError('TIMETABLE_NOT_WORKING_DAY');
       const ids = [...new Set(cells.map((c) => c.periodId))];
       if (ids.length) {
         const ok = (
           await tx.execute<{ id: string }>(
             sql`select id from timetable_periods where (campus_id = ${campusId} or campus_id is null)
-                and is_break = false and id in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`,
+                and is_break = false and id in (${sql.join(
+                  ids.map((i) => sql`${i}`),
+                  sql`, `,
+                )})`,
           )
         ).rows.length;
         if (ok !== ids.length)
@@ -244,7 +250,9 @@ export class SchedulingService extends TenantService {
               values (${a.institutionId}, ${campusId}, ${staffUserId}, ${c.day}, ${c.periodId}, ${c.kind})
               on conflict (staff_user_id, day, period_id) do update set kind = excluded.kind`,
         );
-      await this.audit(tx, a, 'timetable.availability_set', 'user', staffUserId, { cells: cells.length });
+      await this.audit(tx, a, 'timetable.availability_set', 'user', staffUserId, {
+        cells: cells.length,
+      });
     });
   }
 
@@ -290,7 +298,9 @@ export class SchedulingService extends TenantService {
           { path: 'periodId', message: 'this period belongs to another campus' },
         ]);
       const cls = (
-        await tx.execute<{ campus_id: string }>(sql`select campus_id from classes where id = ${f.classId}`)
+        await tx.execute<{ campus_id: string }>(
+          sql`select campus_id from classes where id = ${f.classId}`,
+        )
       ).rows[0];
       if (!cls || cls.campus_id !== campusId) throw new AppError('RESOURCE_NOT_FOUND');
       if (f.roomId) await assertRoomFits(tx, f.roomId, f.classId);
@@ -302,10 +312,14 @@ export class SchedulingService extends TenantService {
                         ${f.teacherUserId ?? null}, ${f.roomId ?? null}) returning id`,
           )
         ).rows[0];
-        await this.audit(tx, a, 'timetable.fixed_added', 'class', f.classId, { day: f.day, periodId: f.periodId });
+        await this.audit(tx, a, 'timetable.fixed_added', 'class', f.classId, {
+          day: f.day,
+          periodId: f.periodId,
+        });
         return { id: row?.id as string };
       } catch (e) {
-        if (pgConstraint(e) === 'fixed_lessons_slot') throw new AppError('TIMETABLE_CLASS_CONFLICT');
+        if (pgConstraint(e) === 'fixed_lessons_slot')
+          throw new AppError('TIMETABLE_CLASS_CONFLICT');
         throw e;
       }
     });

@@ -17,7 +17,7 @@ type Meta = Record<string, unknown>;
 
 export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   { key: 'fees', label: 'Fees', prefixes: ['fees.'] },
-  { key: 'finance', label: 'Finance', prefixes: ['finance.', 'payroll.'] }, // os-s4: payroll.
+  { key: 'finance', label: 'Finance', prefixes: ['finance.', 'payroll.', 'franchise.'] }, // os-s4: payroll., os-s10: franchise.
   {
     key: 'results',
     label: 'Results and marks',
@@ -57,6 +57,8 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
       'approval.', // os-s1
       'job.', // os-s1
       'provider_credential.', // os-s1
+      'org.', // os-s10
+      'report.', // os-s10
     ],
   },
   {
@@ -72,6 +74,7 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
       'games.',
       'discussion.',
       'meeting.',
+      'ai.', // os-s9
     ],
   },
   // os-s8
@@ -457,6 +460,94 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'inventory.write_off_rejected': () => 'rejected a write-off',
   'inventory.write_off_requested': (m) =>
     `asked to write off ${s(m, 'summary') || 'stock or an asset'}`,
+  // os-s9: AI teacher tools
+  'ai.archived': () => 'archived an AI-generated draft',
+  'ai.edited': () => 'edited an AI-generated draft',
+  'ai.generated': (m) =>
+    `had the AI write ${s(m, 'kind') ? `a ${words(s(m, 'kind'))}` : 'a draft'}`,
+  'ai.generation_failed': (m) =>
+    `asked the AI for ${s(m, 'kind') ? `a ${words(s(m, 'kind'))}` : 'a draft'}, but it could not be written`,
+  'ai.regenerated': () => 'had the AI rewrite one part of a draft',
+  'ai.saved_to_bank': (m) =>
+    `saved ${num(m, 'saved') === undefined ? 'questions' : plural(num(m, 'saved') as number, 'question')} from an AI draft into the question bank`,
+  'ai.settings_changed': (m) =>
+    `${m.enabled === false ? 'turned the AI tools off' : 'changed the AI tools settings'}${num(m, 'monthlyQuota') === undefined ? '' : ` (monthly limit ${num(m, 'monthlyQuota')})`}`,
+  'ai.template_removed': () => 'removed an AI prompt template',
+  'ai.template_saved': (m) =>
+    `saved an AI prompt template${m.shared === true ? ' shared with the staff' : ''}`,
+  // os-s2: fee heads, concessions, refunds, split vouchers, bank statements, online payments
+  'fees.adjustment_requested': (m) =>
+    `asked to reduce ${voucher(m)}${m.amountMinor === undefined ? '' : ` by ${money(m, 'amountMinor')}`}${reason(m)} (waiting for approval)`,
+  'fees.adjustment_threshold_set': (m) =>
+    num(m, 'thresholdMinor') === undefined
+      ? 'turned off the extra approval for large fee reductions'
+      : `set large fee reductions, from ${money(m, 'thresholdMinor')}, to need an extra approval`,
+  'fees.concession_ended': () => 'ended a fee concession',
+  'fees.concession_requested': (m) =>
+    `gave a fee concession${s(m, 'reason') ? ` (${s(m, 'reason')})` : ''}`,
+  'fees.gateway_set': (m) =>
+    `${m.enabled === true ? 'turned on' : 'turned off'} online payments${s(m, 'provider') ? ` with ${s(m, 'provider')}` : ''}`,
+  'fees.head_created': (m) => `added the fee head ${s(m, 'name')}`.trim(),
+  'fees.head_updated': (m) => `changed the fee head ${s(m, 'name')}`.trim(),
+  'fees.online_payment_applied': (m) =>
+    `recorded an online payment${s(m, 'detail') ? ` (${s(m, 'detail')})` : ''}`,
+  'fees.online_payment_duplicate': () =>
+    'ignored an online payment message that had already arrived',
+  'fees.online_payment_failed': (m) =>
+    `an online payment did not go through${s(m, 'detail') ? ` (${s(m, 'detail')})` : ''}`,
+  'fees.online_payment_ignored': () => 'ignored an online payment message that matched nothing',
+  'fees.online_payment_received': () => 'received an online payment into a fee voucher',
+  'fees.online_payment_started': (m) =>
+    `started an online payment for ${voucher(m)}${m.amountMinor === undefined ? '' : ` of ${money(m, 'amountMinor')}`}`,
+  'fees.refund_requested': (m) =>
+    `asked to refund ${m.amountMinor === undefined ? 'money' : money(m, 'amountMinor')} on ${voucher(m)}${reason(m)}`,
+  'fees.request_cancelled': () => 'withdrew a fee request',
+  'fees.sibling_rule_set': (m) =>
+    m.enabled === false ? 'turned off the sibling discount' : 'changed the sibling discount',
+  'fees.statement_line_confirmed': () => 'matched a bank statement line to a payment',
+  'fees.statement_line_ignored': () => 'set aside a bank statement line',
+  'fees.statement_uploaded': (m) =>
+    `uploaded a bank statement${s(m, 'filename') ? ` (${s(m, 'filename')})` : ''}${num(m, 'lines') === undefined ? '' : ` with ${plural(num(m, 'lines') as number, 'line')}`}`,
+  'fees.voucher_split': (m) =>
+    `split ${voucher(m)} into ${num(m, 'installments') === undefined ? 'installments' : plural(num(m, 'installments') as number, 'installment')}`,
+  // os-s10: head office and franchise
+  'franchise.adjustment_recorded': (m) =>
+    `recorded an adjustment${m.amountMinor === undefined ? '' : ` of ${money(m, 'amountMinor')}`} on a franchise invoice${reason(m)}`,
+  'franchise.agreement_created': () => 'created a franchise agreement',
+  'franchise.agreement_updated': () => 'changed a franchise agreement',
+  'franchise.invoice_issued': (m) =>
+    `issued franchise invoice ${s(m, 'invoiceNo')}${s(m, 'period') ? ` for ${s(m, 'period')}` : ''}`.replace(
+      'invoice  ',
+      'invoice ',
+    ),
+  'franchise.invoice_voided': (m) => `voided a franchise invoice${reason(m)}`,
+  'franchise.payment_recorded': (m) =>
+    `recorded a franchise payment${m.amountMinor === undefined ? '' : ` of ${money(m, 'amountMinor')}`}`,
+  'org.defaults_push': (m) =>
+    `copied the organization defaults to ${num(m, 'institutes') === undefined ? 'its institutes' : plural(num(m, 'institutes') as number, 'institute')}`,
+  'org.defaults_pushed': () => 'received the organization defaults from head office',
+  'org.defaults_saved': () => 'saved the organization defaults',
+  'org.shared_item_added': (m) => `shared ${s(m, 'title') || 'an item'} with the institutes`,
+  'org.shared_item_archived': () => 'withdrew an item from the shared library',
+  'org.shared_item_copied': () => 'copied a shared library item into an institute',
+  'org.shared_item_received': (m) =>
+    `received ${s(m, 'title') || 'an item'} from the shared library`,
+  // os-s7/os-s10: reports
+  'report.exported': (m) =>
+    `downloaded a report${s(m, 'format') ? ` (${s(m, 'format')})` : ''}${num(m, 'rows') === undefined ? '' : ` of ${plural(num(m, 'rows') as number, 'row')}`}`,
+  'report.run_downloaded': () => 'downloaded a scheduled report',
+  'report.schedule_created': (m) =>
+    `scheduled a report${s(m, 'frequency') ? ` (${s(m, 'frequency')})` : ''}`,
+  'report.schedule_deleted': () => 'deleted a report schedule',
+  'report.schedule_paused': () => 'paused a report schedule',
+  'report.schedule_resumed': () => 'resumed a report schedule',
+  'report.scheduled_run': () => 'a scheduled report was made',
+  'report.scheduled_run_failed': () => 'a scheduled report could not be made',
+  // os-s5/exam papers
+  'results.paper_approved': () => 'approved an exam paper',
+  'results.paper_assigned': () => 'asked a teacher to set an exam paper',
+  'results.paper_returned': () => 'sent an exam paper back to its setter',
+  'results.paper_submitted': () => 'sent an exam paper for review',
   'letters.issued': (m) => `issued ${s(m, 'title')} ${s(m, 'serial')} to ${who(m, 'someone')}`,
   'letters.revoked': (m) => `revoked letter ${s(m, 'serial')}`,
   'letters.template_archived': (m) => `archived the letter template ${s(m, 'title')}`,
@@ -691,13 +782,16 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'timetable.period_created': (m) => `added ${the('timetable period', m)}`,
   'timetable.period_deleted': (m) => `deleted ${the('timetable period', m)}`,
   // os-s7: timetable generator
-  'timetable.requirements_set': (m) => `set the weekly periods and rooms of ${plural(num(m, 'count') ?? 0, 'subject')} for the timetable`,
+  'timetable.requirements_set': (m) =>
+    `set the weekly periods and rooms of ${plural(num(m, 'count') ?? 0, 'subject')} for the timetable`,
   'timetable.availability_set': (m) => `set the hours ${nm(m) || 'a teacher'} can teach`,
   'timetable.limits_set': (m) => `set the teaching limits of ${nm(m) || 'a teacher'}`,
   'timetable.fixed_added': (m) => `pinned a lesson for ${nm(m) || 'a class'}${weekday(m)}`,
   'timetable.fixed_removed': () => 'removed a pinned lesson',
-  'timetable.generation_started': (m) => `started making a timetable${s(m, 'name') ? ` (${s(m, 'name')})` : ''}`,
-  'timetable.generation_finished': (m) => `finished making a timetable${s(m, 'outcome') === 'partial' ? ' with some lessons left out' : ''}`,
+  'timetable.generation_started': (m) =>
+    `started making a timetable${s(m, 'name') ? ` (${s(m, 'name')})` : ''}`,
+  'timetable.generation_finished': (m) =>
+    `finished making a timetable${s(m, 'outcome') === 'partial' ? ' with some lessons left out' : ''}`,
   'timetable.generation_failed': () => 'a timetable could not be made',
   'timetable.version_created': () => 'started a timetable draft',
   'timetable.version_entry_set': (m) => `set a lesson in a timetable draft${weekday(m)}`,

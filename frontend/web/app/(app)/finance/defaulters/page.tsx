@@ -53,10 +53,18 @@ export default async function Defaulters({
         sub="Students with fees past their due date, newest debt last. The age is counted from each voucher's due date."
         actions={
           <>
-            <a className="btn secondary small" href={`/api/fees/reports/defaulters?${qs}&format=csv`} download>
+            <a
+              className="btn secondary small"
+              href={`/api/fees/reports/defaulters?${qs}&format=csv`}
+              download
+            >
               Download CSV
             </a>
-            <a className="btn secondary small" href={`/api/fees/reports/defaulters?${qs}&format=xlsx`} download>
+            <a
+              className="btn secondary small"
+              href={`/api/fees/reports/defaulters?${qs}&format=xlsx`}
+              download
+            >
               Download Excel
             </a>
           </>
@@ -97,7 +105,13 @@ export default async function Defaulters({
         <dl className="stats">
           <Stat label="Overdue in total" value={pkr(r.totals.overdueMinor)} icon="fees" hue="red" />
           {BUCKETS.map((b) => (
-            <Stat key={b} label={`${b} days`} value={pkr(r.totals.buckets[b] ?? 0)} icon="fees" hue="blue" />
+            <Stat
+              key={b}
+              label={`${b} days`}
+              value={pkr(r.totals.buckets[b] ?? 0)}
+              icon="fees"
+              hue="blue"
+            />
           ))}
         </dl>
       )}
@@ -106,12 +120,18 @@ export default async function Defaulters({
         id={(x) => x.studentUserId}
         empty="Nobody has overdue fees for this selection."
         cols={[
-          { h: 'Student', r: (x) => <Link href={`/finance/students/${x.studentUserId}`}>{x.studentName}</Link> },
+          {
+            h: 'Student',
+            r: (x) => <Link href={`/finance/students/${x.studentUserId}`}>{x.studentName}</Link>,
+          },
           { h: 'Class', r: (x) => x.className ?? '—' },
           { h: 'Guardian', r: (x) => x.guardian ?? '—' },
           { h: 'Vouchers', r: (x) => x.vouchers },
           { h: 'Oldest', r: (x) => `${x.oldestDays} days` },
-          ...BUCKETS.map((b) => ({ h: `${b} d`, r: (x: Row) => (x.buckets[b] ? pkr(x.buckets[b] as number) : '—') })),
+          ...BUCKETS.map((b) => ({
+            h: `${b} d`,
+            r: (x: Row) => (x.buckets[b] ? pkr(x.buckets[b] as number) : '—'),
+          })),
           { h: 'Overdue', r: (x) => <strong>{pkr(x.overdueMinor)}</strong> },
           ...(remind
             ? [

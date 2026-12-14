@@ -1,13 +1,25 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
+import { FinanceService } from '../../finance/application/finance.service.js';
 import { CollectionsService } from '../application/collections.service.js';
 import { ConcessionsService } from '../application/concessions.service.js';
 import { FeeHeadsService } from '../application/fee-heads.service.js';
-import { FinanceService } from '../../finance/application/finance.service.js';
 import { MAX_MINOR } from '../application/late-fees.js';
 import { ReceiptsService } from '../application/receipts.service.js';
 import { RequestsService } from '../application/requests.service.js';
@@ -17,7 +29,15 @@ const id = z.string().uuid();
 const key = z.string().uuid().optional();
 const minor = z.number().int().min(1).max(MAX_MINOR);
 const METHODS = ['cash', 'bank_transfer', 'mobile_wallet', 'cheque', 'other'] as const;
-const KINDS = ['monthly', 'annual', 'admission', 'registration', 'exam', 'transport', 'other'] as const;
+const KINDS = [
+  'monthly',
+  'annual',
+  'admission',
+  'registration',
+  'exam',
+  'transport',
+  'other',
+] as const;
 const no = z.coerce.number().int().min(1).max(MAX_MINOR);
 const head = z.object({
   name: z.string().trim().min(2).max(60),
@@ -36,8 +56,12 @@ const concession = z
     toDate: isoDate.optional(),
     reason: z.string().trim().min(3).max(300),
   })
-  .refine((c) => Boolean(c.bps) !== Boolean(c.fixedMinor), { message: 'give a percentage or a fixed amount, not both' })
-  .refine((c) => !c.toDate || c.toDate >= c.fromDate, { message: 'the end date is before the start date' });
+  .refine((c) => Boolean(c.bps) !== Boolean(c.fixedMinor), {
+    message: 'give a percentage or a fixed amount, not both',
+  })
+  .refine((c) => !c.toDate || c.toDate >= c.fromDate, {
+    message: 'the end date is before the start date',
+  });
 const sibling = z.object({
   enabled: z.boolean(),
   secondBps: z.number().int().min(0).max(10_000),
@@ -64,7 +88,11 @@ const refund = z.object({
   refundedOn: isoDate,
   idempotencyKey: key,
 });
-const receiptQuery = z.object({ studentUserId: id.optional(), from: isoDate.optional(), to: isoDate.optional() });
+const receiptQuery = z.object({
+  studentUserId: id.optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+});
 
 /** Fee heads, standing concessions, installments, collection, refunds and receipts. No plan feature gates any of it: fees are core. */
 @Controller()
@@ -96,7 +124,11 @@ export class CollectionsController {
   @Patch('fees/heads/:id')
   @HttpCode(204)
   async updateHead(@Auth() a: AuthContext, @Param('id') hid: string, @Body() raw: unknown) {
-    await this.heads.update(actorOf(a), id.parse(hid), head.partial().extend({ active: z.boolean().optional() }).parse(raw));
+    await this.heads.update(
+      actorOf(a),
+      id.parse(hid),
+      head.partial().extend({ active: z.boolean().optional() }).parse(raw),
+    );
   }
 
   // ── Concessions and the sibling rule ──
@@ -138,7 +170,11 @@ export class CollectionsController {
   @Post('fees/students/:id/collect/preview')
   @HttpCode(200)
   preview(@Auth() a: AuthContext, @Param('id') sid: string, @Body() raw: unknown) {
-    return this.collections.preview(actorOf(a), id.parse(sid), z.object({ amountMinor: minor }).parse(raw).amountMinor);
+    return this.collections.preview(
+      actorOf(a),
+      id.parse(sid),
+      z.object({ amountMinor: minor }).parse(raw).amountMinor,
+    );
   }
 
   @RequirePermission('fees:manage')

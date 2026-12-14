@@ -32,7 +32,8 @@ export default async function SetupPage({
 }) {
   const s = await requirePermission('academics:manage');
   const sp = await searchParams;
-  const campusId = sp.campusId || s.campus?.id || (s.campuses.length === 1 ? s.campuses[0]?.id : undefined);
+  const campusId =
+    sp.campusId || s.campus?.id || (s.campuses.length === 1 ? s.campuses[0]?.id : undefined);
   const back = (
     <Link className="btn secondary" href="/academics/timetable/generator">
       Back to the generator
@@ -42,7 +43,9 @@ export default async function SetupPage({
     return (
       <div className="stack">
         <PageHead title="Scheduling setup" actions={back} />
-        <p className="empty-state card">The Timetable Generator is part of the Standard plan and above.</p>
+        <p className="empty-state card">
+          The Timetable Generator is part of the Standard plan and above.
+        </p>
       </div>
     );
   if (!campusId)

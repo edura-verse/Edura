@@ -119,13 +119,15 @@ class Engine {
     this.C = input.classes.length;
     this.T = input.teachers.length;
     this.R = input.rooms.length;
-    input.classes.forEach((c, i) => this.classIdx.set(c.id, i));
-    input.teachers.forEach((t, i) => this.teacherIdx.set(t.id, i));
-    input.rooms.forEach((r, i) => this.roomIdx.set(r.id, i));
+    for (const [i, c] of input.classes.entries()) this.classIdx.set(c.id, i);
+    for (const [i, t] of input.teachers.entries()) this.teacherIdx.set(t.id, i);
+    for (const [i, r] of input.rooms.entries()) this.roomIdx.set(r.id, i);
     this.reqs = reqsIn;
     this.Q = reqsIn.length;
     this.reqClass = reqsIn.map((r) => this.classIdx.get(r.classId) ?? -1);
-    this.reqTeacher = reqsIn.map((r) => (r.teacherId ? (this.teacherIdx.get(r.teacherId) ?? -1) : -1));
+    this.reqTeacher = reqsIn.map((r) =>
+      r.teacherId ? (this.teacherIdx.get(r.teacherId) ?? -1) : -1,
+    );
     this.reqType = reqsIn.map((r) => r.roomType);
     this.reqDouble = reqsIn.map((r) => r.allowDouble);
     this.reqSuit = reqsIn.map((r, q) => {
@@ -158,7 +160,12 @@ class Engine {
     this.pref = overlapMatrix(this.sl, input.preferred, tIdx, this.T);
     this.roomBlocked = overlapMatrix(
       this.sl,
-      (input.externalRoomBusy ?? []).map((i) => ({ teacherId: i.roomId, day: i.day, startMin: i.startMin, endMin: i.endMin })),
+      (input.externalRoomBusy ?? []).map((i) => ({
+        teacherId: i.roomId,
+        day: i.day,
+        startMin: i.startMin,
+        endMin: i.endMin,
+      })),
       this.roomIdx,
       this.R,
     );
@@ -207,7 +214,8 @@ class Engine {
     const S = this.S;
     const k = t * S + s;
     if (this.blocked[k] || this.teacherAt[k] !== -1) return false;
-    if ((this.tDay[t * this.D + ((s / this.P) | 0)] as number) >= (this.maxDay[t] as number)) return false;
+    if ((this.tDay[t * this.D + ((s / this.P) | 0)] as number) >= (this.maxDay[t] as number))
+      return false;
     if ((this.tWeek[t] as number) >= (this.maxWeek[t] as number)) return false;
     const mc = this.maxCons[t] as number;
     if (mc < this.P && this.runThrough(t, s) > mc) return false;
@@ -257,7 +265,7 @@ class Engine {
     if (t >= 0) {
       this.teacherAt[t * this.S + s] = l;
       this.bump(t, s, 1);
-          }
+    }
     if (r >= 0) this.roomAt[r * this.S + s] = l;
     this.touch(l, r);
   }
@@ -271,7 +279,7 @@ class Engine {
     if (t >= 0) {
       this.teacherAt[t * this.S + s] = -1;
       this.bump(t, s, -1);
-          }
+    }
     if (r >= 0) this.roomAt[r * this.S + s] = -1;
     this.slotOf[l] = -1;
     this.roomOf[l] = -1;
@@ -297,12 +305,14 @@ class Engine {
     this.skipped.fill(false);
   }
   nextUnplaced(q: number): number {
-    for (const l of this.reqLessons[q] as number[]) if (this.slotOf[l] === -1 && !this.lfixed[l]) return l;
+    for (const l of this.reqLessons[q] as number[])
+      if (this.slotOf[l] === -1 && !this.lfixed[l]) return l;
     return -1;
   }
   remaining(q: number): number {
     let n = 0;
-    for (const l of this.reqLessons[q] as number[]) if (this.slotOf[l] === -1 && !this.lfixed[l]) n++;
+    for (const l of this.reqLessons[q] as number[])
+      if (this.slotOf[l] === -1 && !this.lfixed[l]) n++;
     return n;
   }
   unplacedCount(): number {
@@ -376,7 +386,8 @@ class Engine {
 
   rankedSlots(q: number): number[] {
     const out: { s: number; c: number }[] = [];
-    for (let s = 0; s < this.S; s++) if (this.feasible(q, s)) out.push({ s, c: this.placeCost(q, s) });
+    for (let s = 0; s < this.S; s++)
+      if (this.feasible(q, s)) out.push({ s, c: this.placeCost(q, s) });
     out.sort((a, b) => a.c - b.c);
     return out.map((x) => x.s);
   }
@@ -492,7 +503,11 @@ class Engine {
       }
       if (out.size === 0 || out.size > 2) continue;
       if ([...out].some((e) => this.lfixed[e])) continue;
-      const saved = [...out].map((e) => ({ e, s: this.slotOf[e] as number, r: this.roomOf[e] as number }));
+      const saved = [...out].map((e) => ({
+        e,
+        s: this.slotOf[e] as number,
+        r: this.roomOf[e] as number,
+      }));
       for (const e of out) this.unplace(e);
       if (!this.fits(c, t, s) || (roomPick >= 0 && this.roomAt[roomPick * this.S + s] !== -1)) {
         for (const x of saved) this.place(x.e, x.s, x.r);
@@ -579,7 +594,10 @@ class Engine {
         k++;
         if (first < 0) first = p;
         last = p;
-        run = p > 0 && this.sl.adjacentNext[s - 1] && this.teacherAt[t * S + s - 1] !== -1 ? run + 1 : 1;
+        run =
+          p > 0 && this.sl.adjacentNext[s - 1] && this.teacherAt[t * S + s - 1] !== -1
+            ? run + 1
+            : 1;
         if (run > this.comfort) over++;
         if (this.hasPref[t] && !this.pref[t * S + s]) notPref++;
       }
@@ -589,7 +607,10 @@ class Engine {
     }
     let dev = 0;
     for (let d = 0; d < D; d++) dev += Math.abs((per[d] as number) * D - total);
-    return D * (W.teacherGap * gaps + W.consecutive * over + W.notPreferred * notPref) + W.dailyBalance * dev;
+    return (
+      D * (W.teacherGap * gaps + W.consecutive * over + W.notPreferred * notPref) +
+      W.dailyBalance * dev
+    );
   }
   classCost(c: number): number {
     const { D, W } = this;
@@ -646,7 +667,10 @@ class Engine {
           k++;
           if (first < 0) first = p;
           last = p;
-          run = p > 0 && this.sl.adjacentNext[s - 1] && this.teacherAt[t * S + s - 1] !== -1 ? run + 1 : 1;
+          run =
+            p > 0 && this.sl.adjacentNext[s - 1] && this.teacherAt[t * S + s - 1] !== -1
+              ? run + 1
+              : 1;
           if (run > this.comfort) over++;
           if (this.hasPref[t] && !this.pref[t * S + s]) notPref++;
         }
@@ -675,10 +699,17 @@ class Engine {
     }
     const r1 = (x: number) => Math.round(x * 10) / 10;
     const penalty =
-      W.teacherGap * gaps + W.subjectRepeat * repeats + W.notPreferred * notPref + W.consecutive * over + W.dailyBalance * dev;
+      W.teacherGap * gaps +
+      W.subjectRepeat * repeats +
+      W.notPreferred * notPref +
+      W.consecutive * over +
+      W.dailyBalance * dev;
     let placed = 0;
     for (let l = 0; l < this.L; l++) if (this.slotOf[l] !== -1) placed++;
-    const quality = placed === 0 ? 0 : Math.max(0, Math.min(100, Math.round(100 - (100 * penalty) / (placed * 4))));
+    const quality =
+      placed === 0
+        ? 0
+        : Math.max(0, Math.min(100, Math.round(100 - (100 * penalty) / (placed * 4))));
     return {
       penalty: r1(penalty),
       quality,
@@ -846,7 +877,13 @@ function* solveSteps(input: GenInput, opts: GenOptions): Generator<void, GenResu
   for (const r of allReqs) {
     const b = pre.blocked.get(r.id);
     if (b && r.periodsPerWeek > 0)
-      unplaced.push({ classId: r.classId, subjectId: r.subjectId, count: r.periodsPerWeek, reason: b.reason, code: b.code });
+      unplaced.push({
+        classId: r.classId,
+        subjectId: r.subjectId,
+        count: r.periodsPerWeek,
+        reason: b.reason,
+        code: b.code,
+      });
     else if (!b) live.push(r);
   }
   const eng = new Engine(input, live, W, opts.comfortRun ?? 3, prng(opts.seed ?? 1));
@@ -864,11 +901,21 @@ function* solveSteps(input: GenInput, opts: GenOptions): Generator<void, GenResu
     const label = `${live[q]?.subjectName} ${cName(f.classId)}`;
     const s = eng.sl.slotOf(f.day, f.periodId);
     if (s < 0) {
-      failFixed(f.classId, f.subjectId, `${label}: the pinned slot is a break, a non-working day or unknown`, 'fixed_invalid');
+      failFixed(
+        f.classId,
+        f.subjectId,
+        `${label}: the pinned slot is a break, a non-working day or unknown`,
+        'fixed_invalid',
+      );
       continue;
     }
     if (f.teacherId && !eng.teacherIdx.has(f.teacherId)) {
-      failFixed(f.classId, f.subjectId, `${label}: the pinned teacher is not an active teacher of this campus`, 'fixed_invalid');
+      failFixed(
+        f.classId,
+        f.subjectId,
+        `${label}: the pinned teacher is not an active teacher of this campus`,
+        'fixed_invalid',
+      );
       continue;
     }
     // A lesson uses its pinned teacher, falling back to the requirement's.
@@ -879,7 +926,10 @@ function* solveSteps(input: GenInput, opts: GenOptions): Generator<void, GenResu
   }
   // Movable lessons.
   for (let q = 0; q < live.length; q++) {
-    const need = Math.max(0, (live[q] as GenRequirement).periodsPerWeek - (fixedPlaced.get(q) ?? 0));
+    const need = Math.max(
+      0,
+      (live[q] as GenRequirement).periodsPerWeek - (fixedPlaced.get(q) ?? 0),
+    );
     if ((fixedPlaced.get(q) ?? 0) > (live[q] as GenRequirement).periodsPerWeek)
       issues.push({
         severity: 'warning',
@@ -898,21 +948,40 @@ function* solveSteps(input: GenInput, opts: GenOptions): Generator<void, GenResu
     const c = eng.lc[f.l] as number;
     let room = f.room;
     if (room === -3) {
-      failFixed(r0.classId, r0.subjectId, `${label}: the pinned room does not exist on this campus`, 'fixed_invalid');
+      failFixed(
+        r0.classId,
+        r0.subjectId,
+        `${label}: the pinned room does not exist on this campus`,
+        'fixed_invalid',
+      );
       continue;
     }
     if (room === -2) room = eng.roomFor(f.q, f.s);
     else {
       const rm = input.rooms[room];
       const size = input.classes[c]?.size ?? null;
-      if (!rm || (r0.roomType && rm.type !== r0.roomType) || (rm.capacity !== null && size !== null && rm.capacity < size)) {
-        failFixed(r0.classId, r0.subjectId, `${label}: the pinned room is the wrong type or too small`, 'fixed_invalid');
+      if (
+        !rm ||
+        (r0.roomType && rm.type !== r0.roomType) ||
+        (rm.capacity !== null && size !== null && rm.capacity < size)
+      ) {
+        failFixed(
+          r0.classId,
+          r0.subjectId,
+          `${label}: the pinned room is the wrong type or too small`,
+          'fixed_invalid',
+        );
         continue;
       }
       if (eng.roomAt[room * eng.S + f.s] !== -1 || eng.roomBlocked[room * eng.S + f.s]) room = -1;
     }
     if (room === -1 || !eng.fits(c, t, f.s)) {
-      failFixed(r0.classId, r0.subjectId, `${label}: the pinned lesson clashes with another lesson, the teacher's availability or a limit`, 'fixed_clash');
+      failFixed(
+        r0.classId,
+        r0.subjectId,
+        `${label}: the pinned lesson clashes with another lesson, the teacher's availability or a limit`,
+        'fixed_clash',
+      );
       continue;
     }
     eng.place(f.l, f.s, room === -2 ? -1 : room);
@@ -945,7 +1014,9 @@ function* solveSteps(input: GenInput, opts: GenOptions): Generator<void, GenResu
   eng.restore(bestSnap);
 
   progress(50, 'Improving the timetable');
-  const ls = yield* eng.improve(hardDeadline, opts.maxMoves ?? 1_500_000, (f) => progress(50 + 45 * f, 'Improving the timetable'));
+  const ls = yield* eng.improve(hardDeadline, opts.maxMoves ?? 1_500_000, (f) =>
+    progress(50 + 45 * f, 'Improving the timetable'),
+  );
   stats.moves = ls.moves;
   stats.improvedMoves = ls.improved;
   progress(96, 'Checking the result');
@@ -955,7 +1026,12 @@ function* solveSteps(input: GenInput, opts: GenOptions): Generator<void, GenResu
     const miss = eng.remaining(q);
     if (miss === 0) continue;
     const r = live[q] as GenRequirement;
-    unplaced.push({ classId: r.classId, subjectId: r.subjectId, count: miss, ...diagnose(eng, q, cName, tName) });
+    unplaced.push({
+      classId: r.classId,
+      subjectId: r.subjectId,
+      count: miss,
+      ...diagnose(eng, q, cName, tName),
+    });
   }
 
   const placed: PlacedLesson[] = [];
@@ -1054,7 +1130,10 @@ function diagnose(
     else teacherFree++;
   }
   if (classFree === 0)
-    return { reason: `${label}: ${cName(r.classId)} has no free period left in the week`, code: 'class_full' };
+    return {
+      reason: `${label}: ${cName(r.classId)} has no free period left in the week`,
+      code: 'class_full',
+    };
   if (teacherFree === 0) {
     if (unavailable >= busy && unavailable >= limit)
       return {

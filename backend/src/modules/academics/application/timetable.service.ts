@@ -5,7 +5,11 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { subjects, timetableEntries, timetablePeriods } from '../infrastructure/schema.js';
-import { assertRoomFits, assertWorkingDay, workingDaysOf } from '../timetable-gen/application/rules.js';
+import {
+  assertRoomFits,
+  assertWorkingDay,
+  workingDaysOf,
+} from '../timetable-gen/application/rules.js';
 
 const hm = (t: string) => t.slice(0, 5);
 const CONFLICTS = {

@@ -316,9 +316,9 @@ describe('deciding over HTTP', () => {
 describe('approval rules', () => {
   it('only approvals:manage may read or change them; changes are audited and reset works', async () => {
     expect((await h.call('GET', '/approvals/rules', cookies.fin as string)).statusCode).toBe(403);
-    expect((await h.call('GET', '/approvals/rules/permissions', cookies.fin as string)).statusCode).toBe(
-      403,
-    );
+    expect(
+      (await h.call('GET', '/approvals/rules/permissions', cookies.fin as string)).statusCode,
+    ).toBe(403);
     const catalog = await h.ok<string[]>(
       h.call('GET', '/approvals/rules/permissions', cookies.mgr as string),
     );

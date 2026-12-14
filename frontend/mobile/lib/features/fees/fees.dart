@@ -135,9 +135,12 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   }
 
   List<Widget> _family(List<Json> rows) {
-    final receiptsLink = TextButton(
-      onPressed: () => context.go('/fees/receipts'),
-      child: const Text('Receipts and payment history'),
+    final receiptsLink = Tooltip(
+      message: Hints.feesReceiptsOpen,
+      child: TextButton(
+        onPressed: () => context.go('/fees/receipts'),
+        child: const Text('Receipts and payment history'),
+      ),
     ); // os-s2
     if (rows.isEmpty) return [const Text('No fee vouchers yet.', style: TextStyle(color: Edu.muted)), receiptsLink];
     final byStudent = <String, List<Json>>{};
@@ -166,7 +169,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           v,
     ];
     return [
-      TextButton(onPressed: () => context.go('/fees/receipts'), child: const Text('Receipts')), // os-s2
+      Tooltip(
+        message: Hints.feesReceiptsOpen,
+        child: TextButton(onPressed: () => context.go('/fees/receipts'), child: const Text('Receipts')),
+      ), // os-s2
       CardGrid([
         StatCard(label: 'Billed', value: pkr(billed), note: plural(rows.length, 'voucher')),
         StatCard(label: 'Collected', value: pkr(paid), note: 'Payments recorded'),

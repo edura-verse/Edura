@@ -9,7 +9,8 @@ import { type Cell, rupees } from '../domain/export.js';
 import { accrueLateFees } from './late-fees.js';
 import { inList } from './payments.js';
 
-const CLASS_OF = (alias: string) => sql.raw(`coalesce(
+const CLASS_OF = (alias: string) =>
+  sql.raw(`coalesce(
   (select e.class_id from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
      where e.student_user_id = ${alias}.student_user_id and e.status = 'enrolled' limit 1),
   (select s.placement_class_id from students s where s.user_id = ${alias}.student_user_id))`);
@@ -78,7 +79,14 @@ export class FeeReportsService extends TenantService {
           ${all ? sql`limit 5000` : sql`limit ${f.pageSize} offset ${(f.page - 1) * f.pageSize}`}`)
       ).rows;
       const [t] = (
-        await tx.execute<{ students: number; total: string; b1: string; b2: string; b3: string; b4: string }>(sql`
+        await tx.execute<{
+          students: number;
+          total: string;
+          b1: string;
+          b2: string;
+          b3: string;
+          b4: string;
+        }>(sql`
           select count(distinct d.student_user_id)::int as students, coalesce(sum(d.balance_minor), 0)::bigint as total,
             coalesce(sum(d.balance_minor) filter (where d.days <= 30), 0)::bigint as b1,
             coalesce(sum(d.balance_minor) filter (where d.days between 31 and 60), 0)::bigint as b2,
@@ -113,7 +121,18 @@ export class FeeReportsService extends TenantService {
   async defaultersTable(a: Actor, f: DefaulterFilter): Promise<Cell[][]> {
     const r = await this.defaulters(a, f, true);
     return [
-      ['Student', 'Class', 'Guardian', 'Overdue vouchers', 'Days overdue (oldest)', 'Overdue (PKR)', '1-30 days', '31-60 days', '61-90 days', '90+ days'],
+      [
+        'Student',
+        'Class',
+        'Guardian',
+        'Overdue vouchers',
+        'Days overdue (oldest)',
+        'Overdue (PKR)',
+        '1-30 days',
+        '31-60 days',
+        '61-90 days',
+        '90+ days',
+      ],
       ...r.rows.map((x) => [
         x.studentName,
         x.className,
@@ -145,7 +164,12 @@ export class FeeReportsService extends TenantService {
               from fee_vouchers v join campuses ca on ca.id = v.campus_id`
             : sql`select v.id as voucher_id, coalesce(h.id::text, 'none') as gid, coalesce(h.name, 'No fee head') as gname
               from fee_vouchers v left join fee_heads h on h.id = v.fee_head_id`;
-      const billed = await tx.execute<{ gid: string; gname: string; billed: string; outstanding: string }>(sql`
+      const billed = await tx.execute<{
+        gid: string;
+        gname: string;
+        billed: string;
+        outstanding: string;
+      }>(sql`
         with vk as (${keys})
         select vk.gid, vk.gname, coalesce(sum(b.net_minor), 0)::bigint as billed, coalesce(sum(b.balance_minor), 0)::bigint as outstanding
         from vk join fee_voucher_balances b on b.id = vk.voucher_id
@@ -158,9 +182,24 @@ export class FeeReportsService extends TenantService {
         with vk as (${keys})
         select vk.gid, vk.gname, sum(r.amount_minor)::bigint as amount from fee_refunds r join vk on vk.voucher_id = r.voucher_id
         where r.refunded_on between ${f.from}::date and ${f.to}::date group by 1, 2`);
-      const m = new Map<string, { name: string; billedMinor: number; collectedMinor: number; refundedMinor: number; outstandingMinor: number }>();
+      const m = new Map<
+        string,
+        {
+          name: string;
+          billedMinor: number;
+          collectedMinor: number;
+          refundedMinor: number;
+          outstandingMinor: number;
+        }
+      >();
       const row = (gid: string, name: string) => {
-        const r = m.get(gid) ?? { name, billedMinor: 0, collectedMinor: 0, refundedMinor: 0, outstandingMinor: 0 };
+        const r = m.get(gid) ?? {
+          name,
+          billedMinor: 0,
+          collectedMinor: 0,
+          refundedMinor: 0,
+          outstandingMinor: 0,
+        };
         m.set(gid, r);
         return r;
       };
@@ -192,12 +231,36 @@ export class FeeReportsService extends TenantService {
     });
   }
 
-  async collectionTable(a: Actor, f: { by: 'class' | 'campus' | 'head'; from: string; to: string }): Promise<Cell[][]> {
+  async collectionTable(
+    a: Actor,
+    f: { by: 'class' | 'campus' | 'head'; from: string; to: string },
+  ): Promise<Cell[][]> {
     const r = await this.collection(a, f);
     return [
-      [f.by === 'class' ? 'Class' : f.by === 'campus' ? 'Campus' : 'Fee head', 'Billed (PKR)', 'Collected (PKR)', 'Refunded (PKR)', 'Net collected (PKR)', 'Outstanding (PKR)'],
-      ...r.rows.map((x) => [x.name, rupees(x.billedMinor), rupees(x.collectedMinor), rupees(x.refundedMinor), rupees(x.netCollectedMinor), rupees(x.outstandingMinor)]),
-      ['Total', rupees(r.totals.billedMinor), rupees(r.totals.collectedMinor), rupees(r.totals.refundedMinor), rupees(r.totals.netCollectedMinor), rupees(r.totals.outstandingMinor)],
+      [
+        f.by === 'class' ? 'Class' : f.by === 'campus' ? 'Campus' : 'Fee head',
+        'Billed (PKR)',
+        'Collected (PKR)',
+        'Refunded (PKR)',
+        'Net collected (PKR)',
+        'Outstanding (PKR)',
+      ],
+      ...r.rows.map((x) => [
+        x.name,
+        rupees(x.billedMinor),
+        rupees(x.collectedMinor),
+        rupees(x.refundedMinor),
+        rupees(x.netCollectedMinor),
+        rupees(x.outstandingMinor),
+      ]),
+      [
+        'Total',
+        rupees(r.totals.billedMinor),
+        rupees(r.totals.collectedMinor),
+        rupees(r.totals.refundedMinor),
+        rupees(r.totals.netCollectedMinor),
+        rupees(r.totals.outstandingMinor),
+      ],
     ];
   }
 
@@ -256,7 +319,10 @@ export class FeeReportsService extends TenantService {
           collectedMinor: collected,
           refundedMinor: refunded,
           netMinor: collected - refunded,
-          byMethod: [...byMethod.entries()].map(([method, amountMinor]) => ({ method, amountMinor })),
+          byMethod: [...byMethod.entries()].map(([method, amountMinor]) => ({
+            method,
+            amountMinor,
+          })),
         },
       };
     });
@@ -265,8 +331,28 @@ export class FeeReportsService extends TenantService {
   async dayBookTable(a: Actor, f: { from: string; to: string }): Promise<Cell[][]> {
     const r = await this.dayBook(a, f);
     return [
-      ['Date', 'Type', 'Receipt no.', 'Voucher no.', 'Student', 'Method', 'Reference', 'Amount (PKR)', 'Recorded by'],
-      ...r.rows.map((x) => [x.onDate, x.type, x.receiptNo, x.voucherNo, x.studentName, x.method, x.reference, rupees(x.type === 'refund' ? -x.amountMinor : x.amountMinor), x.recordedBy]),
+      [
+        'Date',
+        'Type',
+        'Receipt no.',
+        'Voucher no.',
+        'Student',
+        'Method',
+        'Reference',
+        'Amount (PKR)',
+        'Recorded by',
+      ],
+      ...r.rows.map((x) => [
+        x.onDate,
+        x.type,
+        x.receiptNo,
+        x.voucherNo,
+        x.studentName,
+        x.method,
+        x.reference,
+        rupees(x.type === 'refund' ? -x.amountMinor : x.amountMinor),
+        x.recordedBy,
+      ]),
       ['', '', '', '', '', '', 'Net', rupees(r.totals.netMinor), ''],
     ];
   }
@@ -276,7 +362,9 @@ export class FeeReportsService extends TenantService {
     if (!ids.length) return Promise.resolve([] as string[]);
     return this.tenant(a, async (tx) =>
       (
-        await tx.execute<{ user_id: string }>(sql`select user_id from students where user_id in (${inList(ids)})`)
+        await tx.execute<{ user_id: string }>(
+          sql`select user_id from students where user_id in (${inList(ids)})`,
+        )
       ).rows.map((r) => r.user_id),
     );
   }

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useMemo, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
 import { pkr } from '../../../../../lib/format';
+import { hintProps } from '../../../../../lib/hints';
 
 const addMonths = (iso: string, n: number) => {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
@@ -13,7 +14,15 @@ const addMonths = (iso: string, n: number) => {
   return t.toISOString().slice(0, 10);
 };
 
-export function InstallmentForm({ id, balanceMinor, today }: { id: string; balanceMinor: number; today: string }) {
+export function InstallmentForm({
+  id,
+  balanceMinor,
+  today,
+}: {
+  id: string;
+  balanceMinor: number;
+  today: string;
+}) {
   const router = useRouter();
   const [count, setCount] = useState(3);
   const [first, setFirst] = useState(today);
@@ -23,20 +32,25 @@ export function InstallmentForm({ id, balanceMinor, today }: { id: string; balan
   const [error, setError] = useState<string | null>(null);
   const [key] = useState(() => crypto.randomUUID());
 
-  const dates = useMemo(() => Array.from({ length: count }, (_, i) => addMonths(first, i * gap)), [count, first, gap]);
+  const dates = useMemo(
+    () => Array.from({ length: count }, (_, i) => addMonths(first, i * gap)),
+    [count, first, gap],
+  );
   // Even split in paisa: the remainder goes to the first installments, one paisa each.
   const even = useMemo(() => {
     const base = Math.floor(balanceMinor / count);
     const extra = balanceMinor - base * count;
     return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
   }, [balanceMinor, count]);
-  const amounts = custom && custom.length === count ? custom.map((x) => Math.round(Number(x) * 100)) : even;
+  const amounts =
+    custom && custom.length === count ? custom.map((x) => Math.round(Number(x) * 100)) : even;
   const sum = amounts.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (sum !== balanceMinor) return setError(`The installments add up to ${pkr(sum)}, but ${pkr(balanceMinor)} is due.`);
+    if (sum !== balanceMinor)
+      return setError(`The installments add up to ${pkr(sum)}, but ${pkr(balanceMinor)} is due.`);
     setBusy(true);
     const res = await send('POST', `/fees/vouchers/${id}/installments`, {
       dueDates: dates,
@@ -65,11 +79,23 @@ export function InstallmentForm({ id, balanceMinor, today }: { id: string; balan
       </label>
       <label>
         First due date
-        <input type="date" min={today} value={first} onChange={(e) => setFirst(e.target.value)} required />
+        <input
+          type="date"
+          min={today}
+          value={first}
+          onChange={(e) => setFirst(e.target.value)}
+          required
+        />
       </label>
       <label>
         Months between installments
-        <input type="number" min={1} max={12} value={gap} onChange={(e) => setGap(Math.min(12, Math.max(1, Number(e.target.value) || 1)))} />
+        <input
+          type="number"
+          min={1}
+          max={12}
+          value={gap}
+          onChange={(e) => setGap(Math.min(12, Math.max(1, Number(e.target.value) || 1)))}
+        />
       </label>
       <div className="table-wrap">
         <table className="table">
@@ -111,8 +137,9 @@ export function InstallmentForm({ id, balanceMinor, today }: { id: string; balan
         </table>
       </div>
       <p className="muted">
-        The original voucher is kept as the record and shows "Moved to installments". Each installment is its own
-        voucher with its own number. Payments already received stay where they are.
+        The original voucher is kept as the record and shows "Moved to installments". Each
+        installment is its own voucher with its own number. Payments already received stay where
+        they are.
       </p>
       {error && (
         <p role="alert" className="alert">
@@ -120,7 +147,12 @@ export function InstallmentForm({ id, balanceMinor, today }: { id: string; balan
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn" disabled={busy}>
+        <button
+          type="submit"
+          className="btn"
+          disabled={busy}
+          {...hintProps('fees.installments.split')}
+        >
           {busy ? 'Splitting…' : 'Split voucher'}
         </button>
       </div>

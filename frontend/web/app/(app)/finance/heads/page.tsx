@@ -12,7 +12,7 @@ interface Head {
   active: boolean;
   uses: number;
 }
-export const HEAD_KINDS = ['monthly', 'annual', 'admission', 'registration', 'exam', 'transport', 'other'];
+const HEAD_KINDS = ['monthly', 'annual', 'admission', 'registration', 'exam', 'transport', 'other'];
 
 /** The names fees are reported under: Tuition, Transport, Admission... */
 export default async function FeeHeads() {
@@ -61,7 +61,13 @@ export default async function FeeHeads() {
             endpoint="/fees/heads"
             submit="Add head"
             fields={[
-              { name: 'name', label: 'Name', required: true, maxLength: 60, placeholder: 'e.g. Tuition' },
+              {
+                name: 'name',
+                label: 'Name',
+                required: true,
+                maxLength: 60,
+                placeholder: 'e.g. Tuition',
+              },
               {
                 name: 'kind',
                 label: 'Type',

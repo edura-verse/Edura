@@ -326,10 +326,11 @@ describe('audience builder and preview', () => {
     );
     expect(p.total).toBe(6);
     expect(p.byKind).toMatchObject({ guardian: 3, student: 3 });
-    expect(p.reach.email.optedOut).toBe(1);
-    expect(p.reach.email.reachable + p.reach.email.optedOut + p.reach.email.noContact).toBe(6);
-    expect(p.reach.sms.reachable).toBe(3); // guardians have phones; the new students have none
-    expect(p.reach.sms.noContact).toBe(3);
+    const { email, sms } = p.reach as Record<'email' | 'sms', Record<string, number>>;
+    expect(email.optedOut).toBe(1);
+    expect((email.reachable ?? 0) + (email.optedOut ?? 0) + (email.noContact ?? 0)).toBe(6);
+    expect(sms.reachable).toBe(3); // guardians have phones; the new students have none
+    expect(sms.noContact).toBe(3);
   });
   it('a fee condition narrows guardians to those who owe, and needs fees:read', async () => {
     const c3 = (
@@ -682,11 +683,11 @@ describe('sending: states, retries, receipts', () => {
       }),
       201,
     );
-    const k = await kid();
+    await kid();
     const res = await h
       .ok<{ id: string }>(
         campaign({
-          audience: { roles: [], userIds: [k.guardianUserId ?? ''].filter(Boolean) },
+          audience: { roles: [], userIds: [] },
           channels: ['whatsapp'],
           whatsappTemplateId: tpl.id,
         }).then((r) => r),
@@ -730,7 +731,7 @@ describe('sending: states, retries, receipts', () => {
     expect(await apply('delivered', 'wamid.nobody')).toBe(false); // unknown reference: the provider should retry
     const c3 = await counts(r2.id, 'whatsapp');
     expect(c3.delivered).toBe(1);
-    expect(c3.unknown).toBe(c1.sent - 1);
+    expect(c3.unknown).toBe((c1.sent ?? 0) - 1);
     // A delivered message cannot be failed afterwards.
     expect(await apply('failed')).toBe(true);
     expect((await counts(r2.id, 'whatsapp')).delivered).toBe(1);
@@ -1006,10 +1007,10 @@ describe('automations', () => {
       ),
     );
     expect(soonG).toHaveLength(1);
-    expect(soonG[0]).toContain('PKR 4,500');
-    expect(soonG[0]).toContain('March tuition');
+    expect(soonG?.[0]).toContain('PKR 4,500');
+    expect(soonG?.[0]).toContain('March tuition');
     expect(lateG).toHaveLength(1);
-    expect(lateG[0]).toContain('PKR 7,000');
+    expect(lateG?.[0]).toContain('PKR 7,000');
     const n = await h.db.withTenant(
       org(h.A.institutionId),
       async (tx) =>

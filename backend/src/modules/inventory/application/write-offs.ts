@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm';
+import { isApprovalRequired, requestApproval } from '../../../platform/approvals/engine.js';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import type { Actor } from '../../../platform/authz/actor.js';
 import type { Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { notifyUsers } from '../../communications/application/notify.js';
-import { isApprovalRequired, requestApproval } from '../../../platform/approvals/engine.js';
 import { disposeAsset, lockAsset } from './asset-ops.js';
 import { averageCost, itemOf, placeOf } from './shared.js';
 import { writeOffStock } from './stock-ops.js';

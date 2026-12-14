@@ -338,6 +338,9 @@ describe('every audit action has wording', () => {
     'calendar.event_': ['published', 'unpublished'],
     'requisition.': ['submitted', 'under_review', 'approved', 'rejected', 'fulfilled'],
     'results.exam_': ['submitted', 'returned', 'approved', 'published'],
+    // os-s2: what became of an online payment message
+    'fees.online_payment_': ['received', 'applied', 'ignored', 'failed', 'duplicate'],
+    'results.paper_': ['returned', 'approved'],
   };
   // Passed through a helper (`repost(..., 'quote.students_added')`), which the scan cannot see into.
   const VIA_HELPER = [

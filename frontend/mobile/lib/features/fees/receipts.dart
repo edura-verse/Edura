@@ -226,11 +226,17 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
             child: FilledButton(onPressed: _busy ? null : () => _settle('success'), child: const Text('Pay (test)')),
           ),
         ] else if (status == 'pending' && _i['checkoutUrl'] != null)
-          TextButton(
-            onPressed: () => Clipboard.setData(ClipboardData(text: '${_i['checkoutUrl']}')),
-            child: const Text('Copy address'),
+          Tooltip(
+            message: Hints.feesSandboxCopyAddress,
+            child: TextButton(
+              onPressed: () => Clipboard.setData(ClipboardData(text: '${_i['checkoutUrl']}')),
+              child: const Text('Copy address'),
+            ),
           ),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        Tooltip(
+          message: Hints.commonClose,
+          child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        ),
       ],
     );
   }

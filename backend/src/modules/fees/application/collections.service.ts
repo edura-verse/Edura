@@ -38,7 +38,12 @@ export class CollectionsService extends TenantService {
   private plan(open: OpenRow[], amountMinor: number) {
     const parts = allocate(
       amountMinor,
-      open.map((v) => ({ id: v.id, dueOn: v.due_on, voucherNo: v.voucher_no, balanceMinor: v.balance_minor })),
+      open.map((v) => ({
+        id: v.id,
+        dueOn: v.due_on,
+        voucherNo: v.voucher_no,
+        balanceMinor: v.balance_minor,
+      })),
     );
     if (!parts) throw new AppError('FEE_OVERPAYMENT');
     return parts.map((p) => {
@@ -69,11 +74,19 @@ export class CollectionsService extends TenantService {
   collect(
     a: Actor,
     studentUserId: string,
-    i: { amountMinor: number; receivedOn: string; method: string; reference?: string; idempotencyKey?: string },
+    i: {
+      amountMinor: number;
+      receivedOn: string;
+      method: string;
+      reference?: string;
+      idempotencyKey?: string;
+    },
   ) {
     return this.tenant(a, async (tx) => {
       const [st] = (
-        await tx.execute<{ n: number }>(sql`select 1 as n from students where user_id = ${studentUserId}`)
+        await tx.execute<{ n: number }>(
+          sql`select 1 as n from students where user_id = ${studentUserId}`,
+        )
       ).rows;
       if (!st) throw new AppError('RESOURCE_NOT_FOUND');
       // A repeated key answers with the first receipt before anything is worked out again.
@@ -101,10 +114,21 @@ export class CollectionsService extends TenantService {
   private async shape(
     tx: Tx,
     studentUserId: string,
-    r: { receiptId: string; receiptNo: number; totalMinor: number; payments: { voucherId: string; amountMinor: number }[]; replay: boolean },
+    r: {
+      receiptId: string;
+      receiptNo: number;
+      totalMinor: number;
+      payments: { voucherId: string; amountMinor: number }[];
+      replay: boolean;
+    },
   ) {
     const info = (
-      await tx.execute<{ id: string; voucher_no: number; title: string; balance_minor: number }>(sql`
+      await tx.execute<{
+        id: string;
+        voucher_no: number;
+        title: string;
+        balance_minor: number;
+      }>(sql`
         select b.id, v.voucher_no, b.title, b.balance_minor from fee_voucher_balances b join fee_vouchers v on v.id = b.id
         where b.student_user_id = ${studentUserId}`)
     ).rows;
@@ -140,7 +164,13 @@ export class CollectionsService extends TenantService {
     return this.tenant(a, async (tx) => {
       const kids = async () =>
         (
-          await tx.execute<{ id: string; voucher_no: number; installment_no: number; due_on: string; amount_minor: number }>(
+          await tx.execute<{
+            id: string;
+            voucher_no: number;
+            installment_no: number;
+            due_on: string;
+            amount_minor: number;
+          }>(
             sql`select id, voucher_no, installment_no, due_on::text as due_on, amount_minor from fee_vouchers where parent_voucher_id = ${voucherId} order by installment_no`,
           )
         ).rows.map((k) => ({
@@ -185,7 +215,8 @@ export class CollectionsService extends TenantService {
           from fee_vouchers v join fee_voucher_balances b on b.id = v.id where v.id = ${voucherId}`)
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
-      if (v.split_at || v.parent_voucher_id || v.balance_minor <= 0) throw new AppError('FEE_VOUCHER_SPLIT');
+      if (v.split_at || v.parent_voucher_id || v.balance_minor <= 0)
+        throw new AppError('FEE_VOUCHER_SPLIT');
       const parts = i.amountsMinor ?? splitEvenly(v.balance_minor, n);
       if (
         parts.length !== n ||
@@ -193,7 +224,10 @@ export class CollectionsService extends TenantService {
         parts.reduce((s, x) => s + x, 0) !== v.balance_minor
       )
         throw new AppError('VALIDATION_FAILED', [
-          { path: 'amounts', message: `the installments must add up to the balance, ${v.balance_minor / 100}` },
+          {
+            path: 'amounts',
+            message: `the installments must add up to the balance, ${v.balance_minor / 100}`,
+          },
         ]);
       for (const [k, due] of i.dueDates.entries())
         await tx.execute(sql`

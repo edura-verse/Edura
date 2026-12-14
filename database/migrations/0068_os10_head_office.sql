@@ -209,6 +209,7 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['org_shared_items', 'org_shared_copies', 'org_settings',
     'franchise_agreements', 'franchise_invoices', 'franchise_adjustments', 'franchise_payments'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format($p$CREATE POLICY org_super_admin ON %I TO app_runtime
       USING (organization_id = current_org_id() AND org_is_super_admin())
       WITH CHECK (organization_id = current_org_id() AND org_is_super_admin())$p$, t);

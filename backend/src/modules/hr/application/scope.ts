@@ -5,10 +5,17 @@ import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { notifyUsers, type Payload } from '../../communications/application/notify.js';
 
-/** Staff = an active member with any role but student and guardian. */
+/**
+ * The staff role (`mr`) applies where the session is: an organization-wide role (no campus), or a
+ * role in the campus the person is signed in to. At organization level (no campus set) every role counts.
+ */
+export const HERE = sql`(mr.campus_id is null or nullif(current_setting('app.campus_id', true), '') is null
+  or mr.campus_id = nullif(current_setting('app.campus_id', true), '')::uuid)`;
+
+/** Staff = an active member with any role but student and guardian, working here. */
 const STAFF = sql`m.status = 'active' and exists (
   select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-  where mr.membership_id = m.id and r.key not in ('student', 'guardian'))`;
+  where mr.membership_id = m.id and r.key not in ('student', 'guardian') and ${HERE})`;
 
 /** Everyone currently on staff. */
 export async function staffIds(tx: Tx): Promise<string[]> {
@@ -18,14 +25,14 @@ export async function staffIds(tx: Tx): Promise<string[]> {
   return r.rows.map((x) => x.user_id);
 }
 
-/** 404 unless this person is on staff (or was: `includeLeft` also accepts a suspended member, for exits and history). */
+/** 404 unless this person is on staff here (or was: `includeLeft` also accepts a suspended member, for exits and history). */
 export async function assertStaff(tx: Tx, userId: string, includeLeft = false) {
   const r = await tx.execute(sql`
     select 1 from memberships m
     where m.user_id = ${userId}
       and (${includeLeft ? sql`m.status in ('active', 'suspended')` : sql`m.status = 'active'`})
       and exists (select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
-                  where mr.membership_id = m.id and r.key not in ('student', 'guardian'))`);
+                  where mr.membership_id = m.id and r.key not in ('student', 'guardian') and ${HERE})`);
   if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
 }
 

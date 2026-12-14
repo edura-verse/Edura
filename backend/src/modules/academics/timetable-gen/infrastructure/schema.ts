@@ -22,12 +22,7 @@ import {
   tenantCol,
   tenantFk,
 } from '../../../../platform/db/columns.js';
-import {
-  classes,
-  rooms,
-  subjects,
-  timetablePeriods,
-} from '../../infrastructure/schema.js';
+import { classes, rooms, subjects, timetablePeriods } from '../../infrastructure/schema.js';
 
 /** A teacher's hours: unavailable (hard) or preferred (soft), per day and period of a campus's plan. */
 export const teacherAvailability = pgTable(
@@ -63,8 +58,14 @@ export const teacherLoadLimits = pgTable(
   (t) => [
     primaryKey({ columns: [t.institutionId, t.staffUserId] }),
     memberFk(t, t.staffUserId),
-    check('teacher_load_limits_day', sql`${t.maxPerDay} is null or ${t.maxPerDay} between 1 and 12`),
-    check('teacher_load_limits_week', sql`${t.maxPerWeek} is null or ${t.maxPerWeek} between 1 and 80`),
+    check(
+      'teacher_load_limits_day',
+      sql`${t.maxPerDay} is null or ${t.maxPerDay} between 1 and 12`,
+    ),
+    check(
+      'teacher_load_limits_week',
+      sql`${t.maxPerWeek} is null or ${t.maxPerWeek} between 1 and 80`,
+    ),
     check(
       'teacher_load_limits_consecutive',
       sql`${t.maxConsecutive} is null or ${t.maxConsecutive} between 1 and 12`,

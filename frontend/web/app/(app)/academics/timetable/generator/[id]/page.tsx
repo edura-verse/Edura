@@ -44,15 +44,14 @@ export default async function VersionPage({
     v.status === 'draft' && done
       ? await apiGet<{ hard: string[]; missing: string[] }>(`/timetable/versions/${id}/check`)
       : null;
-  const setup = done
-    ? await apiGet<Setup>(`/timetable/scheduling?campusId=${v.campusId}`)
-    : null;
+  const setup = done ? await apiGet<Setup>(`/timetable/scheduling?campusId=${v.campusId}`) : null;
   const q = new URLSearchParams(
     Object.entries({ classId: sp.classId, teacherUserId: sp.teacherId, roomId: sp.roomId }).filter(
       (e): e is [string, string] => Boolean(e[1]),
     ),
   ).toString();
-  const entries = q && done ? ((await apiGet<Row[]>(`/timetable/versions/${id}/entries?${q}`)) ?? []) : [];
+  const entries =
+    q && done ? ((await apiGet<Row[]>(`/timetable/versions/${id}/entries?${q}`)) ?? []) : [];
   const periods = v.periods as Period[];
   const classNames = new Map((setup?.classes ?? []).map((c) => [c.id, c.name]));
   const picked = [
@@ -75,8 +74,12 @@ export default async function VersionPage({
       <Card>
         <div className="row">
           <Pill tone={st.tone}>{st.label}</Pill>
-          {v.status === 'published' && <span className="muted">Live since {dateOf(v.publishedAt)}.</span>}
-          {v.status === 'archived' && <span className="muted">Replaced by a newer timetable. Kept for reference.</span>}
+          {v.status === 'published' && (
+            <span className="muted">Live since {dateOf(v.publishedAt)}.</span>
+          )}
+          {v.status === 'archived' && (
+            <span className="muted">Replaced by a newer timetable. Kept for reference.</span>
+          )}
           {v.decisionNote && v.status === 'draft' && (
             <span className="alert">Sent back: {v.decisionNote}</span>
           )}
@@ -85,13 +88,15 @@ export default async function VersionPage({
           <div className="stack-sm">
             <p>{v.stage ?? 'Working'}…</p>
             <Bar percent={v.progress} />
-            <p className="muted">This page updates by itself. You can leave it: the work continues.</p>
+            <p className="muted">
+              This page updates by itself. You can leave it: the work continues.
+            </p>
           </div>
         )}
         {v.generationStatus === 'failed' && (
           <p role="alert" className="alert">
-            The generator could not finish: {v.error ?? 'unknown problem'}. Delete this draft and try
-            again.
+            The generator could not finish: {v.error ?? 'unknown problem'}. Delete this draft and
+            try again.
           </p>
         )}
         {done && v.source === 'generated' && v.quality !== null && (
@@ -102,9 +107,9 @@ export default async function VersionPage({
                 : `A partial timetable was found: ${v.unplaced.reduce((n, u) => n + u.count, 0)} lessons could not be placed. Quality score ${v.quality} / 100 for the lessons that were.`}
             </h2>
             <p className="muted">
-              Every rule is followed for the lessons placed (no double-booked class, teacher or room,
-              no lessons in breaks or on closed days). The score rates how pleasant it is; it does not
-              claim to be the best possible.
+              Every rule is followed for the lessons placed (no double-booked class, teacher or
+              room, no lessons in breaks or on closed days). The score rates how pleasant it is; it
+              does not claim to be the best possible.
             </p>
             {v.breakdown && (
               <ul className="plain">
@@ -122,23 +127,26 @@ export default async function VersionPage({
       {v.unplaced.length > 0 && (
         <Card title="Lessons that could not be placed">
           <ul className="plain">
-            {v.unplaced.map((u, i) => (
-              <li key={`${u.classId}-${u.subjectId}-${i}`}>
+            {v.unplaced.map((u) => (
+              <li key={`${u.classId}-${u.subjectId}`}>
                 <strong>{u.count}</strong> {u.count === 1 ? 'lesson' : 'lessons'}: {u.reason}
               </li>
             ))}
           </ul>
           <p className="muted">
-            Fix the cause in Scheduling setup (more periods, another teacher, a bigger room) and make
-            the timetable again, or place the missing lessons by hand.
+            Fix the cause in Scheduling setup (more periods, another teacher, a bigger room) and
+            make the timetable again, or place the missing lessons by hand.
           </p>
         </Card>
       )}
       {v.issues.length > 0 && (
         <Card title="Things to know">
           <ul className="plain">
-            {v.issues.map((i, n) => (
-              <li key={`${i.code}-${n}`} className={i.severity === 'error' ? 'alert' : undefined}>
+            {v.issues.map((i) => (
+              <li
+                key={`${i.code}-${i.message}`}
+                className={i.severity === 'error' ? 'alert' : undefined}
+              >
                 {i.message}
               </li>
             ))}
@@ -159,7 +167,9 @@ export default async function VersionPage({
           )}
           {check.missing.length > 0 && (
             <>
-              <p className="muted">Still missing (allowed, but the class has fewer lessons than planned):</p>
+              <p className="muted">
+                Still missing (allowed, but the class has fewer lessons than planned):
+              </p>
               <ul className="plain">
                 {check.missing.slice(0, 15).map((m) => (
                   <li key={m}>{m}</li>
@@ -221,7 +231,11 @@ export default async function VersionPage({
           </form>
           {q ? (
             <Grid
-              heading={picked.length ? { kind: 'Timetable (this version)', name: picked.join(' · ') } : undefined}
+              heading={
+                picked.length
+                  ? { kind: 'Timetable (this version)', name: picked.join(' · ') }
+                  : undefined
+              }
               days={v.days}
               periods={periods}
               entries={entries}

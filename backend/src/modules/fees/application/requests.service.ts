@@ -122,7 +122,12 @@ export class RequestsService extends TenantService {
           sql`select pg_advisory_xact_lock(hashtextextended(${`fee-request:${a.institutionId}:${i.idempotencyKey}`}, 0))`,
         );
         const [old] = (
-          await tx.execute<{ id: string; status: string; voucher_id: string; amount_minor: number }>(
+          await tx.execute<{
+            id: string;
+            status: string;
+            voucher_id: string;
+            amount_minor: number;
+          }>(
             sql`select id, status, voucher_id, amount_minor from fee_requests where idempotency_key = ${i.idempotencyKey}`,
           )
         ).rows;
@@ -149,7 +154,8 @@ export class RequestsService extends TenantService {
           where v.id = ${voucherId}`)
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
-      if (i.amountMinor > v.payments - v.refunded - v.pending) throw new AppError('FEE_REFUND_EXCEEDS');
+      if (i.amountMinor > v.payments - v.refunded - v.pending)
+        throw new AppError('FEE_REFUND_EXCEEDS');
       const [row] = (
         await tx.execute<{ id: string }>(sql`
           insert into fee_requests (institution_id, campus_id, kind, voucher_id, amount_minor, method, reference, on_date,

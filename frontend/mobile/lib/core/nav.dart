@@ -212,6 +212,7 @@ const nav = [
   NavGroup('HR', 'clipboard', [
     NavItem('HR Dashboard', feature: 'hr', perm: 'hr:read'),
     NavItem('Staff Directory', feature: 'hr', perm: 'hr:read'),
+    NavItem('My HR Record', route: '/hr/my', feature: 'hr', staff: true),
     NavItem('My Leave', route: '/leave', staff: true, section: 'Leave'),
     NavItem('Leave Applications', route: '/hr/leave', perm: 'leave:approve', section: 'Leave'),
     NavItem('Leave Calendar', perm: 'leave:approve', section: 'Leave'),
@@ -219,7 +220,6 @@ const nav = [
     NavItem('Leave Types', perm: 'hr:manage', section: 'Leave'),
     NavItem('My Appraisals', route: '/appraisals', feature: 'hr', staff: true, section: 'Appraisals'),
     NavItem('Appraisal Cycles', feature: 'hr', perm: 'appraisals:manage', section: 'Appraisals'),
-    NavItem('My HR Record', route: '/hr/my', feature: 'hr', staff: true),
   ]),
   // os-s5: Admission CRM (Standard plan and up), as on the website.
   NavGroup('Admissions', 'cap', [

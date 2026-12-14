@@ -10,6 +10,10 @@ import { CalendarController } from './modules/academics/http/calendar.controller
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
 import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
 import { TimetableController } from './modules/academics/http/timetable.controller.js';
+import { GenerationService } from './modules/academics/timetable-gen/application/generation.service.js'; // os-s7
+import { SchedulingService } from './modules/academics/timetable-gen/application/scheduling.service.js'; // os-s7
+import { VersionsService } from './modules/academics/timetable-gen/application/versions.service.js'; // os-s7
+import { TimetableGenController } from './modules/academics/timetable-gen/http/timetable-gen.controller.js'; // os-s7
 import { AdmissionDecisionService } from './modules/admissions/application/decision.service.js'; // os-s5
 import { EnquiriesService } from './modules/admissions/application/enquiries.service.js'; // os-s5
 import { AdmissionEnrolService } from './modules/admissions/application/enrol.service.js'; // os-s5
@@ -23,14 +27,10 @@ import {
   AdmissionFamilyController,
   PublicEnquiryController,
 } from './modules/admissions/http/public-enquiry.controller.js'; // os-s5
-import { GenerationService } from './modules/academics/timetable-gen/application/generation.service.js'; // os-s7
-import { SchedulingService } from './modules/academics/timetable-gen/application/scheduling.service.js'; // os-s7
-import { VersionsService } from './modules/academics/timetable-gen/application/versions.service.js'; // os-s7
-import { TimetableGenController } from './modules/academics/timetable-gen/http/timetable-gen.controller.js'; // os-s7
 import { ExamBuilderService } from './modules/ai-tools/application/exam-builder.service.js'; // os-s9
 import { GenerationService as AiGenerationService } from './modules/ai-tools/application/generation.service.js'; // os-s9
 import { AiSettingsService } from './modules/ai-tools/application/settings.service.js'; // os-s9
-import { TemplatesService } from './modules/ai-tools/application/templates.service.js'; // os-s9
+import { TemplatesService as AiTemplatesService } from './modules/ai-tools/application/templates.service.js'; // os-s9
 import { UsageService } from './modules/ai-tools/application/usage.service.js'; // os-s9
 import { AiToolsController } from './modules/ai-tools/http/ai-tools.controller.js'; // os-s9
 import { ExamBuilderController } from './modules/ai-tools/http/exam-builder.controller.js'; // os-s9
@@ -72,24 +72,23 @@ import { DashboardService } from './modules/dashboard/application/dashboard.serv
 import { DashboardController } from './modules/dashboard/http/dashboard.controller.js';
 import { DiscussionsService } from './modules/discussions/application/discussions.service.js';
 import { DiscussionsController } from './modules/discussions/http/discussions.controller.js';
-import { FeesService } from './modules/fees/application/fees.service.js';
-import { FeesController } from './modules/fees/http/fees.controller.js';
-import { FilesService } from './modules/files/application/files.service.js';
-import { FilesController } from './modules/files/http/files.controller.js';
-import { FinanceService } from './modules/finance/application/finance.service.js';
-import { FinanceController } from './modules/finance/http/finance.controller.js';
+import { APPROVALS, EngineApprovals } from './modules/fees/application/approvals-port.js'; // os-s2
 import { CollectionsService } from './modules/fees/application/collections.service.js'; // os-s2
 import { ConcessionsService } from './modules/fees/application/concessions.service.js'; // os-s2
 import { FeeHeadsService } from './modules/fees/application/fee-heads.service.js'; // os-s2
 import { FeeReportsService } from './modules/fees/application/fee-reports.service.js'; // os-s2
+import { FeesService } from './modules/fees/application/fees.service.js';
 import { OnlinePaymentsService } from './modules/fees/application/online-payments.service.js'; // os-s2
 import { ReceiptsService } from './modules/fees/application/receipts.service.js'; // os-s2
 import { ReconciliationService } from './modules/fees/application/reconciliation.service.js'; // os-s2
 import { RequestsService } from './modules/fees/application/requests.service.js'; // os-s2
-import { APPROVALS, EngineApprovals } from './modules/fees/application/approvals-port.js'; // os-s2
 import { CollectionsController } from './modules/fees/http/collections.controller.js'; // os-s2
+import { FeesController } from './modules/fees/http/fees.controller.js';
 import { FeeReportsController } from './modules/fees/http/reports.controller.js'; // os-s2
-import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // os-s2
+import { FilesService } from './modules/files/application/files.service.js';
+import { FilesController } from './modules/files/http/files.controller.js';
+import { FinanceService } from './modules/finance/application/finance.service.js';
+import { FinanceController } from './modules/finance/http/finance.controller.js';
 import { GamesService } from './modules/games/application/games.service.js';
 import { GamesController } from './modules/games/http/games.controller.js';
 import { HomeworkService } from './modules/homework/application/homework.service.js';
@@ -210,6 +209,7 @@ import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
 import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
+import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // os-s2
 import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
 import {
   createRecordingStore,
@@ -410,7 +410,7 @@ export class AppModule {
         PapersService,
         AiSettingsService, // os-s9
         AiGenerationService, // os-s9
-        TemplatesService, // os-s9
+        AiTemplatesService, // os-s9
         UsageService, // os-s9
         ExamBuilderService, // os-s9
         RemarksService,

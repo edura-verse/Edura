@@ -21,34 +21,43 @@ const page = (url: string, headers: Record<string, string> = {}) =>
   new NextRequest(url, {
     headers: { host: new URL(url).host, 'sec-fetch-dest': 'document', ...headers },
   });
-const rewrite = (r: Response) => r.headers.get('x-middleware-rewrite') ?? '';
+/**
+ * What a visitor ends up on. A page load is first sent to the address's mask ("/") with the page it
+ * asked for remembered in a cookie; the next request to the mask is rewritten to that page.
+ */
+async function opens(url: string) {
+  const { proxy } = await import('../proxy');
+  const first = await proxy(page(url));
+  const view = decodeURIComponent(
+    /edura_view=([^;,\s]*)/.exec(first.headers.get('set-cookie') ?? '')?.[1] ?? '',
+  );
+  const home = new URL('/', url).href;
+  const again = await proxy(page(home, { cookie: `edura_view=${encodeURIComponent(view)}` }));
+  return { view, rewrite: again.headers.get('x-middleware-rewrite') ?? '' };
+}
 
 describe('public enquiry form address', () => {
   it('/<code>/enquire opens the form page for a signed-out visitor', async () => {
-    const { proxy } = await import('../proxy');
-    expect(rewrite(await proxy(page('https://edura.ai/greenfield/enquire')))).toMatch(
-      /\/enquire\/greenfield$/,
-    );
+    const r = await opens('https://edura.ai/greenfield/enquire');
+    expect(r.view).toBe('/enquire/greenfield');
+    expect(r.rewrite).toMatch(/\/enquire\/greenfield$/);
   });
 
   it('/enquire on an organization address opens that organization form', async () => {
-    const { proxy } = await import('../proxy');
-    expect(rewrite(await proxy(page('https://beacon.edura.ai/enquire')))).toMatch(
-      /\/enquire\/beacon$/,
-    );
+    const r = await opens('https://beacon.edura.ai/enquire');
+    expect(r.view).toBe('/enquire/beacon');
+    expect(r.rewrite).toMatch(/\/enquire\/beacon$/);
   });
 
   it('a reserved or malformed code is not turned into a form address', async () => {
-    const { proxy } = await import('../proxy');
     for (const bad of ['admissions', 'a', 'Bad_Code', '-x-', 'x'.repeat(41)])
-      expect(rewrite(await proxy(page(`https://edura.ai/${bad}/enquire`))), bad).not.toMatch(
-        /\/enquire\/[^/]+$/,
+      expect((await opens(`https://edura.ai/${bad}/enquire`)).view, bad).not.toMatch(
+        /^\/enquire\/[^/]+$/,
       );
   });
 
   it('never serves the form on the hidden owner portal path or lets a deeper path through', async () => {
-    const { proxy } = await import('../proxy');
-    expect(rewrite(await proxy(page('https://edura.ai/greenfield/enquire/extra')))).not.toMatch(
+    expect((await opens('https://edura.ai/greenfield/enquire/extra')).view).not.toMatch(
       /\/enquire\/greenfield$/,
     );
   });

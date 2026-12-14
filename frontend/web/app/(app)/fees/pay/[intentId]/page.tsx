@@ -28,8 +28,8 @@ export default async function PayPage({ params }: { params: Promise<{ intentId: 
     <div className="stack narrow-page">
       {i.sandbox && (
         <p role="note" className="alert">
-          <strong>SANDBOX.</strong> This is a test payment page. No real money moves, and it is only available in
-          testing environments.
+          <strong>SANDBOX.</strong> This is a test payment page. No real money moves, and it is only
+          available in testing environments.
         </p>
       )}
       <section className="card card-body stack-sm">
@@ -46,7 +46,8 @@ export default async function PayPage({ params }: { params: Promise<{ intentId: 
         )}
         {i.status === 'failed' && (
           <p role="alert" className="alert">
-            The payment did not go through{i.failureReason ? `: ${i.failureReason}` : ''}. Nothing was charged.
+            The payment did not go through{i.failureReason ? `: ${i.failureReason}` : ''}. Nothing
+            was charged.
           </p>
         )}
         {(i.status === 'expired' || i.status === 'cancelled') && (

@@ -20,11 +20,25 @@ export class FeeHeadsService extends TenantService {
   list(a: Actor) {
     return this.tenant(a, async (tx) =>
       (
-        await tx.execute<{ id: string; name: string; kind: string; taxable: boolean; active: boolean; uses: number }>(sql`
+        await tx.execute<{
+          id: string;
+          name: string;
+          kind: string;
+          taxable: boolean;
+          active: boolean;
+          uses: number;
+        }>(sql`
           select h.id, h.name, h.kind, h.taxable, h.active,
             ((select count(*) from fee_structures s where s.fee_head_id = h.id) + (select count(*) from fee_vouchers v where v.fee_head_id = h.id))::int as uses
           from fee_heads h order by h.active desc, lower(h.name)`)
-      ).rows.map((h) => ({ id: h.id, name: h.name, kind: h.kind, taxable: h.taxable, active: h.active, uses: h.uses })),
+      ).rows.map((h) => ({
+        id: h.id,
+        name: h.name,
+        kind: h.kind,
+        taxable: h.taxable,
+        active: h.active,
+        uses: h.uses,
+      })),
     );
   }
 

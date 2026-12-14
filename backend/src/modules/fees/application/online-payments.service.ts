@@ -3,16 +3,20 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import type { Actor } from '../../../platform/authz/actor.js';
-import { ENV } from '../../../platform/config/tokens.js';
 import type { Env } from '../../../platform/config/env.js';
+import { ENV } from '../../../platform/config/tokens.js';
+import type { Tx } from '../../../platform/db/db.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { GATEWAYS, type GatewayRegistry } from '../../../platform/payments/gateways.js';
+import type {
+  GatewayEvent,
+  PaymentGateway,
+  RawWebhook,
+} from '../../../platform/payments/payment-gateway.port.js';
 import { ProviderSecrets } from '../../../platform/secrets/provider-secrets.js';
 import { markWebhookProcessed, recordWebhookEvent } from '../../../platform/webhooks/verify.js';
-import type { GatewayEvent, PaymentGateway, RawWebhook } from '../../../platform/payments/payment-gateway.port.js';
-import type { Tx } from '../../../platform/db/db.js';
 import { todayFor } from '../../academics/application/academics.service.js';
 import { inList, recordPayments } from './payments.js';
 
@@ -48,7 +52,11 @@ export class OnlinePaymentsService extends TenantService {
   }
 
   /** The institute's stored credentials for a provider; null when any the adapter needs is missing. */
-  private async credentials(tx: Tx, institutionId: string, gw: PaymentGateway): Promise<Record<string, string> | null> {
+  private async credentials(
+    tx: Tx,
+    institutionId: string,
+    gw: PaymentGateway,
+  ): Promise<Record<string, string> | null> {
     const out: Record<string, string> = {};
     for (const k of gw.credentialKeys) {
       const v = await this.secrets.reveal(tx, institutionId, gw.key, k);
@@ -118,16 +126,23 @@ export class OnlinePaymentsService extends TenantService {
           { path: 'provider', message: 'that provider is not available (yet) in this environment' },
         ]);
       if (i.enabled && !i.provider)
-        throw new AppError('VALIDATION_FAILED', [{ path: 'provider', message: 'choose a provider first' }]);
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'provider', message: 'choose a provider first' },
+        ]);
       const chosen = this.gateways.get(i.provider);
       if (i.enabled && chosen && (await this.credentials(tx, a.institutionId, chosen)) === null)
-        throw new AppError('VALIDATION_FAILED', [{ path: 'provider', message: 'store the provider\'s credentials first' }]);
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'provider', message: "store the provider's credentials first" },
+        ]);
       await tx.execute(sql`
         insert into fee_settings (institution_id, gateway_provider, gateway_enabled)
         values (${a.institutionId}, ${i.provider}, ${i.enabled})
         on conflict (institution_id) do update set gateway_provider = excluded.gateway_provider,
           gateway_enabled = excluded.gateway_enabled, updated_at = now()`);
-      await this.audit(tx, a, 'fees.gateway_set', undefined, undefined, { provider: i.provider, enabled: i.enabled });
+      await this.audit(tx, a, 'fees.gateway_set', undefined, undefined, {
+        provider: i.provider,
+        enabled: i.enabled,
+      });
     });
   }
 
@@ -135,7 +150,9 @@ export class OnlinePaymentsService extends TenantService {
   setCredential(a: Actor, provider: string, keyName: string, value: string) {
     const gw = this.gateways.get(provider);
     if (!gw || !gw.credentialKeys.includes(keyName))
-      throw new AppError('VALIDATION_FAILED', [{ path: 'keyName', message: 'that provider does not use this credential' }]);
+      throw new AppError('VALIDATION_FAILED', [
+        { path: 'keyName', message: 'that provider does not use this credential' },
+      ]);
     return this.tenant(a, (tx) => this.secrets.set(tx, a, provider, keyName, value));
   }
 
@@ -151,7 +168,14 @@ export class OnlinePaymentsService extends TenantService {
   list(a: Actor) {
     return this.tenant(a, async (tx) =>
       (
-        await tx.execute<IntentRow & { voucher_no: number; student: string; receipt_no: number | null; created_at: string }>(sql`
+        await tx.execute<
+          IntentRow & {
+            voucher_no: number;
+            student: string;
+            receipt_no: number | null;
+            created_at: string;
+          }
+        >(sql`
           select ${INTENT}, v.voucher_no, su.display_name as student, r.receipt_no, i.created_at::text as created_at
           from payment_intents i join fee_vouchers v on v.id = i.voucher_id join users su on su.id = i.student_user_id
           left join fee_receipts r on r.id = i.receipt_id order by i.created_at desc limit 300`)
@@ -171,19 +195,41 @@ export class OnlinePaymentsService extends TenantService {
       const { gw, credentials } = await this.usable(tx, a.institutionId);
       if (!gw) throw new AppError('PAYMENT_GATEWAY_NOT_AVAILABLE');
       // Two taps with one key queue here; the second finds the first one's intent.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pay-intent:${a.institutionId}:${i.idempotencyKey}`}, 0))`);
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`pay-intent:${a.institutionId}:${i.idempotencyKey}`}, 0))`,
+      );
       const [old] = (
-        await tx.execute<IntentRow>(sql`select ${INTENT} from payment_intents i where i.idempotency_key = ${i.idempotencyKey}`)
+        await tx.execute<IntentRow>(
+          sql`select ${INTENT} from payment_intents i where i.idempotency_key = ${i.idempotencyKey}`,
+        )
       ).rows;
       if (old) {
-        if (old.voucher_id !== voucherId || old.payer_user_id !== a.userId) throw new AppError('RESOURCE_CONFLICT');
-        const v = (await tx.execute<{ title: string; voucher_no: number }>(sql`select title, voucher_no from fee_vouchers where id = ${voucherId}`)).rows[0];
+        if (old.voucher_id !== voucherId || old.payer_user_id !== a.userId)
+          throw new AppError('RESOURCE_CONFLICT');
+        const v = (
+          await tx.execute<{ title: string; voucher_no: number }>(
+            sql`select title, voucher_no from fee_vouchers where id = ${voucherId}`,
+          )
+        ).rows[0];
         // Still "created": the first call has not got its checkout yet (or died); this call finishes it.
-        return { intent: old, fresh: old.status === 'created', title: v?.title ?? '', voucherNo: v?.voucher_no ?? 0, payer: '', credentials };
+        return {
+          intent: old,
+          fresh: old.status === 'created',
+          title: v?.title ?? '',
+          voucherNo: v?.voucher_no ?? 0,
+          payer: '',
+          credentials,
+        };
       }
       await tx.execute(sql`select 1 from fee_vouchers where id = ${voucherId} for update`);
       const [v] = (
-        await tx.execute<{ student_user_id: string; campus_id: string; title: string; voucher_no: number; balance_minor: number }>(sql`
+        await tx.execute<{
+          student_user_id: string;
+          campus_id: string;
+          title: string;
+          voucher_no: number;
+          balance_minor: number;
+        }>(sql`
           select v.student_user_id, v.campus_id, v.title, v.voucher_no, b.balance_minor
           from fee_vouchers v join fee_voucher_balances b on b.id = v.id
           where v.id = ${voucherId} and v.student_user_id in (${inList(studentIds)})`)
@@ -201,14 +247,23 @@ export class OnlinePaymentsService extends TenantService {
             receipt_id, failure_reason, expires_at::text as expires_at, institution_id`)
       ).rows;
       const [me] = (
-        await tx.execute<{ name: string }>(sql`select display_name as name from users where id = ${a.userId}`)
+        await tx.execute<{ name: string }>(
+          sql`select display_name as name from users where id = ${a.userId}`,
+        )
       ).rows;
       await this.audit(tx, a, 'fees.online_payment_started', 'fee_voucher', voucherId, {
         voucherNo: v.voucher_no,
         amountMinor: amount,
         provider: gw.key,
       });
-      return { intent: row as IntentRow, fresh: true, title: v.title, voucherNo: v.voucher_no, payer: me?.name ?? '', credentials };
+      return {
+        intent: row as IntentRow,
+        fresh: true,
+        title: v.title,
+        voucherNo: v.voucher_no,
+        payer: me?.name ?? '',
+        credentials,
+      };
     });
     if (!made.fresh) return this.shape(made.intent);
     // The provider is called with no database transaction open.
@@ -232,12 +287,18 @@ export class OnlinePaymentsService extends TenantService {
         ).rows;
         if (u) return this.shape(u);
         // A parallel call with the same key got there first.
-        const [now] = (await tx.execute<IntentRow>(sql`select ${INTENT} from payment_intents i where i.id = ${made.intent.id}`)).rows;
+        const [now] = (
+          await tx.execute<IntentRow>(
+            sql`select ${INTENT} from payment_intents i where i.id = ${made.intent.id}`,
+          )
+        ).rows;
         return this.shape(now as IntentRow);
       });
     } catch (e) {
       await this.tenant(a, (tx) =>
-        tx.execute(sql`update payment_intents set status = 'failed', failure_reason = 'the provider could not start the payment', updated_at = now() where id = ${made.intent.id} and status = 'created'`),
+        tx.execute(
+          sql`update payment_intents set status = 'failed', failure_reason = 'the provider could not start the payment', updated_at = now() where id = ${made.intent.id} and status = 'created'`,
+        ),
       );
       if (e instanceof AppError) throw e;
       throw new AppError('SERVICE_UNAVAILABLE');
@@ -249,7 +310,9 @@ export class OnlinePaymentsService extends TenantService {
     if (!studentIds.length) throw new AppError('RESOURCE_NOT_FOUND');
     return this.tenant(a, async (tx) => {
       const [r] = (
-        await tx.execute<IntentRow & { voucher_no: number; receipt_no: number | null; title: string }>(sql`
+        await tx.execute<
+          IntentRow & { voucher_no: number; receipt_no: number | null; title: string }
+        >(sql`
           select ${INTENT}, v.voucher_no, v.title, r.receipt_no from payment_intents i join fee_vouchers v on v.id = i.voucher_id
           left join fee_receipts r on r.id = i.receipt_id
           where i.id = ${id} and i.student_user_id in (${inList(studentIds)})`)
@@ -270,7 +333,9 @@ export class OnlinePaymentsService extends TenantService {
     if (it.provider !== 'sandbox') throw new AppError('RESOURCE_NOT_FOUND');
     const [ref] = (
       await this.tenant(a, (tx) =>
-        tx.execute<{ provider_ref: string }>(sql`select provider_ref from payment_intents where id = ${id}`),
+        tx.execute<{ provider_ref: string }>(
+          sql`select provider_ref from payment_intents where id = ${id}`,
+        ),
       )
     ).rows;
     const body = Buffer.from(
@@ -283,7 +348,10 @@ export class OnlinePaymentsService extends TenantService {
         reason: outcome === 'fail' ? 'The sandbox payer declined' : undefined,
       }),
     );
-    await this.handleWebhook('sandbox', a.institutionId, { headers: { 'x-sandbox-signature': sandbox.sign(body) }, body });
+    await this.handleWebhook('sandbox', a.institutionId, {
+      headers: { 'x-sandbox-signature': sandbox.sign(body) },
+      body,
+    });
     return this.intent(a, studentIds, id);
   }
 
@@ -343,7 +411,8 @@ export class OnlinePaymentsService extends TenantService {
         ).rows;
         if ((b?.balance_minor ?? 0) < it.amount_minor) {
           outcome = 'failed';
-          detail = 'the voucher no longer owes this amount; the money needs a manual refund at the provider';
+          detail =
+            'the voucher no longer owes this amount; the money needs a manual refund at the provider';
         } else {
           const r = await recordPayments(
             tx,
@@ -369,10 +438,11 @@ export class OnlinePaymentsService extends TenantService {
         values (${it.institution_id}, ${it.id}, ${providerKey}, ${ev.eventId}, ${ev.type}, ${outcome}, ${detail},
           ${JSON.stringify({ providerRef: ev.providerRef, amountMinor: ev.amountMinor, type: ev.type })}::jsonb)`);
       await markWebhookProcessed(tx, seen.id as string);
+      const what = outcome === 'applied' && ev.type === 'payment.succeeded' ? 'received' : outcome;
       await recordAudit(tx, {
         institutionId: it.institution_id,
         actorUserId: it.payer_user_id,
-        action: `fees.online_payment_${outcome === 'applied' && ev.type === 'payment.succeeded' ? 'received' : outcome}`,
+        action: `fees.online_payment_${what}`,
         entityType: 'payment_intent',
         entityId: it.id,
         meta: { provider: providerKey, eventId: ev.eventId, detail },

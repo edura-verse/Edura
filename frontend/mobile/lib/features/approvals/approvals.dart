@@ -231,7 +231,8 @@ class _ApprovalDetailScreenState extends ConsumerState<ApprovalDetailScreen> {
         ),
       ),
     );
-    reason.dispose();
+    // Not disposed here: the sheet is still animating out and its TextField reads the controller.
+    // It holds no listeners of its own, so it is simply collected.
     if (why != null && mounted) await _post('reject', {'reason': why});
   }
 

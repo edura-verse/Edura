@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { JobRunner, runDueJobs } from '../src/platform/jobs/runner.js';
 import { AccessCache } from '../src/modules/identity/application/sessions.service.js';
 import { csvText } from '../src/modules/reports/application/export.js';
 import { ReportsService } from '../src/modules/reports/application/reports.service.js';
 import { registerReport } from '../src/modules/reports/domain/registry.js';
+import { JobRunner, runDueJobs } from '../src/platform/jobs/runner.js';
 import { addCampus, addMember, PASSWORD } from './fixtures.js';
 import { harness } from './harness.js';
 import { asPlatform, attend, buildInstitute, type Inst, voucher } from './head-office-world.js';
@@ -422,19 +422,41 @@ describe('reports hub: scheduled reports', () => {
     expect(c2).toBeTruthy();
   });
   it('the platform job queue sends it: an hourly reports.run_due job per institute', async () => {
-    const made = await h.ok<{ id: string }>(h.call('POST', '/reports/schedules', h.adminA, body({ title: 'Queued weekly', frequency: 'weekly', weekday: 1 })), 201);
+    const made = await h.ok<{ id: string }>(
+      h.call(
+        'POST',
+        '/reports/schedules',
+        h.adminA,
+        body({ title: 'Queued weekly', frequency: 'weekly', weekday: 1 }),
+      ),
+      201,
+    );
     await due(made.id);
     // Enqueue this hour's job for every institute (what the worker does), then run the queue once.
     expect(await new JobRunner(h.db).scheduleDue()).toBeGreaterThan(0);
     const pass = await runDueJobs(h.db);
     expect(pass.dead).toBe(0);
-    const mine = await asPlatform(h, (tx) => tx.execute<{ status: string }>(sql`select status from report_runs where schedule_id = ${made.id}`));
+    const mine = await asPlatform(h, (tx) =>
+      tx.execute<{ status: string }>(
+        sql`select status from report_runs where schedule_id = ${made.id}`,
+      ),
+    );
     expect(mine.rows).toEqual([{ status: 'done' }]);
-    const job = await asPlatform(h, (tx) => tx.execute<{ status: string }>(sql`select status from jobs where kind = 'reports.run_due' and institution_id = ${h.A.institutionId}`));
+    const job = await asPlatform(h, (tx) =>
+      tx.execute<{ status: string }>(
+        sql`select status from jobs where kind = 'reports.run_due' and institution_id = ${h.A.institutionId}`,
+      ),
+    );
     expect(job.rows.map((j) => j.status)).toEqual(['done']);
     // Run again in the same hour: nothing new (the job key is per hour, and the schedule already moved on).
     await new JobRunner(h.db).scheduleDue();
     await runDueJobs(h.db);
-    expect((await asPlatform(h, (tx) => tx.execute(sql`select 1 from report_runs where schedule_id = ${made.id}`))).rows).toHaveLength(1);
+    expect(
+      (
+        await asPlatform(h, (tx) =>
+          tx.execute(sql`select 1 from report_runs where schedule_id = ${made.id}`),
+        )
+      ).rows,
+    ).toHaveLength(1);
   });
 });

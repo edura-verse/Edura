@@ -38,8 +38,17 @@ export class SandboxGateway implements PaymentGateway {
   readWebhook(raw: RawWebhook): GatewayEvent {
     const header = raw.headers['x-sandbox-signature'];
     // Signature first, before the body is parsed or believed.
-    assertSignature(this.secret, raw.body, typeof header === 'string' ? header : undefined, { prefix: 'sha256=' });
-    let e: { id?: unknown; type?: unknown; providerRef?: unknown; amountMinor?: unknown; createdAt?: unknown; reason?: unknown };
+    assertSignature(this.secret, raw.body, typeof header === 'string' ? header : undefined, {
+      prefix: 'sha256=',
+    });
+    let e: {
+      id?: unknown;
+      type?: unknown;
+      providerRef?: unknown;
+      amountMinor?: unknown;
+      createdAt?: unknown;
+      reason?: unknown;
+    };
     try {
       e = JSON.parse(raw.body.toString('utf8'));
     } catch {

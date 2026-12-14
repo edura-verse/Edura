@@ -6,6 +6,7 @@ import { messageFor, send } from '../../../../../lib/client';
 import { fmtDate, pkr } from '../../../../../lib/format';
 import { hintProps } from '../../../../../lib/hints';
 import { DateInput } from '../../../../date-input';
+import { InfoHint } from '../../../info-hint';
 
 interface Alloc {
   voucherId: string;
@@ -16,7 +17,15 @@ interface Alloc {
   balanceAfterMinor: number;
 }
 
-export function CollectForm({ studentId, dueMinor, today }: { studentId: string; dueMinor: number; today: string }) {
+export function CollectForm({
+  studentId,
+  dueMinor,
+  today,
+}: {
+  studentId: string;
+  dueMinor: number;
+  today: string;
+}) {
   const [plan, setPlan] = useState<Alloc[] | null>(null);
   const [receipt, setReceipt] = useState<{ receiptNo: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,13 +52,19 @@ export function CollectForm({ studentId, dueMinor, today }: { studentId: string;
     });
     setBusy(false);
     if (res.ok) setPlan(res.data.allocations as unknown as Alloc[]);
-    else setError(messageFor(res.data.code, { FEE_OVERPAYMENT: `That is more than the ${pkr(dueMinor)} due.` }));
+    else
+      setError(
+        messageFor(res.data.code, {
+          FEE_OVERPAYMENT: `That is more than the ${pkr(dueMinor)} due.`,
+        }),
+      );
   }
 
   if (receipt)
     return (
       <p role="status" className="notice-ok">
-        Recorded under receipt no. {receipt.receiptNo}. <Link href={`/fees/receipts/${receipt.receiptNo}`}>Open the receipt</Link>
+        Recorded under receipt no. {receipt.receiptNo}.{' '}
+        <Link href={`/fees/receipts/${receipt.receiptNo}`}>Open the receipt</Link>
       </p>
     );
 
@@ -57,7 +72,16 @@ export function CollectForm({ studentId, dueMinor, today }: { studentId: string;
     <form onSubmit={show} className="form card card-body" id="collect">
       <label>
         Amount received (PKR)
-        <input name="amount" type="number" min={1} max={dueMinor / 100} step={1} defaultValue={dueMinor / 100} required onChange={() => setPlan(null)} />
+        <input
+          name="amount"
+          type="number"
+          min={1}
+          max={dueMinor / 100}
+          step={1}
+          defaultValue={dueMinor / 100}
+          required
+          onChange={() => setPlan(null)}
+        />
       </label>
       <label>
         Date received
@@ -110,27 +134,43 @@ export function CollectForm({ studentId, dueMinor, today }: { studentId: string;
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn secondary" disabled={busy} {...hintProps('fees.collect.preview')}>
+        <button
+          type="submit"
+          className="btn secondary"
+          disabled={busy}
+          {...hintProps('fees.collect.preview')}
+        >
           Show how it is applied
         </button>
         {plan && (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            {...hintProps('fees.collect.confirm')}
-            onClick={async () => {
-              const form = document.getElementById('collect') as HTMLFormElement;
-              setBusy(true);
-              setError(null);
-              const res = await send('POST', `/fees/students/${studentId}/collect`, { ...body(new FormData(form)), idempotencyKey: key });
-              setBusy(false);
-              if (res.ok) setReceipt({ receiptNo: Number(res.data.receiptNo) });
-              else setError(messageFor(res.data.code, { FEE_OVERPAYMENT: `That is more than the ${pkr(dueMinor)} due.` }));
-            }}
-          >
-            Record payment
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              {...hintProps('fees.collect.confirm')}
+              onClick={async () => {
+                const form = document.getElementById('collect') as HTMLFormElement;
+                setBusy(true);
+                setError(null);
+                const res = await send('POST', `/fees/students/${studentId}/collect`, {
+                  ...body(new FormData(form)),
+                  idempotencyKey: key,
+                });
+                setBusy(false);
+                if (res.ok) setReceipt({ receiptNo: Number(res.data.receiptNo) });
+                else
+                  setError(
+                    messageFor(res.data.code, {
+                      FEE_OVERPAYMENT: `That is more than the ${pkr(dueMinor)} due.`,
+                    }),
+                  );
+              }}
+            >
+              Record payment
+            </button>
+            <InfoHint id="fees.collect.confirm" />
+          </>
         )}
       </div>
     </form>

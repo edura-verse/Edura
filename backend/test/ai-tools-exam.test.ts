@@ -2,7 +2,15 @@ import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiService } from '../src/platform/ai/ai.service.js';
 import { ALL_CAMPUSES } from '../src/platform/db/db.js';
-import { AI_ON, calls, installAdapter, newKey, resetAdapter, settle, track } from './ai-tools-world.js';
+import {
+  AI_ON,
+  calls,
+  installAdapter,
+  newKey,
+  resetAdapter,
+  settle,
+  track,
+} from './ai-tools-world.js';
 import { harness } from './harness.js';
 
 type H = Awaited<ReturnType<typeof harness>>;

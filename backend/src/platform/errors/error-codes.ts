@@ -208,8 +208,14 @@ export const ERROR_CATALOG = {
   },
   TIMETABLE_BREAK_PERIOD: { status: 400, title: 'Lessons cannot be placed in a break period' },
   // os-s7: timetable generator
-  TIMETABLE_NOT_WORKING_DAY: { status: 400, title: 'That day is not a working day of the institute' },
-  TIMETABLE_ROOM_TOO_SMALL: { status: 409, title: 'The room has fewer seats than the class has students' },
+  TIMETABLE_NOT_WORKING_DAY: {
+    status: 400,
+    title: 'That day is not a working day of the institute',
+  },
+  TIMETABLE_ROOM_TOO_SMALL: {
+    status: 409,
+    title: 'The room has fewer seats than the class has students',
+  },
   TIMETABLE_NOTHING_TO_GENERATE: {
     status: 400,
     title: 'No class has subjects with periods per week to schedule',

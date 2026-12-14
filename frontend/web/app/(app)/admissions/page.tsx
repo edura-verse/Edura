@@ -129,7 +129,7 @@ export default async function AdmissionsDashboard({
       <Card title="Enquiries by month (last 12 months)">
         <div className="bars">
           {d.trend.map((m) => (
-            <div key={m.month}>
+            <div key={m.month} style={{ gridTemplateColumns: '110px 1fr max-content' }}>
               <span>{m.month}</span>
               <span className="progress">
                 <span style={{ width: `${(100 * m.enquiries) / maxTrend}%` }} />

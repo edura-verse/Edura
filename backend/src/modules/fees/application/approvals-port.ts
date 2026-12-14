@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { requestApproval, isApprovalRequired } from '../../../platform/approvals/engine.js';
+import { isApprovalRequired, requestApproval } from '../../../platform/approvals/engine.js';
 import type { Actor } from '../../../platform/authz/actor.js';
 import type { Tx } from '../../../platform/db/db.js';
 

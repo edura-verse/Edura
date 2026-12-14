@@ -20,7 +20,13 @@ export function SandboxButtons({ id }: { id: string }) {
   return (
     <>
       <div className="row">
-        <button type="button" className="btn" disabled={busy} {...hintProps('fees.sandbox.pay')} onClick={() => go('success')}>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          {...hintProps('fees.sandbox.pay')}
+          onClick={() => go('success')}
+        >
           Pay (test)
         </button>
         <button

@@ -55,7 +55,8 @@ export function parseDate(raw: string, fmt: DateFormat): string | null {
   const m = /^(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})/.exec(raw.trim());
   if (!m) return null;
   const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const [y, mo, d] = fmt === 'YYYY-MM-DD' ? [a, b, c] : fmt === 'MM/DD/YYYY' ? [c, a, b] : [c, b, a];
+  const [y, mo, d] =
+    fmt === 'YYYY-MM-DD' ? [a, b, c] : fmt === 'MM/DD/YYYY' ? [c, a, b] : [c, b, a];
   const t = new Date(Date.UTC(y, mo - 1, d));
   if (y < 1990 || t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d)
     return null;
@@ -108,23 +109,35 @@ export function readStatement(
   const lines: StatementLine[] = [];
   const errors: { line: number; message: string }[] = [];
   let skipped = 0;
-  rows.slice(1).forEach((r, k) => {
+  for (const [k, r] of rows.slice(1).entries()) {
     const lineNo = k + 2;
     const credit = (r[iCredit] ?? '').trim();
-    if (!credit) return void skipped++;
+    if (!credit) {
+      skipped++;
+      continue;
+    }
     const amount = parseAmountMinor(credit);
-    if (amount === null) return void errors.push({ line: lineNo, message: 'Not an amount.' });
-    if (amount <= 0) return void skipped++;
+    if (amount === null) {
+      errors.push({ line: lineNo, message: 'Not an amount.' });
+      continue;
+    }
+    if (amount <= 0) {
+      skipped++;
+      continue;
+    }
     const postedOn = parseDate(r[iDate] ?? '', m.dateFormat);
-    if (!postedOn) return void errors.push({ line: lineNo, message: 'Not a valid date.' });
+    if (!postedOn) {
+      errors.push({ line: lineNo, message: 'Not a valid date.' });
+      continue;
+    }
     lines.push({
       lineNo,
       postedOn,
       description: (r[iDesc] ?? '').trim().slice(0, 500),
-      reference: iRef >= 0 ? ((r[iRef] ?? '').trim().slice(0, 200) || null) : null,
+      reference: iRef >= 0 ? (r[iRef] ?? '').trim().slice(0, 200) || null : null,
       creditMinor: amount,
     });
-  });
+  }
   return { lines, skipped, errors };
 }
 
@@ -176,7 +189,8 @@ export function matchLines(lines: StatementLine[], payments: Candidate[]): Match
     const [found, by] = viaNo.length
       ? ([viaNo, 'voucher_no'] as const)
       : ([viaAmount, 'amount_date'] as const);
-    if (!found.length) return { status: 'unmatched', paymentId: null, candidates: [], matchedBy: null };
+    if (!found.length)
+      return { status: 'unmatched', paymentId: null, candidates: [], matchedBy: null };
     const ids = found.map((p) => p.paymentId);
     return found.length === 1
       ? { status: 'suggested', paymentId: ids[0] as string, candidates: ids, matchedBy: by }
@@ -184,7 +198,8 @@ export function matchLines(lines: StatementLine[], payments: Candidate[]): Match
   });
   const claims = new Map<string, number>();
   for (const m of out)
-    if (m.status === 'suggested') claims.set(m.paymentId as string, (claims.get(m.paymentId as string) ?? 0) + 1);
+    if (m.status === 'suggested')
+      claims.set(m.paymentId as string, (claims.get(m.paymentId as string) ?? 0) + 1);
   for (const m of out)
     if (m.status === 'suggested' && (claims.get(m.paymentId as string) ?? 0) > 1) {
       m.status = 'ambiguous';

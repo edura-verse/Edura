@@ -191,7 +191,7 @@ describe('privilege: what each kind of person may not do', () => {
     expect(statusOf(await campaign({ emergency: true }, t.cookie))).toBe(403);
     expect(
       statusOf(
-        await campaign({}, t.cookie, { roles: ['guardians'], feeStatus: { kind: 'overdue' } }),
+        await campaign({}, t.cookie, { roles: ['guardians'], feeStatus: { state: 'overdue' } }),
       ),
     ).toBe(403);
     const wa = await h.call('POST', '/communications/templates', t.cookie, {
@@ -243,7 +243,11 @@ describe('privilege: what each kind of person may not do', () => {
       campusIds: [south],
     });
     expect(preview.statusCode, preview.body).toBeLessThan(500);
-    if (preview.statusCode === 200) expect(preview.json().total).toBe(0);
+    if (preview.statusCode === 200) {
+      // Staff with an institute-wide role work at every campus; no family member of South may be reached.
+      const kinds = preview.json().byKind as Record<string, number>;
+      expect((kinds.guardian ?? 0) + (kinds.student ?? 0)).toBe(0);
+    }
     const send = await campaign({}, cookie, { roles: ['guardians'], campusIds: [south] });
     expect([400, 403]).toContain(send.statusCode);
   });
@@ -477,14 +481,30 @@ describe('volume', () => {
   it('2,000 recipients: one statement per channel, every delivery recorded, dispatch completes', async () => {
     const N = 2000;
     const tag = `V${uniq()}`;
+    // The provider-failure tests above left Resend and a stub fetch behind: send through the sandbox.
+    await h.ok(
+      h.call('PUT', '/communications/providers/email', h.adminA, {
+        provider: 'sandbox',
+        enabled: true,
+        config: {},
+      }),
+      204,
+    );
+    deps = { ...deps, env: { nodeEnv: 'test' } };
     const ids = await h.db.withPlatform(
       { actor: 't', action: 't', reason: 'fixture' },
       async (tx) =>
         (
           await tx.execute<{ id: string }>(sql`
           insert into users (email, display_name)
-          select 'vol-' || ${tag} || '-' || g || '@example.test', 'Vol ' || g from generate_series(1, ${N}) g returning id`)
+          select 'vol-' || ${tag.toLowerCase()} || '-' || g || '@example.test', 'Vol ' || g from generate_series(1, ${N}) g returning id`)
         ).rows.map((r) => r.id),
+    );
+    // A notification points at a membership of the institute (migration 0009).
+    await h.db.withPlatform({ actor: 't', action: 't', reason: 'fixture' }, (tx) =>
+      tx.execute(
+        sql`insert into memberships (institution_id, user_id) select ${h.A.institutionId}, x::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) x`,
+      ),
     );
     const t0 = Date.now();
     await h.db.withTenant(org(), (tx) =>

@@ -36,9 +36,9 @@ beforeAll(async () => {
 describe('bug 1: working days', () => {
   it('the grid days come from the institute settings, not a fixed list', async () => {
     const t = await h.teacher(h.adminA); // a plain teacher may read them: every grid needs them
-    expect((await h.ok<{ days: number[] }>(h.call('GET', '/timetable/days', t.cookie))).days).toEqual([
-      1, 2, 3, 4, 5, 6,
-    ]);
+    expect(
+      (await h.ok<{ days: number[] }>(h.call('GET', '/timetable/days', t.cookie))).days,
+    ).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('refuses a lesson on a day the institute does not work, and follows a change of days', async () => {
@@ -57,13 +57,15 @@ describe('bug 1: working days', () => {
     expect(code(sunday)).toBe('TIMETABLE_NOT_WORKING_DAY');
 
     await h.ok(h.call('PUT', '/settings', h.adminA, { workingDays: [1, 2, 3, 4, 5] }), 204);
-    expect((await h.ok<{ days: number[] }>(h.call('GET', '/timetable/days', h.adminA))).days).toEqual([
-      1, 2, 3, 4, 5,
-    ]);
+    expect(
+      (await h.ok<{ days: number[] }>(h.call('GET', '/timetable/days', h.adminA))).days,
+    ).toEqual([1, 2, 3, 4, 5]);
     expect(code(await lesson(6))).toBe('TIMETABLE_NOT_WORKING_DAY');
     expect((await lesson(5)).statusCode).toBeLessThan(300);
     // A lesson already on Saturday stays readable and can still be cleared.
-    const view = await h.ok<{ day: number }[]>(h.call('GET', `/timetable/view?classId=${c}`, h.adminA));
+    const view = await h.ok<{ day: number }[]>(
+      h.call('GET', `/timetable/view?classId=${c}`, h.adminA),
+    );
     expect(view.map((v) => v.day).sort()).toEqual([5, 6]);
     expect(
       (await h.call('DELETE', `/timetable/entries?classId=${c}&day=6&periodId=${period}`, h.adminA))
@@ -103,8 +105,15 @@ describe('bug 2: room capacity', () => {
   });
 
   it('a room can be given its type and seats afterwards', async () => {
-    const r = await post('/academics/rooms', { name: `Lab ${uniq()}`, capacity: 20, roomType: 'lab' });
-    await h.ok(h.call('PATCH', `/academics/rooms/${r}`, h.adminA, { capacity: 24, roomType: 'computer' }), 204);
+    const r = await post('/academics/rooms', {
+      name: `Lab ${uniq()}`,
+      capacity: 20,
+      roomType: 'lab',
+    });
+    await h.ok(
+      h.call('PATCH', `/academics/rooms/${r}`, h.adminA, { capacity: 24, roomType: 'computer' }),
+      204,
+    );
     const rooms = await h.ok<{ id: string; capacity: number | null; roomType: string }[]>(
       h.call('GET', '/academics/rooms', h.adminA),
     );

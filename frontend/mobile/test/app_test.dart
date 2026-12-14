@@ -1240,7 +1240,7 @@ void main() {
     await tapVisible(tester, find.text('Open fees'));
     expect(
       find.text(
-        'Fee vouchers and what is still due. Pay at the office or the bank and quote the voucher number; the organization records the payment here.',
+        'Fee vouchers and what is still due. Pay online if your organization offers it, or at the office or the bank and quote the voucher number; the organization records the payment here.',
       ),
       findsOneWidget,
     );
@@ -1606,8 +1606,11 @@ void main() {
     expect(find.text('PKR 80,000'), findsOneWidget);
     await tapVisible(tester, find.text('November 2026'));
     expect(api.calls.last, 'GET /me/payslips/p1');
+    final page = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Provident fund'), 200, scrollable: page);
     expect(find.text('Provident fund'), findsOneWidget);
     expect(find.text('10% of basic'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Open the PDF'), -200, scrollable: page);
     await tapVisible(tester, find.text('Open the PDF'));
     expect(api.calls.last, 'GET /me/payslips/p1/pdf');
     expect(opened.single, 'payslip-2026-11.pdf');
@@ -1676,6 +1679,7 @@ void main() {
       await tester.enterText(fields.at(1), 'Science');
       await tester.enterText(fields.at(2), 'Water cycle');
       await tester.enterText(fields.at(3), 'Name the stages');
+      await tester.scrollUntilVisible(find.text('Write the lesson plan'), 200, scrollable: find.byType(Scrollable).first);
       await tapVisible(tester, find.text('Write the lesson plan'));
       final sent =
           api.requests.firstWhere((r) => r.method == 'POST' && r.path == '/ai-tools/generations').data as Map;
@@ -1706,6 +1710,7 @@ void main() {
       await tester.enterText(fields.at(0), 'Grade 7');
       await tester.enterText(fields.at(1), 'Science');
       await tester.enterText(fields.at(2), 'Water cycle');
+      await tester.scrollUntilVisible(find.text('Write the lesson plan'), 200, scrollable: find.byType(Scrollable).first);
       await tapVisible(tester, find.text('Write the lesson plan'));
       expect(find.textContaining('Nothing was saved or counted'), findsOneWidget);
       expect(find.text('Write the lesson plan'), findsOneWidget); // still on the form
@@ -1728,10 +1733,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Lesson plan: Water cycle'), findsOneWidget);
       await tapVisible(tester, find.text('Lesson plan: Water cycle'));
-      expect(find.textContaining('Starter'), findsOneWidget);
+      expect(find.textContaining('Starter', findRichText: true), findsOneWidget); // SelectableText
       await tapVisible(tester, find.text('Share'));
       expect(copied.single, contains('AI-generated draft, check before use'));
       expect(copied.single, contains('Ask a question'));
+      await tester.pump(const Duration(seconds: 6)); // the "copied" message covers the buttons for a moment
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Edit text'));
       // The fields: name, then the plan's own texts. Change the heading.
       final heading = find.widgetWithText(TextFormField, 'Heading');

@@ -37,7 +37,8 @@ export function verifyHmac(
   signature: string | undefined | null,
   o: HmacOptions = {},
 ): boolean {
-  if (!signature) return false;
+  // A header sent twice arrives as an array: that is never a valid signature, and must not throw.
+  if (typeof signature !== 'string' || !signature) return false;
   return constantTimeEqual(hmacSign(secret, payload, o), signature);
 }
 

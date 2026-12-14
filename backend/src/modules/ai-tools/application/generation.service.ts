@@ -266,7 +266,11 @@ export class GenerationService extends TenantService {
     return enqueueJob(
       tx,
       { institutionId: s.institutionId, userId: s.userId, campusId },
-      { kind: 'ai.generate', payload: { generationId: id }, idempotencyKey: `ai-generate:${id}:${n}` },
+      {
+        kind: 'ai.generate',
+        payload: { generationId: id },
+        idempotencyKey: `ai-generate:${id}:${n}`,
+      },
     );
   }
 
@@ -281,9 +285,10 @@ export class GenerationService extends TenantService {
         inputs: Inputs;
         owner_user_id: string;
         title: string;
+        campus_id: string;
       }>(sql`
         update ai_generations set status = 'running', attempts = attempts + 1, updated_at = now()
-        where id = ${id} and status = 'queued' returning kind, inputs, owner_user_id, title`);
+        where id = ${id} and status = 'queued' returning kind, inputs, owner_user_id, title, campus_id`);
       const r = rows[0];
       if (!r) return undefined;
       const st = await this.settings.read(tx);
@@ -313,6 +318,8 @@ export class GenerationService extends TenantService {
           title: `Your ${KIND_LABEL[kind].toLowerCase()} is ready`,
           body: taken.title,
           link: `/ai/generations/${id}`,
+          // the job runs at organization level, so the campus is the generation's own
+          campusId: taken.campus_id,
         });
       } else if (fail) {
         const code = fail.code as ErrorCode;

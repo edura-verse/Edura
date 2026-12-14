@@ -137,7 +137,9 @@ export default async function Components() {
               ) : c.amountMinor != null ? (
                 pkr(c.amountMinor)
               ) : (
-                <span className="muted">{c.calc.startsWith('per_') ? 'A day’s pay' : 'Worked out'}</span>
+                <span className="muted">
+                  {c.calc.startsWith('per_') ? 'A day’s pay' : 'Worked out'}
+                </span>
               ),
           },
           { h: 'Taxable', r: (c) => (c.taxable ? 'Yes' : 'No') },

@@ -9,7 +9,8 @@ import { InventoryReportsService } from '../application/reports.service.js';
 import { StockService } from '../application/stock.service.js';
 import { isoDate, uuid } from './schemas.js';
 
-const formatOf = (q: unknown) => z.object({ format: z.enum(['csv', 'xlsx']).default('csv') }).parse(q).format;
+const formatOf = (q: unknown) =>
+  z.object({ format: z.enum(['csv', 'xlsx']).default('csv') }).parse(q).format;
 const valuationQ = z.object({ locationId: uuid.optional(), categoryId: uuid.optional() });
 const deprQ = z.object({
   asOf: isoDate.optional(),
@@ -48,7 +49,10 @@ export class InventoryReportsController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const r = await this.svc.valuation(actorOf(a), valuationQ.parse(q));
-    return sendExport(reply, formatOf(q), 'stock-valuation', 
+    return sendExport(
+      reply,
+      formatOf(q),
+      'stock-valuation',
       [
         { header: 'Item', value: (x) => x.item },
         { header: 'Category', value: (x) => x.category },
@@ -74,7 +78,10 @@ export class InventoryReportsController {
     @Query() q: unknown,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    return sendExport(reply, formatOf(q), 'low-stock', 
+    return sendExport(
+      reply,
+      formatOf(q),
+      'low-stock',
       [
         { header: 'Item', value: (x) => x.item },
         { header: 'Unit', value: (x) => x.unit },
@@ -108,7 +115,10 @@ export class InventoryReportsController {
       asOf: f.asOf,
       includeDisposed: Boolean(f.includeDisposed),
     });
-    return sendExport(reply, formatOf(q), 'asset-depreciation', 
+    return sendExport(
+      reply,
+      formatOf(q),
+      'asset-depreciation',
       [
         { header: 'Tag', value: (x) => x.tagNo },
         { header: 'Item', value: (x) => x.item },
@@ -134,7 +144,10 @@ export class InventoryReportsController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const r = await this.stock.movements(actorOf(a), { ...moveQ.parse(q), limit: 5000, offset: 0 });
-    return sendExport(reply, formatOf(q), 'stock-movements', 
+    return sendExport(
+      reply,
+      formatOf(q),
+      'stock-movements',
       [
         { header: 'When', value: (x) => x.at },
         { header: 'Type', value: (x) => x.kind },

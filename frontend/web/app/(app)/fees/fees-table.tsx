@@ -23,6 +23,7 @@ interface Row {
   dueOn: string;
   studentName: string;
   status: string;
+  isSplit?: boolean;
 }
 
 // Only a voucher with nothing recorded against it can be deleted; the server checks again.

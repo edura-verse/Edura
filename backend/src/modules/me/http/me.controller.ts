@@ -115,7 +115,11 @@ export class MeController {
   @Get('receipts/:no')
   async myReceipt(@Auth() a: AuthContext, @Param('no') no: string) {
     const s = await this.scope(a);
-    return this.receipts.byNo(s.actor, z.coerce.number().int().min(1).max(2_147_483_647).parse(no), s.ids);
+    return this.receipts.byNo(
+      s.actor,
+      z.coerce.number().int().min(1).max(2_147_483_647).parse(no),
+      s.ids,
+    );
   }
 
   @SessionOnly()
@@ -142,7 +146,10 @@ export class MeController {
   async payOnline(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
     const s = await this.scope(a);
     const b = z
-      .object({ amountMinor: z.number().int().min(1).max(2_147_483_647).optional(), idempotencyKey: z.string().uuid() })
+      .object({
+        amountMinor: z.number().int().min(1).max(2_147_483_647).optional(),
+        idempotencyKey: z.string().uuid(),
+      })
       .parse(raw);
     return this.online.createIntent(s.actor, s.ids, z.string().uuid().parse(id), b);
   }

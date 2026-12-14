@@ -1,9 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import type { Actor } from '../../../../platform/authz/actor.js';
-import { Db, type Tx } from '../../../../platform/db/db.js';
-import { pgConstraint, TenantService } from '../../../../platform/db/tenant-service.js';
-import { AppError } from '../../../../platform/errors/app-error.js';
 import {
   type ApprovalActor,
   cancelApproval,
@@ -12,6 +8,10 @@ import {
   isApprovalRequired,
   requestApproval,
 } from '../../../../platform/approvals/engine.js';
+import type { Actor } from '../../../../platform/authz/actor.js';
+import { Db, type Tx } from '../../../../platform/db/db.js';
+import { pgConstraint, TenantService } from '../../../../platform/db/tenant-service.js';
+import { AppError } from '../../../../platform/errors/app-error.js';
 import { loadGenInput } from './gen-input.js';
 import {
   type Checked,
@@ -111,7 +111,14 @@ export class VersionsService extends TenantService {
       if (!r) throw new AppError('RESOURCE_NOT_FOUND');
       const campusId = r.campus_id as string;
       const periods = (
-        await tx.execute<{ id: string; period_no: number; name: string; starts_at: string; ends_at: string; is_break: boolean }>(
+        await tx.execute<{
+          id: string;
+          period_no: number;
+          name: string;
+          starts_at: string;
+          ends_at: string;
+          is_break: boolean;
+        }>(
           sql`select id, period_no, name, starts_at::text, ends_at::text, is_break from timetable_periods
               where campus_id = ${campusId} or campus_id is null order by starts_at`,
         )
@@ -233,9 +240,14 @@ export class VersionsService extends TenantService {
         await tx.execute(
           sql`insert into timetable_version_entries (institution_id, campus_id, version_id, class_id, day, period_id, subject_id, teacher_user_id, room_id)
               select institution_id, campus_id, ${id}, class_id, day, period_id, subject_id, teacher_user_id, room_id
-              from timetable_entries where campus_id = ${campusId} and class_id in (${sql.join(loaded.classIds.map((c) => sql`${c}`), sql`, `)})`,
+              from timetable_entries where campus_id = ${campusId} and class_id in (${sql.join(
+                loaded.classIds.map((c) => sql`${c}`),
+                sql`, `,
+              )})`,
         );
-      await this.audit(tx, a, 'timetable.version_created', 'timetable_version', id, { from: input.from });
+      await this.audit(tx, a, 'timetable.version_created', 'timetable_version', id, {
+        from: input.from,
+      });
       return { id };
     });
   }
@@ -257,7 +269,9 @@ export class VersionsService extends TenantService {
         const v = await this.load(tx, id, true);
         this.editable(v);
         const cls = (
-          await tx.execute<{ campus_id: string }>(sql`select campus_id from classes where id = ${e.classId}`)
+          await tx.execute<{ campus_id: string }>(
+            sql`select campus_id from classes where id = ${e.classId}`,
+          )
         ).rows[0];
         if (!cls || cls.campus_id !== v.campus_id) throw new AppError('RESOURCE_NOT_FOUND');
         const p = (
@@ -292,7 +306,10 @@ export class VersionsService extends TenantService {
                 returning id`,
           )
         ).rows[0];
-        await this.audit(tx, a, 'timetable.version_entry_set', 'timetable_version', id, { day: e.day, periodId: e.periodId });
+        await this.audit(tx, a, 'timetable.version_entry_set', 'timetable_version', id, {
+          day: e.day,
+          periodId: e.periodId,
+        });
         return { id: row?.id as string, check: await this.checkIn(tx, id) };
       });
     } catch (err) {
@@ -309,7 +326,10 @@ export class VersionsService extends TenantService {
       await tx.execute(
         sql`delete from timetable_version_entries where version_id = ${id} and class_id = ${classId} and day = ${day} and period_id = ${periodId}`,
       );
-      await this.audit(tx, a, 'timetable.version_entry_cleared', 'timetable_version', id, { day, periodId });
+      await this.audit(tx, a, 'timetable.version_entry_cleared', 'timetable_version', id, {
+        day,
+        periodId,
+      });
       return { check: await this.checkIn(tx, id) };
     });
   }
@@ -317,11 +337,15 @@ export class VersionsService extends TenantService {
   remove(a: Actor, id: string) {
     return this.tenant(a, async (tx) => {
       const v = await this.load(tx, id, true);
-      if (v.status === 'published' || v.status === 'archived') throw new AppError('TIMETABLE_VERSION_LOCKED');
-      if (['queued', 'running'].includes(v.generation_status)) throw new AppError('TIMETABLE_GENERATION_BUSY');
+      if (v.status === 'published' || v.status === 'archived')
+        throw new AppError('TIMETABLE_VERSION_LOCKED');
+      if (['queued', 'running'].includes(v.generation_status))
+        throw new AppError('TIMETABLE_GENERATION_BUSY');
       await tx.execute(sql`delete from timetable_version_entries where version_id = ${id}`);
       await tx.execute(sql`delete from timetable_versions where id = ${id}`);
-      await this.audit(tx, a, 'timetable.version_deleted', 'timetable_version', id, { name: v.name });
+      await this.audit(tx, a, 'timetable.version_deleted', 'timetable_version', id, {
+        name: v.name,
+      });
     });
   }
 
@@ -336,7 +360,8 @@ export class VersionsService extends TenantService {
       const v = await this.load(tx, id, true);
       this.editable(v);
       const c = await this.checkIn(tx, id);
-      if (c.hard.length) throw new AppError('TIMETABLE_PUBLISH_BLOCKED', { problems: c.hard.slice(0, 20) });
+      if (c.hard.length)
+        throw new AppError('TIMETABLE_PUBLISH_BLOCKED', { problems: c.hard.slice(0, 20) });
       const info = (
         await tx.execute<{ lessons: number; campus: string }>(
           sql`select (select count(*)::int from timetable_version_entries where version_id = ${id}) as lessons, c.name as campus
@@ -344,16 +369,26 @@ export class VersionsService extends TenantService {
         )
       ).rows[0];
       if (!info?.lessons)
-        throw new AppError('VALIDATION_FAILED', [{ path: 'id', message: 'the version has no lessons' }]);
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'id', message: 'the version has no lessons' },
+        ]);
       if (await this.nobodyElseCanDecide(tx, a, v.campus_id)) {
         await publishVersion(tx, a, v, { direct: true });
-        return { status: 'published', missing: c.missing.length, approvalRequestId: null as string | null };
+        return {
+          status: 'published',
+          missing: c.missing.length,
+          approvalRequestId: null as string | null,
+        };
       }
       const req = await requestApproval(tx, a, {
         kind: PUBLISH_KIND,
         subjectId: id,
         campusId: v.campus_id,
-        summary: `Publish timetable "${v.name}" for ${info.campus}: ${info.lessons} lessons${c.missing.length ? `, ${c.missing.length} required lessons missing` : ''}`.slice(0, 300),
+        summary:
+          `Publish timetable "${v.name}" for ${info.campus}: ${info.lessons} lessons${c.missing.length ? `, ${c.missing.length} required lessons missing` : ''}`.slice(
+            0,
+            300,
+          ),
       });
       await tx.execute(
         sql`update timetable_versions set status = 'submitted', submitted_by = ${a.userId}, submitted_at = now(),
@@ -361,7 +396,11 @@ export class VersionsService extends TenantService {
             where id = ${id}`,
       );
       await this.audit(tx, a, 'timetable.version_submitted', 'timetable_version', id);
-      return { status: 'submitted', missing: c.missing.length, approvalRequestId: req.id as string | null };
+      return {
+        status: 'submitted',
+        missing: c.missing.length,
+        approvalRequestId: req.id as string | null,
+      };
     });
   }
 
@@ -381,7 +420,8 @@ export class VersionsService extends TenantService {
     return this.tenant(a, async (tx) => {
       const v = await this.load(tx, id, true);
       if (v.status !== 'submitted') throw new AppError('TIMETABLE_VERSION_LOCKED');
-      if (v.approval_request_id) await cancelApproval(tx, a, v.approval_request_id, 'Taken back by the sender');
+      if (v.approval_request_id)
+        await cancelApproval(tx, a, v.approval_request_id, 'Taken back by the sender');
       else await reopenVersion(tx, a, id, { rejected: false });
     });
   }

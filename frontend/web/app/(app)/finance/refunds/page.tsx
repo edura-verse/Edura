@@ -45,7 +45,13 @@ export default async function Refunds() {
         empty="No requests yet."
         cols={[
           { h: 'Asked', r: (r) => fmtDateTime(r.createdAt) },
-          { h: 'What', r: (r) => (r.kind === 'refund' ? 'Refund' : `Reduction (${(r.adjustmentKind ?? '').replace('_', ' ')})`) },
+          {
+            h: 'What',
+            r: (r) =>
+              r.kind === 'refund'
+                ? 'Refund'
+                : `Reduction (${(r.adjustmentKind ?? '').replace('_', ' ')})`,
+          },
           { h: 'Voucher', r: (r) => `${r.voucherNo} · ${r.studentName}` },
           { h: 'Amount', r: (r) => pkr(r.amountMinor) },
           { h: 'On', r: (r) => fmtDate(r.onDate) },

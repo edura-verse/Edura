@@ -11,8 +11,7 @@ vi.mock('../lib/client', async (orig) => ({
 }));
 
 import { LinesForm } from '../app/(app)/inventory/lines-form';
-import { visible } from '../app/(app)/nav-config';
-import { NAV } from '../app/(app)/nav-config';
+import { NAV, visible } from '../app/(app)/nav-config';
 import { messageFor } from '../lib/client';
 
 beforeEach(() => {
@@ -31,7 +30,12 @@ describe('LinesForm (purchase orders, receipts, stock counts)', () => {
         goto="/inventory/purchase-orders/{id}"
         head={[{ name: 'notes', label: 'Notes' }]}
         cols={[
-          { name: 'itemId', label: 'Item', type: 'select', options: [{ value: 'i1', label: 'Pens' }] },
+          {
+            name: 'itemId',
+            label: 'Item',
+            type: 'select',
+            options: [{ value: 'i1', label: 'Pens' }],
+          },
           { name: 'qty', label: 'Quantity', type: 'number', min: 1 },
           { name: 'unitCostMinor', label: 'Cost each (PKR)', type: 'number', money: true },
         ]}
@@ -48,7 +52,10 @@ describe('LinesForm (purchase orders, receipts, stock counts)', () => {
     const [method, url, body] = send.mock.calls[0] as [string, string, Record<string, unknown>];
     expect(method).toBe('POST');
     expect(url).toBe('/inventory/purchase-orders');
-    expect(body).toMatchObject({ notes: 'Term 2', lines: [{ itemId: 'i1', qty: 12, unitCostMinor: 1250 }] });
+    expect(body).toMatchObject({
+      notes: 'Term 2',
+      lines: [{ itemId: 'i1', qty: 12, unitCostMinor: 1250 }],
+    });
     expect(String(body.idempotencyKey)).toMatch(/^[0-9a-f-]{36}$/);
     expect(push).toHaveBeenCalledWith('/inventory/purchase-orders/po-1');
     // a second click with a failure in between reuses the same key (a retry, not a new order)
@@ -127,25 +134,34 @@ describe('LinesForm (purchase orders, receipts, stock counts)', () => {
     );
     await user.type(screen.getByLabelText('Serials, line 1'), 'SN1, SN2 ,SN3');
     await user.click(screen.getByRole('button', { name: 'Book' }));
-    expect(send.mock.calls[0]?.[2]).toMatchObject({ lines: [{ poLineId: 'p1', serials: ['SN1', 'SN2', 'SN3'] }] });
+    expect(send.mock.calls[0]?.[2]).toMatchObject({
+      lines: [{ poLineId: 'p1', serials: ['SN1', 'SN2', 'SN3'] }],
+    });
   });
 });
 
 describe('inventory menu and messages', () => {
   const admin = NAV.find((g) => g.label === 'Admin')?.items ?? [];
   it('shows the Inventory entries only with the Enterprise feature AND the permission', () => {
-    const labels = (perms: string[], features: string[]) => visible(admin, perms, ['x'], features).map((i) => i.label);
+    const labels = (perms: string[], features: string[]) =>
+      visible(admin, perms, ['x'], features).map((i) => i.label);
     expect(labels(['inventory:read'], ['inventory'])).toContain('Item Catalog');
     expect(labels(['inventory:read'], [])).not.toContain('Item Catalog'); // Basic / Standard plan
     expect(labels([], ['inventory'])).not.toContain('Item Catalog'); // no permission
     // reading is not writing: the stock-moving pages need manage
     expect(labels(['inventory:read'], ['inventory'])).not.toContain('Receive Stock');
-    expect(labels(['inventory:read', 'inventory:manage'], ['inventory'])).toContain('Receive Stock');
+    expect(labels(['inventory:read', 'inventory:manage'], ['inventory'])).toContain(
+      'Receive Stock',
+    );
   });
   it('My Assets is for staff, not students or guardians', () => {
     const mine = NAV.find((g) => g.label === 'My Account')?.items ?? [];
-    expect(visible(mine, ['requisitions:request'], ['teacher'], ['inventory']).map((i) => i.label)).toContain('My Assets');
-    expect(visible(mine, [], ['student'], ['inventory']).map((i) => i.label)).not.toContain('My Assets');
+    expect(
+      visible(mine, ['requisitions:request'], ['teacher'], ['inventory']).map((i) => i.label),
+    ).toContain('My Assets');
+    expect(visible(mine, [], ['student'], ['inventory']).map((i) => i.label)).not.toContain(
+      'My Assets',
+    );
   });
   it('explains the stock errors in plain words', () => {
     expect(messageFor('INVENTORY_INSUFFICIENT_STOCK')).toMatch(/not enough stock/i);

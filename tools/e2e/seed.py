@@ -31,7 +31,7 @@ PRESETS = {
     'storekeeper': ('Store Keeper', ['requisitions:request', 'requisitions:review']),
     'observer': ('Observer', ['people:read']),
 }
-TEMPLATES = ('administrator', 'campus_admin', 'principal', 'accountant', 'librarian')
+TEMPLATES = ('administrator', 'campus_admin', 'principal', 'accountant', 'hr', 'librarian', 'admission_officer', 'store_keeper')
 
 
 def password_session(name, email_or_school, temp, username=None):

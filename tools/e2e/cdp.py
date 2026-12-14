@@ -140,7 +140,15 @@ def settle(t=0.5, limit=60):
         pass
 
 
+_navs = 0
+
+
 def nav(path):
+    global _navs
+    _navs += 1
+    # A production-mode web server rate-limits per client IP, and there is no edge proxy here: give each page its own
+    # address in the header the stack names (CLIENT_IP_HEADER=x-local-test-ip). A dev-mode server ignores it.
+    cmd('Network.setExtraHTTPHeaders', headers={'x-local-test-ip': f'10.{_navs // 250 % 250}.{_navs % 250}.7'})
     cmd('Page.navigate', url=WEB + path)
     settle()
 

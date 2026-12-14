@@ -219,7 +219,12 @@ export class FeesService {
         )
         .returning({ id: feeVouchers.id });
       // os-s2: standing concessions and the sibling rule take their share off the new vouchers.
-      await applyStandingConcessions(this.db, tx, a, made.map((v) => v.id));
+      await applyStandingConcessions(
+        this.db,
+        tx,
+        a,
+        made.map((v) => v.id),
+      );
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -260,7 +265,12 @@ export class FeesService {
         where p.voucher_id = ${id} order by p.received_on, p.recorded_at`);
       // os-s2: the installments of a split voucher, and refunds handed back.
       const kids = (
-        await tx.execute<{ id: string; voucher_no: number; installment_no: number; due_on: string }>(sql`
+        await tx.execute<{
+          id: string;
+          voucher_no: number;
+          installment_no: number;
+          due_on: string;
+        }>(sql`
           select id, voucher_no, installment_no, due_on::text as due_on from fee_vouchers
           where parent_voucher_id = ${id} order by installment_no`)
       ).rows;
@@ -271,7 +281,14 @@ export class FeesService {
           ).rows[0]
         : undefined;
       const refunds = (
-        await tx.execute<{ id: string; amount_minor: number; refunded_on: string; method: string; reference: string | null; reason: string }>(sql`
+        await tx.execute<{
+          id: string;
+          amount_minor: number;
+          refunded_on: string;
+          method: string;
+          reference: string | null;
+          reason: string;
+        }>(sql`
           select id, amount_minor, refunded_on::text as refunded_on, method, reference, reason
           from fee_refunds where voucher_id = ${id} order by refunded_on, created_at`)
       ).rows;

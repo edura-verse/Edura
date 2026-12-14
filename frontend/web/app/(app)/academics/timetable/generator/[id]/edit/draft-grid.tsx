@@ -104,7 +104,9 @@ export function DraftGrid({
             </>
           )}
           {now.missing.length > 0 && (
-            <p className="muted">{now.missing.length} planned lessons are still missing in this version.</p>
+            <p className="muted">
+              {now.missing.length} planned lessons are still missing in this version.
+            </p>
           )}
         </section>
       )}
@@ -185,7 +187,9 @@ export function DraftGrid({
               required
               defaultValue={cur?.subjectId ?? ''}
               onChange={(e) =>
-                setTeacher(subjects.find((s) => s.subjectId === e.target.value)?.teacherUserId ?? '')
+                setTeacher(
+                  subjects.find((s) => s.subjectId === e.target.value)?.teacherUserId ?? '',
+                )
               }
             >
               <option value="" disabled>

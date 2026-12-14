@@ -45,11 +45,17 @@ export default async function Receipts() {
         id={(r) => r.id}
         empty="No payments yet."
         cols={[
-          { h: 'Receipt', r: (r) => <Link href={`/fees/receipts/${r.receiptNo}`}>No. {r.receiptNo}</Link> },
+          {
+            h: 'Receipt',
+            r: (r) => <Link href={`/fees/receipts/${r.receiptNo}`}>No. {r.receiptNo}</Link>,
+          },
           { h: 'Date', r: (r) => fmtDate(r.receivedOn) },
           { h: 'Student', r: (r) => r.studentName },
           { h: 'Amount', r: (r) => pkr(r.totalMinor) },
-          { h: 'Method', r: (r) => `${METHOD[r.method] ?? r.method}${r.reference ? ` (${r.reference})` : ''}` },
+          {
+            h: 'Method',
+            r: (r) => `${METHOD[r.method] ?? r.method}${r.reference ? ` (${r.reference})` : ''}`,
+          },
           {
             h: 'PDF',
             r: (r) => (

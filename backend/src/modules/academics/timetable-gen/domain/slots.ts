@@ -52,8 +52,7 @@ export function buildSlots(input: GenInput): Slots {
     }
   const byKey = new Map<string, number>();
   for (let d = 0; d < D; d++)
-    for (let p = 0; p < P; p++)
-      byKey.set(`${days[d]}|${teaching[p]?.id}`, d * P + p);
+    for (let p = 0; p < P; p++) byKey.set(`${days[d]}|${teaching[p]?.id}`, d * P + p);
   return {
     days,
     periodIds: teaching.map((p) => p.id),
@@ -81,7 +80,11 @@ export function overlapMatrix(
     const t = teacherIndex.get(iv.teacherId);
     if (t === undefined) continue;
     for (let s = 0; s < sl.S; s++)
-      if (sl.day[s] === iv.day && (sl.start[s] as number) < iv.endMin && (sl.end[s] as number) > iv.startMin)
+      if (
+        sl.day[s] === iv.day &&
+        (sl.start[s] as number) < iv.endMin &&
+        (sl.end[s] as number) > iv.startMin
+      )
         m[t * sl.S + s] = 1;
   }
   return m;

@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { preflight } from '../../src/modules/academics/timetable-gen/domain/preflight.js';
-import { scoreOf, solve, solveAsync } from '../../src/modules/academics/timetable-gen/domain/solver.js';
+import {
+  scoreOf,
+  solve,
+  solveAsync,
+} from '../../src/modules/academics/timetable-gen/domain/solver.js';
 import type {
   GenInput,
   PlacedLesson,
@@ -50,7 +54,9 @@ function penaltyByHand(input: GenInput, placed: PlacedLesson[]) {
         for (const l of list) {
           const p = input.periods.find((x) => x.id === l.periodId);
           if (!p) continue;
-          const ok = prefs.some((v) => v.day === l.day && v.startMin < p.endMin && p.startMin < v.endMin);
+          const ok = prefs.some(
+            (v) => v.day === l.day && v.startMin < p.endMin && p.startMin < v.endMin,
+          );
           if (!ok) notPref++;
         }
     }
@@ -105,11 +111,18 @@ describe('independent validator', () => {
       new Set(validateTimetable(inp, l, null).map((v) => v.code));
     const [a, ...rest] = r.placed as [PlacedLesson, ...PlacedLesson[]];
     // class clash: same class, same slot, other subject
-    expect(codes([...r.placed, { ...a, subjectId: 'other', teacherId: null }])).toContain('class_clash');
+    expect(codes([...r.placed, { ...a, subjectId: 'other', teacherId: null }])).toContain(
+      'class_clash',
+    );
     // teacher clash: another class's lesson at a's slot with the same teacher
-    expect(codes([...r.placed, { ...a, classId: 'B', subjectId: 'zzz' }])).toContain('teacher_clash');
+    expect(codes([...r.placed, { ...a, classId: 'B', subjectId: 'zzz' }])).toContain(
+      'teacher_clash',
+    );
     // room clash + type + capacity: the lab seats 22, class B has 25
-    const inLab = input.requirements.map((q) => ({ ...q, roomType: q.subjectId === 'math' ? ('lab' as const) : null }));
+    const inLab = input.requirements.map((q) => ({
+      ...q,
+      roomType: q.subjectId === 'math' ? ('lab' as const) : null,
+    }));
     const labInput: GenInput = { ...input, requirements: inLab };
     const noRoom = r.placed.map((l) => ({ ...l, roomId: null }));
     expect(codes(noRoom, labInput)).toContain('room_missing');
@@ -121,30 +134,54 @@ describe('independent validator', () => {
     ];
     expect(codes(sameSlot)).toContain('room_clash');
     const wrongType = r.placed.map((l) => ({ ...l, roomId: 'lab' }));
-    expect(codes(wrongType, { ...input, requirements: input.requirements.map((q) => ({ ...q, roomType: 'hall' as const })) })).toContain('room_type');
+    expect(
+      codes(wrongType, {
+        ...input,
+        requirements: input.requirements.map((q) => ({ ...q, roomType: 'hall' as const })),
+      }),
+    ).toContain('room_type');
     // non-working day, unknown period
     expect(codes([{ ...a, day: 2 }, ...rest])).toContain('non_working_day');
     expect(codes([{ ...a, periodId: 'nope' }, ...rest])).toContain('unknown_reference');
     // availability and other campus
     const t = a.teacherId as string;
     const slot = input.periods.find((p) => p.id === a.periodId);
-    const iv = { teacherId: t, day: a.day, startMin: (slot?.startMin ?? 0) + 5, endMin: (slot?.endMin ?? 0) - 5 };
+    const iv = {
+      teacherId: t,
+      day: a.day,
+      startMin: (slot?.startMin ?? 0) + 5,
+      endMin: (slot?.endMin ?? 0) - 5,
+    };
     expect(codes(r.placed, { ...input, unavailable: [iv] })).toContain('teacher_unavailable');
     expect(codes(r.placed, { ...input, externalBusy: [iv] })).toContain('teacher_external_clash');
     // limits
-    const strict = { ...input, teachers: input.teachers.map((x) => ({ ...x, maxPerDay: 1, maxPerWeek: 2, maxConsecutive: 1 })) };
+    const strict = {
+      ...input,
+      teachers: input.teachers.map((x) => ({
+        ...x,
+        maxPerDay: 1,
+        maxPerWeek: 2,
+        maxConsecutive: 1,
+      })),
+    };
     const lim = codes(r.placed, strict);
     expect(lim).toContain('teacher_max_day');
     expect(lim).toContain('teacher_max_week');
     // counts
     expect(codes(rest)).toContain('count_mismatch');
-    expect(codes([...r.placed, { ...a, day: 3, periodId: 'p4', classId: 'A' }])).toContain('count_mismatch');
+    expect(codes([...r.placed, { ...a, day: 3, periodId: 'p4', classId: 'A' }])).toContain(
+      'count_mismatch',
+    );
   });
 
   it('a break period is refused', () => {
     const input = bigFixture();
     const brk = input.periods.find((p) => p.isBreak);
-    const v = validateTimetable(input, [lesson('c-6A', 's-english', 1, brk?.id as string, null)], null);
+    const v = validateTimetable(
+      input,
+      [lesson('c-6A', 's-english', 1, brk?.id as string, null)],
+      null,
+    );
     expect(v.map((x) => x.code)).toContain('break_period');
   });
 });
@@ -155,12 +192,20 @@ describe('preflight and reasons', () => {
     const pre = preflight(input);
     for (const w of want) {
       const hit = pre.issues.find(
-        (i) => i.code === w.code && (!w.teacherId || i.teacherId === w.teacherId) && (!w.classId || i.classId === w.classId),
+        (i) =>
+          i.code === w.code &&
+          (!w.teacherId || i.teacherId === w.teacherId) &&
+          (!w.classId || i.classId === w.classId),
       );
-      expect(hit, `${w.code} missing from ${JSON.stringify(pre.issues.map((i) => i.code))}`).toBeTruthy();
+      expect(
+        hit,
+        `${w.code} missing from ${JSON.stringify(pre.issues.map((i) => i.code))}`,
+      ).toBeTruthy();
     }
     const overload = pre.issues.find((i) => i.code === 'teacher_overbooked');
-    expect(overload?.message).toContain('Mr Overload has 40 required periods but only 36 available');
+    expect(overload?.message).toContain(
+      'Mr Overload has 40 required periods but only 36 available',
+    );
     const over = pre.issues.find((i) => i.code === 'class_overbooked');
     expect(over?.message).toContain('9-Z needs 50 periods a week but has only 48');
   });
@@ -179,7 +224,9 @@ describe('preflight and reasons', () => {
     const z = r.unplaced.filter((u) => u.classId === 'c3').reduce((n, u) => n + u.count, 0);
     expect(z).toBe(2);
     // Mr Overload needs 40 periods and has 36 open slots: at least 4 maths lessons are reported.
-    const maths = r.unplaced.filter((u) => u.reason.startsWith('Maths')).reduce((n, u) => n + u.count, 0);
+    const maths = r.unplaced
+      .filter((u) => u.reason.startsWith('Maths'))
+      .reduce((n, u) => n + u.count, 0);
     expect(maths).toBeGreaterThanOrEqual(4);
   });
 
@@ -193,18 +240,40 @@ describe('preflight and reasons', () => {
       { teacherId: 'te', day: 5, startMin: hm(0), endMin: hm(23) },
     ];
     input.requirements = [
-      { id: 'A-e', classId: 'A', subjectId: 'phy', subjectName: 'Physics', teacherId: 'te', periodsPerWeek: 1, roomType: 'lab', allowDouble: false },
-      { id: 'B-x', classId: 'B', subjectId: 'chem', subjectName: 'Chemistry', teacherId: 'tm', periodsPerWeek: 1, roomType: 'lab', allowDouble: false },
+      {
+        id: 'A-e',
+        classId: 'A',
+        subjectId: 'phy',
+        subjectName: 'Physics',
+        teacherId: 'te',
+        periodsPerWeek: 1,
+        roomType: 'lab',
+        allowDouble: false,
+      },
+      {
+        id: 'B-x',
+        classId: 'B',
+        subjectId: 'chem',
+        subjectName: 'Chemistry',
+        teacherId: 'tm',
+        periodsPerWeek: 1,
+        roomType: 'lab',
+        allowDouble: false,
+      },
     ];
     input.classes = [
       { id: 'A', name: '9-A', size: 20 },
       { id: 'B', name: '9-B', size: 20 },
     ];
-    input.fixed = [{ classId: 'B', subjectId: 'chem', day: 1, periodId: 'p1', teacherId: 'tm', roomId: 'lab' }];
+    input.fixed = [
+      { classId: 'B', subjectId: 'chem', day: 1, periodId: 'p1', teacherId: 'tm', roomId: 'lab' },
+    ];
     const r = solve(input, { timeBudgetMs: 2000, maxMoves: 1000, seed: 2 });
     expect(r.unplaced).toHaveLength(1);
     expect(r.unplaced[0]?.code).toBe('no_room');
-    expect(r.unplaced[0]?.reason).toBe('Physics 9-A: no lab free when Ms English and 9-A are both free');
+    expect(r.unplaced[0]?.reason).toBe(
+      'Physics 9-A: no lab free when Ms English and 9-A are both free',
+    );
     expect(validateTimetable(input, r.placed, r.unplaced)).toEqual([]);
   });
 });
@@ -219,19 +288,43 @@ describe('rules the solver must honour', () => {
   it('compares clock time, not period ids, across campuses', () => {
     const input = tinyFixture();
     // This campus runs 08:30-09:15 as "p1"; the teacher teaches elsewhere 08:00-08:45 on Monday.
-    input.periods = input.periods.map((p, i) => ({ ...p, startMin: hm(8, 30) + i * 45, endMin: hm(8, 30) + i * 45 + 45 }));
+    input.periods = input.periods.map((p, i) => ({
+      ...p,
+      startMin: hm(8, 30) + i * 45,
+      endMin: hm(8, 30) + i * 45 + 45,
+    }));
     input.externalBusy = [{ teacherId: 'tm', day: 1, startMin: hm(8), endMin: hm(8, 45) }];
     const r = solve(input, { timeBudgetMs: 2000, maxMoves: 3000, seed: 1 });
     expect(r.status).toBe('complete');
-    expect(r.placed.filter((l) => l.teacherId === 'tm' && l.day === 1 && l.periodId === 'p1')).toHaveLength(0);
+    expect(
+      r.placed.filter((l) => l.teacherId === 'tm' && l.day === 1 && l.periodId === 'p1'),
+    ).toHaveLength(0);
     expect(validateTimetable(input, r.placed, r.unplaced)).toEqual([]);
   });
 
   it('checks room capacity against class size', () => {
     const input = tinyFixture();
     input.requirements = [
-      { id: 'q1', classId: 'A', subjectId: 'phy', subjectName: 'Physics', teacherId: 'tm', periodsPerWeek: 2, roomType: 'lab', allowDouble: false },
-      { id: 'q2', classId: 'B', subjectId: 'phy', subjectName: 'Physics', teacherId: 'te', periodsPerWeek: 2, roomType: 'lab', allowDouble: false },
+      {
+        id: 'q1',
+        classId: 'A',
+        subjectId: 'phy',
+        subjectName: 'Physics',
+        teacherId: 'tm',
+        periodsPerWeek: 2,
+        roomType: 'lab',
+        allowDouble: false,
+      },
+      {
+        id: 'q2',
+        classId: 'B',
+        subjectId: 'phy',
+        subjectName: 'Physics',
+        teacherId: 'te',
+        periodsPerWeek: 2,
+        roomType: 'lab',
+        allowDouble: false,
+      },
     ];
     const r = solve(input, { timeBudgetMs: 2000, maxMoves: 2000, seed: 1 });
     // The lab seats 22: class A (20) fits, class B (25) does not.
@@ -246,7 +339,8 @@ describe('rules the solver must honour', () => {
     const r = solve(input, { timeBudgetMs: 2000, maxMoves: 4000, seed: 5 });
     expect(r.status).toBe('complete');
     const perDay = new Map<number, number>();
-    for (const l of r.placed.filter((x) => x.teacherId === 'tm')) perDay.set(l.day, (perDay.get(l.day) ?? 0) + 1);
+    for (const l of r.placed.filter((x) => x.teacherId === 'tm'))
+      perDay.set(l.day, (perDay.get(l.day) ?? 0) + 1);
     expect(Math.max(...perDay.values())).toBeLessThanOrEqual(2);
     expect(validateTimetable(input, r.placed, r.unplaced)).toEqual([]);
   });
@@ -260,7 +354,9 @@ describe('rules the solver must honour', () => {
 
   it('pins a fixed lesson and counts it toward the periods per week', () => {
     const input = tinyFixture();
-    input.fixed = [{ classId: 'A', subjectId: 'math', day: 3, periodId: 'p2', teacherId: 'tm', roomId: null }];
+    input.fixed = [
+      { classId: 'A', subjectId: 'math', day: 3, periodId: 'p2', teacherId: 'tm', roomId: null },
+    ];
     const r = solve(input, { timeBudgetMs: 2000, maxMoves: 3000, seed: 4 });
     expect(r.status).toBe('complete');
     const pinned = r.placed.find((l) => l.fixed);
@@ -289,17 +385,35 @@ describe('soft score', () => {
   it('a gap-free timetable scores 100 and a hand-worked one with gaps scores 63', () => {
     const input = tinyFixture();
     const tight = mk([
-      ['A', 'math', 1, 'p1', 'tm'], ['B', 'math', 1, 'p2', 'tm'], ['B', 'eng', 1, 'p1', 'te'], ['A', 'eng', 1, 'p2', 'te'],
-      ['A', 'math', 3, 'p1', 'tm'], ['B', 'math', 3, 'p2', 'tm'], ['B', 'eng', 3, 'p1', 'te'], ['A', 'eng', 3, 'p2', 'te'],
-      ['A', 'math', 5, 'p1', 'tm'], ['B', 'math', 5, 'p2', 'tm'], ['B', 'eng', 5, 'p1', 'te'], ['A', 'eng', 5, 'p2', 'te'],
+      ['A', 'math', 1, 'p1', 'tm'],
+      ['B', 'math', 1, 'p2', 'tm'],
+      ['B', 'eng', 1, 'p1', 'te'],
+      ['A', 'eng', 1, 'p2', 'te'],
+      ['A', 'math', 3, 'p1', 'tm'],
+      ['B', 'math', 3, 'p2', 'tm'],
+      ['B', 'eng', 3, 'p1', 'te'],
+      ['A', 'eng', 3, 'p2', 'te'],
+      ['A', 'math', 5, 'p1', 'tm'],
+      ['B', 'math', 5, 'p2', 'tm'],
+      ['B', 'eng', 5, 'p1', 'te'],
+      ['A', 'eng', 5, 'p2', 'te'],
     ]);
     expect(validateTimetable(input, tight, null)).toEqual([]);
     expect(scoreOf(input, tight)).toMatchObject({ penalty: 0, quality: 100 });
     // Mr Math teaches p1 and p3, Ms English p2 and p4, every day: 6 gaps x weight 3 = 18.
     const gappy = mk([
-      ['A', 'math', 1, 'p1', 'tm'], ['B', 'math', 1, 'p3', 'tm'], ['A', 'eng', 1, 'p2', 'te'], ['B', 'eng', 1, 'p4', 'te'],
-      ['A', 'math', 3, 'p1', 'tm'], ['B', 'math', 3, 'p3', 'tm'], ['A', 'eng', 3, 'p2', 'te'], ['B', 'eng', 3, 'p4', 'te'],
-      ['A', 'math', 5, 'p1', 'tm'], ['B', 'math', 5, 'p3', 'tm'], ['A', 'eng', 5, 'p2', 'te'], ['B', 'eng', 5, 'p4', 'te'],
+      ['A', 'math', 1, 'p1', 'tm'],
+      ['B', 'math', 1, 'p3', 'tm'],
+      ['A', 'eng', 1, 'p2', 'te'],
+      ['B', 'eng', 1, 'p4', 'te'],
+      ['A', 'math', 3, 'p1', 'tm'],
+      ['B', 'math', 3, 'p3', 'tm'],
+      ['A', 'eng', 3, 'p2', 'te'],
+      ['B', 'eng', 3, 'p4', 'te'],
+      ['A', 'math', 5, 'p1', 'tm'],
+      ['B', 'math', 5, 'p3', 'tm'],
+      ['A', 'eng', 5, 'p2', 'te'],
+      ['B', 'eng', 5, 'p4', 'te'],
     ]);
     expect(validateTimetable(input, gappy, null)).toEqual([]);
     const s = scoreOf(input, gappy);
@@ -314,7 +428,9 @@ describe('soft score', () => {
     input.teachers = input.teachers.map((t) => ({ ...t }));
     // Class A: maths twice on Monday (p1, p2). Ms English teaches Monday p3 (outside her preferred p1).
     const rows = mk([
-      ['A', 'math', 1, 'p1', 'tm'], ['A', 'math', 1, 'p2', 'tm'], ['A', 'math', 3, 'p1', 'tm'],
+      ['A', 'math', 1, 'p1', 'tm'],
+      ['A', 'math', 1, 'p2', 'tm'],
+      ['A', 'math', 3, 'p1', 'tm'],
       ['A', 'eng', 1, 'p3', 'te'],
     ]);
     const s = scoreOf(input, rows);
@@ -323,7 +439,10 @@ describe('soft score', () => {
     expect(s.breakdown.consecutive).toBe(0);
     // Four lessons in a row for a teacher: 1 period beyond the comfortable 3.
     const long = mk([
-      ['A', 'math', 1, 'p1', 'tm'], ['B', 'math', 1, 'p2', 'tm'], ['A', 'eng', 1, 'p3', 'tm'], ['B', 'eng', 1, 'p4', 'tm'],
+      ['A', 'math', 1, 'p1', 'tm'],
+      ['B', 'math', 1, 'p2', 'tm'],
+      ['A', 'eng', 1, 'p3', 'tm'],
+      ['B', 'eng', 1, 'p4', 'tm'],
     ]);
     expect(scoreOf(input, long).breakdown.consecutive).toBe(1);
   });
@@ -342,7 +461,12 @@ describe('the 20 class / 30 teacher / 12 room fixture', () => {
     expect(pre.issues.filter((i) => i.severity === 'error')).toEqual([]);
 
     const progress: number[] = [];
-    const r = solve(input, { timeBudgetMs: 25_000, maxMoves: 250_000, seed: 7, onProgress: (p) => progress.push(p) });
+    const r = solve(input, {
+      timeBudgetMs: 25_000,
+      maxMoves: 250_000,
+      seed: 7,
+      onProgress: (p) => progress.push(p),
+    });
     const need = input.requirements.reduce((n, q) => n + q.periodsPerWeek, 0);
     expect(r.unplaced).toEqual([]);
     expect(r.status).toBe('complete');
@@ -350,7 +474,11 @@ describe('the 20 class / 30 teacher / 12 room fixture', () => {
     expect(validateTimetable(input, r.placed, r.unplaced)).toEqual([]);
     // the two pinned lessons are where they were pinned
     for (const f of input.fixed)
-      expect(r.placed.some((l) => l.fixed && l.classId === f.classId && l.day === f.day && l.periodId === f.periodId)).toBe(true);
+      expect(
+        r.placed.some(
+          (l) => l.fixed && l.classId === f.classId && l.day === f.day && l.periodId === f.periodId,
+        ),
+      ).toBe(true);
     // the reported score is what an independent recount gives
     const hand = penaltyByHand(input, r.placed);
     expect(r.score.penalty).toBeCloseTo(hand.penalty, 0);
@@ -383,7 +511,12 @@ describe('async driver and busy rooms', () => {
     let ticks = 0;
     const timer = setInterval(() => ticks++, 5);
     const seen: number[] = [];
-    const r = await solveAsync(input, { timeBudgetMs: 6000, maxMoves: 300_000, seed: 11, onProgress: (p) => seen.push(p) });
+    const r = await solveAsync(input, {
+      timeBudgetMs: 6000,
+      maxMoves: 300_000,
+      seed: 11,
+      onProgress: (p) => seen.push(p),
+    });
     clearInterval(timer);
     expect(r.unplaced).toEqual([]);
     expect(validateTimetable(input, r.placed, r.unplaced)).toEqual([]);
@@ -394,7 +527,16 @@ describe('async driver and busy rooms', () => {
   it('keeps out of rooms that other classes use', () => {
     const input = tinyFixture();
     input.requirements = [
-      { id: 'q', classId: 'A', subjectId: 'phy', subjectName: 'Physics', teacherId: 'tm', periodsPerWeek: 3, roomType: 'lab', allowDouble: false },
+      {
+        id: 'q',
+        classId: 'A',
+        subjectId: 'phy',
+        subjectName: 'Physics',
+        teacherId: 'tm',
+        periodsPerWeek: 3,
+        roomType: 'lab',
+        allowDouble: false,
+      },
     ];
     // The only lab is taken by another class on Monday and Wednesday all morning.
     input.externalRoomBusy = [
@@ -405,7 +547,9 @@ describe('async driver and busy rooms', () => {
     expect(r.status).toBe('complete');
     expect(new Set(r.placed.map((l) => l.day))).toEqual(new Set([5]));
     expect(validateTimetable(input, r.placed, r.unplaced)).toEqual([]);
-    const clash = validateTimetable(input, [lesson('A', 'phy', 1, 'p1', 'tm', 'lab')], null).map((v) => v.code);
+    const clash = validateTimetable(input, [lesson('A', 'phy', 1, 'p1', 'tm', 'lab')], null).map(
+      (v) => v.code,
+    );
     expect(clash).toContain('room_clash');
   });
 });

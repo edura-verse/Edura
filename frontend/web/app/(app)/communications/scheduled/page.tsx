@@ -1,6 +1,6 @@
 import { can, forbiddenUnless, hasFeature, requirePermission } from '../../../../lib/session';
 import { PageHead } from '../../ui';
-import { CampaignList } from '../campaigns/page';
+import { CampaignList } from '../campaigns/campaign-list';
 import { HubTabs } from '../hub-ui';
 
 export const metadata = { title: 'Scheduled messages' };

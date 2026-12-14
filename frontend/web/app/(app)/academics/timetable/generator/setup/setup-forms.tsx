@@ -94,7 +94,9 @@ export function RequirementsForm({
   const [vals, setVals] = useState(initial);
   const { busy, msg, run } = useSave();
   const set = (k: string, patch: Partial<{ n: number; room: string; dbl: boolean }>) =>
-    setVals((m) => new Map(m).set(k, { ...(m.get(k) as { n: number; room: string; dbl: boolean }), ...patch }));
+    setVals((m) =>
+      new Map(m).set(k, { ...(m.get(k) as { n: number; room: string; dbl: boolean }), ...patch }),
+    );
   const total = (c: SetupClass) =>
     c.subjects.reduce((n, s) => n + (vals.get(key(c.id, s.subjectId))?.n ?? 0), 0);
   const changed = classes.flatMap((c) =>
@@ -159,7 +161,9 @@ export function RequirementsForm({
                             max={60}
                             value={v.n}
                             aria-label={`${s.subject} periods a week for ${c.name}`}
-                            onChange={(e) => set(k, { n: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })}
+                            onChange={(e) =>
+                              set(k, { n: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })
+                            }
                           />
                         </td>
                         <td>
@@ -199,7 +203,10 @@ export function RequirementsForm({
           className="btn"
           disabled={busy || changed.length === 0}
           onClick={() =>
-            run(() => send('PUT', '/timetable/scheduling/requirements', { rows: changed }), 'Saved.')
+            run(
+              () => send('PUT', '/timetable/scheduling/requirements', { rows: changed }),
+              'Saved.',
+            )
           }
         >
           Save periods ({changed.length} changed)
@@ -226,7 +233,10 @@ export function TeachersForm({
   const t = teachers.find((x) => x.userId === who);
   const teaching = periods.filter((p) => !p.isBreak);
   const [cells, setCells] = useState<Map<string, string>>(
-    () => new Map(teachers.flatMap((x) => x.cells.map((c) => [`${x.userId}:${c.day}:${c.periodId}`, c.kind]))),
+    () =>
+      new Map(
+        teachers.flatMap((x) => x.cells.map((c) => [`${x.userId}:${c.day}:${c.periodId}`, c.kind])),
+      ),
   );
   const [limits, setLimits] = useState<Map<string, [string, string, string]>>(
     () =>
@@ -272,26 +282,28 @@ export function TeachersForm({
         {t && (
           <>
             <div className="row">
-              {(['Most periods a day', 'Most periods a week', 'Most in a row'] as const).map((label, i) => (
-                <label key={label}>
-                  {label} <span className="hint">(blank = no limit)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={lim[i]}
-                    onChange={(e) =>
-                      setLimits((m) => {
-                        const c = new Map(m);
-                        const v = [...lim] as [string, string, string];
-                        v[i] = e.target.value;
-                        c.set(who, v);
-                        return c;
-                      })
-                    }
-                  />
-                </label>
-              ))}
+              {(['Most periods a day', 'Most periods a week', 'Most in a row'] as const).map(
+                (label, i) => (
+                  <label key={label}>
+                    {label} <span className="hint">(blank = no limit)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={lim[i]}
+                      onChange={(e) =>
+                        setLimits((m) => {
+                          const c = new Map(m);
+                          const v = [...lim] as [string, string, string];
+                          v[i] = e.target.value;
+                          c.set(who, v);
+                          return c;
+                        })
+                      }
+                    />
+                  </label>
+                ),
+              )}
               <button
                 type="button"
                 className="btn secondary"
@@ -313,7 +325,8 @@ export function TeachersForm({
             </div>
             <Note msg={a.msg} />
             <p className="muted">
-              Click a period to cycle it: free, <strong>cannot teach</strong>, <strong>prefers</strong>.
+              Click a period to cycle it: free, <strong>cannot teach</strong>,{' '}
+              <strong>prefers</strong>.
             </p>
             <div className="table-wrap">
               <table className="table tt">
@@ -346,7 +359,11 @@ export function TeachersForm({
                               aria-label={`${t.name}, ${DAY_NAMES[d]} ${p.name}: ${kind || 'free'}`}
                             >
                               <small>
-                                {kind === 'unavailable' ? 'cannot teach' : kind === 'preferred' ? 'prefers' : ''}
+                                {kind === 'unavailable'
+                                  ? 'cannot teach'
+                                  : kind === 'preferred'
+                                    ? 'prefers'
+                                    : ''}
                               </small>
                             </button>
                           </td>
@@ -394,7 +411,9 @@ export function TeachersForm({
 
 /** What kind of room each room is, and how many it seats. */
 export function RoomsForm({ rooms }: { rooms: SetupRoom[] }) {
-  const [vals, setVals] = useState(new Map(rooms.map((r) => [r.id, { type: r.roomType, cap: String(r.capacity ?? '') }])));
+  const [vals, setVals] = useState(
+    new Map(rooms.map((r) => [r.id, { type: r.roomType, cap: String(r.capacity ?? '') }])),
+  );
   const { busy, msg, run } = useSave();
   if (rooms.length === 0)
     return <p className="empty-state card">No rooms yet. Add rooms under Timetables.</p>;
@@ -421,7 +440,9 @@ export function RoomsForm({ rooms }: { rooms: SetupRoom[] }) {
                     <select
                       value={v.type}
                       aria-label={`Type of ${r.name}`}
-                      onChange={(e) => setVals((m) => new Map(m).set(r.id, { ...v, type: e.target.value }))}
+                      onChange={(e) =>
+                        setVals((m) => new Map(m).set(r.id, { ...v, type: e.target.value }))
+                      }
                     >
                       {ROOM_TYPES.map(([val, label]) => (
                         <option key={val} value={val}>
@@ -436,7 +457,9 @@ export function RoomsForm({ rooms }: { rooms: SetupRoom[] }) {
                       min={1}
                       value={v.cap}
                       aria-label={`Seats in ${r.name}`}
-                      onChange={(e) => setVals((m) => new Map(m).set(r.id, { ...v, cap: e.target.value }))}
+                      onChange={(e) =>
+                        setVals((m) => new Map(m).set(r.id, { ...v, cap: e.target.value }))
+                      }
                     />
                   </td>
                   <td>
@@ -523,7 +546,9 @@ export function FixedForm({
                   type="button"
                   className="btn ghost"
                   disabled={busy}
-                  onClick={() => run(() => send('DELETE', `/timetable/scheduling/fixed/${f.id}`), 'Removed.')}
+                  onClick={() =>
+                    run(() => send('DELETE', `/timetable/scheduling/fixed/${f.id}`), 'Removed.')
+                  }
                 >
                   Remove
                 </button>

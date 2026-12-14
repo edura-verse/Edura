@@ -8,7 +8,11 @@ import { type DraftEntry, DraftGrid } from './draft-grid';
 export const metadata = { title: 'Edit a timetable draft' };
 
 interface Setup {
-  classes: { id: string; name: string; subjects: { subjectId: string; subject: string; teacherUserId: string | null }[] }[];
+  classes: {
+    id: string;
+    name: string;
+    subjects: { subjectId: string; subject: string; teacherUserId: string | null }[];
+  }[];
   teachers: { userId: string; name: string }[];
   rooms: { id: string; name: string }[];
 }
@@ -34,7 +38,9 @@ export default async function EditDraftPage({
     (c) => !v.params.classIds || v.params.classIds.includes(c.id),
   );
   const cls = classes.find((c) => c.id === classId);
-  const check = await apiGet<{ hard: string[]; missing: string[] }>(`/timetable/versions/${id}/check`);
+  const check = await apiGet<{ hard: string[]; missing: string[] }>(
+    `/timetable/versions/${id}/check`,
+  );
   const entries = cls
     ? ((await apiGet<DraftEntry[]>(`/timetable/versions/${id}/entries?classId=${cls.id}`)) ?? [])
     : [];

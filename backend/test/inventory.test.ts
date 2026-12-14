@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runLowStockAlert } from '../src/modules/inventory/application/alerts.js';
-import { decideApproval } from '../src/modules/inventory/application/approvals-port.js';
+import { openRequestOf } from '../src/modules/inventory/application/approvals.js';
 import { unreturnedAssetsProvider } from '../src/modules/inventory/application/clearance.js';
+import { decideApproval as decideRequest } from '../src/platform/approvals/engine.js';
+import { PERMISSIONS } from '../src/platform/authz/permissions.js';
+import { AppError } from '../src/platform/errors/app-error.js';
 import '../src/modules/inventory/register.js';
 import { ALL_CAMPUSES } from '../src/platform/db/db.js';
 import { addMember, PASSWORD } from './fixtures.js';
@@ -73,6 +76,20 @@ const asApprover = async (
     { tenantId: h.A.institutionId, actorUserId: userId, campus: actor.campus },
     (tx) => fn(tx, actor),
   );
+};
+
+/** Decides the open approval request of a subject as someone who holds every permission (the owner). */
+const decideApproval = async (
+  tx: Parameters<Parameters<typeof h.db.withTenant>[1]>[0],
+  actor: ReturnType<typeof actorA>,
+  input: { kind: string; subjectId: string; decision: 'approve' | 'reject'; note?: string },
+) => {
+  const r = await openRequestOf(tx, input.kind, input.subjectId);
+  if (!r) throw new AppError('APPROVAL_NOT_PENDING');
+  await decideRequest(tx, { ...actor, permissions: new Set<string>(PERMISSIONS) }, r.id, {
+    action: input.decision,
+    note: input.note,
+  });
 };
 
 describe('catalog', () => {
@@ -365,6 +382,12 @@ async function approver(label = 'approver') {
   ]);
   return { ...m, cookie: (await h.login({ email: m.email, password: PASSWORD })).cookie };
 }
+// Nobody decides their own request: the decider is a second person with inventory:manage.
+let decider: string | undefined;
+const approverId = async () => {
+  decider ??= (await approver('decider')).userId;
+  return decider;
+};
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
 describe('purchase orders and goods receipts', () => {
@@ -487,7 +510,7 @@ describe('purchase orders and goods receipts', () => {
     expect(
       (await h.call('POST', `/inventory/purchase-orders/${big.id}/order`, h.adminA, {})).statusCode,
     ).toBe(409);
-    await asApprover(h.A.ownerUserId, (tx, actor) =>
+    await asApprover(await approverId(), (tx, actor) =>
       decideApproval(tx, actor, { kind: 'purchase_order', subjectId: big.id, decision: 'approve' }),
     );
     expect((await get<{ status: string }>(`/inventory/purchase-orders/${big.id}`)).status).toBe(
@@ -495,21 +518,21 @@ describe('purchase orders and goods receipts', () => {
     );
     // a decision on something not waiting is refused
     await expect(
-      asApprover(h.A.ownerUserId, (tx, actor) =>
+      asApprover(await approverId(), (tx, actor) =>
         decideApproval(tx, actor, {
           kind: 'purchase_order',
           subjectId: big.id,
           decision: 'reject',
         }),
       ),
-    ).rejects.toMatchObject({ code: 'INVENTORY_PO_INVALID_TRANSITION' });
+    ).rejects.toMatchObject({ code: 'APPROVAL_NOT_PENDING' });
     const rej = await post<Created>('/inventory/purchase-orders', {
       supplierId: sup,
       deliverToLocationId: loc,
       lines: [{ itemId: it1, qty: 2, unitCostMinor: 100000 }],
     });
     await post(`/inventory/purchase-orders/${rej.id}/submit`, {});
-    await asApprover(h.A.ownerUserId, (tx, actor) =>
+    await asApprover(await approverId(), (tx, actor) =>
       decideApproval(tx, actor, {
         kind: 'purchase_order',
         subjectId: rej.id,
@@ -813,7 +836,7 @@ describe('assets', () => {
         })
       ).statusCode,
     ).toBe(409);
-    await asApprover(h.A.ownerUserId, (tx, actor) =>
+    await asApprover(await approverId(), (tx, actor) =>
       decideApproval(tx, actor, { kind: 'stock_write_off', subjectId: w.id, decision: 'approve' }),
     );
     const gone = await get<{ status: string; disposalReason: string }>(`/inventory/assets/${id}`);
@@ -828,14 +851,14 @@ describe('assets', () => {
       ).statusCode,
     ).toBe(409);
     await expect(
-      asApprover(h.A.ownerUserId, (tx, actor) =>
+      asApprover(await approverId(), (tx, actor) =>
         decideApproval(tx, actor, {
           kind: 'stock_write_off',
           subjectId: w.id,
           decision: 'approve',
         }),
       ),
-    ).rejects.toMatchObject({ code: 'INVENTORY_WRITE_OFF_NOT_PENDING' });
+    ).rejects.toMatchObject({ code: 'APPROVAL_NOT_PENDING' });
     // stock
     const it1 = await item();
     await receiveStock(it1, loc, 10);
@@ -858,7 +881,7 @@ describe('assets', () => {
       reason: 'Water damage',
     });
     expect(await level(it1, loc)).toBe(10);
-    await asApprover(h.A.ownerUserId, (tx, actor) =>
+    await asApprover(await approverId(), (tx, actor) =>
       decideApproval(tx, actor, { kind: 'stock_write_off', subjectId: sw.id, decision: 'approve' }),
     );
     expect(await level(it1, loc)).toBe(7);
@@ -869,7 +892,7 @@ describe('assets', () => {
       qty: 1,
       reason: 'Missing',
     });
-    await asApprover(h.A.ownerUserId, (tx, actor) =>
+    await asApprover(await approverId(), (tx, actor) =>
       decideApproval(tx, actor, {
         kind: 'stock_write_off',
         subjectId: rej.id,

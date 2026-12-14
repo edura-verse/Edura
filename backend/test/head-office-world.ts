@@ -7,8 +7,10 @@ import { made } from './quiz-world.js';
 type H = Awaited<ReturnType<typeof harness>>;
 
 /** Platform-role fixture writer (row-level security allows it everywhere; nothing here is an API path). */
-export const asPlatform = (h: H, fn: Parameters<H['db']['withPlatform']>[1]) =>
-  h.db.withPlatform({ actor: 't', action: 't', reason: 'head office fixture' }, fn);
+export const asPlatform = <T>(
+  h: H,
+  fn: (tx: Parameters<Parameters<H['db']['withPlatform']>[1]>[0]) => Promise<T>,
+) => h.db.withPlatform({ actor: 't', action: 't', reason: 'head office fixture' }, fn);
 
 export async function ownerIn(h: H, institutionId: string) {
   const first = (await h.login({ email: h.A.ownerEmail, password: PASSWORD })).cookie;
@@ -92,9 +94,15 @@ export const voucher = (
     }>(sql`insert into fee_vouchers (institution_id, campus_id, student_user_id, title, amount_minor, due_on, created_by)
       values (${i.id}, ${i.campusId}, ${i.students[s]}, 'Tuition', ${amount}, ${due}::date, ${by}) returning id`);
     const id = v.rows[0]?.id as string;
-    for (const [amt, day] of paid)
-      await tx.execute(sql`insert into fee_payments (institution_id, campus_id, voucher_id, amount_minor, received_on, method, recorded_by)
-        values (${i.id}, ${i.campusId}, ${id}, ${amt}, ${day}::date, 'cash', ${by})`);
+    for (const [amt, day] of paid) {
+      // os-s2: every payment belongs to a receipt, numbered per institute.
+      const rc = await tx.execute<{
+        id: string;
+      }>(sql`insert into fee_receipts (institution_id, campus_id, receipt_no, student_user_id, total_minor, received_on, method, source, recorded_by)
+        values (${i.id}, ${i.campusId}, (select coalesce(max(receipt_no), 0) + 1 from fee_receipts where institution_id = ${i.id}), ${i.students[s]}, ${amt}, ${day}::date, 'cash', 'counter', ${by}) returning id`);
+      await tx.execute(sql`insert into fee_payments (institution_id, campus_id, voucher_id, amount_minor, received_on, method, recorded_by, receipt_id)
+        values (${i.id}, ${i.campusId}, ${id}, ${amt}, ${day}::date, 'cash', ${by}, ${rc.rows[0]?.id})`);
+    }
     if (adjust)
       await tx.execute(sql`insert into fee_adjustments (institution_id, campus_id, voucher_id, kind, amount_minor, reason, authorized_by)
         values (${i.id}, ${i.campusId}, ${id}, 'discount', ${adjust}, 'test', ${by})`);

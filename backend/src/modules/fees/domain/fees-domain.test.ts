@@ -26,7 +26,10 @@ describe('pct: basis points, half away from zero, once per line', () => {
   it('splits so the parts always add back up', () => {
     expect(splitEvenly(100_003, 3)).toEqual([33_335, 33_334, 33_334]);
     expect(splitEvenly(9, 3)).toEqual([3, 3, 3]);
-    for (const [t, n] of [[1_000_001, 7], [5, 12]] as const)
+    for (const [t, n] of [
+      [1_000_001, 7],
+      [5, 12],
+    ] as const)
       expect(splitEvenly(t, n).reduce((a, b) => a + b, 0)).toBe(t);
   });
 });
@@ -146,14 +149,25 @@ describe('bank statement reading', () => {
     expect(parseDate('2026-02-29', 'YYYY-MM-DD')).toBeNull();
     expect(parseDate('31/04/2026', 'DD/MM/YYYY')).toBeNull();
   });
-  const map = { dateFormat: 'YYYY-MM-DD', date: 'Date', description: 'Narration', credit: 'Credit' } as const;
+  const map = {
+    dateFormat: 'YYYY-MM-DD',
+    date: 'Date',
+    description: 'Narration',
+    credit: 'Credit',
+  } as const;
   it('keeps credits, skips debits and blanks, and reports bad rows with their line', () => {
     const rows = parseCsv(
       'Date,Narration,Debit,Credit\n2026-03-01,IBFT 100001,,3000\n2026-03-02,ATM,500,\n2026-03-03,oops,,abc\n2026-13-01,x,,10',
     );
     const r = readStatement(rows, map);
     expect(r.lines).toEqual([
-      { lineNo: 2, postedOn: '2026-03-01', description: 'IBFT 100001', reference: null, creditMinor: 300_000 },
+      {
+        lineNo: 2,
+        postedOn: '2026-03-01',
+        description: 'IBFT 100001',
+        reference: null,
+        creditMinor: 300_000,
+      },
     ]);
     expect(r.skipped).toBe(1);
     expect(r.errors.map((e) => e.line)).toEqual([4, 5]);
@@ -165,13 +179,23 @@ describe('bank statement reading', () => {
 });
 
 describe('matching statement lines to payments', () => {
-  const pay = (paymentId: string, voucherNo: number, amountMinor: number, receivedOn: string): Candidate => ({
+  const pay = (
+    paymentId: string,
+    voucherNo: number,
+    amountMinor: number,
+    receivedOn: string,
+  ): Candidate => ({
     paymentId,
     voucherNo,
     amountMinor,
     receivedOn,
   });
-  const line = (lineNo: number, postedOn: string, description: string, creditMinor: number): StatementLine => ({
+  const line = (
+    lineNo: number,
+    postedOn: string,
+    description: string,
+    creditMinor: number,
+  ): StatementLine => ({
     lineNo,
     postedOn,
     description,
@@ -205,7 +229,11 @@ describe('matching statement lines to payments', () => {
   });
   it('calls a line ambiguous when several payments fit, and both lines that want the same payment', () => {
     const r = matchLines(
-      [line(2, '2026-03-03', 'Online transfer', 500_000), line(3, '2026-03-10', 'transfer', 250_000), line(4, '2026-03-10', 'transfer', 250_000)],
+      [
+        line(2, '2026-03-03', 'Online transfer', 500_000),
+        line(3, '2026-03-10', 'transfer', 250_000),
+        line(4, '2026-03-10', 'transfer', 250_000),
+      ],
       payments,
     );
     expect(r[0]).toMatchObject({ status: 'ambiguous', candidates: ['p2', 'p3'] });

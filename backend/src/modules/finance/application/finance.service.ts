@@ -5,7 +5,11 @@ import { Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
-import { type AdjustmentKind, applyAdjustment, signed } from '../../fees/application/adjustments.js'; // os-s2
+import {
+  type AdjustmentKind,
+  applyAdjustment,
+  signed,
+} from '../../fees/application/adjustments.js'; // os-s2
 import { APPROVALS, type ApprovalsPort } from '../../fees/application/approvals-port.js'; // os-s2
 import { applyStandingConcessions } from '../../fees/application/concessions.service.js'; // os-s2
 import { notifyVouchersIssued } from '../../fees/application/fees.service.js';
@@ -14,9 +18,8 @@ import { RequestsService } from '../../fees/application/requests.service.js'; //
 import { emitEvent } from '../../integrations/application/webhooks.js';
 import { feeStructures, ledgerEntries } from '../infrastructure/schema.js';
 
-export { MAX_MINOR };
-
 export type { AdjustmentKind }; // os-s2: lives in fees/application/adjustments.ts
+export { MAX_MINOR };
 
 const inList = (ids: string[]) =>
   sql.join(
@@ -145,7 +148,12 @@ export class FinanceService extends TenantService {
       const created = r.rowCount ?? 0;
       const made = r.rows as { id: string; student_user_id: string }[];
       // os-s2: standing concessions and the sibling rule, once, on the vouchers just made.
-      await applyStandingConcessions(this.db, tx, a, made.map((x) => x.id));
+      await applyStandingConcessions(
+        this.db,
+        tx,
+        a,
+        made.map((x) => x.id),
+      );
       if (created)
         await emitEvent(tx, a.institutionId, 'fee_voucher.created', {
           voucherIds: made.map((x) => x.id),
@@ -179,7 +187,9 @@ export class FinanceService extends TenantService {
       // os-s2: a reduction above the institute's threshold (Approval Rules; none by default) waits
       // for a fee_adjustment_high decision instead of applying at once.
       const [cfg] = (
-        await tx.execute<{ t: number | null }>(sql`select adjustment_threshold_minor as t from fee_settings`)
+        await tx.execute<{ t: number | null }>(
+          sql`select adjustment_threshold_minor as t from fee_settings`,
+        )
       ).rows;
       if (
         delta < 0 &&

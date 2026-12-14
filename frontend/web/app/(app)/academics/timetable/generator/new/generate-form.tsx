@@ -13,7 +13,9 @@ export function GenerateForm({
   campusId: string;
 }) {
   const router = useRouter();
-  const [picked, setPicked] = useState(new Set(classes.filter((c) => c.periods > 0).map((c) => c.id)));
+  const [picked, setPicked] = useState(
+    new Set(classes.filter((c) => c.periods > 0).map((c) => c.id)),
+  );
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toggle = (id: string) =>
@@ -50,7 +52,11 @@ export function GenerateForm({
       <fieldset>
         <legend>Classes to include</legend>
         <div className="row">
-          <button type="button" className="btn ghost" onClick={() => setPicked(new Set(classes.map((c) => c.id)))}>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setPicked(new Set(classes.map((c) => c.id)))}
+          >
             All
           </button>
           <button type="button" className="btn ghost" onClick={() => setPicked(new Set())}>
@@ -77,8 +83,8 @@ export function GenerateForm({
         </select>
       </label>
       <p className="hint">
-        The generator never changes the live timetable. It makes a draft that you check, change if you
-        like, and publish after approval.
+        The generator never changes the live timetable. It makes a draft that you check, change if
+        you like, and publish after approval.
       </p>
       {err && (
         <p role="alert" className="alert">

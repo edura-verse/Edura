@@ -27,7 +27,11 @@ export class ReconciliationService extends TenantService {
 
   mapping(a: Actor) {
     return this.tenant(a, async (tx) => {
-      const [r] = (await tx.execute<{ m: StatementMapping | null }>(sql`select statement_mapping as m from fee_settings`)).rows;
+      const [r] = (
+        await tx.execute<{ m: StatementMapping | null }>(
+          sql`select statement_mapping as m from fee_settings`,
+        )
+      ).rows;
       return r?.m ?? null;
     });
   }
@@ -38,14 +42,20 @@ export class ReconciliationService extends TenantService {
   ) {
     return this.tenant(a, async (tx) => {
       const saved = (
-        await tx.execute<{ m: StatementMapping | null }>(sql`select statement_mapping as m from fee_settings`)
+        await tx.execute<{ m: StatementMapping | null }>(
+          sql`select statement_mapping as m from fee_settings`,
+        )
       ).rows[0]?.m;
       const mapping = i.mapping ?? saved;
       if (!mapping)
-        throw new AppError('VALIDATION_FAILED', [{ path: 'mapping', message: 'say which columns hold the date, description and credit' }]);
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'mapping', message: 'say which columns hold the date, description and credit' },
+        ]);
       const rows = parseCsv(i.csv);
       if (rows.length - 1 > MAX_STATEMENT_LINES)
-        throw new AppError('VALIDATION_FAILED', [{ path: 'csv', message: `a statement may have at most ${MAX_STATEMENT_LINES} lines` }]);
+        throw new AppError('VALIDATION_FAILED', [
+          { path: 'csv', message: `a statement may have at most ${MAX_STATEMENT_LINES} lines` },
+        ]);
       const read = readStatement(rows, mapping);
       if (!read.lines.length)
         throw new AppError(
@@ -56,7 +66,12 @@ export class ReconciliationService extends TenantService {
         );
       const dates = read.lines.map((l) => l.postedOn).sort();
       const cands = (
-        await tx.execute<{ id: string; voucher_no: number; amount_minor: number; received_on: string }>(sql`
+        await tx.execute<{
+          id: string;
+          voucher_no: number;
+          amount_minor: number;
+          received_on: string;
+        }>(sql`
           select p.id, v.voucher_no, p.amount_minor, p.received_on::text as received_on
           from fee_payments p join fee_vouchers v on v.id = p.voucher_id
           where p.received_on between (${dates[0]}::date - ${WINDOW_DAYS + 30}::int) and (${dates[dates.length - 1]}::date + ${WINDOW_DAYS}::int)
@@ -118,7 +133,15 @@ export class ReconciliationService extends TenantService {
   statements(a: Actor) {
     return this.tenant(a, async (tx) =>
       (
-        await tx.execute<{ id: string; filename: string; line_count: number; by: string; created_at: string; confirmed: number; open: number }>(sql`
+        await tx.execute<{
+          id: string;
+          filename: string;
+          line_count: number;
+          by: string;
+          created_at: string;
+          confirmed: number;
+          open: number;
+        }>(sql`
           select s.id, s.filename, s.line_count, u.display_name as by, s.created_at::text as created_at,
             count(*) filter (where l.status = 'confirmed')::int as confirmed,
             count(*) filter (where l.status in ('unmatched', 'suggested', 'ambiguous'))::int as open
@@ -140,7 +163,9 @@ export class ReconciliationService extends TenantService {
   lines(a: Actor, statementId: string, f: { status?: string; page: number; pageSize: number }) {
     return this.tenant(a, async (tx) => {
       const [st] = (
-        await tx.execute<{ id: string; filename: string }>(sql`select id, filename from bank_statements where id = ${statementId}`)
+        await tx.execute<{ id: string; filename: string }>(
+          sql`select id, filename from bank_statements where id = ${statementId}`,
+        )
       ).rows;
       if (!st) throw new AppError('RESOURCE_NOT_FOUND');
       const counts = (
@@ -150,9 +175,20 @@ export class ReconciliationService extends TenantService {
       ).rows;
       const rows = (
         await tx.execute<{
-          id: string; line_no: number; posted_on: string; description: string; reference: string | null; credit_minor: number;
-          status: string; payment_id: string | null; matched_by: string | null; candidates: string[];
-          voucher_no: number | null; student: string | null; received_on: string | null; receipt_no: number | null;
+          id: string;
+          line_no: number;
+          posted_on: string;
+          description: string;
+          reference: string | null;
+          credit_minor: number;
+          status: string;
+          payment_id: string | null;
+          matched_by: string | null;
+          candidates: string[];
+          voucher_no: number | null;
+          student: string | null;
+          received_on: string | null;
+          receipt_no: number | null;
         }>(sql`
           select l.id, l.line_no, l.posted_on::text as posted_on, l.description, l.reference, l.credit_minor, l.status, l.payment_id,
             l.matched_by, l.candidates, v.voucher_no, su.display_name as student, p.received_on::text as received_on, r.receipt_no
@@ -179,7 +215,13 @@ export class ReconciliationService extends TenantService {
           matchedBy: l.matched_by,
           candidateCount: l.candidates.length,
           payment: l.payment_id
-            ? { id: l.payment_id, voucherNo: l.voucher_no, studentName: l.student, receivedOn: l.received_on, receiptNo: l.receipt_no }
+            ? {
+                id: l.payment_id,
+                voucherNo: l.voucher_no,
+                studentName: l.student,
+                receivedOn: l.received_on,
+                receiptNo: l.receipt_no,
+              }
             : null,
         })),
       };
@@ -196,7 +238,14 @@ export class ReconciliationService extends TenantService {
       ).rows;
       if (!l) throw new AppError('RESOURCE_NOT_FOUND');
       return (
-        await tx.execute<{ id: string; voucher_no: number; student: string; received_on: string; method: string; receipt_no: number }>(sql`
+        await tx.execute<{
+          id: string;
+          voucher_no: number;
+          student: string;
+          received_on: string;
+          method: string;
+          receipt_no: number;
+        }>(sql`
           select p.id, v.voucher_no, su.display_name as student, p.received_on::text as received_on, p.method, r.receipt_no
           from fee_payments p join fee_vouchers v on v.id = p.voucher_id join users su on su.id = v.student_user_id
           join fee_receipts r on r.id = p.receipt_id
@@ -224,24 +273,35 @@ export class ReconciliationService extends TenantService {
           )
         ).rows;
         if (!l) throw new AppError('RESOURCE_NOT_FOUND');
-        if (!['unmatched', 'suggested', 'ambiguous'].includes(l.status)) throw new AppError('RESOURCE_CONFLICT');
+        if (!['unmatched', 'suggested', 'ambiguous'].includes(l.status))
+          throw new AppError('RESOURCE_CONFLICT');
         const pid = paymentId ?? l.payment_id;
-        if (!pid) throw new AppError('VALIDATION_FAILED', [{ path: 'paymentId', message: 'choose the payment this line belongs to' }]);
+        if (!pid)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'paymentId', message: 'choose the payment this line belongs to' },
+          ]);
         const [p] = (
-          await tx.execute<{ amount_minor: number }>(sql`select amount_minor from fee_payments where id = ${pid}`)
+          await tx.execute<{ amount_minor: number }>(
+            sql`select amount_minor from fee_payments where id = ${pid}`,
+          )
         ).rows;
         if (!p) throw new AppError('RESOURCE_NOT_FOUND');
         if (p.amount_minor !== l.credit_minor)
-          throw new AppError('VALIDATION_FAILED', [{ path: 'paymentId', message: 'the payment is for a different amount than the line' }]);
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'paymentId', message: 'the payment is for a different amount than the line' },
+          ]);
         await tx.execute(sql`
           update bank_statement_lines set status = 'confirmed', payment_id = ${pid}, confirmed_by = ${a.userId}, confirmed_at = now()
           where id = ${lineId}`);
-        await this.audit(tx, a, 'fees.statement_line_confirmed', 'bank_statement_line', lineId, { paymentId: pid });
+        await this.audit(tx, a, 'fees.statement_line_confirmed', 'bank_statement_line', lineId, {
+          paymentId: pid,
+        });
         return { id: lineId, status: 'confirmed' as const };
       });
     } catch (e) {
       // The same payment cannot be confirmed against two lines.
-      if (pgConstraint(e) === 'bank_statement_lines_payment_once') throw new AppError('RESOURCE_CONFLICT');
+      if (pgConstraint(e) === 'bank_statement_lines_payment_once')
+        throw new AppError('RESOURCE_CONFLICT');
       throw e;
     }
   }

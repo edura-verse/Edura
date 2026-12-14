@@ -14,7 +14,7 @@ type H = Awaited<ReturnType<typeof harness>>;
 let h: H;
 let mig: pg.Client;
 const file = readFileSync(
-  new URL('../../database/migrations/0059_os4_payroll.sql', import.meta.url),
+  new URL('../../database/migrations/0062_os4_payroll.sql', import.meta.url),
   'utf8',
 );
 /** A DO block of the migration, found by its dollar-quote tag. */

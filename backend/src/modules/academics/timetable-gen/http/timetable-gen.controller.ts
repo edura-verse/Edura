@@ -1,8 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
+import type { ApprovalActor } from '../../../../platform/approvals/engine.js';
 import { Auth, type AuthContext, RequirePermission } from '../../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../../platform/authz/actor.js';
-import type { ApprovalActor } from '../../../../platform/approvals/engine.js';
 import { RequireFeature } from '../../../billing/http/require-feature.js';
 import { name, uuid } from '../../http/schemas.js';
 import { GenerationService } from '../application/generation.service.js';
@@ -53,7 +64,12 @@ const generate = z.object({
   name: name.optional(),
   classIds: z.array(uuid).max(500).optional(),
   timeBudgetSec: z.number().int().min(5).max(120).optional(),
-  seed: z.number().int().min(0).max(2 ** 31 - 1).optional(),
+  seed: z
+    .number()
+    .int()
+    .min(0)
+    .max(2 ** 31 - 1)
+    .optional(),
 });
 const draft = z.object({ name, from: z.enum(['empty', 'live']).default('empty') });
 const entry = z.object({
@@ -64,7 +80,11 @@ const entry = z.object({
   teacherUserId: uuid.nullable().optional(),
   roomId: uuid.nullable().optional(),
 });
-const slot = z.object({ classId: uuid, day: z.coerce.number().int().min(1).max(7), periodId: uuid });
+const slot = z.object({
+  classId: uuid,
+  day: z.coerce.number().int().min(1).max(7),
+  periodId: uuid,
+});
 const view = z.object({
   classId: uuid.optional(),
   teacherUserId: uuid.optional(),
@@ -116,7 +136,11 @@ export class TimetableGenController {
   @RequirePermission('academics:manage')
   @Put('scheduling/limits/:staffUserId')
   @HttpCode(204)
-  async setLimits(@Auth() a: AuthContext, @Param('staffUserId') staffUserId: string, @Body() raw: unknown) {
+  async setLimits(
+    @Auth() a: AuthContext,
+    @Param('staffUserId') staffUserId: string,
+    @Body() raw: unknown,
+  ) {
     await this.setup.setLimits(actorIn(a, null), uuid.parse(staffUserId), limits.parse(raw));
   }
 

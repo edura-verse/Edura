@@ -11,7 +11,9 @@ export const metadata = { title: 'Split into installments' };
 export default async function Installments({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission('fees:manage');
   const { id } = await params;
-  const v = await apiGet<Voucher & { isSplit?: boolean; installment?: unknown }>(`/fees/vouchers/${id}`);
+  const v = await apiGet<Voucher & { isSplit?: boolean; installment?: unknown }>(
+    `/fees/vouchers/${id}`,
+  );
   if (!v) notFound();
   const blocked = v.isSplit || v.installment || v.balanceMinor <= 0;
   return (
@@ -22,13 +24,14 @@ export default async function Installments({ params }: { params: Promise<{ id: s
         </p>
         <h1>Split into installments</h1>
         <p>
-          Voucher {v.voucherNo} · {v.studentName} · {v.title}. Still due {pkr(v.balanceMinor)}, originally due{' '}
-          {fmtDate(v.dueOn)}.
+          Voucher {v.voucherNo} · {v.studentName} · {v.title}. Still due {pkr(v.balanceMinor)},
+          originally due {fmtDate(v.dueOn)}.
         </p>
       </div>
       {blocked ? (
         <p role="alert" className="alert">
-          This voucher cannot be split: it is already split, is itself an installment, or nothing is due on it.
+          This voucher cannot be split: it is already split, is itself an installment, or nothing is
+          due on it.
         </p>
       ) : (
         <InstallmentForm id={id} balanceMinor={v.balanceMinor} today={todayPk()} />

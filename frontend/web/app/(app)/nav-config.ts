@@ -216,6 +216,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'HR Dashboard', href: '/hr', feature: 'hr', perm: 'hr:read' },
       { label: 'Staff Directory', href: '/hr/staff', feature: 'hr', perm: 'hr:read' },
+      { label: 'My HR Record', href: '/hr/my', feature: 'hr', staff: true },
       { label: 'My Leave', href: '/leave', staff: true, section: 'Leave' },
       { label: 'Leave Applications', href: '/hr/leave', perm: 'leave:approve', section: 'Leave' },
       {
@@ -240,7 +241,6 @@ export const NAV: NavGroup[] = [
         perm: 'appraisals:manage',
         section: 'Appraisals',
       },
-      { label: 'My HR Record', href: '/hr/my', feature: 'hr', staff: true },
     ],
   },
   // os-s5: Admission CRM (Standard plan and up).
@@ -337,7 +337,13 @@ export const NAV: NavGroup[] = [
       { label: 'Create Vouchers', href: '/fees/new', perm: 'fees:manage', section: 'Fees' },
       { label: 'Collect Fee', href: '/finance/collect', perm: 'fees:manage', section: 'Fees' },
       // os-s2: receipts, fee heads, concessions, defaulters, refunds, reconciliation, reports, online payments
-      { label: 'Receipts', href: '/fees/receipts', perm: 'fees:read', family: true, section: 'Fees' },
+      {
+        label: 'Receipts',
+        href: '/fees/receipts',
+        perm: 'fees:read',
+        family: true,
+        section: 'Fees',
+      },
       { label: 'Fee Heads', href: '/finance/heads', perm: 'fees:read', section: 'Fees' }, // os-s2
       {
         label: 'Concessions & Scholarships',

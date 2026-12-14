@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { isApprovalRequired, requestApproval } from '../../../platform/approvals/engine.js';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError, invalid } from '../../../platform/errors/app-error.js';
-import { isApprovalRequired, requestApproval } from '../../../platform/approvals/engine.js';
 import { cancelOpenRequest } from './approvals.js';
 import {
   createPo,

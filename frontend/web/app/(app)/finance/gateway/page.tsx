@@ -52,8 +52,8 @@ export default async function GatewayPage() {
       />
       {usingSandbox && (
         <p role="note" className="alert">
-          <strong>SANDBOX.</strong> The sandbox provider only pretends to take payments. No real money moves. Use it to
-          try the flow, and switch it off before families use Edura.
+          <strong>SANDBOX.</strong> The sandbox provider only pretends to take payments. No real
+          money moves. Use it to try the flow, and switch it off before families use Edura.
         </p>
       )}
       <div className="grid-2">
@@ -74,7 +74,12 @@ export default async function GatewayPage() {
                   defaultValue: g.provider ?? '',
                   options: built.map((p) => ({ value: p.key, label: p.label })),
                 },
-                { name: 'enabled', label: 'Show Pay online to families', type: 'checkbox', defaultValue: g.enabled },
+                {
+                  name: 'enabled',
+                  label: 'Show Pay online to families',
+                  type: 'checkbox',
+                  defaultValue: g.enabled,
+                },
               ]}
             />
           )}
@@ -83,14 +88,15 @@ export default async function GatewayPage() {
           </p>
           {g.webhookPath && (
             <p className="muted">
-              Notification address for the provider: <code>{g.webhookPath}</code> (added to the address of this site).
+              Notification address for the provider: <code>{g.webhookPath}</code> (added to the
+              address of this site).
             </p>
           )}
         </Card>
         <Card title="Not connected yet">
           <p className="muted">
-            These need a merchant account with the provider before they can be built and switched on. They are not
-            working yet.
+            These need a merchant account with the provider before they can be built and switched
+            on. They are not working yet.
           </p>
           <ul>
             {planned.map((p) => (

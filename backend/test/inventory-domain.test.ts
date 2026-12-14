@@ -162,7 +162,7 @@ describe('migration 0059 (inventory): permission backfill', () => {
 
   it('gives inventory:read and inventory:manage to the roles that run an institute, per institute (state broken first)', async () => {
     const file = readFileSync(
-      new URL('../../database/migrations/0059_m51_os8_inventory.sql', import.meta.url),
+      new URL('../../database/migrations/0066_os8_inventory.sql', import.meta.url),
       'utf8',
     );
     const block = /DO \$do\$[\s\S]*?\$do\$;/.exec(file)?.[0];

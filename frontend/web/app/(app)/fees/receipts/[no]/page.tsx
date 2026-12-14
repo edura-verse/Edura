@@ -13,7 +13,12 @@ interface Receipt {
   source: string;
   receivedBy: string;
   totalMinor: number;
-  student: { name: string; className: string | null; rollNo: string | null; guardian: string | null } | null;
+  student: {
+    name: string;
+    className: string | null;
+    rollNo: string | null;
+    guardian: string | null;
+  } | null;
   lines: { voucherNo: number; title: string; amountMinor: number; balanceMinor: number }[];
 }
 

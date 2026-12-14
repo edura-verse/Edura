@@ -6,9 +6,13 @@ export const metadata = { title: 'Upload a bank statement' };
 
 export default async function NewStatement() {
   await requirePermission('finance:manage');
-  const saved = await apiGet<{ dateFormat: string; date: string; description: string; reference: string | null; credit: string } | null>(
-    '/fees/reconciliation/mapping',
-  );
+  const saved = await apiGet<{
+    dateFormat: string;
+    date: string;
+    description: string;
+    reference: string | null;
+    credit: string;
+  } | null>('/fees/reconciliation/mapping');
   return (
     <div className="stack narrow-page">
       <PageHead

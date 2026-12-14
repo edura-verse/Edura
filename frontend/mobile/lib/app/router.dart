@@ -45,12 +45,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final at = state.matchedLocation;
       final session = ref.read(sessionProvider);
-      if (ref.read(prefsProvider).isLoading || !session.hasValue)
+      if (ref.read(prefsProvider).isLoading || !session.hasValue) {
         return at == '/splash' ? null : '/splash';
+      }
       final s = session.value;
       if (s == null) return at == '/login' ? null : '/login';
-      if (s.mustChangePassword || s.needsMfa)
+      if (s.mustChangePassword || s.needsMfa) {
         return at == '/action' ? null : '/action';
+      }
       return const {'/splash', '/login', '/action'}.contains(at)
           ? '/dashboard'
           : null;

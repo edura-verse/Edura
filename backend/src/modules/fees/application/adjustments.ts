@@ -25,7 +25,13 @@ export const signed = (k: AdjustmentKind, amount: number) =>
 export async function applyAdjustment(
   tx: Tx,
   who: { institutionId: string; userId: string },
-  i: { voucherId: string; kind: AdjustmentKind; delta: number; reason: string; idempotencyKey?: string },
+  i: {
+    voucherId: string;
+    kind: AdjustmentKind;
+    delta: number;
+    reason: string;
+    idempotencyKey?: string;
+  },
 ) {
   if (i.idempotencyKey) {
     await tx.execute(
@@ -44,7 +50,14 @@ export async function applyAdjustment(
           sql`select net_minor as net from fee_voucher_balances where id = ${i.voucherId}`,
         )
       ).rows;
-      return { id: old.id, netMinor: b?.net ?? 0, voucherNo: 0, studentUserId: '', netBefore: 0, replay: true };
+      return {
+        id: old.id,
+        netMinor: b?.net ?? 0,
+        voucherNo: 0,
+        studentUserId: '',
+        netBefore: 0,
+        replay: true,
+      };
     }
   }
   await tx.execute(sql`select 1 from fee_vouchers where id = ${i.voucherId} for update`);

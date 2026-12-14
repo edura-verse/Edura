@@ -23,7 +23,10 @@ export function VersionActions({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  async function act(call: () => ReturnType<typeof send>, done: (data: Record<string, unknown>) => string | null) {
+  async function act(
+    call: () => ReturnType<typeof send>,
+    done: (data: Record<string, unknown>) => string | null,
+  ) {
     setBusy(true);
     setMsg(null);
     const r = await call();
@@ -72,7 +75,12 @@ export function VersionActions({
               type="button"
               className="btn ghost"
               disabled={busy}
-              onClick={() => act(() => send('POST', `/timetable/versions/${id}/withdraw`), () => 'Taken back. It is a draft again.')}
+              onClick={() =>
+                act(
+                  () => send('POST', `/timetable/versions/${id}/withdraw`),
+                  () => 'Taken back. It is a draft again.',
+                )
+              }
             >
               Take back
             </button>

@@ -247,7 +247,8 @@ class _Menu extends ConsumerWidget {
                   children: [
                     for (final (n, i) in items.indexed) ...[
                       // Sub-headings only when this person's entries span more than one section.
-                      if (items.map((x) => x.section).toSet().length > 1 &&
+                      if (i.section != null &&
+                          items.map((x) => x.section).toSet().length > 1 &&
                           (n == 0 || items[n - 1].section != i.section))
                         Padding(
                           padding: const EdgeInsets.fromLTRB(56, 12, 12, 4),

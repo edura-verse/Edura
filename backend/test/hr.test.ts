@@ -99,7 +99,9 @@ describe('leave', () => {
       (await h.ok<{ added: number }>(h.call('POST', '/leave/types/standard', h.adminA, {}))).added,
     ).toBe(0);
     const t = await h.teacher(h.adminA);
-    const mine = await h.ok<{ key: string }[]>(h.call('GET', '/me/leave/types', t.cookie));
+    const mine = await h.ok<{ id: string; key: string }[]>(
+      h.call('GET', '/me/leave/types', t.cookie),
+    );
     expect(mine.map((x) => x.key).sort()).toEqual(['annual', 'casual', 'sick', 'unpaid']);
     // a teacher cannot manage types
     expect((await h.call('POST', '/leave/types/standard', t.cookie, {})).statusCode).toBe(403);

@@ -684,13 +684,15 @@ describe('decision', () => {
   const pendingFor = async (enquiryId: string) => {
     const name = ((await get(h.adminA, enquiryId)) as Json).childName as string;
     return (
-      ((await h.ok(
-        h.call(
-          'GET',
-          `/approvals?view=queue&kind=admission_decision&q=${encodeURIComponent(name)}`,
-          h.adminA,
-        ),
-      )) as Json).items as Json[]
+      (
+        (await h.ok(
+          h.call(
+            'GET',
+            `/approvals?view=queue&kind=admission_decision&q=${encodeURIComponent(name)}`,
+            h.adminA,
+          ),
+        )) as Json
+      ).items as Json[]
     )[0];
   };
 
@@ -763,7 +765,10 @@ describe('decision', () => {
         201,
       );
       const fr = await pendingFor(f.id);
-      await h.ok(h.call('POST', `/approvals/${fr.id}/reject`, h.adminA, { reason: 'Not yet' }), 200);
+      await h.ok(
+        h.call('POST', `/approvals/${fr.id}/reject`, h.adminA, { reason: 'Not yet' }),
+        200,
+      );
       d = await get(main.cookie, f.id);
       expect(d).toMatchObject({ stageName: 'New enquiry', proposedDecision: null, decision: null });
       expect(d.activities[0].body).toContain('was not approved: Not yet');
@@ -778,12 +783,17 @@ describe('decision', () => {
         201,
       );
       const gr = await pendingFor(g.id);
-      await h.ok(h.call('POST', `/approvals/${gr.id}/cancel`, main.cookie, { note: 'Changed my mind' }), 200);
+      await h.ok(
+        h.call('POST', `/approvals/${gr.id}/cancel`, main.cookie, { note: 'Changed my mind' }),
+        200,
+      );
       d = await get(main.cookie, g.id);
       expect(d).toMatchObject({ stageName: 'New enquiry', proposedDecision: null, decision: null });
       expect(d.activities[0].body).toContain('was withdrawn: Changed my mind');
       await h.ok(
-        h.call('POST', `/admissions/enquiries/${g.id}/decision`, main.cookie, { decision: 'approve' }),
+        h.call('POST', `/admissions/enquiries/${g.id}/decision`, main.cookie, {
+          decision: 'approve',
+        }),
         201,
       );
       expect(await pendingFor(g.id)).toBeDefined();

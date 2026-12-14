@@ -19,7 +19,13 @@ registerApprovalKind({
   },
   summarize: async ({ tx, request }) => {
     const [x] = (
-      await tx.execute<{ type: string; from: string; to: string; days: number; reason: string | null }>(sql`
+      await tx.execute<{
+        type: string;
+        from: string;
+        to: string;
+        days: number;
+        reason: string | null;
+      }>(sql`
         select t.name as type, a.from_date::text as "from", a.to_date::text as "to", a.days::float8 as days, a.reason
         from leave_applications a join leave_types t on t.id = a.leave_type_id where a.id = ${request.subjectId}`)
     ).rows;

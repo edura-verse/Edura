@@ -635,9 +635,17 @@ export class AcademicsService extends TenantService {
     });
   }
 
-  updateRoom(a: Actor, id: string, input: { name?: string; capacity?: number | null; roomType?: string }) {
+  updateRoom(
+    a: Actor,
+    id: string,
+    input: { name?: string; capacity?: number | null; roomType?: string },
+  ) {
     return this.tenant(a, async (tx) => {
-      const r = await tx.update(rooms).set(input).where(eq(rooms.id, id)).returning({ id: rooms.id });
+      const r = await tx
+        .update(rooms)
+        .set(input)
+        .where(eq(rooms.id, id))
+        .returning({ id: rooms.id });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'room.updated', 'room', id, input);
     });

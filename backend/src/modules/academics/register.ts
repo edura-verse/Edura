@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import { registerApprovalKind } from '../../platform/approvals/registry.js';
-import { registerJobHandler } from '../../platform/jobs/registry.js';
-import { GENERATE_JOB, runTimetableGeneration } from './timetable-gen/application/generation.job.js';
-import {
-  loadVersion,
-  publishVersion,
-  reopenVersion,
-} from './timetable-gen/application/publish.js';
 import { AppError } from '../../platform/errors/app-error.js';
+import { registerJobHandler } from '../../platform/jobs/registry.js';
+import {
+  GENERATE_JOB,
+  runTimetableGeneration,
+} from './timetable-gen/application/generation.job.js';
+import { loadVersion, publishVersion, reopenVersion } from './timetable-gen/application/publish.js';
 
 // os-s7: the timetable generator's approval kind and background job.
 

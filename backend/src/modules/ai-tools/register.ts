@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { AiService } from '../../platform/ai/ai.service.js';
 import { loadEnv } from '../../platform/config/env.js';
 import { ALL_CAMPUSES } from '../../platform/db/db.js';
-import { AiService } from '../../platform/ai/ai.service.js';
 import { PermanentJobError, registerJobHandler } from '../../platform/jobs/registry.js';
 import { activeGenerationService, GenerationService } from './application/generation.service.js';
 import { AiSettingsService } from './application/settings.service.js';

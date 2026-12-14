@@ -5,7 +5,9 @@ import { AppError } from '../../../../platform/errors/app-error.js';
 /** The institute's working days (ISO weekdays); Monday to Saturday until it sets them. */
 export async function workingDaysOf(tx: Tx): Promise<number[]> {
   const row = (
-    await tx.execute<{ working_days: number[] }>(sql`select working_days from institution_settings limit 1`)
+    await tx.execute<{ working_days: number[] }>(
+      sql`select working_days from institution_settings limit 1`,
+    )
   ).rows[0];
   return row?.working_days?.length ? row.working_days.map(Number) : [1, 2, 3, 4, 5, 6];
 }
@@ -31,7 +33,9 @@ export async function classSizeOf(tx: Tx, classId: string): Promise<number | nul
 /** A room with a known number of seats must seat the class; a room with no capacity set is never refused. */
 export async function assertRoomFits(tx: Tx, roomId: string, classId: string): Promise<void> {
   const room = (
-    await tx.execute<{ capacity: number | null }>(sql`select capacity from rooms where id = ${roomId}`)
+    await tx.execute<{ capacity: number | null }>(
+      sql`select capacity from rooms where id = ${roomId}`,
+    )
   ).rows[0];
   if (!room) throw new AppError('RESOURCE_NOT_FOUND');
   if (room.capacity === null) return;

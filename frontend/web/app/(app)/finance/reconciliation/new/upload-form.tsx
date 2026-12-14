@@ -67,8 +67,9 @@ export function UploadForm({ saved }: { saved: Mapping | null }) {
       <section className="card card-body stack-sm" role="status">
         <h2>Statement read</h2>
         <p>
-          {done.lines} money-in lines: {done.suggested} matched by voucher number or amount and date,{' '}
-          {done.ambiguous} could belong to more than one payment, {done.unmatched} found no payment.
+          {done.lines} money-in lines: {done.suggested} matched by voucher number or amount and
+          date, {done.ambiguous} could belong to more than one payment, {done.unmatched} found no
+          payment.
           {done.skipped > 0 && ` ${done.skipped} lines of money going out were left out.`}
         </p>
         {done.errors.length > 0 && (
@@ -109,7 +110,12 @@ export function UploadForm({ saved }: { saved: Mapping | null }) {
       </label>
       <label>
         Narration column
-        <input name="description" defaultValue={saved?.description ?? 'Description'} required maxLength={80} />
+        <input
+          name="description"
+          defaultValue={saved?.description ?? 'Description'}
+          required
+          maxLength={80}
+        />
       </label>
       <label>
         Reference column <span className="hint">(optional)</span>

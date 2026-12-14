@@ -254,7 +254,7 @@ describe('delivery receipts by webhook', () => {
     const path = `whatsapp/${inst()}`;
     const raw = metaBody(refs[1] as string);
     for (const headers of [
-      {},
+      {} as Record<string, string>,
       { 'x-hub-signature-256': metaSig(raw, 'wrong-secret') },
       { 'x-hub-signature-256': 'sha256=zz' },
       { 'x-hub-signature-256': metaSig(`${raw} `, SECRET) }, // signed for other bytes

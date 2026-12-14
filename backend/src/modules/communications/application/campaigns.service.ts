@@ -246,8 +246,15 @@ export class CampaignsService extends TenantService {
         const n = (await previewAudience(tx, input.audience, await todayFor(tx), campus)).total;
         if (!n) throw new AppError('COMMS_NO_RECIPIENTS');
       }
+      // A template of another institute is invisible here (row-level security): refuse it like a missing one.
+      for (const tid of [input.templateId, input.whatsappTemplateId])
+        if (
+          tid &&
+          !(await tx.execute(sql`select 1 from message_templates where id = ${tid}`)).rows.length
+        )
+          throw new AppError('RESOURCE_NOT_FOUND');
       const channels = ['in_app', ...input.channels];
-      const id = (
+      const made = (
         await tx.execute<{ id: string }>(sql`
           insert into message_campaigns (institution_id, campus_id, kind, title, body, audience, channels, vars, template_id,
             whatsapp_template_id, emergency, status, scheduled_at, idempotency_key, created_by)
@@ -258,8 +265,20 @@ export class CampaignsService extends TenantService {
             )}]::text[]`}, ${JSON.stringify(input.vars)}::jsonb,
             ${input.templateId ?? null}, ${input.whatsappTemplateId ?? null}, ${input.emergency},
             ${input.action === 'schedule' ? 'scheduled' : 'draft'}, ${at?.toISOString() ?? null}, ${input.idempotencyKey}, ${a.userId})
+          on conflict (institution_id, idempotency_key) do nothing
           returning id`)
-      ).rows[0]?.id as string;
+      ).rows[0]?.id;
+      if (!made) {
+        // The same key arrived at the same moment and won: answer with its campaign, not an error.
+        const won = (
+          await tx.execute<{ id: string; status: string; recipients: number | null }>(
+            sql`select id, status, recipients from message_campaigns where idempotency_key = ${input.idempotencyKey}`,
+          )
+        ).rows[0];
+        if (!won) throw new AppError('RESOURCE_CONFLICT');
+        return { id: won.id, status: won.status, recipients: won.recipients, repeated: true };
+      }
+      const id = made;
       await this.audit(tx, a, 'comms.campaign_created', 'message_campaign', id, {
         action: input.action,
         channels,

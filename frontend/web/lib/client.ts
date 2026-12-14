@@ -100,9 +100,11 @@ const COMMON: Record<string, string> = {
   INVENTORY_LINE_NEEDS_ITEM:
     'Every line needs an item from the Item Catalog before a purchase order can be made. Choose one for each line.',
   FEE_OVERPAYMENT: 'That is more than the balance still owed on this voucher.',
-  FEE_REFUND_EXCEEDS: 'That is more than was received on this voucher (counting refunds already asked for).', // os-s2
+  FEE_REFUND_EXCEEDS:
+    'That is more than was received on this voucher (counting refunds already asked for).', // os-s2
   FEE_REQUEST_NOT_PENDING: 'That request has already been decided or withdrawn.', // os-s2
-  FEE_VOUCHER_SPLIT: 'This voucher was split into installments. Work with its installments instead.', // os-s2
+  FEE_VOUCHER_SPLIT:
+    'This voucher was split into installments. Work with its installments instead.', // os-s2
   FEE_HEAD_NAME_TAKEN: 'A fee head with that name already exists.', // os-s2
   PAYMENT_GATEWAY_NOT_AVAILABLE: 'Online payment is not available for your organization right now.', // os-s2
   VOUCHER_HAS_RECORDS:
@@ -126,7 +128,8 @@ const COMMON: Record<string, string> = {
     'There is nothing to generate yet. Set the periods per week for the subjects in Scheduling Setup first.',
   TIMETABLE_VERSION_LOCKED:
     'This timetable can no longer be changed (it is waiting for approval or already published).',
-  TIMETABLE_GENERATION_BUSY: 'A timetable is already being made for this campus. Wait for it to finish.',
+  TIMETABLE_GENERATION_BUSY:
+    'A timetable is already being made for this campus. Wait for it to finish.',
   TIMETABLE_PUBLISH_BLOCKED:
     'This timetable breaks a rule (a double-booking, a closed day or a room that is too small), so it cannot be published.',
   ATTENDANCE_FINALIZED: 'This day is finalised. Ask an administrator to correct it.',

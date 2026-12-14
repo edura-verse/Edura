@@ -41,7 +41,8 @@ export class GenerationService extends TenantService {
         );
         if (busy.rows.length) throw new AppError('TIMETABLE_GENERATION_BUSY');
         const loaded = await loadGenInput(tx, { campusId, classIds: input.classIds });
-        if (loaded.input.requirements.length === 0) throw new AppError('TIMETABLE_NOTHING_TO_GENERATE');
+        if (loaded.input.requirements.length === 0)
+          throw new AppError('TIMETABLE_NOTHING_TO_GENERATE');
         const params = {
           classIds: loaded.classIds,
           timeBudgetSec: Math.min(120, Math.max(5, input.timeBudgetSec ?? 20)),
@@ -73,9 +74,9 @@ export class GenerationService extends TenantService {
         return { id };
       });
     } catch (e) {
-      if (pgConstraint(e) === 'timetable_versions_one_running') throw new AppError('TIMETABLE_GENERATION_BUSY');
+      if (pgConstraint(e) === 'timetable_versions_one_running')
+        throw new AppError('TIMETABLE_GENERATION_BUSY');
       throw e;
     }
   }
 }
-

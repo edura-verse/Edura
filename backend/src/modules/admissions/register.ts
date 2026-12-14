@@ -35,7 +35,12 @@ registerApprovalKind({
     }),
   summarize: async ({ tx, request }) => {
     const [e] = (
-      await tx.execute<{ child_name: string; desired_class: string | null; proposed_decision: string | null; proposed_reason: string | null }>(
+      await tx.execute<{
+        child_name: string;
+        desired_class: string | null;
+        proposed_decision: string | null;
+        proposed_reason: string | null;
+      }>(
         sql`select child_name, desired_class, proposed_decision, proposed_reason from enquiries where id = ${request.subjectId}`,
       )
     ).rows;
@@ -45,7 +50,10 @@ registerApprovalKind({
       details: [
         { label: 'Child', value: e.child_name },
         ...(e.desired_class ? [{ label: 'Class wanted', value: e.desired_class }] : []),
-        { label: 'Proposed', value: e.proposed_decision === 'reject' ? 'Not offered a place' : 'Offer a place' },
+        {
+          label: 'Proposed',
+          value: e.proposed_decision === 'reject' ? 'Not offered a place' : 'Offer a place',
+        },
         ...(e.proposed_reason ? [{ label: 'Reason given', value: e.proposed_reason }] : []),
       ],
     };

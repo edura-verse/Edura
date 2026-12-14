@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { type CampusFacts, METRICS, sumFacts } from './org-metrics.js';
 import { pctBig } from '../../../platform/money/pct.js';
+import { type CampusFacts, METRICS, sumFacts } from './org-metrics.js';
 import { rateBps } from './rates.js';
 
 it('rateBps rounds half away from zero and guards a zero whole', () => {
