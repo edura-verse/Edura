@@ -30,7 +30,9 @@ export type Feature =
   // More than one institute in the organization (Enterprise).
   | 'organizations'
   // Public API keys and webhooks (Enterprise, spec 2026-12-08 §6).
-  | 'integrations';
+  | 'integrations'
+  // os-s3: HR records, exit workflow and appraisals (Standard and up). Leave is on every plan.
+  | 'hr';
 
 const FEATURE_KEY = 'edura:feature';
 

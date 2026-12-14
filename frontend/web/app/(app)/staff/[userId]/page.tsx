@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { apiGet, can, hasFeature, requirePermission } from '../../../../lib/session';
 import { CustomValues, customFormFields, type Def } from '../../custom-values';
 import { HistoryPanel } from '../../history-panel';
 import { ActionButton, DataForm } from '../../kit';
@@ -69,9 +69,17 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
         title={x.name}
         sub={[x.employeeId, x.role, x.email, where].filter(Boolean).join(' · ')}
         actions={
-          <Link className="btn secondary" href="/staff">
-            Back
-          </Link>
+          <>
+            {/* os-s3: the HR record (employment, leave, appraisals, exit) for HR staff on a plan with HR */}
+            {hasFeature(s, 'hr') && can(s, 'hr:read') && (
+              <Link className="btn secondary" href={`/hr/staff/${x.userId}`}>
+                HR record
+              </Link>
+            )}
+            <Link className="btn secondary" href="/staff">
+              Back
+            </Link>
+          </>
         }
       />
       {manage ? (

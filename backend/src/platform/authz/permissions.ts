@@ -53,6 +53,13 @@ export const PERMISSIONS = [
   'integrations:manage',
   // Edit Approval Rules (who must approve what, and when a request is escalated). Owner and Institute Administrator only.
   'approvals:manage',
+  // os-s3: employment records, documents and the exit workflow (Standard plan and up).
+  'hr:read',
+  'hr:manage',
+  // os-s3: approve or reject staff leave in the member's campus (leave is on every plan).
+  'leave:approve',
+  // os-s3: appraisal cycles, criteria, reviewers and everyone's results.
+  'appraisals:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -118,6 +125,10 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'faces:manage',
           'integrations:manage',
           'approvals:manage',
+          // os-s3: a campus runs its own leave queue; HR records and appraisals stay organization level.
+          'hr:read',
+          'hr:manage',
+          'appraisals:manage',
         ].includes(p),
     ),
   },
@@ -156,6 +167,21 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
       'fees:manage',
       'finance:read',
       'finance:manage',
+      'requisitions:request',
+    ],
+  },
+  {
+    // os-s3: HR officer (employment records, leave, appraisals, HR letters).
+    key: 'hr',
+    name: 'HR Manager',
+    permissions: [
+      'people:read',
+      'hr:read',
+      'hr:manage',
+      'leave:approve',
+      'appraisals:manage',
+      'letters:issue',
+      'staffattendance:manage',
       'requisitions:request',
     ],
   },

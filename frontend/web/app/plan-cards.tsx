@@ -25,6 +25,7 @@ const BASIC = [
   "Bank-challan fee vouchers, Collect Fee and each student's fee record",
   'Messages with voice messages and files, announcements and notifications',
   'Rahbar assistant, letters, custom fields and year-end promotion',
+  'Staff leave: apply, balances and approval', // os-s3
 ];
 const STANDARD = [
   'Finance: fee structures, discounts and adjustments, fee collectors',
@@ -34,6 +35,7 @@ const STANDARD = [
   'Phone alerts: phone use in class hours',
   'Custom roles and permissions',
   'Library, incidents and requisitions',
+  'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
 ];
 const ENTERPRISE = [
   'Organizations: several schools, academies or colleges under one Super Admin and one bill',

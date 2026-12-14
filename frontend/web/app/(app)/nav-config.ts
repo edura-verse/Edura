@@ -14,6 +14,8 @@ export interface NavItem {
   student?: boolean;
   /** Guardians only: their children's progress. */
   guardian?: boolean;
+  /** os-s3: Shown to every staff member (anyone who is not a student or guardian). */
+  staff?: boolean;
   /** Paid plan feature (plans.features); hidden when the school's plan lacks it. */
   feature?: string;
   /** Sub-heading inside the dropdown; shown above the first visible entry of each run. */
@@ -158,6 +160,39 @@ export const NAV: NavGroup[] = [
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
       { label: 'Letter Templates', href: '/people/letter-templates', perm: 'letters:manage' },
+    ],
+  },
+  // os-s3: HR (employment records, leave, appraisals). Leave is on every plan; the rest needs the Standard plan.
+  {
+    label: 'HR',
+    items: [
+      { label: 'HR Dashboard', href: '/hr', feature: 'hr', perm: 'hr:read' },
+      { label: 'Staff Directory', href: '/hr/staff', feature: 'hr', perm: 'hr:read' },
+      { label: 'My Leave', href: '/leave', staff: true, section: 'Leave' },
+      { label: 'Leave Applications', href: '/hr/leave', perm: 'leave:approve', section: 'Leave' },
+      {
+        label: 'Leave Calendar',
+        href: '/hr/leave/calendar',
+        perm: 'leave:approve',
+        section: 'Leave',
+      },
+      { label: 'Leave Reports', href: '/hr/leave/report', perm: 'hr:read', section: 'Leave' },
+      { label: 'Leave Types', href: '/hr/leave/types', perm: 'hr:manage', section: 'Leave' },
+      {
+        label: 'My Appraisals',
+        href: '/appraisals',
+        feature: 'hr',
+        staff: true,
+        section: 'Appraisals',
+      },
+      {
+        label: 'Appraisal Cycles',
+        href: '/hr/appraisals',
+        feature: 'hr',
+        perm: 'appraisals:manage',
+        section: 'Appraisals',
+      },
+      { label: 'My HR Record', href: '/hr/my', feature: 'hr', staff: true },
     ],
   },
   {
@@ -317,6 +352,7 @@ export function visible(
         (i.perm && permissions.includes(i.perm)) ||
         (i.family && family) ||
         (i.student && student) ||
-        (i.guardian && guardian)),
+        (i.guardian && guardian) ||
+        (i.staff && !family)),
   );
 }

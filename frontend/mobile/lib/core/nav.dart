@@ -16,6 +16,11 @@ String? appRoute(String href) {
     '/results/certificate-designs/new',
     '/results/my-certificates',
     '/results/my-class',
+    '/leave', // os-s3
+    '/leave/new',
+    '/appraisals',
+    '/hr/leave',
+    '/hr/my',
   };
   if (same.contains(path)) return path;
   // Issue keeps its query: ?classId=&top3= from the leaderboard.
@@ -30,7 +35,7 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|messages|students|approvals|results/certificate-designs)/([0-9a-f-]{36})$')
+  final id = RegExp(r'^/(fees|messages|students|approvals|appraisals|results/certificate-designs)/([0-9a-f-]{36})$')
       .firstMatch(path);
   return id == null ? null : path;
 }
@@ -50,6 +55,7 @@ class NavItem {
     this.staff = false, // os-s1
     this.student = false,
     this.guardian = false,
+    this.staff = false, // os-s3
     this.section,
   });
   final String label;
@@ -61,6 +67,7 @@ class NavItem {
   final bool staff; // os-s1: everyone signed in except students and guardians
   final bool student;
   final bool guardian;
+  final bool staff; // os-s3: anyone on staff (not a student or guardian)
   final String? section; // sub-heading inside the group, as on the website
 
   /// `visible()` in nav-config.ts.
@@ -73,7 +80,8 @@ class NavItem {
             (perm != null && s.can(perm!)) ||
             (family && (isStudent || isGuardian)) ||
             (student && isStudent) ||
-            (guardian && isGuardian));
+            (guardian && isGuardian) ||
+            (staff && !isStudent && !isGuardian)); // os-s3
   }
 }
 
@@ -136,6 +144,19 @@ const nav = [
     NavItem('Users & Roles', perm: 'members:read'),
     NavItem('Roles & Permissions', perm: 'roles:read'),
     NavItem('Archived Accounts', perm: 'people:manage'),
+  ]),
+  // os-s3: HR (employment records, leave, appraisals). Leave is on every plan; the rest needs the Standard plan.
+  NavGroup('HR', 'clipboard', [
+    NavItem('HR Dashboard', feature: 'hr', perm: 'hr:read'),
+    NavItem('Staff Directory', feature: 'hr', perm: 'hr:read'),
+    NavItem('My Leave', route: '/leave', staff: true, section: 'Leave'),
+    NavItem('Leave Applications', route: '/hr/leave', perm: 'leave:approve', section: 'Leave'),
+    NavItem('Leave Calendar', perm: 'leave:approve', section: 'Leave'),
+    NavItem('Leave Reports', perm: 'hr:read', section: 'Leave'),
+    NavItem('Leave Types', perm: 'hr:manage', section: 'Leave'),
+    NavItem('My Appraisals', route: '/appraisals', feature: 'hr', staff: true, section: 'Appraisals'),
+    NavItem('Appraisal Cycles', feature: 'hr', perm: 'appraisals:manage', section: 'Appraisals'),
+    NavItem('My HR Record', route: '/hr/my', feature: 'hr', staff: true),
   ]),
   NavGroup('Communication', 'chat', [
     NavItem('Messages', route: '/messages', everyone: true),

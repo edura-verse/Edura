@@ -25,7 +25,18 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   {
     key: 'people',
     label: 'People',
-    prefixes: ['people.', 'promotions.', 'graduated', 'archive', 'letters.', 'custom_fields.'],
+    prefixes: [
+      'people.',
+      'promotions.',
+      'graduated',
+      'archive',
+      'letters.',
+      'custom_fields.',
+      // os-s3
+      'hr.',
+      'leave.',
+      'appraisal.',
+    ],
   },
   {
     key: 'signin',
@@ -355,6 +366,46 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'letters.template_restored': (m) =>
     `restored the letter template ${s(m, 'title')} to its original wording`,
   'letters.template_saved': (m) => `saved the letter template ${s(m, 'title')}`,
+  // os-s3: HR, leave and appraisals
+  'hr.employment_saved': (m) => `updated the employment record of ${person(m, 'a staff member')}`,
+  'hr.contact_added': (m) => `added an emergency contact for ${person(m, 'a staff member')}`,
+  'hr.contact_removed': (m) => `removed an emergency contact of ${person(m, 'a staff member')}`,
+  'hr.document_added': (m) =>
+    `added the document ${s(m, 'title')} to the file of ${person(m, 'a staff member')}`,
+  'hr.document_removed': (m) =>
+    `removed a document from the file of ${person(m, 'a staff member')}`,
+  'hr.exit_started': (m) =>
+    `started the exit of ${person(m, 'a staff member')} (${words(s(m, 'kind'))}, last day ${day(s(m, 'lastWorkingDay'))})`,
+  'hr.exit_completed': (m) => `completed the exit of ${person(m, 'a staff member')}`,
+  'hr.exit_cancelled': (m) => `cancelled the exit of ${person(m, 'a staff member')}`,
+  'hr.clearance_cleared': (m) => `cleared ${words(s(m, 'key'))} for ${person(m, 'a staff member')}`,
+  'hr.clearance_waived': (m) => `waived ${words(s(m, 'key'))} for ${person(m, 'a staff member')}`,
+  'hr.clearance_reopened': (m) =>
+    `reopened ${words(s(m, 'key'))} for ${person(m, 'a staff member')}`,
+  'hr.rehired': (m) => `rehired ${person(m, 'a staff member')}`,
+  'leave.applied': (m) =>
+    `applied for ${num(m, 'days') === undefined ? '' : `${plural(num(m, 'days') as number, 'day')} of `}${s(m, 'type') || 'leave'} (${day(s(m, 'from'))} to ${day(s(m, 'to'))})`,
+  'leave.approved': (m) => `approved the leave of ${person(m, 'a staff member')}`,
+  'leave.rejected': (m) =>
+    `rejected the leave of ${person(m, 'a staff member')}${s(m, 'note') ? ` (${s(m, 'note')})` : ''}`,
+  'leave.cancelled': (m) => `cancelled the leave of ${person(m, 'a staff member')}`,
+  'leave.adjusted': (m) =>
+    `adjusted the leave balance of ${person(m, 'a staff member')} by ${s(m, 'days')} days (${s(m, 'note')})`,
+  'leave.type_saved': (m) => `saved the leave type ${s(m, 'name')}`,
+  'leave.type_archived': () => 'archived a leave type',
+  'leave.type_restored': () => 'restored a leave type',
+  'leave.standard_types_added': (m) =>
+    `added ${plural(num(m, 'added') ?? 0, 'standard leave type')}`,
+  'appraisal.cycle_created': (m) => `created the appraisal cycle ${s(m, 'name')}`,
+  'appraisal.cycle_updated': (m) => `changed the appraisal cycle ${s(m, 'name')}`,
+  'appraisal.cycle_deleted': () => 'deleted a draft appraisal cycle',
+  'appraisal.cycle_opened': (m) =>
+    `opened the appraisal cycle ${s(m, 'name')} for ${plural(num(m, 'people') ?? 0, 'person', 'people')}`,
+  'appraisal.cycle_closed': (m) => `closed the appraisal cycle ${s(m, 'name')}`,
+  'appraisal.reviewer_assigned': (m) =>
+    `assigned a reviewer for the appraisal of ${person(m, 'a staff member')}`,
+  'appraisal.self_submitted': () => 'submitted their self-assessment',
+  'appraisal.completed': (m) => `completed the appraisal of ${person(m, 'a staff member')}`,
   'library.book_added': (m) => `added ${the('book', m)} to the library`,
   'library.copies_set': (m) =>
     `set the number of copies of ${nm(m) || 'a book'}${num(m, 'copies') === undefined ? '' : ` to ${num(m, 'copies')}`}`,

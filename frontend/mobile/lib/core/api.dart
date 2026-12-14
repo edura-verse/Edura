@@ -169,6 +169,18 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'STORAGE_NOT_CONFIGURED' => 'File storage is not set up for this organization yet. Ask Edura support.',
   'PAYLOAD_TOO_LARGE' => 'That file is too large. Pictures can be up to 5 MB.',
   'UNSUPPORTED_MEDIA_TYPE' => 'Pick a PNG or JPEG picture.',
+  // os-s3: HR (same words as frontend/web/lib/client.ts)
+  'HR_EXITED_USE_REHIRE' => 'This person has left. Use Rehire on their HR record instead.',
+  'LEAVE_INSUFFICIENT_BALANCE' => 'There are not enough leave days left for that. Check your balance.',
+  'LEAVE_OVERLAP' => 'Leave is already booked on one of those days.',
+  'LEAVE_NO_WORKING_DAYS' => 'Those dates have no working days (days off and holidays do not count).',
+  'LEAVE_DOCUMENT_REQUIRED' => 'This leave needs a supporting document, for example a medical certificate.',
+  'LEAVE_NOT_PENDING' => 'That leave has already been decided or cancelled. Refresh the page.',
+  'LEAVE_OWN_REQUEST' => 'You cannot decide your own leave. Ask another approver.',
+  'LEAVE_CANNOT_CANCEL' => 'That leave has already started. Ask an approver to cancel it.',
+  'APPRAISAL_CYCLE_STATE' => 'That is not possible in the appraisal cycle’s current state.',
+  'APPRAISAL_LOCKED' => 'This appraisal belongs to a closed cycle, so it can no longer change.',
+  'APPRAISAL_INCOMPLETE' => 'Rate every criterion before submitting.',
   'ORIGIN_NOT_ALLOWED' => 'Edura refused this request. Update the app and try again.',
   _ => _canonicalMessage(canonicalCode(e)),
 };

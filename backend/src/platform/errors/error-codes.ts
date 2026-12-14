@@ -66,6 +66,45 @@ export const ERROR_CATALOG = {
     status: 400,
     title: 'The letter template uses an unknown placeholder',
   },
+  // os-s3: HR, leave and appraisals
+  HR_EXITED_USE_REHIRE: {
+    status: 409,
+    title: 'This person has left; rehire them to bring them back',
+  },
+  HR_EXIT_ALREADY_STARTED: { status: 409, title: 'An exit is already in progress for this person' },
+  HR_EXIT_NOT_STARTED: { status: 409, title: 'No exit has been started for this person' },
+  HR_EXIT_NOT_DUE: { status: 409, title: 'The last working day has not come yet' },
+  HR_CLEARANCE_INCOMPLETE: {
+    status: 409,
+    title: 'Every clearance item must be cleared or waived first',
+  },
+  HR_NOT_REHIREABLE: { status: 409, title: 'Only someone who has left can be rehired' },
+  LEAVE_INSUFFICIENT_BALANCE: { status: 409, title: 'Not enough leave balance for these days' },
+  LEAVE_OVERLAP: { status: 409, title: 'Leave is already booked on one of these days' },
+  LEAVE_NO_WORKING_DAYS: { status: 400, title: 'Those dates contain no working days' },
+  LEAVE_DOCUMENT_REQUIRED: {
+    status: 400,
+    title: 'A supporting document is needed for leave this long',
+  },
+  LEAVE_NOT_PENDING: {
+    status: 409,
+    title: 'This leave application has already been decided or cancelled',
+  },
+  LEAVE_OWN_REQUEST: { status: 403, title: 'You cannot decide your own leave' },
+  LEAVE_CANNOT_CANCEL: {
+    status: 409,
+    title: 'This leave has already started and can only be cancelled by an approver',
+  },
+  APPRAISAL_CYCLE_STATE: {
+    status: 409,
+    title: 'The appraisal cycle is not in the right state for that',
+  },
+  APPRAISAL_LOCKED: {
+    status: 409,
+    title: 'This appraisal belongs to a closed cycle and cannot change',
+  },
+  APPRAISAL_WEIGHTS: { status: 400, title: 'Criteria weights must add up to exactly 100%' },
+  APPRAISAL_INCOMPLETE: { status: 400, title: 'Rate every criterion before submitting' },
 
   // ── Courses, attendance, assessments, fees ───────────────────────────────
   STUDENT_NOT_ACTIVE: {

@@ -35,6 +35,9 @@ GATE = {
  **{f"12.{i}": R("guardian") for i in range(1, 9)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
  "13.7": P("approvals:manage"), "13.8": P("settings:manage"),  # os-s1 (13.6 Approvals: any staff, ungated)
+ # os-s3: HR (My Leave, My Appraisals, My HR record are for any staff: no gate)
+ "6.15": P("hr:read"), "6.16": P("hr:read"), "6.17": P("hr:read"), "6.18": P("hr:manage"), "6.19": P("hr:manage"),
+ "6.21": P("leave:approve"), "6.22": P("leave:approve"), "6.23": P("appraisals:manage"),
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -67,7 +70,11 @@ QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage",
            "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
            "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
            "Connect another system with an API key": "integrations:manage",
-           "Set the bank account or payment note on fee vouchers": "billing:manage", "Get told when a student or payment is added": "integrations:manage"}
+           "Set the bank account or payment note on fee vouchers": "billing:manage", "Get told when a student or payment is added": "integrations:manage",
+           # os-s3
+           "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",
+           "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage"}
+QR_STAFF = {"Apply for leave", "Rate myself in an appraisal", "See my own HR documents"}  # os-s3: any staff member
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):
     best, gate = 0, {"role": "staff"}
@@ -89,7 +96,7 @@ for head, rows in CAP:
             t, path, who = clean(t), clean(path), clean(who)
             w = who.lower()  # a family-only task is gated by portal; a staff task inherits the gate of the feature it points at
             fam = "family" if "student" in w and "guardian" in w else w if w in ("student", "guardian") else None
-            gate = {"role": fam} if fam else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
+            gate = {"role": fam} if fam else {"role": "staff"} if t in QR_STAFF else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
             add(f"qr-{len(entries)}", gate, [t, f"how do I {t.lower()}"], t, [f"Go to: {path}", f"Usually done by: {who}"])
     elif head[0] == "Type":  # quiz question types: (type, student does, marked by)
         add("gl-question-types", {"perm": "assessments:read"}, ["question types", "what types of questions can a quiz have", "quiz question types", "kinds of quiz questions"],

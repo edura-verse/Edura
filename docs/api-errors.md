@@ -66,6 +66,23 @@ Every error is `application/problem+json` (RFC 9457):
 | `PEOPLE_USERNAME_TAKEN` | 409 | `ALREADY_EXISTS` | That username is already used in this institution |
 | `PEOPLE_EMAIL_IN_USE` | 409 | `ALREADY_EXISTS` | That email address already belongs to another account |
 | `LETTER_TEMPLATE_INVALID` | 400 | `INVALID_ARGUMENT` | The letter template uses an unknown placeholder |
+| `HR_EXITED_USE_REHIRE` | 409 | `FAILED_PRECONDITION` | This person has left; rehire them to bring them back |
+| `HR_EXIT_ALREADY_STARTED` | 409 | `FAILED_PRECONDITION` | An exit is already in progress for this person |
+| `HR_EXIT_NOT_STARTED` | 409 | `FAILED_PRECONDITION` | No exit has been started for this person |
+| `HR_EXIT_NOT_DUE` | 409 | `FAILED_PRECONDITION` | The last working day has not come yet |
+| `HR_CLEARANCE_INCOMPLETE` | 409 | `FAILED_PRECONDITION` | Every clearance item must be cleared or waived first |
+| `HR_NOT_REHIREABLE` | 409 | `FAILED_PRECONDITION` | Only someone who has left can be rehired |
+| `LEAVE_INSUFFICIENT_BALANCE` | 409 | `FAILED_PRECONDITION` | Not enough leave balance for these days |
+| `LEAVE_OVERLAP` | 409 | `FAILED_PRECONDITION` | Leave is already booked on one of these days |
+| `LEAVE_NO_WORKING_DAYS` | 400 | `INVALID_ARGUMENT` | Those dates contain no working days |
+| `LEAVE_DOCUMENT_REQUIRED` | 400 | `INVALID_ARGUMENT` | A supporting document is needed for leave this long |
+| `LEAVE_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | This leave application has already been decided or cancelled |
+| `LEAVE_OWN_REQUEST` | 403 | `PERMISSION_DENIED` | You cannot decide your own leave |
+| `LEAVE_CANNOT_CANCEL` | 409 | `FAILED_PRECONDITION` | This leave has already started and can only be cancelled by an approver |
+| `APPRAISAL_CYCLE_STATE` | 409 | `FAILED_PRECONDITION` | The appraisal cycle is not in the right state for that |
+| `APPRAISAL_LOCKED` | 409 | `FAILED_PRECONDITION` | This appraisal belongs to a closed cycle and cannot change |
+| `APPRAISAL_WEIGHTS` | 400 | `INVALID_ARGUMENT` | Criteria weights must add up to exactly 100% |
+| `APPRAISAL_INCOMPLETE` | 400 | `INVALID_ARGUMENT` | Rate every criterion before submitting |
 
 ## Courses, attendance, assessments and fees
 

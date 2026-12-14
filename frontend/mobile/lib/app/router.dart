@@ -13,6 +13,9 @@ import '../features/auth/splash_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/fees/fees.dart';
 import '../features/fees/receipts.dart'; // os-s2
+import '../features/hr/appraisals.dart'; // os-s3
+import '../features/hr/leave.dart';
+import '../features/hr/my_hr.dart';
 import '../features/letters/letters.dart';
 import '../features/notifications/notifications.dart';
 import '../features/profile/profile_screen.dart';
@@ -181,6 +184,36 @@ final routerProvider = Provider<GoRouter>((ref) {
                   key: state.pageKey,
                   child: DesignEditorScreen(id: state.pathParameters['id']),
                 ),
+              ),
+            ],
+          ),
+          // os-s3: HR
+          GoRoute(
+            path: '/leave',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyLeaveScreen()),
+            routes: [
+              GoRoute(
+                path: 'new',
+                pageBuilder: (_, _) => const NoTransitionPage(child: LeaveApplyScreen()),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/hr/leave',
+            pageBuilder: (_, _) => const NoTransitionPage(child: LeaveApprovalsScreen()),
+          ),
+          GoRoute(
+            path: '/hr/my',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyHrScreen()),
+          ),
+          GoRoute(
+            path: '/appraisals',
+            pageBuilder: (_, _) => const NoTransitionPage(child: MyAppraisalsScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) =>
+                    NoTransitionPage(key: state.pageKey, child: AppraisalScreen(state.pathParameters['id']!)),
               ),
             ],
           ),

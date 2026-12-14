@@ -117,13 +117,20 @@ const doc = (p: Partial<Parameters<typeof renderLetters>[1][number]> = {}) => ({
 });
 
 describe('letter templates (pure)', () => {
-  it('has the five built-ins and every built-in uses only known placeholders', () => {
+  it('has the built-ins (five student/staff, six HR) and every one uses only known placeholders', () => {
     expect(BUILT_INS.map((t) => t.key)).toEqual([
       'leaving',
       'character',
       'fee_clearance',
       'bonafide',
       'experience',
+      // os-s3
+      'appointment',
+      'employment_verification',
+      'promotion',
+      'warning',
+      'leave_approval',
+      'contract_renewal',
     ]);
     for (const t of BUILT_INS) expect(unknownPlaceholders(t.body, [])).toEqual([]);
   });

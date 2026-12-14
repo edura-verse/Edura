@@ -65,7 +65,7 @@ final pdfOpenerProvider = Provider<Future<String?> Function(List<int> bytes, Str
   (ref) => (bytes, name) async {
     final file = File('${(await getTemporaryDirectory()).path}/$name');
     await file.writeAsBytes(bytes, flush: true);
-    final r = await OpenFilex.open(file.path, type: 'application/pdf');
+    final r = await OpenFilex.open(file.path, type: name.endsWith('.pdf') ? 'application/pdf' : null); // os-s3: HR documents can be pictures
     return switch (r.type) {
       ResultType.done => null,
       ResultType.noAppToOpen => 'No app on this phone can open PDFs. Install a PDF viewer and try again.',

@@ -131,6 +131,28 @@ const COMMON: Record<string, string> = {
   STORAGE_NOT_CONFIGURED: 'File uploads are not switched on for this organization yet.',
   UNSUPPORTED_MEDIA_TYPE: 'That file type is not allowed.',
   PAYLOAD_TOO_LARGE: 'That is too large.',
+  // os-s3: HR, leave and appraisals
+  HR_EXITED_USE_REHIRE:
+    'This person left through the HR exit. Use Rehire on their HR page to bring them back.',
+  HR_EXIT_ALREADY_STARTED: 'An exit is already in progress for this person.',
+  HR_EXIT_NOT_STARTED: 'No exit is in progress for this person.',
+  HR_EXIT_NOT_DUE: 'The last working day has not come yet, so the exit cannot be completed.',
+  HR_CLEARANCE_INCOMPLETE:
+    'Some clearance items are still open. Clear or waive each one (with a reason) first.',
+  HR_NOT_REHIREABLE: 'Only someone who has left can be rehired.',
+  LEAVE_INSUFFICIENT_BALANCE:
+    'There is not enough leave left for those days. Check the balance, or choose unpaid leave.',
+  LEAVE_OVERLAP: 'Leave is already booked on one of those days.',
+  LEAVE_NO_WORKING_DAYS: 'Those dates have no working days (days off and holidays do not count).',
+  LEAVE_DOCUMENT_REQUIRED:
+    'Leave this long needs a supporting document, such as a medical certificate. Attach one.',
+  LEAVE_NOT_PENDING: 'That leave has already been decided or cancelled. Refresh the page.',
+  LEAVE_OWN_REQUEST: 'You cannot decide your own leave. Ask another approver.',
+  LEAVE_CANNOT_CANCEL: 'That leave has already started. Ask an approver to cancel it.',
+  APPRAISAL_CYCLE_STATE: 'That is not possible in the appraisal cycle’s current state.',
+  APPRAISAL_LOCKED: 'This appraisal belongs to a closed cycle, so it can no longer change.',
+  APPRAISAL_WEIGHTS: 'The criteria weights must add up to exactly 100%.',
+  APPRAISAL_INCOMPLETE: 'Rate every criterion before submitting.',
   NETWORK: 'Could not reach the server. Please try again.',
 };
 

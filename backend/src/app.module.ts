@@ -60,6 +60,16 @@ import { GamesService } from './modules/games/application/games.service.js';
 import { GamesController } from './modules/games/http/games.controller.js';
 import { HomeworkService } from './modules/homework/application/homework.service.js';
 import { HomeworkController } from './modules/homework/http/homework.controller.js';
+// os-s3
+import { AppraisalsService } from './modules/hr/application/appraisals.service.js';
+import { HrService } from './modules/hr/application/hr.service.js';
+import { LeaveService } from './modules/hr/application/leave.service.js';
+import {
+  AppraisalsController,
+  MyAppraisalsController,
+} from './modules/hr/http/appraisals.controller.js';
+import { HrController, MyHrController } from './modules/hr/http/hr.controller.js';
+import { LeaveController, MyLeaveController } from './modules/hr/http/leave.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
 import { MfaService } from './modules/identity/application/mfa.service.js';
 import { OtpService } from './modules/identity/application/otp.service.js';
@@ -203,6 +213,13 @@ export class AppModule {
         LettersController,
         ApprovalsController, // os-s1
         JobsController, // os-s1
+        // os-s3
+        HrController,
+        MyHrController,
+        LeaveController,
+        MyLeaveController,
+        AppraisalsController,
+        MyAppraisalsController,
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -239,6 +256,10 @@ export class AppModule {
         LiteracyService,
         GamesService,
         LettersService,
+        // os-s3
+        HrService,
+        LeaveService,
+        AppraisalsService,
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {
