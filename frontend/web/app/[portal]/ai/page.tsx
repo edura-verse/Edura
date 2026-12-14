@@ -86,7 +86,7 @@ function Usage({ title, first, rows }: { title: string; first: string; rows: [st
   );
 }
 
-/** What Edura's language model (Amazon Bedrock) was asked, and what it is estimated to have cost. */
+/** What Edura's language models (Gemini) were asked, and what it is estimated to have cost. */
 export default async function PortalAiUsage() {
   const rows = await portalGet<Row[]>('/ai-usage');
   if (!rows) redirect(`/${PORTAL_PATH}`);
@@ -98,14 +98,14 @@ export default async function PortalAiUsage() {
       <div className="page-head">
         <h1>AI usage</h1>
         <p>
-          Calls to the language model behind Rahbar, counted per day (UTC). Cost is an estimate from
-          list prices; the AWS bill is the exact figure. "Held back" are calls not made because a
-          spending or per-minute limit was reached.
+          Calls to the language models behind Rahbar, counted per day (UTC), by the model that
+          answered: when one is full the next takes over. Cost is zero on the free tier. "Held back"
+          are calls not made because a spending or per-minute limit was reached.
         </p>
       </div>
       {rows.length === 0 ? (
         <p className="empty-state card">
-          No AI calls yet. AI is off until AI_PROVIDER=bedrock and a Bedrock API key are set on the
+          No AI calls yet. AI is off until AI_PROVIDER=gemini and a Gemini API key are set on the
           server.
         </p>
       ) : (

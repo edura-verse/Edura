@@ -7,6 +7,8 @@ import { ENV } from '../config/tokens.js';
 import { Db } from '../db/db.js';
 import { RateLimiter } from '../http/rate-limit.js';
 import { AiError, type AiErrorCode, converse, costMicroUsd, priceOf } from './bedrock.js';
+import { ModelChain } from './chain.js';
+import { geminiCall } from './gemini.js';
 
 export interface AiAsk {
   /** Which part of Edura is asking (`rahbar`, ...): usage and cost are reported per feature. */
@@ -53,7 +55,8 @@ export class AiService {
   private readonly tenantMinute: RateLimiter;
   /** Each tenant's estimated spend today (UTC), in micro-USD. */
   private tenantSpent = { utcDay: '', byTenant: new Map<string, number>() };
-  private readonly price: [number, number];
+  /** Set with AI_PROVIDER=gemini: the models tried in turn, the next one taking over when one is full. */
+  private readonly chain?: ModelChain;
   private pausedUntil = 0;
   private lastLimitLog = 0;
   private spent?: { day: number; month: number; utcDay: string; at: number };
@@ -67,16 +70,30 @@ export class AiService {
       Math.ceil(env.AI_MAX_REQUESTS_PER_MINUTE / TENANT_SHARE),
       MINUTE,
     );
-    this.price = priceOf(env.AI_MODEL, env.AI_PRICE_USD_PER_MTOK);
+    if (env.AI_PROVIDER === 'gemini')
+      this.chain = new ModelChain(env.AI_MODELS, geminiCall(env.GEMINI_API_KEY as string), {
+        log: (m) => this.log.warn(m),
+      });
   }
 
   get enabled(): boolean {
-    return this.env.AI_PROVIDER === 'bedrock';
+    return this.env.AI_PROVIDER !== 'off';
+  }
+
+  /**
+   * Estimated list price of a model, USD per million tokens. Gemini's free tier cannot charge
+   * anything, so it is free unless AI_PRICE_USD_PER_MTOK is set (a paid key).
+   */
+  private priceFor(model: string): [number, number] {
+    return this.chain
+      ? (this.env.AI_PRICE_USD_PER_MTOK ?? [0, 0])
+      : priceOf(model, this.env.AI_PRICE_USD_PER_MTOK);
   }
 
   complete(ask: AiAsk): Promise<string | null> {
     if (!this.enabled) return Promise.resolve(null);
-    const model = this.env.AI_MODEL;
+    // With the chain, "the model" is whichever answers: rows that no model answered are kept under "gemini".
+    const model = this.chain ? 'gemini' : this.env.AI_MODEL;
     const maxTokens = Math.min(
       ask.maxTokens ?? this.env.AI_MAX_OUTPUT_TOKENS,
       this.env.AI_MAX_OUTPUT_TOKENS,
@@ -113,21 +130,26 @@ export class AiService {
       return null;
     }
     try {
-      const r = await converse(
-        {
-          region: this.env.AWS_BEDROCK_REGION,
-          apiKey: this.env.AWS_BEARER_TOKEN_BEDROCK as string,
-          timeoutMs: this.env.AI_TIMEOUT_MS,
-        },
-        { model, system: ask.system, user: ask.user, maxTokens },
-      );
-      const cost = costMicroUsd(r.inputTokens, r.outputTokens, this.price);
+      const r = this.chain
+        ? await this.chain.complete(
+            { system: ask.system, user: ask.user, maxTokens },
+            this.env.AI_TIMEOUT_MS,
+          )
+        : await converse(
+            {
+              region: this.env.AWS_BEDROCK_REGION,
+              apiKey: this.env.AWS_BEARER_TOKEN_BEDROCK as string,
+              timeoutMs: this.env.AI_TIMEOUT_MS,
+            },
+            { model, system: ask.system, user: ask.user, maxTokens },
+          );
+      const cost = costMicroUsd(r.inputTokens, r.outputTokens, this.priceFor(r.model));
       if (this.spent) {
         this.spent.day += cost;
         this.spent.month += cost;
       }
       this.tenantSpent.byTenant.set(ask.tenant, this.spentBy(ask.tenant) + cost);
-      await this.record(ask.feature, model, 'requests', r.inputTokens, r.outputTokens, cost);
+      await this.record(ask.feature, r.model, 'requests', r.inputTokens, r.outputTokens, cost);
       this.cache.set(key, r.text);
       return r.text;
     } catch (e) {
