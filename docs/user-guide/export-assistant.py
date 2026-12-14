@@ -51,6 +51,8 @@ GATE = {
 #RENUMBER  "14.9": P("inventory:read"), "14.10": P("requisitions:request"),
 #RENUMBER  # os-s9: chapter 14 "AI teacher tools" (14.6 Exam Builder is not plan-gated)
 #RENUMBER  **{f"14.{i}": P("ai:use") for i in (1, 2, 3, 4, 5, 7)}, "14.6": P("results:read"), "14.8": P("settings:manage"), "14.9": P("settings:manage"),
+#RENUMBER  # os-s10, chapter "Head office and reports": Reports and Scheduled reports (14.1, 14.2) are open to anyone who has the menu entry
+#RENUMBER  "14.3": P("org:reports"), "14.4": P("org:reports"), "14.5": P("org:reports"), "14.6": P("org:reports"), "14.7": P("org:reports"), "14.8": P("settings:read"),
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -85,6 +87,7 @@ QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the s
            "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
            "Connect another system with an API key": "integrations:manage",
            "Set the bank account or payment note on fee vouchers": "billing:manage", "Send a message to chosen families or staff": "comms:send", "Connect email, WhatsApp or SMS": "comms:configure",  # os-s6
+           "Compare my campuses": "org:reports", "Send a policy or letter template to every institute": "org:reports", "Bill a franchise institute": "org:reports",  # os-s10
            "Get told when a student or payment is added": "integrations:manage",
            # os-s3
            "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",

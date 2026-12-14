@@ -51,6 +51,8 @@ const ENTERPRISE = [
   'Inventory and assets: stock, purchase orders, asset tags with QR labels, and write-offs',
   // os-s9
   'AI teacher tools: lesson plans, worksheets, exam questions and an academic assistant',
+  // os-s10
+  'Head office: organization dashboard, campus comparison, shared library, reports hub with scheduled reports, and franchise billing',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },

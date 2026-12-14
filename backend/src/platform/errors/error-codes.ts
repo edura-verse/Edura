@@ -490,6 +490,37 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'Approvals are not available yet, so a payroll run cannot be submitted',
   },
+  // os-s10: head office
+  ORG_SHARED_KIND_UNAVAILABLE: {
+    status: 409,
+    title: 'This kind of shared item cannot be copied into an institute on this installation',
+  },
+  FRANCHISE_NO_AGREEMENT: {
+    status: 409,
+    title: 'This institute has no active franchise agreement',
+  },
+  FRANCHISE_INVOICE_EXISTS: {
+    status: 409,
+    title: 'An invoice for this institute and month already exists',
+  },
+  FRANCHISE_OVERPAYMENT: {
+    status: 409,
+    title: 'The payment is more than the invoice still owes',
+  },
+  FRANCHISE_INVOICE_VOID: { status: 409, title: 'This invoice has been voided' },
+  FRANCHISE_HAS_PAYMENTS: {
+    status: 409,
+    title: 'An invoice with payments cannot be voided; record a credit adjustment instead',
+  },
+  REPORT_UNKNOWN: { status: 404, title: 'There is no such report' },
+  REPORT_TOO_LARGE: {
+    status: 409,
+    title: 'The report has too many rows to export; narrow the date range or the campus',
+  },
+  REPORT_RECIPIENT_NOT_ALLOWED: {
+    status: 400,
+    title: 'Every recipient must be staff who may open this report',
+  },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
   SIGNUP_CODE_UNAVAILABLE: { status: 409, title: 'That organization code is not available' },

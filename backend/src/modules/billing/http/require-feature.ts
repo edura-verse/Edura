@@ -44,7 +44,10 @@ export type Feature =
   // os-s8: stock, assets and purchase orders (Enterprise).
   | 'inventory'
   // os-s9: AI teacher suite (Enterprise, decision D1).
-  | 'ai_teacher';
+  | 'ai_teacher'
+  // os-s10: organization reports, comparison and shared library; franchise billing (Enterprise, D1).
+  | 'org_reports'
+  | 'franchise';
 
 const FEATURE_KEY = 'edura:feature';
 

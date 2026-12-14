@@ -6,6 +6,8 @@ export interface NavItem {
   perm?: string;
   /** Also shown to students and guardians (their own data). */
   family?: boolean;
+  /** os-s10: shown to holders of any one of these permissions. */
+  anyPerm?: string[];
   /** Shown to every signed-in person. */
   everyone?: boolean;
   /** Staff: every signed-in person except students and guardians (os-s1). */
@@ -481,12 +483,68 @@ export const NAV: NavGroup[] = [
       },
     ],
   },
+  // os-s10: the reports hub; each report still checks its own permission and plan feature
+  {
+    label: 'Reports',
+    items: [
+      {
+        label: 'All Reports',
+        href: '/reports',
+        anyPerm: [
+          'fees:read',
+          'finance:read',
+          'attendance:read',
+          'people:read',
+          'results:read',
+          'org:reports',
+        ],
+      },
+      {
+        label: 'Scheduled Reports',
+        href: '/reports/scheduled',
+        anyPerm: [
+          'fees:read',
+          'finance:read',
+          'attendance:read',
+          'people:read',
+          'results:read',
+          'org:reports',
+        ],
+      },
+    ],
+  },
   {
     label: 'Admin',
     items: [
       { label: 'Settings', href: '/admin/settings', perm: 'settings:read' },
       { label: 'Custom Fields', href: '/admin/custom-fields', perm: 'settings:manage' },
       { label: 'Organization', href: '/admin/organization', perm: 'billing:manage' },
+      // os-s10: head office pages (Super Admin, Enterprise) and the policies head office shared
+      {
+        label: 'Organization Dashboard',
+        href: '/admin/organization/dashboard',
+        feature: 'org_reports',
+        perm: 'org:reports',
+      },
+      {
+        label: 'Campus Comparison',
+        href: '/admin/organization/comparison',
+        feature: 'org_reports',
+        perm: 'org:reports',
+      },
+      {
+        label: 'Shared Library',
+        href: '/admin/organization/library',
+        feature: 'org_reports',
+        perm: 'org:reports',
+      },
+      {
+        label: 'Franchise Billing',
+        href: '/admin/organization/franchise',
+        feature: 'franchise',
+        perm: 'org:reports',
+      },
+      { label: 'Policies', href: '/admin/policies', perm: 'settings:read' },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
       {
         label: 'Incidents',
@@ -624,6 +682,7 @@ export function visible(
       (i.everyone ||
         (i.staff && !family) || // os-s1
         (i.perm && permissions.includes(i.perm)) ||
+        i.anyPerm?.some((p) => permissions.includes(p)) || // os-s10
         (i.family && family) ||
         (i.student && student) ||
         (i.guardian && guardian)),

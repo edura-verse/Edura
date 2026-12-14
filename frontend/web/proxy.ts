@@ -60,6 +60,7 @@ const PAGES = new Set([
   'people',
   'pricing',
   'quotes',
+  'reports', // os-s10
   'requisitions',
   'results',
   'security',

@@ -39,6 +39,17 @@ const COMMON: Record<string, string> = {
   APPROVAL_SAME_APPROVER:
     'You already approved an earlier step. A different person has to approve this one.',
   JOB_NOT_RETRYABLE: 'Only a task that failed can be tried again.',
+  // os-s10: head office, franchise billing and the reports hub
+  ORG_SHARED_KIND_UNAVAILABLE: 'This kind of shared item cannot be copied into an institute yet.',
+  FRANCHISE_INVOICE_EXISTS: 'That month has already been invoiced for this institute.',
+  FRANCHISE_OVERPAYMENT: 'That is more than the invoice still owes.',
+  FRANCHISE_INVOICE_VOID: 'This invoice has been voided.',
+  FRANCHISE_HAS_PAYMENTS:
+    'An invoice with payments cannot be voided. Record a credit adjustment instead.',
+  REPORT_UNKNOWN: 'There is no such report.',
+  REPORT_TOO_LARGE: 'That report is too big to export. Narrow the dates or pick one campus.',
+  REPORT_RECIPIENT_NOT_ALLOWED:
+    'Every recipient must be a staff member who is allowed to open this report.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
   MCP_CONNECTION_LIMIT: 'You already have 5 AI app connections. Remove one first.',
   LETTER_TEMPLATE_INVALID:

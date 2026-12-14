@@ -265,6 +265,15 @@ Every error is `application/problem+json` (RFC 9457):
 | `ORG_SUPER_ADMIN_ONLY` | 403 | `PERMISSION_DENIED` | Only a Super Admin of the organization can do this |
 | `ORG_LAST_SUPER_ADMIN` | 409 | `FAILED_PRECONDITION` | An organization must keep at least one Super Admin |
 | `ORG_DEFAULT_PAYMENT_IN_USE` | 409 | `FAILED_PRECONDITION` | Make another payment entry the default before deleting this one |
+| `ORG_SHARED_KIND_UNAVAILABLE` | 409 | `FAILED_PRECONDITION` | This kind of shared item cannot be copied into an institute on this installation |
+| `FRANCHISE_NO_AGREEMENT` | 409 | `FAILED_PRECONDITION` | This institute has no active franchise agreement |
+| `FRANCHISE_INVOICE_EXISTS` | 409 | `FAILED_PRECONDITION` | An invoice for this institute and month already exists |
+| `FRANCHISE_OVERPAYMENT` | 409 | `FAILED_PRECONDITION` | The payment is more than the invoice still owes |
+| `FRANCHISE_INVOICE_VOID` | 409 | `FAILED_PRECONDITION` | This invoice has been voided |
+| `FRANCHISE_HAS_PAYMENTS` | 409 | `FAILED_PRECONDITION` | An invoice with payments cannot be voided; record a credit adjustment instead |
+| `REPORT_UNKNOWN` | 404 | `NOT_FOUND` | There is no such report |
+| `REPORT_TOO_LARGE` | 409 | `FAILED_PRECONDITION` | The report has too many rows to export; narrow the date range or the campus |
+| `REPORT_RECIPIENT_NOT_ALLOWED` | 400 | `INVALID_ARGUMENT` | Every recipient must be staff who may open this report |
 
 ## Payroll (os-s4)
 

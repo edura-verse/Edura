@@ -77,6 +77,9 @@ export const PERMISSIONS = [
   'inventory:manage',
   // os-s9: AI teacher suite (lesson planner, worksheets, exam builder helpers). Teachers and administrators.
   'ai:use',
+  // os-s10: organization reports, campus comparison, shared library and franchise billing.
+  // Super Admins (the Owner role) only; the service also checks organization_admins.
+  'org:reports',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -130,6 +133,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'payroll:manage', // os-s4
           'payroll:approve', // os-s4
           'comms:configure', // os-s6
+          'org:reports', // os-s10
         ].includes(p),
     ),
   },
@@ -155,6 +159,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
           'payroll:manage', // os-s4
           'payroll:approve', // os-s4
           'comms:configure', // os-s6
+          'org:reports', // os-s10
         ].includes(p),
     ),
   },
@@ -241,6 +246,6 @@ export const ROLE_TEMPLATES: { key: string; name: string; permissions: Permissio
 export const INSTITUTE_ADMIN = {
   key: 'institute_admin',
   name: 'Institute Administrator',
-  permissions: PERMISSIONS.filter((p) => p !== 'billing:manage'),
+  permissions: PERMISSIONS.filter((p) => p !== 'billing:manage' && p !== 'org:reports'), // os-s10
   requiresMfa: true,
 };

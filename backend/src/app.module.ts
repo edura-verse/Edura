@@ -144,6 +144,15 @@ import { MeetingsController } from './modules/meetings/http/meetings.controller.
 import { MessageEvents } from './modules/messages/application/live.js';
 import { MessagesService } from './modules/messages/application/messages.service.js';
 import { MessagesController } from './modules/messages/http/messages.controller.js';
+import { FranchiseService } from './modules/organizations/application/franchise.service.js'; // os-s10
+import { OrgReportsService } from './modules/organizations/application/org-reports.service.js'; // os-s10
+import { OrgSettingsService } from './modules/organizations/application/org-settings.service.js'; // os-s10
+import { SharedLibraryService } from './modules/organizations/application/shared-library.service.js'; // os-s10
+import {
+  FranchiseController, // os-s10
+  HeadOfficeController, // os-s10
+  PoliciesController, // os-s10
+} from './modules/organizations/http/head-office.controller.js';
 import { OrganizationsController } from './modules/organizations/organizations.controller.js';
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import { PathwaysService } from './modules/pathways/application/pathways.service.js';
@@ -168,6 +177,8 @@ import { QuizzesService } from './modules/quizzes/application/quizzes.service.js
 import { QuizzesController } from './modules/quizzes/http/quizzes.controller.js';
 import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
+import { ReportsService } from './modules/reports/application/reports.service.js'; // os-s10
+import { ReportsController } from './modules/reports/http/reports.controller.js'; // os-s10
 import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
 import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
 import { LeaderboardService } from './modules/results/application/leaderboard.service.js';
@@ -292,6 +303,10 @@ export class AppModule {
         PurchasingController,
         AssetsController,
         InventoryReportsController,
+        HeadOfficeController, // os-s10
+        FranchiseController, // os-s10
+        PoliciesController, // os-s10
+        ReportsController, // os-s10
         ...MCP_CONTROLLERS,
       ],
       providers: [
@@ -351,6 +366,11 @@ export class AppModule {
         PurchasingService,
         AssetsService,
         InventoryReportsService,
+        OrgReportsService, // os-s10
+        SharedLibraryService, // os-s10
+        OrgSettingsService, // os-s10
+        FranchiseService, // os-s10
+        ReportsService, // os-s10
         { provide: FILE_STORE, useFactory: () => createStore(env) },
         { provide: RECORDING_STORE, useFactory: () => createRecordingStore(env) },
         {

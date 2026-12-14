@@ -49,6 +49,7 @@ export const RESERVED = new Set([
   'people',
   'platform',
   'pricing',
+  'reports', // os-s10
   'requisitions',
   'results',
   'root',
