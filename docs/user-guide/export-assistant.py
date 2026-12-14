@@ -34,6 +34,7 @@ GATE = {
  **{f"11.{i}": R("student") for i in range(1, 17)},
  **{f"12.{i}": R("guardian") for i in range(1, 9)},
  "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
+ "13.7": P("approvals:manage"), "13.8": P("settings:manage"),  # os-s1 (13.6 Approvals: any staff, ungated)
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):

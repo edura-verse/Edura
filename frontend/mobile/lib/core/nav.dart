@@ -6,6 +6,7 @@ String? appRoute(String href) {
   final path = Uri.tryParse(href)?.path ?? '';
   const same = {
     '/dashboard',
+    '/approvals', // os-s1
     '/fees',
     '/messages',
     '/messages/new',
@@ -29,7 +30,7 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|messages|students|results/certificate-designs)/([0-9a-f-]{36})$')
+  final id = RegExp(r'^/(fees|messages|students|approvals|results/certificate-designs)/([0-9a-f-]{36})$')
       .firstMatch(path);
   return id == null ? null : path;
 }
@@ -46,6 +47,7 @@ class NavItem {
     this.feature,
     this.family = false,
     this.everyone = false,
+    this.staff = false, // os-s1
     this.student = false,
     this.guardian = false,
     this.section,
@@ -56,6 +58,7 @@ class NavItem {
   final String? feature; // paid plan feature; hidden when the plan lacks it
   final bool family; // also students and guardians (their own data)
   final bool everyone;
+  final bool staff; // os-s1: everyone signed in except students and guardians
   final bool student;
   final bool guardian;
   final String? section; // sub-heading inside the group, as on the website
@@ -66,6 +69,7 @@ class NavItem {
     final isGuardian = s.roles.contains('guardian');
     return (feature == null || s.features.contains(feature)) &&
         (everyone ||
+            (staff && !isStudent && !isGuardian) || // os-s1
             (perm != null && s.can(perm!)) ||
             (family && (isStudent || isGuardian)) ||
             (student && isStudent) ||
@@ -158,6 +162,9 @@ const nav = [
     NavItem('Incidents', feature: 'incidents', perm: 'incidents:report'),
     NavItem('Audit Log', perm: 'audit:read'),
     NavItem('Requisitions', feature: 'requisitions', perm: 'requisitions:request'),
+    NavItem('Approvals', route: '/approvals', staff: true), // os-s1
+    NavItem('Approval Rules', perm: 'approvals:manage'), // os-s1: website only
+    NavItem('Background Tasks', perm: 'settings:manage'), // os-s1: website only
   ]),
   NavGroup('My Account', 'user', [
     NavItem('My Account', route: '/profile', everyone: true),

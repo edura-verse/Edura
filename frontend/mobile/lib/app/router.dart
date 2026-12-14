@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/shell.dart';
+import '../features/approvals/approvals.dart'; // os-s1
 import '../features/attendance/attendance.dart';
 import '../features/messages/messages.dart';
 import '../features/auth/action_screen.dart';
@@ -88,6 +89,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               key: state.pageKey,
               child: StudentProfileScreen(state.pathParameters['userId']!),
             ),
+          ),
+          GoRoute(
+            // os-s1: Approvals queue, one request, approve / reject
+            path: '/approvals',
+            pageBuilder: (_, _) => const NoTransitionPage(child: ApprovalsScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: ApprovalDetailScreen(state.pathParameters['id']!),
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/letters',
