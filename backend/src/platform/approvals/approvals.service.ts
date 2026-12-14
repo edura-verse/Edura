@@ -236,7 +236,7 @@ export class ApprovalsService extends TenantService {
     );
   }
 
-  saveRule(a: ApprovalActor, kind: string, raw: unknown) {
+  async saveRule(a: ApprovalActor, kind: string, raw: unknown) {
     const def = approvalKind(kind);
     if (!def) throw new AppError('APPROVAL_KIND_UNKNOWN');
     const parsed = policyBody.safeParse(raw);

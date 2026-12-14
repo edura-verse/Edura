@@ -224,29 +224,10 @@ async function addAction(
       ${a.actor}, ${a.onBehalfOf ?? null}, ${a.target ?? null}, ${a.note ?? null})`);
 }
 
-/** Who may decide the current step: a holder of its permission, or someone it is delegated to. */
-async function eligibility(
-  tx: Tx,
-  actor: ApprovalActor,
-  req: ReqRow,
-): Promise<{ onBehalfOf: string | null }> {
-  const step = req.steps[req.current_step];
-  if (!step) throw new AppError('APPROVAL_NOT_ELIGIBLE');
-  if (actor.permissions.has(step.permission)) return { onBehalfOf: null };
-  const d = await tx.execute<{ from_user_id: string }>(sql`
-    select d.from_user_id from approval_delegations d
-    where d.to_user_id = ${actor.userId} and d.revoked_at is null
-      and ${TODAY} between d.from_date and d.to_date and d.from_user_id <> ${req.requested_by}
-      and ${holdsSql(sql`d.from_user_id`, sql`${step.permission}`, sql`${req.campus_id}::uuid`)}
-    order by d.created_at limit 1`);
-  const from = d.rows[0]?.from_user_id;
-  if (!from) throw new AppError('APPROVAL_NOT_ELIGIBLE');
-  return { onBehalfOf: from };
-}
-
 /**
- * The rules for deciding a request, in the order a person should hear about them. Throws the
- * AppError that says which one failed; returns whose authority is used (null = their own).
+ * Who may decide the current step, and whose authority is used: their own (a holder of the step's
+ * permission) or a delegator's. Several delegations may apply; the first one whose owner has not
+ * already approved this request is used, so a delegate never stands in for someone twice.
  */
 async function assertCanDecide(
   tx: Tx,
@@ -256,15 +237,33 @@ async function assertCanDecide(
 ): Promise<{ onBehalfOf: string | null }> {
   if (row.status !== 'pending') throw new AppError('APPROVAL_NOT_PENDING');
   if (row.requested_by === actor.userId) throw new AppError('APPROVAL_OWN_REQUEST');
-  const { onBehalfOf } = await eligibility(tx, actor, row);
-  if (action === 'approve' && !row.allow_same_approver) {
-    const ids = [actor.userId, ...(onBehalfOf ? [onBehalfOf] : [])];
-    const dup = await tx.execute(sql`
-      select 1 from approval_actions where request_id = ${row.id} and action = 'approve'
-        and (actor_user_id in (${inList(ids)}) or on_behalf_of in (${inList(ids)})) limit 1`);
-    if (dup.rows.length) throw new AppError('APPROVAL_SAME_APPROVER');
+  const step = row.steps[row.current_step];
+  if (!step) throw new AppError('APPROVAL_NOT_ELIGIBLE');
+  const direct = actor.permissions.has(step.permission);
+  let delegators: string[] = [];
+  if (!direct) {
+    const d = await tx.execute<{ from_user_id: string }>(sql`
+      select d.from_user_id from approval_delegations d
+      where d.to_user_id = ${actor.userId} and d.revoked_at is null
+        and ${TODAY} between d.from_date and d.to_date and d.from_user_id <> ${row.requested_by}
+        and ${holdsSql(sql`d.from_user_id`, sql`${step.permission}`, sql`${row.campus_id}::uuid`)}
+      order by d.created_at`);
+    delegators = d.rows.map((x) => x.from_user_id);
+    if (!delegators.length) throw new AppError('APPROVAL_NOT_ELIGIBLE');
   }
-  return { onBehalfOf };
+  if (action === 'reject' || row.allow_same_approver) return { onBehalfOf: delegators[0] ?? null };
+  const prior = new Set<string>();
+  const done = await tx.execute<{ actor_user_id: string | null; on_behalf_of: string | null }>(sql`
+    select actor_user_id, on_behalf_of from approval_actions where request_id = ${row.id} and action = 'approve'`);
+  for (const x of done.rows) {
+    if (x.actor_user_id) prior.add(x.actor_user_id);
+    if (x.on_behalf_of) prior.add(x.on_behalf_of);
+  }
+  if (prior.has(actor.userId)) throw new AppError('APPROVAL_SAME_APPROVER');
+  if (direct) return { onBehalfOf: null };
+  const free = delegators.find((u) => !prior.has(u));
+  if (!free) throw new AppError('APPROVAL_SAME_APPROVER');
+  return { onBehalfOf: free };
 }
 
 /** Can this person approve the request right now? Same rules as deciding, but changes nothing. */

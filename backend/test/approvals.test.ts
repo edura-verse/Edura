@@ -434,16 +434,20 @@ describe('policy', () => {
   it('refuses a policy that could be skipped entirely or names an unknown permission', async () => {
     const svc = new ApprovalsService(db);
     const owner = who('owner');
-    expect(() =>
+    await expect(
       svc.saveRule(owner, 'demo', {
         steps: [{ permission: 'finance:manage', minAmountMinor: 100 }],
       }),
-    ).toThrow(/steps/);
-    expect(() => svc.saveRule(owner, 'demo', { steps: [{ permission: 'made:up' }] })).toThrow();
-    expect(() => svc.saveRule(owner, 'demo', { steps: [] })).toThrow();
-    expect(() =>
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      svc.saveRule(owner, 'demo', { steps: [{ permission: 'made:up' }] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(svc.saveRule(owner, 'demo', { steps: [] })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+    await expect(
       svc.saveRule(owner, 'nope', { steps: [{ permission: 'finance:manage' }] }),
-    ).toThrow();
+    ).rejects.toMatchObject({ code: 'APPROVAL_KIND_UNKNOWN' });
   });
 });
 
@@ -522,18 +526,28 @@ describe('delegation', () => {
 
   it("the delegate cannot be the delegator's second pair of hands on the same request", async () => {
     const o = who('owner');
-    const d = people.delegate as { userId: string };
-    await inTx(o, async (tx) =>
-      createDelegation(tx, o, {
-        toUserId: d.userId,
-        fromDate: await today(),
-        toDate: await today(1),
-      }),
+    const d2 = await addMember(db, A, 'delegate2', []);
+    people.delegate2 = d2;
+    perms.delegate2 = [];
+    const [from, to] = [await today(), await today(1)];
+    await inTx(o, (tx) =>
+      createDelegation(tx, o, { toUserId: d2.userId, fromDate: from, toDate: to }),
     );
     const r = await request('requester', { amount: BIG });
     await decide('owner', r.id, 'approve'); // owner approves step 1
-    await code(decide('delegate', r.id, 'approve'), 'APPROVAL_SAME_APPROVER'); // delegate would be the owner again
+    await code(decide('delegate2', r.id, 'approve'), 'APPROVAL_SAME_APPROVER'); // would be the owner again
     await decide('mgr', r.id, 'approve');
+    // with two delegations in force, the one that does not repeat an approver is used
+    const mgr = who('mgr');
+    const d = people.delegate as { userId: string };
+    await inTx(mgr, (tx) =>
+      createDelegation(tx, mgr, { toUserId: d2.userId, fromDate: from, toDate: to }),
+    );
+    const r2 = await request('requester', { amount: BIG });
+    await decide('owner', r2.id, 'approve');
+    expect((await decide('delegate2', r2.id, 'approve')).status).toBe('approved');
+    expect((await actions(r2.id)).at(-1)).toMatchObject({ on_behalf_of: people.mgr?.userId });
+    expect(d).toBeTruthy();
   });
 
   it('rules for creating one: yourself, strangers, long windows, backwards dates', async () => {
@@ -553,7 +567,9 @@ describe('delegation', () => {
       mk(people.fin?.userId as string, await today(3), await today(1)),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     const stranger = who('fin');
-    const ok = await mk(people.nobody?.userId as string, await today(), await today(1));
+    const ok = (await mk(people.nobody?.userId as string, await today(), await today(1))) as {
+      id: string;
+    };
     await expect(
       inTx(stranger, (tx) => revokeDelegation(tx, stranger, ok.id)),
     ).rejects.toMatchObject({ code: 'AUTHZ_PERMISSION_DENIED' });
