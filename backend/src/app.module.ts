@@ -209,6 +209,7 @@ import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
 import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
 import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // os-s2
 import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
+import { SecurityService } from './platform/security/security.service.js';
 import {
   createRecordingStore,
   createStore,
@@ -313,6 +314,7 @@ export class AppModule {
           useFactory: () => createDb(env.DATABASE_URL, undefined, env.DATABASE_SSL),
         },
         RateLimits,
+        SecurityService,
         TenancyService,
         CampusesService,
         OrganizationsService,
