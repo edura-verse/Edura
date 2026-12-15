@@ -40,3 +40,15 @@ export function createEmail(env: {
     },
   };
 }
+
+/** Whether username accounts must confirm an email: never in production before email can be sent. */
+export function contactEmailGateOn(env: {
+  NODE_ENV: string;
+  RESEND_API_KEY?: string;
+  CONTACT_EMAIL_GATE: 'on' | 'off';
+}): boolean {
+  return (
+    env.CONTACT_EMAIL_GATE === 'on' &&
+    (env.NODE_ENV !== 'production' || Boolean(env.RESEND_API_KEY))
+  );
+}

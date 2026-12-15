@@ -25,6 +25,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     FACE_ENGINE: 'fake',
     WEBHOOK_WORKER: 'off',
     JOBS_WORKER: 'off', // os-s1
+    CONTACT_EMAIL_GATE: 'off', // spec 2026-12-15: the contact-email suite turns it on
     ...overrides,
   });
 }

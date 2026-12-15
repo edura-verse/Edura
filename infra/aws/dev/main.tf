@@ -71,6 +71,19 @@ variable "dev_gemini_api_key" {
   description = "Google AI Studio key for the dev server (GitHub secret GEMINI_API_KEY_DEV): a separate Google project, so dev cannot use up production's free quota. Empty = dev runs with AI off."
 }
 
+variable "dev_resend_api_key" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Resend API key for the dev server (GitHub secret RESEND_API_KEY_DEV). Empty = no email step on dev."
+}
+
+variable "dev_mail_from" {
+  type        = string
+  default     = ""
+  description = "Sender for dev email, on a domain verified in Resend (repository variable MAIL_FROM_DEV)."
+}
+
 variable "axiom_token" {
   type        = string
   default     = ""
@@ -241,6 +254,23 @@ resource "aws_ssm_parameter" "dev_gemini_api_key" {
   description = "Gemini API key for the dev server, read by up.sh. Made by Terraform from a GitHub secret."
   type        = "SecureString"
   value       = var.dev_gemini_api_key
+}
+
+# Email codes (infra/aws/email.tf has production's pair).
+resource "aws_ssm_parameter" "dev_resend_api_key" {
+  count       = nonsensitive(var.dev_resend_api_key != "") ? 1 : 0
+  name        = "/edura-dev/resend-api-key"
+  description = "Resend API key for the dev server, read by up.sh. Made by Terraform from a GitHub secret."
+  type        = "SecureString"
+  value       = var.dev_resend_api_key
+}
+
+resource "aws_ssm_parameter" "dev_mail_from" {
+  count       = var.dev_mail_from != "" ? 1 : 0
+  name        = "/edura-dev/mail-from"
+  description = "Sender address for dev email, read by up.sh."
+  type        = "String"
+  value       = var.dev_mail_from
 }
 
 # up.sh sends this server's logs to the Axiom dataset "development" (production: "edura").
