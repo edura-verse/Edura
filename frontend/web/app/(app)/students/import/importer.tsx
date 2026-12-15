@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { hintProps } from '../../../../lib/hints';
 import { InfoHint } from '../../info-hint';
@@ -27,6 +29,10 @@ const OWN = {
   UNSUPPORTED_MEDIA_TYPE: 'That file could not be read. Upload a PDF or a CSV file.',
   PAYLOAD_TOO_LARGE: 'That file is too big. A file can be up to 5 MB and 300 pages.',
 };
+
+/** Where the read rows wait for the review page: this browser tab only, removed once added. */
+const stored = (kind: Kind) => `edura-import-${kind}`;
+const base = (kind: Kind) => (kind === 'students' ? '/students/import' : '/staff/import');
 
 /** What the server read from the file: the rows, and how it understood each column. */
 interface FileRead {
@@ -56,25 +62,14 @@ function cell(row: Record<string, unknown>, key: string): string {
   return key.endsWith('salaryMinor') && typeof v === 'number' ? String(v / 100) : String(v ?? '');
 }
 
-export function Importer({
-  kind = 'students',
-  customRoles = [],
-}: {
-  kind?: Kind;
-  customRoles?: { key: string; name: string }[];
-}) {
+/** Import, step 1: upload the list. What was read opens on its own page, …/import/review. */
+export function Importer({ kind = 'students' }: { kind?: Kind }) {
   const w = WORDS[kind];
-  const [file, setFile] = useState<FileRead | null>(null);
+  const router = useRouter();
   const [problem, setProblem] = useState<string | null>(null);
-  const [result, setResult] = useState<Check | null>(null);
   const [busy, setBusy] = useState(false);
-  const [roleKey, setRoleKey] = useState('teacher');
-  const [salary, setSalary] = useState('');
-  const count = (n: number) => `${n} ${n === 1 ? w.one : w.many}`;
 
   async function read(picked: File | undefined) {
-    setResult(null);
-    setFile(null);
     setProblem(null);
     if (!picked) return;
     setBusy(true);
@@ -100,53 +95,14 @@ export function Importer({
         return setProblem(
           `A file can hold up to ${MAX} ${w.many} at a time (this one has ${data.rows.length}). Split it and import in parts.`,
         );
-      setFile(data);
+      sessionStorage.setItem(stored(kind), JSON.stringify(data));
+      router.push(`${base(kind)}/review`);
     } catch {
       setProblem('The file could not be uploaded. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
   }
-
-  async function run(dryRun: boolean) {
-    setBusy(true);
-    setProblem(null);
-    const body =
-      kind === 'students'
-        ? { rows: file?.rows, dryRun }
-        : {
-            rows: file?.rows,
-            dryRun,
-            defaults: {
-              roleKey,
-              ...(salary.trim() ? { salaryMinor: Math.round(Number(salary) * 100) } : {}),
-            },
-          };
-    const { ok, data } = await send('POST', `/student-tools/import/${kind}`, body);
-    setBusy(false);
-    if (!ok) return setProblem(messageFor(data.code as string | undefined));
-    setResult(data as unknown as Check);
-    if (!dryRun) setFile(null);
-  }
-
-  const download = () => {
-    const guardian = kind === 'students';
-    const csv = [
-      `name,${guardian ? 'username' : 'email'},temporary_password${guardian ? ',guardian_temporary_password' : ''}`,
-      ...(result?.created ?? []).map((c) =>
-        [c.name, c.username, c.tempPassword, ...(guardian ? [c.guardianTempPassword ?? ''] : [])]
-          .map((v) => `"${v.replace(/"/g, '""')}"`)
-          .join(','),
-      ),
-    ].join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `new-${kind === 'students' ? 'student' : 'staff'}-passwords.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-  // A row that could not be added carries the reason as a code ("PEOPLE_EMAIL_IN_USE").
-  const said = (m: string) => (/^[A-Z][A-Z0-9_]+$/.test(m) ? messageFor(m) : m);
 
   return (
     <div className="stack quiz-form">
@@ -173,7 +129,7 @@ export function Importer({
               onChange={(e) => void read(e.target.files?.[0])}
             />
           </label>
-          {busy && !file && <p className="muted">Reading the file…</p>}
+          {busy && <p className="muted">Reading the file…</p>}
           {problem && (
             <p role="alert" className="alert">
               {problem}
@@ -181,7 +137,90 @@ export function Importer({
           )}
         </div>
       </section>
+    </div>
+  );
+}
 
+/** Import, step 2: look over what was read, check it, then add everyone. */
+export function ImportReview({
+  kind = 'students',
+  customRoles = [],
+}: {
+  kind?: Kind;
+  customRoles?: { key: string; name: string }[];
+}) {
+  const w = WORDS[kind];
+  // undefined while the tab's storage is read; null when there is nothing to review.
+  const [file, setFile] = useState<FileRead | null | undefined>(undefined);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [result, setResult] = useState<Check | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [roleKey, setRoleKey] = useState('teacher');
+  const [salary, setSalary] = useState('');
+  const count = (n: number) => `${n} ${n === 1 ? w.one : w.many}`;
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem(stored(kind));
+    setFile(raw ? (JSON.parse(raw) as FileRead) : null);
+  }, [kind]);
+
+  async function run(dryRun: boolean) {
+    setBusy(true);
+    setProblem(null);
+    const body =
+      kind === 'students'
+        ? { rows: file?.rows, dryRun }
+        : {
+            rows: file?.rows,
+            dryRun,
+            defaults: {
+              roleKey,
+              ...(salary.trim() ? { salaryMinor: Math.round(Number(salary) * 100) } : {}),
+            },
+          };
+    const { ok, data } = await send('POST', `/student-tools/import/${kind}`, body);
+    setBusy(false);
+    if (!ok) return setProblem(messageFor(data.code as string | undefined));
+    setResult(data as unknown as Check);
+    if (!dryRun) {
+      sessionStorage.removeItem(stored(kind));
+      setFile(null);
+    }
+  }
+
+  const download = () => {
+    const guardian = kind === 'students';
+    const csv = [
+      `name,${guardian ? 'username' : 'email'},temporary_password${guardian ? ',guardian_temporary_password' : ''}`,
+      ...(result?.created ?? []).map((c) =>
+        [c.name, c.username, c.tempPassword, ...(guardian ? [c.guardianTempPassword ?? ''] : [])]
+          .map((v) => `"${v.replace(/"/g, '""')}"`)
+          .join(','),
+      ),
+    ].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `new-${kind === 'students' ? 'student' : 'staff'}-passwords.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  // A row that could not be added carries the reason as a code ("PEOPLE_EMAIL_IN_USE").
+  const said = (m: string) => (/^[A-Z][A-Z0-9_]+$/.test(m) ? messageFor(m) : m);
+
+  if (file === undefined) return <p className="muted">Loading…</p>;
+  if (file === null && !result)
+    return (
+      <p className="empty-state card">
+        Nothing to review. <Link href={base(kind)}>Upload a file</Link> first.
+      </p>
+    );
+  return (
+    <div className="stack quiz-form">
+      {problem && (
+        <p role="alert" className="alert">
+          {problem}
+        </p>
+      )}
       {file && !result && (
         <section className="card">
           <div className="card-body stack-sm">

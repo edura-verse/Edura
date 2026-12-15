@@ -3,14 +3,20 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 const send = vi.fn();
 vi.mock('../lib/client', async (orig) => ({
   ...(await orig<typeof import('../lib/client')>()),
   send: (...a: unknown[]) => send(...a),
 }));
 
-import { type LetterRow, LettersPanel, type LetterTemplate } from '../app/(app)/letters-panel';
+import {
+  LetterForm,
+  type LetterRow,
+  LettersPanel,
+  type LetterTemplate,
+} from '../app/(app)/letters-panel';
 import { TemplateEditor } from '../app/(app)/people/letter-templates/template-editor';
 import { messageFor } from '../lib/client';
 
@@ -42,6 +48,7 @@ const L = (p: Partial<LetterRow>): LetterRow => ({
 beforeEach(() => {
   send.mockReset();
   refresh.mockReset();
+  push.mockReset();
 });
 
 describe('issuing a letter', () => {
@@ -57,7 +64,7 @@ describe('issuing a letter', () => {
     ) {
       expect(this.getAttribute('href')).toBe('/api/letters/new-id/pdf');
     });
-    render(<LettersPanel userId="u1" audience="student" letters={[]} templates={templates} />);
+    render(<LetterForm userId="u1" audience="student" templates={templates} back="/students/u1" />);
     // only the student's templates are offered
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain(
       'School Leaving Certificate',
@@ -81,32 +88,39 @@ describe('issuing a letter', () => {
       body: 'Left on 1 December 2026: Moving. Edited.',
     });
     expect(click).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/students/u1'); // issued: back to the profile
     expect(refresh).toHaveBeenCalled();
-    expect(screen.queryByLabelText('Letter text')).toBeNull(); // back to the first step
   });
 
   it('says what went wrong and stays on the preview', async () => {
     send
       .mockResolvedValueOnce({ ok: true, data: { title: 'T', body: 'B' } })
       .mockResolvedValueOnce({ ok: false, data: { code: 'RESOURCE_NOT_FOUND' } });
-    render(<LettersPanel userId="u1" audience="student" letters={[]} templates={templates} />);
+    render(<LetterForm userId="u1" audience="student" templates={templates} back="/students/u1" />);
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Issue letter' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/not found/);
     expect(screen.getByLabelText('Letter text')).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 
 describe('issued letters', () => {
+  it('opens issuing on its own page', () => {
+    render(<LettersPanel letters={[]} issueHref="/students/u1/letter" />);
+    expect(screen.getByRole('link', { name: 'Issue a letter' }).getAttribute('href')).toBe(
+      '/students/u1/letter',
+    );
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+  });
+
   it('lists them with Download, and Revoke only for the ones still valid', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     send.mockResolvedValue({ ok: true, data: {} });
     render(
       <LettersPanel
-        userId="u1"
-        audience="student"
-        templates={templates}
+        issueHref="/students/u1/letter"
         letters={[
           L({}),
           L({ id: 'l2', serial: 'LTR-2026-0002', revokedAt: '2026-12-09T00:00:00Z' }),

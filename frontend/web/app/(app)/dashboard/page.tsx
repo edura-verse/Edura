@@ -319,7 +319,7 @@ export default async function Dashboard({
                   {session.permissions.includes('attendance:mark') && (
                     <Link
                       className="btn secondary small"
-                      href={`/academics/attendance?classId=${c.id}`}
+                      href={`/academics/attendance/register?classId=${c.id}`}
                       {...hintProps('attendance.class.take')}
                     >
                       Take attendance

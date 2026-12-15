@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { apiClasses, apiGet, can, requirePermission } from '../../../../lib/session';
 import { PageHead, Pill, Table } from '../../ui';
 import { STATUS } from '../status';
-import { ExamForm } from './exam-form';
 
 export const metadata = { title: 'Results' };
 
@@ -16,27 +15,12 @@ interface Ex {
   papers: number;
 }
 
-export default async function ExamsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ classId?: string }>;
-}) {
+export default async function ExamsPage() {
   const s = await requirePermission('results:read');
-  const { classId } = await searchParams;
   const manage = can(s, 'results:manage');
-  const [exams, classes, sessions, detail] = await Promise.all([
+  const [exams, classes] = await Promise.all([
     apiGet<Ex[]>('/results/exams'),
     manage ? apiClasses() : Promise.resolve(null),
-    manage
-      ? apiGet<{ id: string; name: string; terms: { id: string; name: string }[] }[]>(
-          '/academics/sessions',
-        )
-      : Promise.resolve(null),
-    manage && classId
-      ? apiGet<{ sessionId: string | null; subjects: { subjectId: string; name: string }[] }>(
-          `/academics/classes/${classId}`,
-        )
-      : Promise.resolve(null),
   ]);
   return (
     <div className="stack">
@@ -63,10 +47,14 @@ export default async function ExamsPage({
       {manage && (
         <>
           <h2>Schedule an exam</h2>
-          <form method="get" className="inline-form form card card-body">
+          <form
+            method="get"
+            action="/results/exams/new"
+            className="inline-form form card card-body"
+          >
             <label>
               Class
-              <select name="classId" defaultValue={classId ?? ''} required>
+              <select name="classId" defaultValue="" required>
                 <option value="">Choose…</option>
                 {(classes ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -79,17 +67,6 @@ export default async function ExamsPage({
               Continue
             </button>
           </form>
-          {classId && detail && (sessions ?? []).length > 0 && (
-            <ExamForm
-              classId={classId}
-              sessions={sessions ?? []}
-              subjects={detail.subjects}
-              defaultSessionId={detail.sessionId}
-            />
-          )}
-          {classId && (sessions ?? []).length === 0 && (
-            <p className="notice">Create an academic session first.</p>
-          )}
         </>
       )}
     </div>

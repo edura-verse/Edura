@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../../lib/client';
@@ -55,10 +56,9 @@ const START: Record<Key, Field> = {
 const PAGE_W: Record<Orientation, number> = { landscape: 841.89, portrait: 595.28 };
 const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
 
-/** The school's certificate designs: a list, and the editor for a new or existing one. */
+/** The organization's certificate designs. New and Edit open the editor on its own page. */
 export function Designs({ designs }: { designs: Design[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<Design | 'new' | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -69,23 +69,13 @@ export function Designs({ designs }: { designs: Design[] }) {
     router.refresh();
   }
 
-  if (editing)
-    return (
-      <Editor
-        design={editing === 'new' ? null : editing}
-        onDone={() => {
-          setEditing(null);
-          router.refresh();
-        }}
-      />
-    );
   return (
     <section className="card">
       <header className="card-head">
         <h2>Your designs</h2>
-        <button type="button" className="btn small" onClick={() => setEditing('new')}>
+        <Link className="btn small" href="/results/certificate-designs/edit">
           New design
-        </button>
+        </Link>
       </header>
       {err && (
         <p role="alert" className="alert">
@@ -113,13 +103,12 @@ export function Designs({ designs }: { designs: Design[] }) {
                   <td>{d.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</td>
                   <td className="actions">
                     <div className="row">
-                      <button
-                        type="button"
+                      <Link
                         className="btn small secondary"
-                        onClick={() => setEditing(d)}
+                        href={`/results/certificate-designs/edit?id=${d.id}`}
                       >
                         Edit
-                      </button>
+                      </Link>
                       {confirming === d.id ? (
                         <>
                           <span>Archive? Certificates already issued keep it.</span>
@@ -156,6 +145,20 @@ export function Designs({ designs }: { designs: Design[] }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** The editor page's body: saving or cancelling goes back to the list. */
+export function DesignEditor({ design }: { design: Design | null }) {
+  const router = useRouter();
+  return (
+    <Editor
+      design={design}
+      onDone={() => {
+        router.push('/results/certificate-designs');
+        router.refresh();
+      }}
+    />
   );
 }
 

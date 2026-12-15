@@ -102,7 +102,8 @@ const rating = z.object({
   studentUserId: uuid,
   termId: uuid,
   rating: z.number().int().min(1).max(10),
-  comment: text(300).optional(),
+  // A blank comment arrives as null from the form (PUT clears it).
+  comment: text(300).nullish(),
 });
 
 @Controller('results')
