@@ -37,7 +37,7 @@ export type { Actor } from '../../../platform/authz/actor.js';
 export interface NewStudent {
   name: string;
   username: string;
-  guardian: { name: string; email: string; phone: string };
+  guardian: { name?: string; email?: string; phone?: string };
   /** Class and roll no. for the class's academic year; applied when the student is activated. */
   placement?: { classId: string; rollNo: string };
   /** Values of the school's custom fields (checked against its definitions). */
@@ -631,7 +631,7 @@ export class PeopleService {
     secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>,
   ) {
     const username = input.username.trim().toLowerCase();
-    const guardianEmail = input.guardian.email.trim().toLowerCase();
+    const guardianEmail = input.guardian.email?.trim().toLowerCase() || null;
     const { studentPassword, studentHash, guardianPassword, guardianHash } = secrets;
     // The plan caps students (plans.limits.max_students), pending ones included.
     await assertHeadroom(tx, a.institutionId, 'students');
@@ -645,16 +645,27 @@ export class PeopleService {
         ? await this.checkPlacement(tx, a, input.placement)
         : undefined;
 
-      const [existing] = await tx
-        .select({ userId: guardians.userId })
-        .from(guardians)
-        .innerJoin(users, eq(users.id, guardians.userId))
-        .where(eq(users.email, guardianEmail));
+      // Siblings share a parent found by email; a parent without an email gets a username.
+      const [existing] = guardianEmail
+        ? await tx
+            .select({ userId: guardians.userId })
+            .from(guardians)
+            .innerJoin(users, eq(users.id, guardians.userId))
+            .where(eq(users.email, guardianEmail))
+        : [];
       let guardianUserId = existing?.userId;
+      let guardianUsername: string | null = null;
       if (!guardianUserId) {
-        await this.assertEmailFree(tx, guardianEmail);
+        if (guardianEmail) await this.assertEmailFree(tx, guardianEmail);
+        else {
+          const taken = await tx
+            .select({ username: loginIdentifiers.username })
+            .from(loginIdentifiers)
+            .where(sql`${loginIdentifiers.username} like ${`${parentBase(username)}%`}`);
+          guardianUsername = parentUsername(username, new Set(taken.map((t) => t.username)));
+        }
         guardianUserId = await this.createUser(tx, {
-          name: input.guardian.name,
+          name: input.guardian.name?.trim() || `Parent of ${input.name.trim()}`,
           email: guardianEmail,
           passwordHash: guardianHash,
         });
@@ -662,8 +673,16 @@ export class PeopleService {
         await tx.insert(guardians).values({
           institutionId: a.institutionId,
           userId: guardianUserId,
-          phone: this.box.sealPii(input.guardian.phone, a.institutionId, guardianUserId),
+          phone: input.guardian.phone
+            ? this.box.sealPii(input.guardian.phone, a.institutionId, guardianUserId)
+            : null,
         });
+        if (guardianUsername)
+          await tx.insert(loginIdentifiers).values({
+            institutionId: a.institutionId,
+            userId: guardianUserId,
+            username: guardianUsername,
+          });
       }
 
       const studentUserId = await this.createUser(tx, {
@@ -711,6 +730,7 @@ export class PeopleService {
         tempPassword: studentPassword,
         guardian: {
           email: guardianEmail,
+          username: guardianUsername,
           existing: Boolean(existing),
           tempPassword: existing ? null : guardianPassword,
         },
@@ -885,6 +905,18 @@ export class PeopleService {
  * staff roles are given in the campus the administrator is working in (at organization level the
  * add forms pick one: the controller narrows the actor to that campus, see actorIn).
  */
+/** "amna.khan" -> "amna.khan.parent": the stem every parent username of that student starts with. */
+export const parentBase = (student: string) =>
+  `${student.slice(0, 20).replace(/[._-]+$/, '')}.parent`;
+
+/** "amna.khan" -> "amna.khan.parent", then "amna.khan.parent2", ...; always a valid username (<= 30). */
+export function parentUsername(student: string, taken: ReadonlySet<string>): string {
+  const base = parentBase(student);
+  let u = base;
+  for (let n = 2; taken.has(u); n++) u = `${base}${n}`;
+  return u;
+}
+
 export function assignmentCampus(a: Actor, roleKey: string): string | null {
   if (roleKey === 'student' || roleKey === 'guardian') return null;
   if ('campusId' in a.campus) return a.campus.campusId;

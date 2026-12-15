@@ -37,7 +37,7 @@ interface Created {
     name: string;
     username: string;
     tempPassword: string;
-    guardian: { email: string; tempPassword: string | null };
+    guardian: { email: string | null; username: string | null; tempPassword: string | null };
   }[];
 }
 
@@ -106,7 +106,11 @@ export function StoreForm({
       return {
         name: v(k, 'name'),
         username: v(k, 'username'),
-        guardian: { name: v(k, 'gname'), email: v(k, 'gemail'), phone: v(k, 'gphone') },
+        guardian: {
+          name: v(k, 'gname'),
+          email: v(k, 'gemail') || undefined,
+          phone: v(k, 'gphone'),
+        },
         ...(v(k, 'classId')
           ? { placement: { classId: v(k, 'classId'), rollNo: v(k, 'rollNo') } }
           : {}),
@@ -203,7 +207,7 @@ export function StoreForm({
               { label: 'Organization code', value: schoolCode },
               { label: 'Username', value: s.username },
               { label: 'Temporary password', value: s.tempPassword, secret: true },
-              { label: 'Guardian sign-in', value: s.guardian.email },
+              { label: 'Guardian sign-in', value: s.guardian.email ?? s.guardian.username ?? '' },
               s.guardian.tempPassword
                 ? { label: 'Guardian password', value: s.guardian.tempPassword, secret: true }
                 : {
@@ -366,8 +370,12 @@ export function StoreForm({
               />
             </label>
             <label>
-              Guardian's email
-              <input name={`${k}.gemail`} type="email" required autoComplete="off" />
+              Guardian's email (optional)
+              <input name={`${k}.gemail`} type="email" autoComplete="off" />
+              <span className="hint">
+                Without an email, Edura makes the guardian a username. They add and confirm an email
+                when they first sign in.
+              </span>
             </label>
             <label>
               Guardian's phone
