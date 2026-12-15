@@ -52,7 +52,7 @@ export const MANUAL: Manual[] = [
       '4. Students: type the organization code, your username and your password.',
       '5. If two-step verification is on for your account, type the 6-digit code from your authenticator app.',
       'Every person has their own sign-in, so nobody needs to share a password and every action is recorded against the right person.',
-      'Tip: After a few wrong passwords in a row, the account waits before the next try: 1 minute, then 5, 15 and 60, up to 4 hours. During the wait even the right password is refused with the same message, so type nothing and wait, or ask an administrator to reset your password, which ends the wait at once. On a busy network wrong answers also come back more slowly; a right password is never slowed. A browser or phone you have signed in on before is remembered for 400 days: it can still sign in during a wait, unless the account has been locked. After many wrong tries, a browser or phone the account has never used is refused (with the same message) until things calm down, in about an hour; sign in from your usual device, or ask an administrator to reset your password. When you sign in from a new browser or phone, a line is written in the audit log.',
+      'Tip: After a few wrong passwords in a row, the account waits before the next try: 1 minute, then 5, 15 and 60, up to 4 hours. During the wait even the right password is refused with the same message, so type nothing and wait, or ask an administrator to reset your password, which ends the wait at once. On a busy network wrong answers also come back more slowly; a right password is never slowed. A browser or phone you have signed in on before is remembered for 400 days: it can still sign in during a wait, unless the account has been locked. After many wrong tries, a browser or phone the account has never used is refused (with the same message) until things calm down, in about an hour; sign in from your usual device, or ask an administrator to reset your password. When you sign in from a new browser or phone, a line is written in the audit log. If an account does a great deal that looks like misuse in a short time (for example many refused pages, many downloads in a row or many changes to roles), Edura signs it out everywhere and locks it for an hour (longer if it happens again, up to a day). A password reset does not end a lock: wait, then sign in again.',
     ],
   },
   {
@@ -269,12 +269,12 @@ export const MANUAL: Manual[] = [
     asks: [
       'Confirm your password for important changes',
       'A pop-up over the page you are on',
-      "Some changes can hurt a whole organization if the wrong person makes them: giving or removing roles, creating a role, resetting someone's password, appointing or removing administrators and Super Admins, changing where families pay, and deleting fee vouchers.",
-      'Edura asks for your password again before these if you have not given it in the last 10 minutes.',
+      "Some changes can hurt a whole organization if the wrong person makes them: giving or removing roles, creating a role, resetting someone's password, appointing or removing administrators and Super Admins, changing where families pay, deleting fee vouchers, and downloading the student, staff or income and expense lists.",
+      'Edura asks for your password again before these if you have not given it in the last 10 minutes (1 minute if your account has been doing unusual things, such as many downloads or pages it may not open).',
     ],
     lines: [
       'Where: A pop-up over the page you are on',
-      "Some changes can hurt a whole organization if the wrong person makes them: giving or removing roles, creating a role, resetting someone's password, appointing or removing administrators and Super Admins, changing where families pay, and deleting fee vouchers. Edura asks for your password again before these if you have not given it in the last 10 minutes.",
+      "Some changes can hurt a whole organization if the wrong person makes them: giving or removing roles, creating a role, resetting someone's password, appointing or removing administrators and Super Admins, changing where families pay, deleting fee vouchers, and downloading the student, staff or income and expense lists. Edura asks for your password again before these if you have not given it in the last 10 minutes (1 minute if your account has been doing unusual things, such as many downloads or pages it may not open).",
       '1. Make the change as usual.',
       '2. If Edura asks, type your password in the Confirm your password pop-up. If you use an authenticator app, also type its 6-digit code.',
       '3. Press Confirm. Edura makes the change; for the next 10 minutes it will not ask again.',

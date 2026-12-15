@@ -13,6 +13,7 @@ import type { Env } from '../config/env.js';
 import { ENV } from '../config/tokens.js';
 import { AppError } from '../errors/app-error.js';
 import { RateLimits } from '../http/rate-limits.js';
+import { SecurityService } from '../security/security.service.js';
 import type { Permission } from './permissions.js';
 
 export interface AuthContext {
@@ -68,12 +69,14 @@ export const LiveWrites = () => SetMetadata(LIVE_WRITES_KEY, true);
 export const STEP_UP_KEY = 'edura:step-up';
 /** How long a sign-in or a password confirmation counts for a @StepUp() route. */
 export const STEP_UP_WINDOW_MS = 10 * 60_000;
+/** The same while the person's own heat is hot or burning (Layer 3). */
+export const HOT_STEP_UP_WINDOW_MS = 60_000;
 /**
  * A risky action (roles, someone else's password, where families pay, administrators, bulk voucher
  * delete): the password must have been proved within STEP_UP_WINDOW_MS, else AUTH_STEP_UP_REQUIRED
  * and the client asks for it (POST /v1/auth/step-up) and retries. Security spec, Layer 2.
  */
-export const StepUp = () => SetMetadata(STEP_UP_KEY, true);
+export const StepUp = (watch?: 'risky' | 'export') => SetMetadata(STEP_UP_KEY, watch ?? true);
 
 /** Marks the few routes usable while a temporary password is still in place. */
 export const AllowWhilePasswordChangeRequired = () => SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
@@ -87,6 +90,8 @@ export const RequirePermission = (permission: Permission) =>
 declare module 'fastify' {
   interface FastifyRequest {
     auth?: AuthContext;
+    /** Set by @StepUp('risky' | 'export'): the response observer scores it (Layer 3). */
+    watch?: 'risky' | 'export';
   }
 }
 
@@ -115,6 +120,7 @@ export class AuthGuard implements CanActivate {
     @Inject(ENV) private readonly env: Env,
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(McpGate) private readonly mcp: McpGate,
+    @Inject(SecurityService) private readonly security: SecurityService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -123,7 +129,15 @@ export class AuthGuard implements CanActivate {
       ctx.getClass(),
     ]);
     if (!access) throw new AppError('AUTHZ_ROUTE_UNDECLARED'); // deny by default
-    if (access.kind === 'public') return true;
+    if (access.kind === 'public') {
+      // The gate (app.ts) lets any request with a session cookie through, so a banned scanner
+      // could send a made-up cookie: public routes (sign-in, sign-up, keys) check the ban here.
+      const req = ctx.switchToHttp().getRequest<FastifyRequest>();
+      const probe = req.url === '/healthz' || req.url === '/readyz';
+      const wait = probe ? 0 : this.security.banRemainingS(req.ip);
+      if (wait > 0) throw new AppError('RATE_LIMITED', undefined, wait);
+      return true;
+    }
 
     const req = ctx.switchToHttp().getRequest<FastifyRequest>();
     const token = req.cookies?.[this.env.SESSION_COOKIE_NAME];
@@ -137,6 +151,8 @@ export class AuthGuard implements CanActivate {
         })
       : null;
     if (!auth) throw new AppError('AUTH_UNAUTHENTICATED');
+    // Known from here even when a check below refuses: the response observer scores who was refused.
+    req.auth = auth;
     if (
       auth.mustChangePassword &&
       !this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_PASSWORD_CHANGE_KEY, [
@@ -165,7 +181,13 @@ export class AuthGuard implements CanActivate {
     ] as const) {
       if (!key) continue;
       const r = limiter.check(key);
-      if (!r.allowed) throw new AppError('RATE_LIMITED', undefined, r.retryAfterS);
+      if (!r.allowed) {
+        // Only the bulk-read and write ceilings say something about the person; the organization's
+        // is everybody's and the live-room one is hit by a teacher drawing on the whiteboard.
+        if (limiter === this.limits.user || limiter === this.limits.userWrites)
+          this.security.userEvent(auth.userId, 'rateLimited');
+        throw new AppError('RATE_LIMITED', undefined, r.retryAfterS);
+      }
     }
 
     // A client-supplied tenant is only a selector; it must match the verified session tenant.
@@ -182,16 +204,17 @@ export class AuthGuard implements CanActivate {
       if (auth.mfaRequired && !auth.mfaVerified)
         throw new AppError('AUTH_MFA_VERIFICATION_REQUIRED');
       if (!auth.permissions.has(access.permission)) throw new AppError('AUTHZ_PERMISSION_DENIED');
-      if (
-        this.reflector.getAllAndOverride<boolean | undefined>(STEP_UP_KEY, [
-          ctx.getHandler(),
-          ctx.getClass(),
-        ]) &&
-        !(auth.stepUpAt && Date.now() - auth.stepUpAt.getTime() <= STEP_UP_WINDOW_MS)
-      )
-        throw new AppError('AUTH_STEP_UP_REQUIRED');
+      const stepUp = this.reflector.getAllAndOverride<boolean | 'risky' | 'export' | undefined>(
+        STEP_UP_KEY,
+        [ctx.getHandler(), ctx.getClass()],
+      );
+      if (stepUp) {
+        if (typeof stepUp === 'string') req.watch = stepUp;
+        const ms = this.security.userHot(auth.userId) ? HOT_STEP_UP_WINDOW_MS : STEP_UP_WINDOW_MS;
+        if (!(auth.stepUpAt && Date.now() - auth.stepUpAt.getTime() <= ms))
+          throw new AppError('AUTH_STEP_UP_REQUIRED');
+      }
     }
-    req.auth = auth;
 
     // Spec §4.4: at organization level an add form may say which campus the new record belongs to
     // (`campusId` in the body). Narrowing only, and only into a campus this member may switch into;

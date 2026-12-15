@@ -241,7 +241,7 @@ export class PeopleController {
   }
 
   @RequirePermission('people:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post(':membershipId/reset-password')
   @HttpCode(200)
   async reset(@Auth() a: AuthContext, @Param('membershipId') id: string) {

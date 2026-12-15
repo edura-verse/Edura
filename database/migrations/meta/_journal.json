@@ -498,6 +498,13 @@
       "when": 1797336538871,
       "tag": "0070_m52_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797336958160,
+      "tag": "0071_m53_audit_seals",
+      "breakpoints": true
     }
   ]
 }

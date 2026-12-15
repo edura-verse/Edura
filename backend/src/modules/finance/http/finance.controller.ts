@@ -11,7 +11,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  StepUp,
+} from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
@@ -144,6 +149,7 @@ export class FinanceController {
   }
 
   @RequirePermission('finance:read')
+  @StepUp('export')
   @Get('ledger/export')
   @Header('content-type', 'text/csv; charset=utf-8')
   @Header('content-disposition', 'attachment; filename="ledger.csv"')

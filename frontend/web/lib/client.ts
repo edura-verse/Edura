@@ -307,11 +307,47 @@ export async function send(
   body?: unknown,
 ) {
   const first = await request(method, path, body);
-  if (first.data.code !== 'AUTH_STEP_UP_REQUIRED' || !askStepUp) return first;
+  if (first.data.code !== 'AUTH_STEP_UP_REQUIRED') return first;
+  return (await confirmStepUp()) ? request(method, path, body) : first;
+}
+
+/** Opens the password pop-up (one at a time); false when cancelled or none is mounted. */
+function confirmStepUp(): Promise<boolean> {
+  if (!askStepUp) return Promise.resolve(false);
   stepUp ??= askStepUp().finally(() => {
     stepUp = null;
   });
-  return (await stepUp) ? request(method, path, body) : first;
+  return stepUp;
+}
+
+/**
+ * Saves a file from a GET route (exports), asking for the password first when the route needs a
+ * step-up. A plain link cannot do that: the browser would save the refusal as the file. Returns
+ * null once saved, else the message to show.
+ */
+export async function download(path: string, fallbackName: string): Promise<string | null> {
+  try {
+    const get = () => fetch(`/api${path}`, { credentials: 'same-origin' });
+    let res = await get();
+    let error = res.ok ? null : ((await res.json().catch(() => ({}))) as ErrorBody);
+    if (error?.code === 'AUTH_STEP_UP_REQUIRED' && (await confirmStepUp())) {
+      res = await get();
+      error = res.ok ? null : ((await res.json().catch(() => ({}))) as ErrorBody);
+    }
+    if (error) return messageFor(error);
+    const name =
+      /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') ?? '')?.[1] ??
+      fallbackName;
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return null;
+  } catch {
+    return messageFor('NETWORK');
+  }
 }
 
 /**

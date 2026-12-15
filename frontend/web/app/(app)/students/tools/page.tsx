@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { hintProps } from '../../../../lib/hints';
 import { apiGet, requirePermission } from '../../../../lib/session';
+import { DownloadButton } from '../../download-button';
 import { PageHead } from '../../ui';
 import { BulkArchive, type Person } from './bulk-archive';
 
@@ -28,22 +29,20 @@ export default async function ToolsPage() {
           <div className="card-body stack-sm">
             <p className="muted">Download a spreadsheet (.xlsx) of your students or staff.</p>
             <div className="row">
-              <a
-                className="btn secondary"
-                href="/api/student-tools/export/students.xlsx"
-                download
-                {...hintProps('students.export.students')}
+              <DownloadButton
+                path="/student-tools/export/students.xlsx"
+                name="students.xlsx"
+                hint="students.export.students"
               >
                 Students
-              </a>
-              <a
-                className="btn secondary"
-                href="/api/student-tools/export/staff.xlsx"
-                download
-                {...hintProps('students.export.staff')}
+              </DownloadButton>
+              <DownloadButton
+                path="/student-tools/export/staff.xlsx"
+                name="staff.xlsx"
+                hint="students.export.staff"
               >
                 Staff
-              </a>
+              </DownloadButton>
             </div>
           </div>
         </section>
