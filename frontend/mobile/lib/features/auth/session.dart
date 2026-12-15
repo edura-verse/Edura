@@ -20,6 +20,7 @@ class Session {
     required this.mfaRequired,
     required this.mfaVerified,
     required this.mustChangePassword,
+    this.mustVerifyEmail = false,
     this.institutionId,
     this.campusId,
     this.orgLevel = false,
@@ -37,11 +38,16 @@ class Session {
     institution: j['institutionName'] as String? ?? '',
     roles: List<String>.from(j['roles'] as List? ?? const []),
     permissions: Set<String>.from(j['permissions'] as List? ?? const []),
-    features: Set<String>.from((j['plan'] as Map?)?['features'] as List? ?? const []),
-    campus: ((j['campus'] as Map?)?['name'] as String?) ?? (j['orgLevel'] == true ? 'All campuses' : ''),
+    features: Set<String>.from(
+      (j['plan'] as Map?)?['features'] as List? ?? const [],
+    ),
+    campus:
+        ((j['campus'] as Map?)?['name'] as String?) ??
+        (j['orgLevel'] == true ? 'All campuses' : ''),
     mfaRequired: j['mfaRequired'] == true,
     mfaVerified: j['mfaVerified'] == true,
     mustChangePassword: j['mustChangePassword'] == true,
+    mustVerifyEmail: j['mustVerifyEmail'] == true,
     institutionId: j['institutionId'] as String?,
     campusId: (j['campus'] as Map?)?['id'] as String?,
     orgLevel: j['orgLevel'] == true,
@@ -55,7 +61,8 @@ class Session {
 
   static List<Place> _places(Object? list) => [
     for (final p in list is List ? list : const [])
-      if (p is Map) (id: p['id'] as String? ?? '', name: p['name'] as String? ?? ''),
+      if (p is Map)
+        (id: p['id'] as String? ?? '', name: p['name'] as String? ?? ''),
   ];
 
   final String userId;
@@ -68,14 +75,19 @@ class Session {
   final bool mfaRequired;
   final bool mfaVerified;
   final bool mustChangePassword;
+
+  /// A username account that must confirm an email first (spec 2026-12-15 §2.3).
+  final bool mustVerifyEmail;
   final String? institutionId; // null: in 2+ schools and none chosen yet
   final String? campusId;
   final bool orgLevel;
   final bool canOrgLevel; // may work across all campuses at once
   final List<Place> campuses;
   final List<Place> institutes; // the schools this person belongs to
-  final String? slug; // the school code: its public logo is GET /branding/<slug>/logo
-  final String? brandColor; // the school's own colour, #rrggbb (Admin -> Settings)
+  final String?
+  slug; // the school code: its public logo is GET /branding/<slug>/logo
+  final String?
+  brandColor; // the school's own colour, #rrggbb (Admin -> Settings)
   final bool hasLogo;
 
   /// The website's top-bar pickers (campus-switch.tsx) show only when there is a choice.
@@ -85,12 +97,18 @@ class Session {
   bool can(String permission) => permissions.contains(permission);
   bool get needsMfa => mfaRequired && !mfaVerified;
   String get firstName => name.split(' ').first;
-  String get initials =>
-      name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join().toUpperCase();
+  String get initials => name
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .take(2)
+      .map((w) => w[0])
+      .join()
+      .toUpperCase();
 
   /// The portal name the website's sidebar shows (PORTAL in frontend/web/app/(app)/topbar.tsx).
   String get portal {
-    if (roles.any((r) => r != 'teacher' && r != 'student' && r != 'guardian')) return 'Admin';
+    if (roles.any((r) => r != 'teacher' && r != 'student' && r != 'guardian'))
+      return 'Admin';
     if (roles.contains('teacher')) return 'Teacher';
     if (roles.contains('guardian')) return 'Parent';
     return 'Student';
@@ -100,7 +118,9 @@ class Session {
 typedef Place = ({String id, String name});
 
 /// Local settings (remembered sign-in door and email). Loaded while the splash screen shows.
-final prefsProvider = FutureProvider<SharedPreferences>((ref) => SharedPreferences.getInstance());
+final prefsProvider = FutureProvider<SharedPreferences>(
+  (ref) => SharedPreferences.getInstance(),
+);
 
 const rememberedLoginKey = 'login.remembered';
 const rememberedDoorKey = 'login.door';
@@ -120,7 +140,8 @@ class SessionNotifier extends AsyncNotifier<Session?> {
       final r = await _dio.get<Map<String, dynamic>>('/auth/me');
       return Session.fromJson(r.data!);
     } on DioException catch (e) {
-      if (e.response?.statusCode == 401) return null; // the stored session has ended
+      if (e.response?.statusCode == 401)
+        return null; // the stored session has ended
       rethrow;
     }
   }
@@ -151,7 +172,9 @@ class SessionNotifier extends AsyncNotifier<Session?> {
 
   Future<void> signOut() async {
     try {
-      await _dio.post<void>('/auth/logout'); // revokes the session on the server
+      await _dio.post<void>(
+        '/auth/logout',
+      ); // revokes the session on the server
     } on DioException {
       // Offline or already ended: the token is dropped from the phone either way.
     }
@@ -164,7 +187,10 @@ class SessionNotifier extends AsyncNotifier<Session?> {
   /// session cookie; every screen then reloads for the new place.
   Future<void> switchTo({String? institutionId, String? campusId}) async {
     await (institutionId != null
-        ? _dio.post<void>('/auth/switch', data: {'institutionId': institutionId})
+        ? _dio.post<void>(
+            '/auth/switch',
+            data: {'institutionId': institutionId},
+          )
         : _dio.post<void>('/auth/scope', data: {'campusId': campusId}));
     state = AsyncData(await _me());
   }
@@ -175,11 +201,14 @@ class SessionNotifier extends AsyncNotifier<Session?> {
   }
 }
 
-final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session?>(SessionNotifier.new);
+final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session?>(
+  SessionNotifier.new,
+);
 
 /// The school colour as a Color, or Edura's own when unset or not #rrggbb.
 Color brandOf(Session s) {
   final c = s.brandColor;
-  if (c == null || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(c)) return Edu.primary;
+  if (c == null || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(c))
+    return Edu.primary;
   return Color(int.parse('FF${c.substring(1)}', radix: 16));
 }
