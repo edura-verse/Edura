@@ -45,7 +45,7 @@ const ENTERPRISE = [
   'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
   'Live Meetings: online classes with a whiteboard, recordings and live subtitles',
   'Discussions and the guardian child-progress view',
-  'Early Literacy and Play & Learn games',
+  'Play & Learn games',
   'Integrations: API keys and webhooks for your own software',
   // os-s8
   'Inventory and assets: stock, purchase orders, asset tags with QR labels, and write-offs',

@@ -4907,22 +4907,11 @@ textarea {
   padding-inline-start: 24px;
 }
 
-/* ---------- early literacy: large, touch-friendly ---------- */
+/* ---------- Play & Learn answers: large, touch-friendly (class names from the removed Early Literacy) ---------- */
 .literacy-prompt {
   margin: 0;
   font-size: 1.375rem;
   font-weight: 600;
-}
-.literacy-display {
-  margin: 0;
-  font-size: 4rem;
-  line-height: 1.2;
-  text-align: center;
-  word-break: break-word;
-}
-.literacy-display.small {
-  font-size: 1.5rem;
-  text-align: start;
 }
 .literacy-options {
   display: grid;
@@ -4939,17 +4928,6 @@ textarea {
   border: 2px solid var(--border-strong);
   border-radius: var(--radius);
   cursor: pointer;
-}
-.literacy-option.chosen {
-  color: #fff;
-  background: var(--primary);
-  border-color: var(--primary);
-}
-.literacy-review {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: 12px;
-  align-items: center;
 }
 .literacy-score h2 {
   margin: 0;

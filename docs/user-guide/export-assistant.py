@@ -116,12 +116,11 @@ GATE = {
  "10.8": P("assessments:read"),  # Quiz analytics
  "10.9": P("assessments:read"),  # Assignments and marks-only records
  "10.10": P("assessments:read"),  # Pathways and certificates
- "10.11": P("assessments:read"),  # Early literacy
- "10.12": P("assessments:read"),  # Course discussions
- "10.13": P("assessments:read"),  # Learning analytics, points and awards
- "10.14": P("meetings:host"),  # Live meetings: teach a class online
- "10.15": P("meetings:host"),  # The meeting whiteboard
- "10.16": P("meetings:host"),  # Record a meeting, with live subtitles
+ "10.11": P("assessments:read"),  # Course discussions
+ "10.12": P("assessments:read"),  # Learning analytics, points and awards
+ "10.13": P("meetings:host"),  # Live meetings: teach a class online
+ "10.14": P("meetings:host"),  # The meeting whiteboard
+ "10.15": P("meetings:host"),  # Record a meeting, with live subtitles
  # 11. Student portal
  "11.1": R("student"),  # Sign in as a student
  "11.2": R("student"),  # My learning
@@ -130,15 +129,14 @@ GATE = {
  "11.5": R("student"),  # Revision
  "11.6": R("student"),  # My pathways and certificates
  "11.7": R("student"),  # Points, streaks, badges and leaderboard
- "11.8": R("student"),  # Early literacy activities
- "11.9": R("student"),  # Play & Learn games
- "11.10": R("student"),  # Timetable, attendance, results and fees
- "11.11": R("student"),  # Discussions and messages
- "11.12": R("student"),  # Phone use in class hours
- "11.13": R("student"),  # My certificates
- "11.14": R("student"),  # My place in my class
- "11.15": R("student"),  # Join a live class
- "11.16": R("student"),  # Watch a class recording
+ "11.8": R("student"),  # Play & Learn games
+ "11.9": R("student"),  # Timetable, attendance, results and fees
+ "11.10": R("student"),  # Discussions and messages
+ "11.11": R("student"),  # Phone use in class hours
+ "11.12": R("student"),  # My certificates
+ "11.13": R("student"),  # My place in my class
+ "11.14": R("student"),  # Join a live class
+ "11.15": R("student"),  # Watch a class recording
  # 12. Guardian portal
  "12.1": R("guardian"),  # Sign in as a guardian
  "12.2": R("guardian"),  # My children's progress

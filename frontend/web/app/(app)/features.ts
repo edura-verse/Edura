@@ -79,7 +79,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -717,14 +717,6 @@ export const FEATURES: Feature[] = [
       'A pathway is a learning route made of several courses or lessons, such as "Basic Computer Skills".',
   },
   {
-    title: 'Early literacy',
-    path: 'Academics → Early Literacy',
-    href: '/literacy',
-    perm: 'assessments:read',
-    about:
-      'Short activities for young children: letters, phonics, vocabulary, reading, counting, number words and number facts, at three levels.',
-  },
-  {
     title: 'Course discussions',
     path: 'Academics → Discussions',
     href: '/discussions',
@@ -797,13 +789,6 @@ export const FEATURES: Feature[] = [
     href: '/learn/leaderboard',
     role: 'student',
     about: 'You earn points for finishing lessons and quizzes.',
-  },
-  {
-    title: 'Early literacy activities',
-    path: 'Academics → Early Literacy',
-    href: '/literacy',
-    role: 'student',
-    about: 'Fun short activities with letters, sounds, words, reading and numbers.',
   },
   {
     title: 'Play & Learn games',
