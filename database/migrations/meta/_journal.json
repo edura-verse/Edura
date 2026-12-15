@@ -484,6 +484,13 @@
       "when": 1798200000000,
       "tag": "0068_os10_head_office",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0069_username_accounts",
+      "breakpoints": true
     }
   ]
 }

@@ -491,7 +491,7 @@ export class PeopleService {
         roll_no: string | null;
         campus_id: string;
         quote: { id: string; number: number } | null;
-        guardians: { userId: string; name: string; email: string | null; phone: string }[];
+        guardians: { userId: string; name: string; email: string | null; phone: string | null }[];
       }>(sql`
         select m.id as membership_id, s.user_id, s.campus_id, u.display_name as name, li.username, m.status,
           (select json_build_object('id', q.id, 'number', q.number) from quote_lines ql
