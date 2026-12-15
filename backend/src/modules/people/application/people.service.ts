@@ -297,6 +297,11 @@ export class PeopleService {
           if (m.status === 'active')
             await tx.execute(sql`update memberships set status = 'suspended' where id = ${m.id}`);
         } else if (m.status === 'suspended') {
+          // os-s3: someone who left through HR's exit workflow comes back only through Rehire.
+          const left = await tx.execute(
+            sql`select 1 from hr_employment where user_id = ${userId} and status = 'exited'`,
+          );
+          if (left.rows.length) throw new AppError('HR_EXITED_USE_REHIRE');
           await assertRoomToRestore(tx, a.institutionId, m.id);
           await tx.execute(sql`update memberships set status = 'active' where id = ${m.id}`);
         }

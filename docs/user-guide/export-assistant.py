@@ -19,21 +19,200 @@ def clean(s):
 P = lambda p: {"perm": p}
 R = lambda r: {"role": r}
 GATE = {
- "5.2": P("settings:read"), "5.3": P("settings:read"), "5.4": P("campuses:manage"), "5.5": P("settings:read"), "5.6": P("people:manage"), "5.7": P("audit:read"), "5.8": P("billing:manage"), "5.9": P("billing:manage"),
- "5.10": P("settings:manage"), "5.11": P("settings:manage"), "5.12": P("integrations:manage"), "5.13": P("integrations:manage"), "5.14": P("integrations:manage"),
- "6.1": P("people:manage"), "6.2": P("people:manage"), "6.3": P("people:manage"), "6.4": P("people:manage"), "6.5": P("people:read"),
- "6.6": P("members:read"), "6.7": P("roles:read"), "6.8": P("people:read"), "6.9": P("people:manage"), "6.10": P("people:read"), "6.12": P("faces:manage"), "6.13": P("letters:issue"), "6.14": P("letters:manage"),
- "7.1": P("academics:read"), "7.2": P("academics:read"), "7.3": P("academics:read"), "7.4": P("academics:manage"), "7.7": P("academics:manage"), "7.8": P("library:read"), "7.10": P("attendance:mark"),
- "8.1": P("finance:read"), "8.2": P("fees:manage"), "8.3": P("fees:manage"), "8.4": P("fees:manage"), "8.5": P("finance:read"), "8.6": P("fees:manage"),
- "8.7": P("comms:send"), "8.8": P("finance:read"), "8.9": P("finance:read"), "8.10": P("finance:read"), "8.11": P("fees:read"), "8.12": P("fees:read"),
- "9.1": P("results:read"), "9.2": P("results:read"), "9.3": P("results:read"), "9.4": P("results:read"), "9.5": P("results:read"), "9.6": P("results:read"), "9.7": P("results:read"),
- "9.8": P("results:read"), "9.9": P("results:manage"), "9.10": P("results:read"),
- "10.1": P("attendance:read"), "10.2": P("attendance:read"), "10.3": P("academics:read"), "10.4": P("courses:read"), "10.5": P("courses:read"),
- **{f"10.{i}": P("assessments:read") for i in range(6, 14)},
- "10.14": P("meetings:host"), "10.15": P("meetings:host"), "10.16": P("meetings:host"),
- **{f"11.{i}": R("student") for i in range(1, 17)},
- **{f"12.{i}": R("guardian") for i in range(1, 9)},
- "13.3": P("comms:send"), "13.4": P("incidents:report"), "13.5": P("requisitions:request"),
+ # 5. Owner and administrator: running the organization
+ "5.2": P("settings:read"),  # Organization settings
+ "5.3": P("settings:read"),  # Your organization's web address
+ "5.4": P("campuses:manage"),  # Campuses and campus administrators
+ "5.5": P("settings:read"),  # Upgrade or change your plan
+ "5.6": P("people:manage"),  # Enrol students and pay: Student Store and quotes
+ "5.7": P("audit:read"),  # Audit log
+ "5.8": P("billing:manage"),  # Organization: several schools, academies or colleges
+ "5.9": P("billing:manage"),  # Where families pay: bank accounts and payment notes
+ "5.10": P("settings:manage"),  # Campus location, Wi-Fi and hours
+ "5.11": P("settings:manage"),  # Custom fields
+ "5.12": P("integrations:manage"),  # Integrations: API keys
+ "5.13": P("integrations:manage"),  # Integrations: reading data with the API
+ "5.14": P("integrations:manage"),  # Integrations: webhooks
+ # 6. People: students, staff and roles
+ "6.1": P("people:manage"),  # Add teachers and staff
+ "6.2": P("people:manage"),  # Add a student
+ "6.3": P("people:manage"),  # Import many students or staff from a PDF or spreadsheet
+ "6.4": P("people:manage"),  # Export, bulk archive and restore
+ "6.5": P("people:read"),  # Student profile, family and notes
+ "6.6": P("members:read"),  # Users and roles
+ "6.7": P("roles:read"),  # Roles and permissions
+ "6.8": P("people:read"),  # Staff attendance
+ "6.9": P("people:manage"),  # Archive and restore accounts
+ "6.10": P("people:read"),  # Alumni
+ "6.12": P("faces:manage"),  # Face re-scan and face data
+ "6.13": P("letters:issue"),  # Letters
+ "6.14": P("letters:manage"),  # Letter templates
+ "6.15": P("hr:read"),  # HR dashboard
+ "6.16": P("hr:read"),  # Staff directory
+ "6.17": P("hr:read"),  # A staff member's HR record
+ "6.18": P("hr:manage"),  # Staff exit and clearance
+ "6.19": P("hr:manage"),  # Leave types and balances
+ "6.20": R("staff"),  # My Leave
+ "6.21": P("leave:approve"),  # Leave applications
+ "6.22": P("leave:approve"),  # Leave calendar and reports
+ "6.23": P("appraisals:manage"),  # Appraisal cycles
+ "6.24": R("staff"),  # My Appraisals
+ "6.25": R("staff"),  # My HR record
+ # 7. Academics
+ "7.1": P("academics:read"),  # Academic periods (sessions and terms)
+ "7.2": P("academics:read"),  # Sections, classes and rooms
+ "7.3": P("academics:read"),  # Put students into classes
+ "7.4": P("academics:manage"),  # Subjects
+ "7.6": P("academics:manage"),  # Scheduling setup (for the Timetable Generator)
+ "7.7": P("academics:manage"),  # Make a timetable automatically
+ "7.8": P("academics:manage"),  # Check, approve and publish a timetable version
+ "7.10": P("academics:manage"),  # Promotions
+ "7.11": P("library:read"),  # Library
+ "7.13": P("attendance:mark"),  # Phones on campus
+ # 8. Finance and fees
+ "8.1": P("finance:read"),  # Fee structures
+ "8.2": P("fees:manage"),  # Generate fee vouchers
+ "8.3": P("fees:manage"),  # Extra charges on a voucher
+ "8.4": P("fees:manage"),  # Record a payment and print a receipt
+ "8.5": P("finance:read"),  # Fee adjustments
+ "8.6": P("fees:manage"),  # Late fees
+ "8.7": P("comms:send"),  # Fee reminders
+ "8.8": P("finance:read"),  # Fee collectors
+ "8.9": P("finance:read"),  # Income and expenses
+ "8.10": P("finance:read"),  # Financial overview
+ "8.11": P("fees:read"),  # Student fee record
+ "8.12": P("fees:read"),  # Fee voucher PDF
+ "8.13": P("fees:read"),  # Fee heads
+ "8.14": P("fees:read"),  # Concessions and scholarships
+ "8.15": P("fees:manage"),  # Split a voucher into installments
+ "8.16": P("finance:read"),  # Refunds and large reductions (approvals)
+ "8.17": P("fees:manage"),  # Collect from a student
+ "8.18": P("fees:read"),  # Receipts
+ "8.19": P("finance:read"),  # Defaulters
+ "8.20": P("finance:read"),  # Finance reports
+ "8.21": P("finance:read"),  # Bank reconciliation
+ "8.22": P("settings:manage"),  # Online payments
+ # 9. Exams and results
+ "9.1": P("results:read"),  # Report settings and grading scale
+ "9.2": P("results:read"),  # Create an exam and enter marks
+ "9.3": P("results:read"),  # Write an exam paper
+ "9.4": P("papers:review"),  # Assign and review exam papers
+ "9.5": P("results:read"),  # Review, approve and publish
+ "9.6": P("results:read"),  # Broadsheet and gradebook
+ "9.7": P("results:read"),  # Report cards
+ "9.8": P("results:read"),  # Teacher remarks and comment bank
+ "9.9": P("results:read"),  # Aptitude ratings
+ "9.10": P("results:read"),  # Certificates
+ "9.11": P("results:manage"),  # Certificate designs
+ "9.12": P("results:read"),  # Class leaderboard
+ # 10. Teacher portal
+ "10.1": P("attendance:read"),  # Mark class attendance
+ "10.2": P("attendance:read"),  # Subject (course) attendance
+ "10.3": P("academics:read"),  # Your timetable
+ "10.4": P("courses:read"),  # Courses and enrolment
+ "10.5": P("courses:read"),  # Build course content: chapters and lessons
+ "10.6": P("assessments:read"),  # Create an online quiz
+ "10.7": P("assessments:read"),  # Mark answers and publish quiz results
+ "10.8": P("assessments:read"),  # Quiz analytics
+ "10.9": P("assessments:read"),  # Assignments and marks-only records
+ "10.10": P("assessments:read"),  # Pathways and certificates
+ "10.11": P("assessments:read"),  # Course discussions
+ "10.12": P("assessments:read"),  # Learning analytics, points and awards
+ "10.13": P("meetings:host"),  # Live meetings: teach a class online
+ "10.14": P("meetings:host"),  # The meeting whiteboard
+ "10.15": P("meetings:host"),  # Record a meeting, with live subtitles
+ # 11. Student portal
+ "11.1": R("student"),  # Sign in as a student
+ "11.2": R("student"),  # My learning
+ "11.3": R("student"),  # Take a quiz
+ "11.4": R("student"),  # Submit homework
+ "11.5": R("student"),  # Revision
+ "11.6": R("student"),  # My pathways and certificates
+ "11.7": R("student"),  # Points, streaks, badges and leaderboard
+ "11.8": R("student"),  # Play & Learn games
+ "11.9": R("student"),  # Timetable, attendance, results and fees
+ "11.10": R("student"),  # Discussions and messages
+ "11.11": R("student"),  # Phone use in class hours
+ "11.12": R("student"),  # My certificates
+ "11.13": R("student"),  # My place in my class
+ "11.14": R("student"),  # Join a live class
+ "11.15": R("student"),  # Watch a class recording
+ # 12. Guardian portal
+ "12.1": R("guardian"),  # Sign in as a guardian
+ "12.2": R("guardian"),  # My children's progress
+ "12.3": R("guardian"),  # Attendance and absence alerts
+ "12.4": R("guardian"),  # Results and report cards
+ "12.5": R("guardian"),  # Fees and receipts
+ "12.6": R("guardian"),  # Homework, timetable and courses
+ "12.7": R("guardian"),  # Message your child's teachers
+ "12.8": R("guardian"),  # Your child's certificates and class place
+ # 13. Communication and daily operations
+ "13.3": P("comms:send"),  # Announcements
+ "13.4": P("incidents:report"),  # Incidents
+ "13.5": P("requisitions:request"),  # Requisitions (supply requests)
+ "13.6": R("staff"),  # Approvals
+ "13.7": P("approvals:manage"),  # Approval Rules
+ "13.8": P("settings:manage"),  # Background Tasks
+ "13.9": P("comms:send"),  # Compose a message (Communications hub)
+ "13.10": P("comms:send"),  # Message templates
+ "13.11": P("comms:send"),  # Campaigns and the delivery report
+ "13.12": P("comms:send"),  # Scheduled messages
+ "13.13": P("comms:configure"),  # Provider settings and automatic messages
+ # 14. Payroll and salaries
+ "14.1": P("payroll:read"),  # Payroll dashboard
+ "14.2": P("payroll:read"),  # Salary components
+ "14.3": P("payroll:read"),  # Salary structures
+ "14.4": P("payroll:read"),  # Salary profiles and pay history
+ "14.5": P("payroll:read"),  # Income tax tables and payroll settings
+ "14.6": P("payroll:read"),  # Loans and advances
+ "14.7": P("payroll:manage"),  # Run payroll for a month
+ "14.8": P("payroll:approve"),  # Approve and lock a payroll run
+ "14.9": P("payroll:manage"),  # Pay the staff: bank file and register
+ "14.10": P("payroll:manage"),  # Correct a locked run: adjustment run
+ "14.11": P("payroll:read"),  # Payslips
+ "14.12": P("payroll:read"),  # Payroll reports
+ "14.13": R("staff"),  # My payslips
+ # 15. Admissions: from first enquiry to enrolment
+ "15.1": P("admissions:read"),  # Admissions dashboard
+ "15.2": P("admissions:read"),  # Enquiries list
+ "15.3": P("admissions:manage"),  # Add an enquiry
+ "15.4": P("admissions:read"),  # One enquiry: notes, calls, assessment and documents
+ "15.5": P("admissions:read"),  # Pipeline board
+ "15.6": P("admissions:read"),  # Follow-ups
+ "15.7": P("admissions:manage"),  # Approve or reject, then enrol as a student
+ "15.8": P("admissions:read"),  # Application Review
+ "15.9": P("admissions:read"),  # Admission settings
+ "15.10": P("admissions:read"),  # Public enquiry form
+ "15.11": P("admissions:manage"),  # Possible duplicates and merging
+ "15.12": R("guardian"),  # Application Status (guardians)
+ # 16. Inventory and assets
+ "16.1": P("inventory:read"),  # Item catalog and store places
+ "16.2": P("inventory:read"),  # Stock levels and stock count
+ "16.3": P("inventory:manage"),  # Receive, issue and transfer stock
+ "16.4": P("inventory:read"),  # Suppliers and purchase orders
+ "16.5": P("inventory:read"),  # Asset register, assign and return
+ "16.6": P("inventory:read"),  # Asset labels and the phone app
+ "16.7": P("inventory:manage"),  # Maintenance, write-offs and disposal
+ "16.8": P("inventory:read"),  # Inventory reports
+ "16.9": P("inventory:read"),  # Inventory settings
+ "16.10": R("staff"),  # My Assets
+ # 17. AI teacher tools
+ "17.1": P("ai:use"),  # AI Dashboard
+ "17.2": P("ai:use"),  # Lesson Planner
+ "17.3": P("ai:use"),  # Worksheet Generator
+ "17.4": P("ai:use"),  # Academic Assistant
+ "17.5": P("ai:use"),  # Saved Generations
+ "17.6": P("results:read"),  # Exam Builder: questions from the bank and from AI
+ "17.7": P("ai:use"),  # Template Library
+ "17.8": P("settings:manage"),  # AI Settings
+ "17.9": P("settings:manage"),  # Usage Analytics
+ # 18. Head office and reports
+ "18.3": P("org:reports"),  # Organization Dashboard
+ "18.4": P("org:reports"),  # Campus Comparison
+ "18.5": P("org:reports"),  # Shared Library
+ "18.6": P("org:reports"),  # Organization defaults
+ "18.7": P("org:reports"),  # Franchise billing
+ "18.8": P("settings:read"),  # Policies
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -56,7 +235,8 @@ for ci, ch in enumerate(g2["CHAPTERS"], 1):
                 q = clean(m.group(1)); add(f"faq{len(entries)}", {}, [q], q, [clean(m.group(2))])
 
 # quick-reference rows the word match gets wrong
-QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
+QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the stock": "inventory:manage", "Give equipment to a teacher": "inventory:manage", "See what equipment I hold": "requisitions:request", "Print asset labels": "inventory:read",  # os-s8
+           "Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
            "Hold a student back a year": "academics:manage", "See past students": "people:read",
@@ -66,7 +246,22 @@ QR_GATE = {"Record a class": "meetings:host", "Set homework": "homework:manage",
            "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
            "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
            "Connect another system with an API key": "integrations:manage",
-           "Set the bank account or payment note on fee vouchers": "billing:manage", "Get told when a student or payment is added": "integrations:manage"}
+           "Set the bank account or payment note on fee vouchers": "billing:manage", "Send a message to chosen families or staff": "comms:send", "Connect email, WhatsApp or SMS": "comms:configure",  # os-s6
+           "Compare my campuses": "org:reports", "Send a policy or letter template to every institute": "org:reports", "Bill a franchise institute": "org:reports",  # os-s10
+           "Get told when a student or payment is added": "integrations:manage",
+           # os-s2, os-s4, os-s7, os-s9, os-s1
+           "Split a voucher into installments": "fees:manage", "Give a student a scholarship or discount": "fees:read", "Refund a family": "finance:read",
+           "Take one payment for several vouchers": "fees:manage", "See who has not paid": "finance:read", "Match the bank statement to payments": "finance:read",
+           "Make the timetable automatically": "academics:manage", "Run payroll for the month": "payroll:manage",
+           "Draft a lesson plan with AI": "ai:use", "Make a worksheet with an answer key": "ai:use", "Add questions to an exam paper": "results:read",
+           "Limit or switch off the AI tools": "settings:manage", "Change who approves a kind of request": "approvals:manage",
+           "Try a failed background task again": "settings:manage",
+           # os-s3
+           "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",
+           "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage",
+           "Record an admission enquiry": "admissions:manage", "See whom to call today": "admissions:read", "Enrol an approved child": "admissions:manage"}
+QR_STAFF = {"Apply for leave", "Rate myself in an appraisal", "See my own HR documents", "See my payslip"}  # os-s3: any staff member
+QR_OPEN = {"Stop email, WhatsApp or SMS messages to me"}  # os-s6: everyone signed in
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):
     best, gate = 0, {"role": "staff"}
@@ -88,7 +283,7 @@ for head, rows in CAP:
             t, path, who = clean(t), clean(path), clean(who)
             w = who.lower()  # a family-only task is gated by portal; a staff task inherits the gate of the feature it points at
             fam = "family" if "student" in w and "guardian" in w else w if w in ("student", "guardian") else None
-            gate = {"role": fam} if fam else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
+            gate = {} if t in QR_OPEN else {"role": fam} if fam else {"role": "staff"} if t in QR_STAFF else {"perm": QR_GATE[t]} if t in QR_GATE else best_gate(path + " " + t)
             add(f"qr-{len(entries)}", gate, [t, f"how do I {t.lower()}"], t, [f"Go to: {path}", f"Usually done by: {who}"])
     elif head[0] == "Type":  # quiz question types: (type, student does, marked by)
         add("gl-question-types", {"perm": "assessments:read"}, ["question types", "what types of questions can a quiz have", "quiz question types", "kinds of quiz questions"],
@@ -148,7 +343,7 @@ export interface Feature {{
   path: string;
   href: string;
   perm?: string;
-  role?: 'student' | 'guardian';
+  role?: 'student' | 'guardian' | 'staff';
   /** The guide's first sentence about it, so searching what it does finds it too. */
   about: string;
 }}

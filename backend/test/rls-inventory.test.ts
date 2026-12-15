@@ -49,7 +49,11 @@ describe('row-level security inventory', () => {
         [t],
       );
       const r = rows[0];
-      if (!r?.rls || !r.forced || !r.pol.includes('tenant_isolation')) bad.push(t);
+      // Organization-owned tables (head office, franchise) carry an institution_id for the member
+      // institute, but only the organization's Super Admin may touch them: `org_super_admin`
+      // takes the place of `tenant_isolation`, which would also open them to the institute itself.
+      const ok = r?.pol.includes('tenant_isolation') || r?.pol.includes('org_super_admin');
+      if (!r?.rls || !r.forced || !ok) bad.push(t);
     }
     expect(bad, 'tenant tables without forced RLS + tenant_isolation').toEqual([]);
   });

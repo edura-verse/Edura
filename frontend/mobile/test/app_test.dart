@@ -12,6 +12,7 @@ import 'package:edura_mobile/features/fees/fees.dart';
 import 'package:edura_mobile/features/results/leaderboard.dart';
 import 'package:edura_mobile/main.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -812,6 +813,50 @@ void main() {
       expect(find.text('School Leaving Certificate'), findsOneWidget);
     });
 
+    // os-s7: the published timetable (generating one is a website job).
+    testWidgets('student: Timetable lists the week by day with clock times', (tester) async {
+      final api = await start(tester, studentRoutes(), secure: storedCookie);
+      router(tester).go('/timetable');
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('GET /me/timetable'));
+      expect(find.text('Mathematics'), findsWidgets);
+      expect(find.text('08:00–08:45 · Grade 7 · Sana Malik · Room 4'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+    });
+
+    testWidgets('teacher: Timetable lists her own published lessons', (tester) async {
+      final api = await start(tester, teacherRoutes(), secure: storedCookie);
+      router(tester).go('/timetable');
+      await tester.pumpAndSettle();
+      expect(api.requests.where((r) => r.path == '/timetable/view').last.queryParameters, {
+        'teacherUserId': 't1',
+      });
+      expect(find.text('Science'), findsOneWidget);
+      expect(find.text('Mathematics'), findsOneWidget);
+    });
+
+    testWidgets('guardian: one chip per child, and an empty week says so', (tester) async {
+      await start(tester, {
+        ...guardianRoutes(),
+        'GET /me/timetable': (_) => ok([
+          {
+            'studentUserId': 's1',
+            'studentName': 'Ayesha Khan',
+            'entries': [
+              {'classId': 'k1', 'className': 'Grade 7', 'day': 1, 'periodId': 'p1', 'subject': 'English'},
+            ],
+          },
+          {'studentUserId': 's2', 'studentName': 'Bilal Khan', 'entries': <Object>[]},
+        ]),
+      }, secure: storedCookie);
+      router(tester).go('/timetable');
+      await tester.pumpAndSettle();
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Monday'), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Bilal Khan'));
+      expect(find.text('No timetable yet'), findsOneWidget);
+    });
+
     testWidgets('Rahbar: an answer can be read aloud, and stopped', (tester) async {
       final speaker = FakeSpeaker();
       await start(
@@ -1195,7 +1240,7 @@ void main() {
     await tapVisible(tester, find.text('Open fees'));
     expect(
       find.text(
-        'Fee vouchers and what is still due. Pay at the office or the bank and quote the voucher number; the organization records the payment here.',
+        'Fee vouchers and what is still due. Pay online if your organization offers it, or at the office or the bank and quote the voucher number; the organization records the payment here.',
       ),
       findsOneWidget,
     );
@@ -1492,5 +1537,216 @@ void main() {
       'behaviour': 0,
     });
     expect(find.text('Weights saved.'), findsOneWidget);
+  });
+
+  // os-s4: a staff member's own payslips.
+  testWidgets('staff: My Payslips in the menu lists hers, opens one and its PDF', (tester) async {
+    final opened = <String>[];
+    final api = await start(
+      tester,
+      {
+        'GET /auth/me': (_) => ok(adminMe()),
+        'GET /dashboard': (_) => ok(dashboard),
+        'GET /audit': (_) => ok(<Object>[]),
+        'GET /communications/notifications': (_) => ok(<Object>[]),
+        'GET /me/payslips': (_) => ok([
+          {
+            'id': 'p1',
+            'period': '2026-11',
+            'periodLabel': 'November 2026',
+            'kind': 'regular',
+            'campusName': 'Main campus',
+            'grossMinor': 9000000,
+            'deductionsMinor': 1000000,
+            'netMinor': 8000000,
+            'paidOn': '2026-12-01',
+          },
+        ]),
+        'GET /me/payslips/p1': (_) => ok({
+          'id': 'p1',
+          'period': '2026-11',
+          'periodLabel': 'November 2026',
+          'campusName': 'Main campus',
+          'grossMinor': 9000000,
+          'deductionsMinor': 1000000,
+          'netMinor': 8000000,
+          'paid': {'on': '2026-12-01', 'method': 'bank_transfer', 'reference': null},
+          'lines': [
+            {
+              'id': 'l1',
+              'kind': 'earning',
+              'label': 'Basic pay',
+              'amountMinor': 9000000,
+              'explanation': 'Monthly basic',
+            },
+            {
+              'id': 'l2',
+              'kind': 'deduction',
+              'label': 'Provident fund',
+              'amountMinor': 1000000,
+              'explanation': '10% of basic',
+            },
+          ],
+        }),
+        'GET /me/payslips/p1/pdf': (_) => ok('%PDF-1.7'),
+      },
+      secure: storedCookie,
+      overrides: [
+        pdfOpenerProvider.overrideWithValue((bytes, name) async {
+          opened.add(name);
+          return null;
+        }),
+      ],
+    );
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('My Account'));
+    await tapVisible(tester, find.text('My Payslips'));
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('Main campus · Paid 2026-12-01'), findsOneWidget);
+    expect(find.text('PKR 80,000'), findsOneWidget);
+    await tapVisible(tester, find.text('November 2026'));
+    expect(api.calls.last, 'GET /me/payslips/p1');
+    final page = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Provident fund'), 200, scrollable: page);
+    expect(find.text('Provident fund'), findsOneWidget);
+    expect(find.text('10% of basic'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Open the PDF'), -200, scrollable: page);
+    await tapVisible(tester, find.text('Open the PDF'));
+    expect(api.calls.last, 'GET /me/payslips/p1/pdf');
+    expect(opened.single, 'payslip-2026-11.pdf');
+  });
+
+  testWidgets('guardian: no My Payslips in the menu', (tester) async {
+    await start(tester, guardianRoutes(), secure: storedCookie);
+    await tapVisible(tester, tab('Menu'));
+    await tapVisible(tester, find.text('My Account'));
+    expect(find.text('My Payslips'), findsNothing);
+  });
+
+  group('AI teacher suite (os-s9)', () {
+    final plan = {
+      'id': 'g1',
+      'kind': 'lesson_plan',
+      'kindLabel': 'Lesson plan',
+      'title': 'Lesson plan: Water cycle',
+      'status': 'done',
+      'errorCode': null,
+      'createdAt': '2026-12-14T08:00:00Z',
+      'updatedAt': '2026-12-14T08:01:00Z',
+      'output': {
+        'title': 'Water cycle',
+        'durationMinutes': 40,
+        'objectives': ['Name the stages'],
+        'sections': [
+          {
+            'id': 's1',
+            'heading': 'Starter',
+            'minutes': 5,
+            'steps': ['Ask a question'],
+          },
+        ],
+      },
+    };
+    Map<String, Answer Function(RequestOptions)> routes() => {
+      ...teacherRoutes(),
+      'GET /auth/me': (_) => ok({
+        ...roleMe('teacher', userId: 't1', permissions: ['ai:use']),
+        'plan': {
+          'features': ['ai_teacher'],
+        },
+      }),
+      'GET /ai-tools/generations': (_) => ok({
+        'rows': [plan],
+        'total': 1,
+      }),
+      'GET /ai-tools/generations/g1': (_) => ok(plan),
+    };
+
+    testWidgets('the menu has the AI Teacher group; Lesson Planner sends only curriculum inputs', (
+      tester,
+    ) async {
+      final api = await start(tester, {
+        ...routes(),
+        'POST /ai-tools/generations': (_) => const Answer(202, {'id': 'g1', 'status': 'queued'}),
+      }, secure: storedCookie);
+      await tapVisible(tester, tab('Menu'));
+      expect(find.text('AI Teacher'), findsOneWidget);
+      await tapVisible(tester, find.text('AI Teacher'));
+      expect(find.text('Saved Generations'), findsOneWidget);
+      await tapVisible(tester, find.text('Lesson Planner'));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Grade 7');
+      await tester.enterText(fields.at(1), 'Science');
+      await tester.enterText(fields.at(2), 'Water cycle');
+      await tester.enterText(fields.at(3), 'Name the stages');
+      await tester.scrollUntilVisible(find.text('Write the lesson plan'), 200, scrollable: find.byType(Scrollable).first);
+      await tapVisible(tester, find.text('Write the lesson plan'));
+      final sent =
+          api.requests.firstWhere((r) => r.method == 'POST' && r.path == '/ai-tools/generations').data as Map;
+      expect(sent['kind'], 'lesson_plan');
+      expect(sent['idempotencyKey'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(sent['inputs'], {
+        'gradeLevel': 'Grade 7',
+        'subject': 'Science',
+        'topic': 'Water cycle',
+        'language': 'en',
+        'objectives': ['Name the stages'],
+        'durationMinutes': 40,
+        'notes': '',
+      });
+      // It opens the generation, labelled as an AI draft.
+      expect(find.text('Lesson plan: Water cycle'), findsOneWidget);
+      expect(find.textContaining('AI-generated draft, check before use'), findsWidgets);
+    });
+
+    testWidgets('a refusal is explained and nothing opens', (tester) async {
+      await start(tester, {
+        ...routes(),
+        'POST /ai-tools/generations': (_) => problem(503, 'AI_UNAVAILABLE'),
+      }, secure: storedCookie);
+      GoRouter.of(tester.element(find.byType(NavigationBar))).go('/ai/lesson-planner');
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Grade 7');
+      await tester.enterText(fields.at(1), 'Science');
+      await tester.enterText(fields.at(2), 'Water cycle');
+      await tester.scrollUntilVisible(find.text('Write the lesson plan'), 200, scrollable: find.byType(Scrollable).first);
+      await tapVisible(tester, find.text('Write the lesson plan'));
+      expect(find.textContaining('Nothing was saved or counted'), findsOneWidget);
+      expect(find.text('Write the lesson plan'), findsOneWidget); // still on the form
+    });
+
+    testWidgets('Saved Generations: open one, share it, edit its text', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add('${(call.arguments as Map)['text']}');
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final api = await start(tester, {
+        ...routes(),
+        'PATCH /ai-tools/generations/g1': (_) => ok({...plan}),
+      }, secure: storedCookie);
+      GoRouter.of(tester.element(find.byType(NavigationBar))).go('/ai/generations');
+      await tester.pumpAndSettle();
+      expect(find.text('Lesson plan: Water cycle'), findsOneWidget);
+      await tapVisible(tester, find.text('Lesson plan: Water cycle'));
+      expect(find.textContaining('Starter', findRichText: true), findsOneWidget); // SelectableText
+      await tapVisible(tester, find.text('Share'));
+      expect(copied.single, contains('AI-generated draft, check before use'));
+      expect(copied.single, contains('Ask a question'));
+      await tester.pump(const Duration(seconds: 6)); // the "copied" message covers the buttons for a moment
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Edit text'));
+      // The fields: name, then the plan's own texts. Change the heading.
+      final heading = find.widgetWithText(TextFormField, 'Heading');
+      await tester.enterText(heading, 'Warm-up');
+      await tapVisible(tester, find.text('Save changes'));
+      final sent = api.requests.lastWhere((r) => r.method == 'PATCH').data as Map;
+      expect(((sent['output'] as Map)['sections'] as List).first['heading'], 'Warm-up');
+      expect(((sent['output'] as Map)['sections'] as List).first['id'], 's1'); // ids stay
+    });
   });
 }

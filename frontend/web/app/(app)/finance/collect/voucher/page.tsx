@@ -15,8 +15,15 @@ import {
 export const metadata = { title: 'Collect fee' };
 
 type Detail = Voucher & {
+  studentUserId: string;
   student: FeeStudent | null;
-  payments: { id: string; amountMinor: number; receivedOn: string; method: string }[];
+  payments: {
+    id: string;
+    amountMinor: number;
+    receivedOn: string;
+    method: string;
+    receiptNo: number | null;
+  }[];
 };
 
 /** Collect fee, step 2: the voucher whose number was typed at the counter, and its payment form. */
@@ -49,13 +56,22 @@ export default async function CollectVoucherPage({
               <span className={`status ${tone}`}>{label}</span>
             </p>
           </div>
-          <Link
-            className="btn secondary small"
-            href={`/fees/${v.id}`}
-            {...hintProps('fees.collect.open')}
-          >
-            Open voucher
-          </Link>
+          <span className="row">
+            <Link
+              className="btn secondary small"
+              href={`/finance/collect/${v.studentUserId}`}
+              {...hintProps('fees.collect.student')}
+            >
+              Collect across vouchers
+            </Link>
+            <Link
+              className="btn secondary small"
+              href={`/fees/${v.id}`}
+              {...hintProps('fees.collect.open')}
+            >
+              Open voucher
+            </Link>
+          </span>
         </div>
         <div className="table-wrap">
           <table className="table">
@@ -98,7 +114,13 @@ export default async function CollectVoucherPage({
                     <td>{fmtDate(p.receivedOn)}</td>
                     <td>{pkr(p.amountMinor)}</td>
                     <td>
-                      <Link href={`/fees/receipt/${p.id}`}>Print receipt</Link>
+                      <Link
+                        href={
+                          p.receiptNo ? `/fees/receipts/${p.receiptNo}` : `/fees/receipt/${p.id}`
+                        }
+                      >
+                        Print receipt
+                      </Link>
                     </td>
                   </tr>
                 ))}

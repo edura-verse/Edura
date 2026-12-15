@@ -329,6 +329,9 @@ Map<String, Answer Function(RequestOptions)> studentRoutes({bool learning = true
           'className': 'Grade 7',
           'day': todayPk,
           'periodId': 'p1',
+          'periodName': '1', // os-s7
+          'startsAt': '08:00',
+          'endsAt': '08:45',
           'subject': 'Mathematics',
           'teacher': 'Sana Malik',
           'room': 'Room 4',

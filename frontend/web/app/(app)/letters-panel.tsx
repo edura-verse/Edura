@@ -33,7 +33,13 @@ const ASK_LABEL: Record<string, string> = {
   conduct: 'Conduct and character',
   leaving_date: 'Date of leaving',
   note: 'Note',
+  // os-s3: HR letters
+  new_designation: 'New designation',
+  effective_date: 'Effective from',
+  new_contract_end: 'New contract end date',
 };
+/** Asks that are a calendar date. */
+const DATE_ASKS = ['leaving_date', 'effective_date', 'new_contract_end'];
 
 /** Starts a PDF download (the server sends it as an attachment, so the page stays where it is). */
 function download(id: string) {
@@ -161,7 +167,7 @@ export function LetterForm({
                 <label key={a}>
                   {ASK_LABEL[a] ?? a}
                   <input
-                    type={a === 'leaving_date' ? 'date' : 'text'}
+                    type={DATE_ASKS.includes(a) ? 'date' : 'text'}
                     maxLength={300}
                     value={inputs[a] ?? ''}
                     onChange={(e) => set(a, e.target.value)}

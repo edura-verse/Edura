@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { PassThrough } from 'node:stream';
 import fastifyCookie from '@fastify/cookie';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -10,12 +11,18 @@ import { originAllowed } from './platform/http/origin.js';
 import { ProblemFilter } from './platform/http/problem.js';
 import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
+import { loadRegistrations } from './platform/registrations.js'; // os-s1
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SLOW_MS = 1000;
-const FRAME_ROUTES = new Set(['/v1/staff-attendance/check-in', '/v1/staff-attendance/face']);
+const FRAME_ROUTES = new Set([
+  '/v1/staff-attendance/check-in',
+  '/v1/staff-attendance/face',
+  '/v1/fees/reconciliation/statements', // os-s2: a bank statement CSV (up to 2 MiB)
+]);
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {
+  await loadRegistrations(); // os-s1: approval kinds and job handlers of every module
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(env),
     new FastifyAdapter({
@@ -26,7 +33,8 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
       requestTimeout: 30_000,
       connectionTimeout: 30_000,
     }),
-    { logger: env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
+    // rawBody: provider callbacks (os-s6, delivery receipts) are signed over the exact bytes received.
+    { logger: env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'], rawBody: true },
   );
   await app.register(fastifyCookie as never);
   app.setGlobalPrefix('v1', { exclude: ['healthz', 'readyz'] });
@@ -43,6 +51,20 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   // Face enrolment and check-in send three JPEG frames as base64 JSON (about 300 KiB).
   fastify.addHook('onRoute', (route) => {
     if (FRAME_ROUTES.has(route.url)) route.bodyLimit = 2 * 1024 * 1024;
+  });
+  // os-s2: a provider's notification is signed over the exact bytes it sent, so keep them. Only the
+  // payment webhook route is tapped; every other route parses JSON exactly as before.
+  fastify.addHook('preParsing', (req, _reply, payload, done) => {
+    if (!req.url.startsWith('/v1/payments/webhooks/')) return done(null, payload);
+    const chunks: Buffer[] = [];
+    const tap = new PassThrough();
+    payload.on('data', (c: Buffer) => chunks.push(c));
+    payload.on('end', () => {
+      (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.concat(chunks);
+    });
+    payload.on('error', (e) => tap.destroy(e));
+    payload.pipe(tap);
+    done(null, tap);
   });
   const limits = app.get(RateLimits);
   // Own-origin only. Browsers always send Origin on cross-site state-changing requests;

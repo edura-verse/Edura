@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../icons';
+import { ariaSort, ServerShell, SortHeader, type TableServer, TableSkeleton } from './table-kit'; // os-s1
 import { TableSearch } from './table-search';
 
 /** Server-safe building blocks shared by every module page. */
@@ -50,28 +51,49 @@ export interface Col<T> {
   h: string;
   r: (row: T) => ReactNode;
   right?: boolean;
+  /** Server mode: the API sort key that makes this column sortable (a header link). os-s1 */
+  sort?: string;
 }
 
+/**
+ * One table for every list. Called with just `cols`, `rows`, `empty` and `id` it is the same small
+ * table as ever (with a search box past 5 rows). Pass `server` (see table-kit.tsx) for a list the
+ * API pages, sorts and filters: sortable headers, a filter row, a pager and an Export menu, all
+ * plain links, so it works in a server component. Pass `loading` for the placeholder rows.
+ */
 export function Table<T>({
   cols,
   rows,
   empty,
   id,
+  server,
+  loading,
 }: {
   cols: Col<T>[];
   rows: T[];
   empty: string;
   id: (row: T) => string;
+  server?: TableServer;
+  loading?: boolean;
 }) {
-  if (!rows.length) return <p className="empty-state card">{empty}</p>;
+  if (loading) return <TableSkeleton cols={cols.length} />;
+  if (!server && !rows.length) return <p className="empty-state card">{empty}</p>;
   const table = (
     <div className="table-wrap">
       <table className="table">
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.h} className={c.right ? 'actions' : undefined}>
-                {c.h}
+              <th
+                key={c.h}
+                className={c.right ? 'actions' : undefined}
+                aria-sort={ariaSort(c.sort, server)}
+              >
+                {server && c.sort ? (
+                  <SortHeader label={c.h} sortKey={c.sort} server={server} />
+                ) : (
+                  c.h
+                )}
               </th>
             ))}
           </tr>
@@ -90,6 +112,12 @@ export function Table<T>({
       </table>
     </div>
   );
+  if (server)
+    return (
+      <ServerShell server={server} empty={empty}>
+        {table}
+      </ServerShell>
+    );
   // A handful of rows is easy to scan; past that, add a search box.
   return (
     <section className="card">

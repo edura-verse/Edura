@@ -11,7 +11,7 @@ import {
   classAttendanceDays,
   staffAttendance,
 } from '../../academics/infrastructure/schema.js';
-import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
+import { absenceAlerts } from '../../communications/application/automations.js'; // os-s6
 import { emitEvent } from '../../integrations/application/webhooks.js';
 import { evaluatePhoneAlerts } from './phone-alerts.service.js';
 
@@ -388,13 +388,14 @@ export async function saveRegister(
         )
       ).rows.map((r) => [r.id, r.name]),
     );
-    for (const id of absent)
-      await notifyUsers(tx, s.institutionId, await guardiansOf(tx, [id]), {
-        kind: 'attendance_alert',
-        title: `${names.get(id) ?? 'Your child'} was absent`,
-        body: `Marked absent on ${input.date}.`,
-        link: '/academics/attendance',
-      });
+    // In-app at once; the outside channels the institute chose go through the dispatcher queue. // os-s6
+    await absenceAlerts(
+      tx,
+      s.institutionId,
+      absent.map((id) => ({ studentId: id, name: names.get(id) ?? 'Your child' })),
+      input.date,
+      '/academics/attendance',
+    );
   }
   await recordAudit(tx, {
     institutionId: s.institutionId,

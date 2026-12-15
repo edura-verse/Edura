@@ -414,6 +414,76 @@
       "when": 1797200000000,
       "tag": "0058_m50_no_free_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0059_os1_foundations",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0060_os2_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0061_os3_hr",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0062_os4_payroll",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0063_os5_admissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0064_os6_comms",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0065_os7_timetable_gen",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0066_os8_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798100000000,
+      "tag": "0067_os9_ai_teacher",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0068_os10_head_office",
+      "breakpoints": true
     }
   ]
 }

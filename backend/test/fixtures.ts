@@ -24,6 +24,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     RATE_LIMIT_USER_WRITES_PER_MINUTE: '100000',
     FACE_ENGINE: 'fake',
     WEBHOOK_WORKER: 'off',
+    JOBS_WORKER: 'off', // os-s1
     ...overrides,
   });
 }

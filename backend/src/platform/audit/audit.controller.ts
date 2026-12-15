@@ -33,7 +33,17 @@ const q = z.object({
   entityId: z.string().max(80).optional(),
   actor: z.string().uuid().optional(),
   area: z
-    .enum(['fees', 'finance', 'results', 'people', 'signin', 'settings', 'learning', 'other'])
+    .enum([
+      'fees',
+      'finance',
+      'results',
+      'people',
+      'signin',
+      'settings',
+      'learning',
+      'inventory' /* os-s8 */,
+      'other',
+    ])
     .optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),

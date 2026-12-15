@@ -64,6 +64,13 @@ variable "dev_supabase_url" {
   }
 }
 
+variable "dev_gemini_api_key" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Google AI Studio key for the dev server (GitHub secret GEMINI_API_KEY_DEV): a separate Google project, so dev cannot use up production's free quota. Empty = dev runs with AI off."
+}
+
 variable "axiom_token" {
   type        = string
   default     = ""
@@ -226,6 +233,14 @@ resource "aws_ssm_parameter" "dev_supabase_url" {
   description = "Dev/staging database admin connection string (Neon direct), read by up.sh"
   type        = "SecureString"
   value       = var.dev_supabase_url
+}
+
+resource "aws_ssm_parameter" "dev_gemini_api_key" {
+  count       = nonsensitive(var.dev_gemini_api_key != "") ? 1 : 0
+  name        = "/edura-dev/gemini-api-key"
+  description = "Gemini API key for the dev server, read by up.sh. Made by Terraform from a GitHub secret."
+  type        = "SecureString"
+  value       = var.dev_gemini_api_key
 }
 
 # up.sh sends this server's logs to the Axiom dataset "development" (production: "edura").

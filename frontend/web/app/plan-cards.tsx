@@ -25,6 +25,7 @@ const BASIC = [
   "Bank-challan fee vouchers, Collect Fee and each student's fee record",
   'Messages with voice messages and files, announcements and notifications',
   'Rahbar assistant, letters, custom fields and year-end promotion',
+  'Staff leave: apply, balances and approval', // os-s3
 ];
 const STANDARD = [
   'Finance: fee structures, discounts and adjustments, fee collectors',
@@ -34,14 +35,24 @@ const STANDARD = [
   'Phone alerts: phone use in class hours',
   'Custom roles and permissions',
   'Library, incidents and requisitions',
+  'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
+  'Admissions: enquiries, pipeline, follow-ups, public enquiry form and enrolment', // os-s5
+  'Communication hub: templates, audiences, scheduled messages, email, SMS and WhatsApp with delivery reports', // os-s6
+  'Timetable Generator: a clash-free timetable made for you, checked, approved and published', // os-s7
 ];
 const ENTERPRISE = [
   'Organizations: several schools, academies or colleges under one Super Admin and one bill',
   'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
   'Live Meetings: online classes with a whiteboard, recordings and live subtitles',
   'Discussions and the guardian child-progress view',
-  'Early Literacy and Play & Learn games',
+  'Play & Learn games',
   'Integrations: API keys and webhooks for your own software',
+  // os-s8
+  'Inventory and assets: stock, purchase orders, asset tags with QR labels, and write-offs',
+  // os-s9
+  'AI teacher tools: lesson plans, worksheets, exam questions and an academic assistant',
+  // os-s10
+  'Head office: organization dashboard, campus comparison, shared library, reports hub with scheduled reports, and franchise billing',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },

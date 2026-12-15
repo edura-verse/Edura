@@ -132,7 +132,11 @@ jobs:
           TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
           # The dev/staging server's database, Neon (infra/aws/dev); empty = left alone.
           TF_VAR_dev_supabase_url: ${{ secrets.SUPABASE_URL_DEV }}
-          # "true" makes the Bedrock API key for Rahbar (infra/aws/ai.tf); anything else = no AI.
+          # The AI provider is Google Gemini (infra/aws/ai.tf, infra/aws/dev); empty = no AI. Dev has
+          # its own key (its own Google project) so it cannot use up production's free quota.
+          TF_VAR_gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          TF_VAR_dev_gemini_api_key: ${{ secrets.GEMINI_API_KEY_DEV }}
+          # "true" makes a Bedrock API key (infra/aws/ai.tf). Edura no longer uses Bedrock: leave it unset.
           TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}
           # Live Meetings video (infra/aws/meetings.tf); empty = meetings without video.
           TF_VAR_cf_realtime_app_id: ${{ secrets.CF_REALTIME_APP_ID }}

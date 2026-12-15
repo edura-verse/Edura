@@ -7,7 +7,7 @@ export interface Feature {
   path: string;
   href: string;
   perm?: string;
-  role?: 'student' | 'guardian';
+  role?: 'student' | 'guardian' | 'staff';
   /** The guide's first sentence about it, so searching what it does finds it too. */
   about: string;
 }
@@ -79,7 +79,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Early Literacy, Play & Learn, Live Meetings, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -236,7 +236,77 @@ export const FEATURES: Feature[] = [
     href: '/people/letter-templates',
     perm: 'letters:manage',
     about:
-      'Change the wording of the five ready-made letters to suit your organization, or add your own for students or for staff.',
+      'Change the wording of the ready-made letters to suit your organization, or add your own for students or for staff.',
+  },
+  {
+    title: 'HR dashboard',
+    path: 'HR → HR Dashboard',
+    href: '/hr',
+    perm: 'hr:read',
+    about:
+      'One page that tells HR what needs attention: how many staff are active, on probation, serving notice or have left, who is on leave today, leave waiting for a decision, contracts ending in the next 60 days and open appraisal cycles, then a list of what is coming up.',
+  },
+  {
+    title: 'Staff directory',
+    path: 'HR → Staff Directory',
+    href: '/hr/staff',
+    perm: 'hr:read',
+    about:
+      'Every staff member in one list with their designation, department, employment status and reporting manager.',
+  },
+  {
+    title: 'Leave types and balances',
+    path: 'HR → Leave Types',
+    href: '/hr/leave/types',
+    perm: 'hr:manage',
+    about:
+      'Define the kinds of leave your organization gives, how many days each person gets a year, whether unused days carry into next year, whether a half day is allowed, and after how many days a supporting document (for example a medical certificate) is required.',
+  },
+  {
+    title: 'My Leave',
+    path: 'HR → My Leave',
+    href: '/leave',
+    role: 'staff',
+    about:
+      'Apply for leave, see how many days of each type you have left, and cancel leave you no longer need.',
+  },
+  {
+    title: 'Leave applications',
+    path: 'HR → Leave Applications',
+    href: '/hr/leave',
+    perm: 'leave:approve',
+    about: 'The list of leave requests waiting for a decision at the campus you work in.',
+  },
+  {
+    title: 'Leave calendar and reports',
+    path: 'HR → Leave Calendar, HR → Leave Reports',
+    href: '/hr/leave/calendar',
+    perm: 'leave:approve',
+    about:
+      'See who is away on which day, and a report of leave taken in a period, by person and type.',
+  },
+  {
+    title: 'Appraisal cycles',
+    path: 'HR → Appraisal Cycles',
+    href: '/hr/appraisals',
+    perm: 'appraisals:manage',
+    about:
+      'Run a staff appraisal: HR defines a cycle with weighted criteria, opens it for chosen staff, every person rates themselves, their reviewer rates them, and Edura works out a score.',
+  },
+  {
+    title: 'My Appraisals',
+    path: 'HR → My Appraisals',
+    href: '/appraisals',
+    role: 'staff',
+    about:
+      "Rate yourself against each criterion of an open appraisal cycle, and, if you are someone's reviewer, review the people assigned to you.",
+  },
+  {
+    title: 'My HR record',
+    path: 'HR → My HR Record',
+    href: '/hr/my',
+    role: 'staff',
+    about: 'Your own employment details and the documents HR holds for you, view only.',
   },
   {
     title: 'Academic periods (sessions and terms)',
@@ -273,6 +343,21 @@ export const FEATURES: Feature[] = [
     path: 'Academics → Timetables',
     href: '/academics/timetable',
     about: 'A weekly timetable for each class.',
+  },
+  {
+    title: 'Scheduling setup (for the Timetable Generator)',
+    path: 'Academics → Timetable Generator → Scheduling setup',
+    href: '/academics/timetable/generator/setup',
+    perm: 'academics:manage',
+    about:
+      'Tells the generator what it has to place: how many periods a week each subject needs in each class, the hours and limits of teachers, the type and size of rooms, and any lessons that must stay where they are.',
+  },
+  {
+    title: 'Make a timetable automatically',
+    path: 'Academics → Timetable Generator → Make a timetable',
+    href: '/academics/timetable/generator/new',
+    perm: 'academics:manage',
+    about: 'Builds a clash-free timetable for the classes you choose in a few minutes.',
   },
   {
     title: 'Calendar',
@@ -400,6 +485,74 @@ export const FEATURES: Feature[] = [
       'A printable A4 (landscape) fee voucher with three copies side by side: Bank Copy, Accounts Copy and Student Copy.',
   },
   {
+    title: 'Fee heads',
+    path: 'Finance → Fee Heads',
+    href: '/finance/heads',
+    perm: 'fees:read',
+    about: 'The kinds of fee your organization charges, such as Tuition, Transport or Admission.',
+  },
+  {
+    title: 'Concessions and scholarships',
+    path: 'Finance → Concessions & Scholarships',
+    href: '/finance/concessions',
+    perm: 'fees:read',
+    about:
+      'A reduction that applies by itself to every new voucher of a student, within its dates, such as a scholarship or a staff-child discount.',
+  },
+  {
+    title: 'Refunds and large reductions (approvals)',
+    path: 'Finance → Refunds & Approvals',
+    href: '/finance/refunds',
+    perm: 'finance:read',
+    about:
+      'Handing money back to a family, or a fee reduction above the approval limit, waits here until the right person approves it.',
+  },
+  {
+    title: 'Collect from a student',
+    path: 'Finance → Collect Fee → choose a student',
+    href: '/finance/collect',
+    perm: 'fees:manage',
+    about:
+      'Takes one payment from a family and applies it to several vouchers at once, oldest first, with one receipt.',
+  },
+  {
+    title: 'Receipts',
+    path: 'Fees → Receipts',
+    href: '/fees/receipts',
+    perm: 'fees:read',
+    about: 'Every payment received, newest first, each with a number.',
+  },
+  {
+    title: 'Defaulters',
+    path: 'Finance → Defaulters',
+    href: '/finance/defaulters',
+    perm: 'finance:read',
+    about:
+      'The students with fees past their due date, with how long ago the oldest voucher was due and how much is overdue in total.',
+  },
+  {
+    title: 'Finance reports',
+    path: 'Finance → Finance Reports',
+    href: '/finance/reports',
+    perm: 'finance:read',
+    about:
+      'Money billed, collected, refunded and still owed, by class, by campus or by fee head, and a day book of every payment and refund on each day.',
+  },
+  {
+    title: 'Bank reconciliation',
+    path: 'Finance → Bank Reconciliation',
+    href: '/finance/reconciliation',
+    perm: 'finance:read',
+    about: "Checks your recorded payments against the bank's statement.",
+  },
+  {
+    title: 'Online payments',
+    path: 'Finance → Online Payments',
+    href: '/finance/gateway',
+    perm: 'settings:manage',
+    about: 'Lets families pay a voucher online.',
+  },
+  {
     title: 'Report settings and grading scale',
     path: 'Results → Report Settings',
     href: '/results/settings',
@@ -412,6 +565,21 @@ export const FEATURES: Feature[] = [
     href: '/results/exams',
     perm: 'results:read',
     about: 'An exam belongs to a class, session and term.',
+  },
+  {
+    title: 'Write an exam paper',
+    path: 'Results → Exam Papers',
+    href: '/results/papers',
+    perm: 'results:read',
+    about: 'Teachers write the exam paper inside Edura instead of uploading a file.',
+  },
+  {
+    title: 'Assign and review exam papers',
+    path: 'Results → Results → open the exam; Results → Exam Papers',
+    href: '/results/papers',
+    perm: 'papers:review',
+    about:
+      "Choose which teacher writes each subject's paper, then approve the paper or send it back for changes.",
   },
   {
     title: 'Review, approve and publish',
@@ -549,14 +717,6 @@ export const FEATURES: Feature[] = [
       'A pathway is a learning route made of several courses or lessons, such as "Basic Computer Skills".',
   },
   {
-    title: 'Early literacy',
-    path: 'Academics → Early Literacy',
-    href: '/literacy',
-    perm: 'assessments:read',
-    about:
-      'Short activities for young children: letters, phonics, vocabulary, reading, counting, number words and number facts, at three levels.',
-  },
-  {
     title: 'Course discussions',
     path: 'Academics → Discussions',
     href: '/discussions',
@@ -629,13 +789,6 @@ export const FEATURES: Feature[] = [
     href: '/learn/leaderboard',
     role: 'student',
     about: 'You earn points for finishing lessons and quizzes.',
-  },
-  {
-    title: 'Early literacy activities',
-    path: 'Academics → Early Literacy',
-    href: '/literacy',
-    role: 'student',
-    about: 'Fun short activities with letters, sounds, words, reading and numbers.',
   },
   {
     title: 'Play & Learn games',
@@ -777,5 +930,438 @@ export const FEATURES: Feature[] = [
     perm: 'requisitions:request',
     about:
       'Staff ask for supplies: stationery, equipment, furniture, maintenance, books, IT, event items and more.',
+  },
+  {
+    title: 'Approvals',
+    path: 'Admin → Approvals',
+    href: '/approvals',
+    role: 'staff',
+    about: "Where requests that need someone's sign-off are decided.",
+  },
+  {
+    title: 'Approval Rules',
+    path: 'Admin → Approval Rules',
+    href: '/admin/approval-rules',
+    perm: 'approvals:manage',
+    about:
+      'Choose who has to approve each kind of request, in what order, from what amount, and after how many days a waiting request is flagged.',
+  },
+  {
+    title: 'Background Tasks',
+    path: 'Admin → Background Tasks',
+    href: '/admin/background-tasks',
+    perm: 'settings:manage',
+    about: 'Edura does some work by itself in the background, such as reminders and daily checks.',
+  },
+  {
+    title: 'Compose a message (Communications hub)',
+    path: 'Communication → Compose',
+    href: '/communications/compose',
+    perm: 'comms:send',
+    about:
+      'Builds a message for exactly the people you choose and sends it inside Edura, and by email, WhatsApp or SMS where your organization has connected them.',
+  },
+  {
+    title: 'Message templates',
+    path: 'Communication → Message Templates',
+    href: '/communications/templates',
+    perm: 'comms:send',
+    about:
+      'Saves the wording you use again and again: fee due soon, fee overdue, absence, exam schedule, result published, holiday and emergency.',
+  },
+  {
+    title: 'Campaigns and the delivery report',
+    path: 'Communication → Campaigns, and Communication → Communications (dashboard)',
+    href: '/communications/campaigns',
+    perm: 'comms:send',
+    about: 'Every message you send is a campaign.',
+  },
+  {
+    title: 'Scheduled messages',
+    path: 'Communication → Scheduled',
+    href: '/communications/scheduled',
+    perm: 'comms:send',
+    about: 'Lists the messages waiting for their date and time.',
+  },
+  {
+    title: 'Provider settings and automatic messages',
+    path: 'Communication → Provider Settings',
+    href: '/communications/providers',
+    perm: 'comms:configure',
+    about:
+      'Connects email, WhatsApp and SMS, and sets the messages Edura sends by itself: fee reminders a number of days before and after the due date, and absence alerts to guardians.',
+  },
+  {
+    title: 'Notification preferences',
+    path: 'My Account → Account → Notification preferences, or the mobile app: Notifications → Notification preferences',
+    href: '/account',
+    about: 'Chooses which outside channels (email, WhatsApp, SMS) may be used to reach you.',
+  },
+  {
+    title: 'Payroll dashboard',
+    path: 'Finance → Payroll Dashboard',
+    href: '/payroll',
+    perm: 'payroll:read',
+    about:
+      'The month at a glance: the runs for this month and their status, runs waiting for approval, how many staff have a salary profile (and how many do not), the monthly basic pay, loans and advances still to recover, and the net pay of the last six months.',
+  },
+  {
+    title: 'Salary components',
+    path: 'Finance → Salary Components',
+    href: '/payroll/components',
+    perm: 'payroll:read',
+    about: 'The building blocks of pay.',
+  },
+  {
+    title: 'Salary structures',
+    path: 'Finance → Salary Structures',
+    href: '/payroll/structures',
+    perm: 'payroll:read',
+    about:
+      'A ready-made list of components, such as one for teaching staff and one for support staff.',
+  },
+  {
+    title: 'Salary profiles and pay history',
+    path: 'Finance → Salary Profiles',
+    href: '/payroll/profiles',
+    perm: 'payroll:read',
+    about:
+      'What each staff member is paid: basic pay per month, their salary structure, their own amounts for particular components, and their bank account.',
+  },
+  {
+    title: 'Income tax tables and payroll settings',
+    path: 'Finance → Payroll Settings',
+    href: '/payroll/settings',
+    perm: 'payroll:read',
+    about: 'Income tax slabs and the rules for counting a day.',
+  },
+  {
+    title: 'Loans and advances',
+    path: 'Finance → Loans & Advances',
+    href: '/payroll/loans',
+    perm: 'payroll:read',
+    about:
+      'Money paid to a staff member in advance and taken back in equal monthly installments from their pay.',
+  },
+  {
+    title: 'Run payroll for a month',
+    path: 'Finance → Run Payroll',
+    href: '/payroll/run',
+    perm: 'payroll:manage',
+    about:
+      "Works out everyone's pay for a month at one campus from their salary profile, staff attendance (absent days and late marks), approved unpaid leave and loans.",
+  },
+  {
+    title: 'Approve and lock a payroll run',
+    path: 'Finance → Payroll History → open a run',
+    href: '/payroll/runs',
+    perm: 'payroll:approve',
+    about: 'A draft run is sent for approval.',
+  },
+  {
+    title: 'Pay the staff: bank file and register',
+    path: 'Finance → Payroll History → open an approved run',
+    href: '/payroll/runs',
+    perm: 'payroll:manage',
+    about:
+      'Once a run is approved you can download the bank transfer file (CSV, for staff who have a bank account) and the payroll register (Excel).',
+  },
+  {
+    title: 'Correct a locked run: adjustment run',
+    path: 'Finance → Payroll History → open a run → Start an adjustment run',
+    href: '/payroll/runs',
+    perm: 'payroll:manage',
+    about: 'A locked run is never edited.',
+  },
+  {
+    title: 'Payslips',
+    path: 'Finance → Payroll History → open a run → a staff member',
+    href: '/payroll/runs',
+    perm: 'payroll:read',
+    about:
+      'A payslip shows gross pay, each earning and deduction with how it was worked out, income tax, loan installments and net pay.',
+  },
+  {
+    title: 'Payroll reports',
+    path: 'Finance → Payroll Reports',
+    href: '/payroll/reports',
+    perm: 'payroll:read',
+    about:
+      'Cost of approved and paid payroll by month, campus and department; totals for each component; and loans and advances still to recover.',
+  },
+  {
+    title: 'My payslips',
+    path: 'My Account → My Payslips (also in the mobile app)',
+    href: '/payroll/my',
+    role: 'staff',
+    about:
+      "A staff member's own payslips, once the month's payroll is approved: gross pay, deductions, net pay, how each line was worked out and a PDF.",
+  },
+  {
+    title: 'Admissions dashboard',
+    path: 'Admissions → Admissions Dashboard',
+    href: '/admissions',
+    perm: 'admissions:read',
+    about:
+      'A one-page view of the admission season: how many enquiries are open, how many are approved but not yet enrolled, how many enrolled, the conversion rate, and the follow-ups that are due.',
+  },
+  {
+    title: 'Enquiries list',
+    path: 'Admissions → Enquiries',
+    href: '/admissions/enquiries',
+    perm: 'admissions:read',
+    about:
+      'Every family that asked about a place, with the stage they are at and who follows them up next.',
+  },
+  {
+    title: 'Add an enquiry',
+    path: 'Admissions → Enquiries → Add enquiry',
+    href: '/admissions/enquiries/new',
+    perm: 'admissions:manage',
+    about: 'Records a family that phoned, walked in or messaged.',
+  },
+  {
+    title: 'Pipeline board',
+    path: 'Admissions → Pipeline',
+    href: '/admissions/pipeline',
+    perm: 'admissions:read',
+    about: 'Every enquiry as a card in its stage, from New to Enrolled.',
+  },
+  {
+    title: 'Follow-ups',
+    path: 'Admissions → Follow-ups',
+    href: '/admissions/follow-ups',
+    perm: 'admissions:read',
+    about: 'A week calendar of the follow-ups you set, with the overdue ones listed first.',
+  },
+  {
+    title: 'Application Review',
+    path: 'Admissions → Application Review',
+    href: '/admissions/review',
+    perm: 'admissions:read',
+    about:
+      'A list of the enquiries whose entrance test result is in, or whose decision is waiting for approval, so decisions are made together.',
+  },
+  {
+    title: 'Admission settings',
+    path: 'Admissions → Admission Settings',
+    href: '/admissions/settings',
+    perm: 'admissions:read',
+    about:
+      'Controls the public enquiry form, whether decisions need approval, where families heard about you, and the stages enquiries pass through.',
+  },
+  {
+    title: 'Application Status (guardians)',
+    path: 'Admissions → Application Status',
+    href: '/admissions/my',
+    role: 'guardian',
+    about: "Shows a guardian where their child's application stands, in plain words.",
+  },
+  {
+    title: 'Item catalog and store places',
+    path: 'Admin → Inventory → Item Catalog',
+    href: '/inventory/items',
+    perm: 'inventory:read',
+    about: 'The list of everything you keep or own.',
+  },
+  {
+    title: 'Stock levels and stock count',
+    path: 'Admin → Inventory → Stock Levels',
+    href: '/inventory/stock',
+    perm: 'inventory:read',
+    about:
+      'Shows how many of each consumable item are in each place, what it is worth (the average of what you paid) and which items are low.',
+  },
+  {
+    title: 'Receive, issue and transfer stock',
+    path: 'Admin → Inventory → Receive Stock, Issue / Transfer',
+    href: '/inventory/move',
+    perm: 'inventory:manage',
+    about:
+      'Every change to stock is a line in an unchangeable history: goods received, stock issued to a person or class, stock moved between two places, counts and write-offs.',
+  },
+  {
+    title: 'Suppliers and purchase orders',
+    path: 'Admin → Inventory → Suppliers, Purchase Orders',
+    href: '/inventory/purchase-orders',
+    perm: 'inventory:read',
+    about:
+      'A purchase order (PO) is your order to a supplier: a numbered list of items, quantities and agreed prices.',
+  },
+  {
+    title: 'Asset register, assign and return',
+    path: 'Admin → Inventory → Asset Register',
+    href: '/inventory/assets',
+    perm: 'inventory:read',
+    about:
+      'The list of every asset with its tag (for example LAP-000012), serial number, place, who holds it and what it is worth today.',
+  },
+  {
+    title: 'Asset labels and the phone app',
+    path: 'Admin → Inventory → Asset Labels; mobile app Admin → Inventory → Asset Register',
+    href: '/inventory/labels',
+    perm: 'inventory:read',
+    about: "Print stickers for your assets: an A4 sheet with each asset's tag and a QR code.",
+  },
+  {
+    title: 'Maintenance, write-offs and disposal',
+    path: 'Admin → Inventory → Asset Register, Write-offs',
+    href: '/inventory/write-offs',
+    perm: 'inventory:manage',
+    about: 'Record repairs, and remove stock or assets that are lost, broken or no longer used.',
+  },
+  {
+    title: 'Inventory reports',
+    path: 'Admin → Inventory → Reports',
+    href: '/inventory/reports',
+    perm: 'inventory:read',
+    about:
+      'Four reports, each with a Download CSV button for your spreadsheet: stock valuation (quantity times the average price paid, by item and place), low stock (items at or below their reorder level), asset depreciation (cost, accumulated depreciation and value today for every asset) and movement history (every receipt, issue, transfer and count).',
+  },
+  {
+    title: 'Inventory settings',
+    path: 'Admin → Inventory → Settings',
+    href: '/inventory/settings',
+    perm: 'inventory:read',
+    about: 'Four rules for the whole institute.',
+  },
+  {
+    title: 'My Assets',
+    path: 'My Account → My Assets (website and mobile app)',
+    href: '/inventory/my-assets',
+    role: 'staff',
+    about:
+      'Shows the equipment the organization has given to you: tag, item, serial number and since when.',
+  },
+  {
+    title: 'AI Dashboard',
+    path: 'AI Teacher → AI Dashboard',
+    href: '/ai',
+    perm: 'ai:use',
+    about:
+      'The front door of the AI tools: how many generations your organization has left this month, shortcuts to every tool, and your latest drafts.',
+  },
+  {
+    title: 'Lesson Planner',
+    path: 'AI Teacher → Lesson Planner (also in the mobile app)',
+    href: '/ai/lesson-planner',
+    perm: 'ai:use',
+    about:
+      'Writes a lesson plan from the grade, subject, topic and learning objectives you give: timings, steps, materials, checking understanding, homework and support for different learners.',
+  },
+  {
+    title: 'Worksheet Generator',
+    path: 'AI Teacher → Worksheet Generator',
+    href: '/ai/worksheet',
+    perm: 'ai:use',
+    about:
+      'Writes a worksheet with the question types, how many of each, the marks and the difficulty you choose: multiple choice, true or false, short answer, long answer, fill in the blanks and matching.',
+  },
+  {
+    title: 'Academic Assistant',
+    path: 'AI Teacher → Academic Assistant',
+    href: '/ai/assistant',
+    perm: 'ai:use',
+    about:
+      'Four helpers for the thinking around a lesson: explain a topic simply or in detail, plan revision day by day, suggest classroom activities, and map your learning objectives to your planned activities to show the gaps.',
+  },
+  {
+    title: 'Saved Generations',
+    path: 'AI Teacher → Saved Generations (also in the mobile app)',
+    href: '/ai/generations',
+    perm: 'ai:use',
+    about: 'Everything you have generated, ready to open, edit, print or delete.',
+  },
+  {
+    title: 'Exam Builder: questions from the bank and from AI',
+    path: 'Results → Exam Papers → open a paper → Add questions',
+    href: '/results/papers',
+    perm: 'results:read',
+    about:
+      'Adds questions to the paper you are writing from the question bank or from an AI suggestion, warns about repeated questions and balances the marks.',
+  },
+  {
+    title: 'Template Library',
+    path: 'AI Teacher → Template Library',
+    href: '/ai/templates',
+    perm: 'ai:use',
+    about:
+      'Saved inputs for the AI forms, kept private or shared with everyone in the organization, so a good setup can be reused.',
+  },
+  {
+    title: 'AI Settings',
+    path: 'AI Teacher → AI Settings',
+    href: '/ai/settings',
+    perm: 'settings:manage',
+    about:
+      'Switches the AI tools on or off for the organization, sets how many generations are allowed each month and chooses which roles may use them.',
+  },
+  {
+    title: 'Usage Analytics',
+    path: 'AI Teacher → Usage Analytics',
+    href: '/ai/usage',
+    perm: 'settings:manage',
+    about:
+      'Shows how much the AI tools were used over the last 7, 30 or 90 days: by tool, by person and by day, with the estimated cost.',
+  },
+  {
+    title: 'Reports',
+    path: 'Reports → All Reports',
+    href: '/reports',
+    about: 'One place for the reports of your institute.',
+  },
+  {
+    title: 'Scheduled reports',
+    path: 'Reports → Scheduled Reports',
+    href: '/reports/scheduled',
+    about:
+      'Makes a report on a timetable (every day, week or month, at a time you choose) and leaves the file for the people you pick.',
+  },
+  {
+    title: 'Organization Dashboard',
+    path: 'Admin → Organization Dashboard',
+    href: '/admin/organization/dashboard',
+    perm: 'org:reports',
+    about:
+      'The whole organization at a glance: active students, staff, student attendance over the last 30 days, fees collected this month and fees still outstanding, with a line for each institute.',
+  },
+  {
+    title: 'Campus Comparison',
+    path: 'Admin → Campus Comparison',
+    href: '/admin/organization/comparison',
+    perm: 'org:reports',
+    about:
+      'Puts the same measures side by side for every campus of every institute, for dates you choose: active students, seats in use, staff, students per teacher, student and staff attendance, fees billed, collected and outstanding, how much of what was due was collected, the average exam result and the pass rate.',
+  },
+  {
+    title: 'Shared Library',
+    path: 'Admin → Shared Library',
+    href: '/admin/organization/library',
+    perm: 'org:reports',
+    about:
+      'Head office writes a letter template, a policy or a course once, then copies it into the institutes that need it.',
+  },
+  {
+    title: 'Organization defaults',
+    path: 'Admin → Organization Dashboard, then Defaults',
+    href: '/admin/organization/settings',
+    perm: 'org:reports',
+    about:
+      'Settings head office sets once and applies to the institutes it chooses: the passing mark, the library fine per day, the working days and the colour.',
+  },
+  {
+    title: 'Franchise billing',
+    path: 'Admin → Franchise Billing',
+    href: '/admin/organization/franchise',
+    perm: 'org:reports',
+    about: 'For organizations whose institutes are franchises of the head office.',
+  },
+  {
+    title: 'Policies',
+    path: 'Admin → Policies',
+    href: '/admin/policies',
+    perm: 'settings:read',
+    about:
+      'The policy documents head office copied into this institute from the Shared Library, for example the conduct, fee or attendance policy.',
   },
 ];

@@ -2,7 +2,7 @@
 
 Multi-tenant Education Management SaaS for schools, colleges and academies, launching in Pakistan. Private repository (`education-platform`), proprietary.
 
-**Status: the MVP modules and the learning platform (online quizzes, course content and pathways, points, badges and revision, discussions and messages, early literacy) are built; see [docs/superpowers/specs/2026-11-18-learning-engine-design.md](docs/superpowers/specs/2026-11-18-learning-engine-design.md) for what is and is not done.**
+**Status: the MVP modules and the learning platform (online quizzes, course content and pathways, points, badges and revision, discussions and messages) are built; see [docs/superpowers/specs/2026-11-18-learning-engine-design.md](docs/superpowers/specs/2026-11-18-learning-engine-design.md) for what is and is not done.**
 
 ```bash
 corepack enable && pnpm install

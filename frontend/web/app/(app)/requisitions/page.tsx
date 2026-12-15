@@ -1,6 +1,9 @@
+import Link from 'next/link';
 import { fmtDate, pkr } from '../../../lib/format';
-import { apiGet, can, requirePermission } from '../../../lib/session';
-import { ActionButton, DataForm } from '../kit';
+import { apiGet, can, hasFeature, requirePermission } from '../../../lib/session';
+import { pickItems } from '../inventory/data';
+import { LinesForm } from '../inventory/lines-form';
+import { ActionButton } from '../kit';
 import { PageHead, Pill, Table } from '../ui';
 
 export const metadata = { title: 'Requisitions' };
@@ -30,6 +33,7 @@ export default async function Requisitions() {
   const s = await requirePermission('requisitions:request');
   const review = can(s, 'requisitions:review');
   const rows = (await apiGet<R[]>('/requisitions')) ?? [];
+  const catalog = hasFeature(s, 'inventory') && can(s, 'inventory:read') ? await pickItems() : [];
   return (
     <div className="stack">
       <PageHead
@@ -49,7 +53,7 @@ export default async function Requisitions() {
             h: 'Request',
             r: (r) => (
               <span className="cell-stack">
-                {r.title}
+                <Link href={`/requisitions/${r.id}`}>{r.title}</Link>
                 <small>
                   {r.category} · qty {r.quantity}
                   {r.estimatedCostMinor ? ` · est. ${pkr(r.estimatedCostMinor)}` : ''}
@@ -102,11 +106,12 @@ export default async function Requisitions() {
         ]}
       />
       <h2>New requisition</h2>
-      <DataForm
+      <LinesForm
         endpoint="/requisitions"
-        campus="one"
-        submit="Save request"
-        fields={[
+        goto="/requisitions"
+        allowEmpty
+        skipBlank
+        head={[
           { name: 'title', label: 'What do you need?', required: true, maxLength: 100 },
           {
             name: 'category',
@@ -124,22 +129,21 @@ export default async function Requisitions() {
               'other',
             ].map((c) => ({ value: c, label: c })),
           },
+          { name: 'description', label: 'Details', type: 'textarea', maxLength: 2000 },
           {
             name: 'quantity',
-            label: 'Quantity',
+            label: 'Quantity (when you do not list items below)',
             type: 'number',
-            required: true,
             min: 1,
             defaultValue: 1,
           },
           {
             name: 'estimatedCostMinor',
-            label: 'Estimated cost (PKR)',
+            label: 'Estimated cost in all (PKR, optional when you list items)',
             type: 'number',
             money: true,
             min: 0,
           },
-          { name: 'description', label: 'Details', type: 'textarea', maxLength: 2000 },
           { name: 'documentRef', label: 'Supporting document (link)', maxLength: 300 },
           {
             name: 'submit',
@@ -148,6 +152,31 @@ export default async function Requisitions() {
             defaultValue: true,
           },
         ]}
+        cols={[
+          { name: 'description', label: 'Item' },
+          ...(catalog.length
+            ? [
+                {
+                  name: 'itemId',
+                  label: 'From the catalog (optional)',
+                  type: 'select' as const,
+                  options: catalog.map((i) => ({ value: i.id, label: i.name })),
+                },
+              ]
+            : []),
+          { name: 'qty', label: 'Quantity', type: 'number' as const, min: 1 },
+          {
+            name: 'estUnitCostMinor',
+            label: 'Cost each (PKR)',
+            type: 'number' as const,
+            money: true,
+            min: 0,
+          },
+        ]}
+        initial={[]}
+        addLabel="List an item"
+        submit="Save request"
+        done="Saved."
       />
     </div>
   );

@@ -197,6 +197,48 @@ class Hints {
   static const feesAdjustmentApply =
       'Applies a scholarship, discount, waiver or extra charge to this voucher and updates its balance.';
 
+  /// fees.pay_online
+  static const feesPayOnline =
+      'Opens the payment page of your organization\'s online payment provider to pay what is still due on this voucher.';
+
+  /// fees.receipt.download
+  static const feesReceiptDownload = 'Downloads this receipt as a PDF to print or share.';
+
+  /// fees.sandbox.pay
+  static const feesSandboxPay =
+      'Test only: completes this payment as if the provider had accepted it. No real money moves.';
+
+  /// fees.sandbox.decline
+  static const feesSandboxDecline =
+      'Test only: ends this payment as if the provider had declined it. Nothing is charged.';
+
+  /// fees.collect.student
+  static const feesCollectStudent =
+      'Collects one amount from this student\'s family and spreads it over their oldest open vouchers.';
+
+  /// fees.collect.preview
+  static const feesCollectPreview =
+      'Shows which vouchers the amount would pay and what would still be due. Nothing is recorded yet.';
+
+  /// fees.collect.confirm (with ⓘ)
+  static const feesCollectConfirm =
+      'Records the payment on those vouchers under one receipt. A recorded payment cannot be edited later.';
+
+  /// fees.installments.split
+  static const feesInstallmentsSplit =
+      'Splits this voucher into the installments shown. The original voucher is kept as the record; each installment becomes its own voucher.';
+
+  /// fees.refund.send
+  static const feesRefundSend =
+      'Sends this refund request for approval. Nothing is handed back until it is approved.';
+
+  /// fees.receipts.open
+  static const feesReceiptsOpen = 'Opens your receipts and the history of what has been paid.';
+
+  /// fees.sandbox.copy_address
+  static const feesSandboxCopyAddress =
+      'Copies the payment provider\'s page address so you can open it in your phone\'s browser.';
+
   /// fees.collect.find
   static const feesCollectFind = 'Finds the voucher with this number, to record a payment.';
 

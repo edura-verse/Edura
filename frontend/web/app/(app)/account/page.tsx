@@ -4,6 +4,7 @@ import { apiGet, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { roleLabel } from '../role-label';
 import { PageHead } from '../ui';
+import { NotificationPrefs } from './notification-prefs'; // os-s6
 import { SignOutAll } from './sign-out-all';
 import { SoundsSwitch } from './sounds-switch';
 
@@ -56,6 +57,9 @@ const AREA: Record<string, string> = {
 export default async function AccountPage() {
   const s = await requireSession({ allowWithoutMfa: true });
   const a = await apiGet<Account>('/auth/account');
+  const prefs = await apiGet<{ channels: React.ComponentProps<typeof NotificationPrefs>['prefs'] }>(
+    '/communications/preferences',
+  ); // os-s6
   const perms = groupBy(s.permissions, (p) => p.split(':')[0] ?? p);
   return (
     <div className="stack">
@@ -168,6 +172,14 @@ export default async function AccountPage() {
           )}
         </section>
       </div>
+
+      {prefs && (
+        <section className="card card-body" id="notifications">
+          <h2>Notification preferences</h2>
+          <NotificationPrefs prefs={prefs.channels} />
+        </section>
+      )}
+      {/* os-s6 */}
 
       <section className="card card-body">
         <h2>Your roles</h2>

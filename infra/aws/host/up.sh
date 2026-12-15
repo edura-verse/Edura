@@ -121,17 +121,19 @@ url() { echo "postgres://$1${REF:+.$REF}:$2@$HOSTPORT/$DB?$SSL"; }
   echo "DATABASE_URL=$(url app_runtime "$RT")"
   echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
 } >"$R/migrate.env"
-# Optional: the AI provider behind Rahbar (Amazon Bedrock). It is on only while a Bedrock API key
-# sits in $P/bedrock-api-key (SecureString, made by Terraform: infra/aws/ai.tf); without the
-# parameter the API runs with AI off. $P/ai-model (String) chooses the model;
-# without it the API uses its built-in default. Spending limits keep the API's defaults.
-BEDROCK=$(param bedrock-api-key || true)
-if [ -n "$BEDROCK" ]; then
-  AI_MODEL_ID=$(param ai-model || true)
+# Optional: the AI provider behind Rahbar and the AI tools (Google Gemini, free tier). It is on only
+# while a Gemini API key sits in $P/gemini-api-key (SecureString, made by Terraform from a GitHub
+# secret: infra/aws/ai.tf); without the parameter the API runs with AI off. $P/ai-models (String,
+# "id, id@perMinute/perDay") chooses the models and their order; without it the API tries every
+# free-tier model in turn and the next takes over when one is full (backend/src/platform/ai/chain.ts).
+# Spending limits keep the API's defaults.
+GEMINI=$(param gemini-api-key || true)
+if [ -n "$GEMINI" ]; then
+  AI_MODEL_IDS=$(param ai-models || true)
   {
-    echo "AI_PROVIDER=bedrock"
-    echo "AWS_BEARER_TOKEN_BEDROCK=$BEDROCK"
-    if [ -n "$AI_MODEL_ID" ]; then echo "AI_MODEL=$AI_MODEL_ID"; fi
+    echo "AI_PROVIDER=gemini"
+    echo "GEMINI_API_KEY=$GEMINI"
+    if [ -n "$AI_MODEL_IDS" ]; then echo "AI_MODELS=$AI_MODEL_IDS"; fi
   } >>"$R/api.env"
 fi
 # Optional: Live Meetings video (Cloudflare Realtime), from $P/cf-* (infra/aws/meetings.tf).
