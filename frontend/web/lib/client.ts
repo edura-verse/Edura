@@ -62,6 +62,8 @@ const COMMON: Record<string, string> = {
     'That code is not right or was already used. Wait for the next code and try again.',
   AUTH_MFA_VERIFICATION_REQUIRED:
     'Your role needs two-step verification. Turn it on from your account (the round button at the top right), then try again.',
+  AUTH_STEP_UP_REQUIRED: 'Please confirm your password to do this.',
+  AUTH_STEP_UP_FAILED: 'That password or code is not right.',
   AUTH_PASSWORD_CHANGE_REQUIRED: 'Change your temporary password first, then try again.',
   AUTH_UNAUTHENTICATED: 'Your session has ended. Sign in again.',
   VALIDATION_FAILED: 'Please check the details you entered.',
@@ -263,11 +265,13 @@ function remember(data: ErrorBody) {
     canonicalOf.set(data.code, data.canonicalCode);
 }
 
-export async function send(
+type Sent = { ok: boolean; data: Record<string, unknown> & { code?: string } };
+
+async function request(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
-) {
+): Promise<Sent> {
   try {
     const res = await fetch(`/api${path}`, {
       method,
@@ -276,15 +280,38 @@ export async function send(
         ? {}
         : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
-    const data = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    > & { code?: string };
+    const data = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as Sent['data'];
     remember(data);
     return { ok: res.ok, data };
   } catch {
-    return { ok: false, data: { code: 'NETWORK' } as Record<string, unknown> & { code?: string } };
+    return { ok: false, data: { code: 'NETWORK' } };
   }
+}
+
+/** Set by the pop-up mounted in the signed-in layout (step-up-dialog.tsx); resolves true once the password is confirmed. */
+let askStepUp: (() => Promise<boolean>) | null = null;
+export function setStepUpAsker(ask: (() => Promise<boolean>) | null) {
+  askStepUp = ask;
+}
+/** One pop-up at a time: writes that need the password together wait for the same answer. */
+let stepUp: Promise<boolean> | null = null;
+
+/**
+ * Every write goes through here. A risky action answers AUTH_STEP_UP_REQUIRED when the password was
+ * last confirmed too long ago: the person is asked for it, then the write is sent once more. If they
+ * cancel (or no pop-up is mounted, as on a public page) the first answer is returned unchanged.
+ */
+export async function send(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+) {
+  const first = await request(method, path, body);
+  if (first.data.code !== 'AUTH_STEP_UP_REQUIRED' || !askStepUp) return first;
+  stepUp ??= askStepUp().finally(() => {
+    stepUp = null;
+  });
+  return (await stepUp) ? request(method, path, body) : first;
 }
 
 /**

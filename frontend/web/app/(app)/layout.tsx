@@ -13,6 +13,7 @@ import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
 import { PendingPaymentReminder } from './pending-payment-reminder';
 import { PresencePing } from './presence-ping';
+import { StepUpDialog } from './step-up-dialog';
 import { Topbar } from './topbar';
 import { TrialBand } from './trial-band';
 import { UiSounds } from './ui-sounds';
@@ -76,6 +77,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </main>
       <SiteFooter compact />
       <Assistant />
+      <StepUpDialog />
       {session.mfaRequired && !session.mfaVerified ? (
         <MfaPrompt />
       ) : (
