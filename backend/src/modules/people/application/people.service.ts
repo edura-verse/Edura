@@ -842,16 +842,14 @@ export class PeopleService {
           mustChangePassword: true,
         })),
       );
-      await tx
-        .insert(memberships)
-        .values(
-          c.map((p) => ({
-            id: p.membershipId,
-            institutionId: inst,
-            userId: p.userId,
-            status: 'pending_payment' as const,
-          })),
-        );
+      await tx.insert(memberships).values(
+        c.map((p) => ({
+          id: p.membershipId,
+          institutionId: inst,
+          userId: p.userId,
+          status: 'pending_payment' as const,
+        })),
+      );
       // Students and guardians hold their role with no campus (assignmentCampus).
       await tx.insert(membershipRoles).values(
         c.map((p) => ({

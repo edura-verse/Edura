@@ -57,6 +57,10 @@ Every error is `application/problem+json` (RFC 9457):
 | `AUTH_MFA_NOT_STARTED` | 409 | `FAILED_PRECONDITION` | Multi-factor enrolment has not been started |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | `FAILED_PRECONDITION` | The temporary password must be changed before using the application |
 | `AUTH_CURRENT_PASSWORD_INCORRECT` | 400 | `INVALID_ARGUMENT` | The current password is incorrect |
+| `AUTH_EMAIL_VERIFICATION_REQUIRED` | 403 | `FAILED_PRECONDITION` | Confirm an email address before using the application |
+| `AUTH_EMAIL_CODE_INCORRECT` | 400 | `INVALID_ARGUMENT` | The code is wrong or has expired |
+| `EMAIL_NOT_CONFIGURED` | 503 | `FAILED_PRECONDITION` | Email is not set up on this server |
+| `EMAIL_NOT_SENT` | 503 | `UNAVAILABLE` | The email could not be sent. Try again in a few minutes |
 | `MCP_CONNECTION_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | You already have 5 AI app connections; remove one first |
 
 ## People
