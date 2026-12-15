@@ -61,7 +61,14 @@ function routes(): Route[] {
 //  - /enquire/:code (os-s5): the public admission form (rate limited, honeypot, never makes an account).
 //  - /webhooks/comms/... (os-s6) and /payments/webhooks/... (os-s2): provider callbacks whose
 //    signature is checked over the raw body before anything is read.
+//  - /admin/backup, /admin/users-export, /debug/env, /legacy/login, /oauth/token: decoys (security
+//    spec, Layer 1). They return a fake key and ban whoever calls them; no real data behind them.
 const OPEN_ON_PURPOSE = new Set<string>([
+  'GET /admin/backup',
+  'GET /admin/users-export',
+  'GET /debug/env',
+  'POST /legacy/login',
+  'POST /oauth/token',
   'GET /billing/plans',
   'GET /branding/:code',
   'GET /branding/:code/logo',

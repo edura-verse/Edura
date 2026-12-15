@@ -7,6 +7,7 @@ import { ALL_CAMPUSES, Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { SecurityService } from '../../../platform/security/security.service.js';
 import { currentPlan } from '../../billing/application/billing.service.js';
 import { VOUCHER_STATUS } from '../../fees/application/fees.service.js';
 import { API_KEY_PREFIX, type ApiScope, hashKey } from '../application/api-keys.js';
@@ -44,6 +45,7 @@ export class PublicApiController {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(RateLimits) private readonly limits: RateLimits,
+    @Inject(SecurityService) private readonly security: SecurityService,
   ) {}
 
   /**
@@ -59,8 +61,15 @@ export class PublicApiController {
   ): Promise<T> {
     const h = req.headers.authorization ?? '';
     const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-    if (!token.startsWith(API_KEY_PREFIX) || token.length > 100)
+    if (!token.startsWith(API_KEY_PREFIX) || token.length > 100) {
+      await this.security.delayFailure(req.ip);
       throw new AppError('AUTH_UNAUTHENTICATED');
+    }
+    // A decoy key (handed to a scanner by a honeypot) burns whoever uses it, then fails like any bad key.
+    if (this.security.checkCanary(req.ip, token)) {
+      await this.security.delayFailure(req.ip);
+      throw new AppError('AUTH_UNAUTHENTICATED');
+    }
     const [k] = (
       await this.db.global((tx) =>
         tx.execute<{
@@ -71,7 +80,10 @@ export class PublicApiController {
         }>(sql`select * from api_key_resolve(${hashKey(token)})`),
       )
     ).rows;
-    if (!k) throw new AppError('AUTH_UNAUTHENTICATED');
+    if (!k) {
+      await this.security.delayFailure(req.ip);
+      throw new AppError('AUTH_UNAUTHENTICATED');
+    }
     const limit = this.limits.publicApi.check(k.o_key_id);
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
     return this.db.withTenant(

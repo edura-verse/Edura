@@ -41,6 +41,20 @@ const schema = z.object({
   RATE_LIMIT_TENANT_PER_MINUTE: z.coerce.number().int().positive().default(3000),
   // Changes (POST/PUT/PATCH/DELETE) per signed-in person: far below reads, against scripted abuse.
   RATE_LIMIT_USER_WRITES_PER_MINUTE: z.coerce.number().int().positive().default(60),
+  // Three-layer security (docs/superpowers/specs/2026-12-15-three-layer-security-design.md).
+  // off = nothing scored; watch = scored, logged and stored but nobody is ever slowed, refused or
+  // locked; on = enforced. Production stays on `watch` until trusted devices exist, because the
+  // account cooldown is only safe once a known device can bypass it.
+  SECURITY_MODE: z.enum(['off', 'watch', 'on']).default('watch'),
+  // How many failed answers the tarpit may hold open at once; beyond it a failure is answered
+  // immediately, so the trap cannot exhaust our own sockets.
+  TARPIT_MAX_HELD: z.coerce.number().int().min(0).default(200),
+  // Staff, administrators, teachers and Owners must use two-step verification from this date
+  // (ISO date, e.g. 2027-01-15). Unset = the old rule only (a role flagged requires_mfa).
+  MFA_STAFF_ENFORCED_FROM: z.preprocess(
+    blank,
+    z.string().datetime({ offset: true }).or(z.string().date()).optional(),
+  ),
   DATABASE_URL: z.string().min(1),
   // Deliberately no PLATFORM_DATABASE_URL: the tenant-facing API process never holds the
   // cross-tenant role. Only the seed/CLI scripts and a future separate platform service do.

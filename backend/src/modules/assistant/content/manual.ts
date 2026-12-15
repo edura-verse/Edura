@@ -52,7 +52,7 @@ export const MANUAL: Manual[] = [
       '4. Students: type the organization code, your username and your password.',
       '5. If two-step verification is on for your account, type the 6-digit code from your authenticator app.',
       'Every person has their own sign-in, so nobody needs to share a password and every action is recorded against the right person.',
-      'Tip: Too many wrong tries in a short time are blocked for a while to stop password guessing. Wait a few minutes and try again.',
+      'Tip: After a few wrong passwords in a row, the account waits before the next try: 1 minute, then 5, 15 and 60, up to 4 hours. During the wait even the right password is refused with the same message, so type nothing and wait, or ask an administrator to reset your password, which ends the wait at once. On a busy network wrong answers also come back more slowly; a right password is never slowed.',
     ],
   },
   {

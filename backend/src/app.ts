@@ -12,6 +12,7 @@ import { ProblemFilter } from './platform/http/problem.js';
 import { ipKey } from './platform/http/rate-limit.js';
 import { RateLimits } from './platform/http/rate-limits.js';
 import { loadRegistrations } from './platform/registrations.js'; // os-s1
+import { SecurityService } from './platform/security/security.service.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SLOW_MS = 1000;
@@ -67,6 +68,7 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
     done(null, tap);
   });
   const limits = app.get(RateLimits);
+  const security = app.get(SecurityService);
   // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
   // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
   fastify.addHook('onRequest', async (req, reply) => {
@@ -76,10 +78,26 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
       origin &&
       !originAllowed(origin, env.WEB_ORIGINS, env.SITE_DOMAIN)
     ) {
+      security.ipEvent(req.ip, 'origin');
       return reply
         .status(403)
         .header('content-type', 'application/problem+json')
         .send(problem('ORIGIN_NOT_ALLOWED', undefined, req.id));
+    }
+  });
+  // The gate (security spec, Layer 1): a banned address is refused before any work. Requests that
+  // carry a session cookie are never gated: whether the cookie is valid is the auth guard's job, so a
+  // forged one buys nothing and a real user on a banned school network keeps working. Health probes too.
+  fastify.addHook('onRequest', async (req, reply) => {
+    if (req.url === '/healthz' || req.url === '/readyz') return;
+    if (req.cookies?.[env.SESSION_COOKIE_NAME]) return;
+    const wait = security.banRemainingS(req.ip);
+    if (wait > 0) {
+      return reply
+        .status(429)
+        .header('retry-after', String(wait))
+        .header('content-type', 'application/problem+json')
+        .send(problem('RATE_LIMITED', undefined, req.id));
     }
   });
   // Broad per-IP ceiling on every request, before any authentication work. Health probes are
@@ -120,6 +138,15 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
         `slow ${req.method} ${req.routeOptions.url ?? '?'} ${reply.statusCode} ${Math.round(reply.elapsedTime)}ms`,
       );
     }
+  });
+  // What every response tells us about the caller (429s, stale cookies, scans): scoring only.
+  fastify.addHook('onResponse', async (req, reply) => {
+    if (req.url === '/healthz' || req.url === '/readyz') return;
+    security.observe(req.ip, {
+      status: reply.statusCode,
+      hasSession: Boolean(req.cookies?.[env.SESSION_COOKIE_NAME]),
+      path: req.url.split('?')[0] ?? '',
+    });
   });
   app.enableShutdownHooks();
   return app;

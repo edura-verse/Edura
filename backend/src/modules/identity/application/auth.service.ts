@@ -4,6 +4,7 @@ import { recordAudit } from '../../../platform/audit/audit.js';
 import type { AuthContext } from '../../../platform/authz/access.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { SecurityService } from '../../../platform/security/security.service.js';
 import { loginIdentifiers } from '../../people/infrastructure/schema.js';
 import {
   type MembershipSummary,
@@ -29,6 +30,7 @@ export class AuthService {
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(MfaService) private readonly mfa: MfaService,
+    @Inject(SecurityService) private readonly security: SecurityService,
   ) {}
 
   /** Finds the account for an email login, or for a (school code, username) student login. */
@@ -85,9 +87,21 @@ export class AuthService {
     const { row, institutionId } = await this.findAccount(input);
     // Always verify something, so timing does not reveal whether the account exists.
     const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
+    if (!ok) {
+      // A wrong guess heats the network, and the account too when there is a password to guess.
+      this.security.loginFailed(
+        meta.ip ?? '',
+        row?.hash ? row.user.id : null,
+        row?.hash ? 'password' : 'unknown',
+      );
+    }
     if (!row?.hash || !ok || row.user.status !== 'active') {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
+    // A cooldown (or lock) is silent: even the right password gets the wrong-password answer, and
+    // adds nothing, so a correct guess cannot be told apart and the wait cannot be stretched by it.
+    // Verified first on purpose, so the timing stays the same.
+    if (this.security.accountBlocked(row.user.id)) throw new AppError('AUTH_INVALID_CREDENTIALS');
 
     let memberships = await this.tenancy.listActiveMemberships(row.user.id);
     // The door the person picked must match who they are. This runs only after the password was
@@ -125,6 +139,7 @@ export class AuthService {
     if (await this.mfa.hasFactor(row.user.id)) {
       if (!input.code && !input.recoveryCode) throw new AppError('AUTH_MFA_CODE_REQUIRED');
       if (!(await this.mfa.verifyLogin(row.user.id, input))) {
+        this.security.loginFailed(meta.ip ?? '', row.user.id, 'mfa');
         throw new AppError('AUTH_INVALID_CREDENTIALS');
       }
       mfaVerifiedAt = new Date();
@@ -137,6 +152,7 @@ export class AuthService {
       mfaVerifiedAt,
       ...meta,
     });
+    this.security.loginSucceeded(row.user.id);
     if (chosen) await this.auditLogin(chosen.institutionId, row.user.id);
     return { ...session, user: row.user, memberships, active: chosen };
   }
