@@ -31,6 +31,8 @@ export interface AuthContext {
   roles: string[];
   /** Temporary password issued by an administrator: only change-password/me/logout are allowed. */
   mustChangePassword: boolean;
+  /** Username account without a confirmed email (spec 2026-12-15 §2.3): only me/logout/the email step. */
+  mustVerifyEmail: boolean;
   /** Active campus; null at organization level or when the member has no campus (guardians). */
   campusId: string | null;
   /** True only at organization level (org-wide role, 2+ campuses). */
@@ -65,6 +67,10 @@ export const LiveWrites = () => SetMetadata(LIVE_WRITES_KEY, true);
 
 /** Marks the few routes usable while a temporary password is still in place. */
 export const AllowWhilePasswordChangeRequired = () => SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
+
+export const ALLOW_EMAIL_UNVERIFIED_KEY = 'edura:allow-email-unverified';
+/** Reachable before a username account has confirmed its email (the email step itself, me, logout). */
+export const AllowWhileEmailUnverified = () => SetMetadata(ALLOW_EMAIL_UNVERIFIED_KEY, true);
 
 /** Every route MUST carry exactly one of these. A route with none is rejected at boot and at request time. */
 export const Public = () => SetMetadata(ACCESS_KEY, { kind: 'public' } satisfies Access);
@@ -133,6 +139,16 @@ export class AuthGuard implements CanActivate {
       ])
     ) {
       throw new AppError('AUTH_PASSWORD_CHANGE_REQUIRED');
+    }
+    if (
+      auth.mustVerifyEmail &&
+      !auth.mustChangePassword &&
+      !this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_EMAIL_UNVERIFIED_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    ) {
+      throw new AppError('AUTH_EMAIL_VERIFICATION_REQUIRED');
     }
     // AI app connections only ever read (spec 2026-11-30 §4).
     if (auth.viaMcp && !['GET', 'HEAD'].includes(req.method))

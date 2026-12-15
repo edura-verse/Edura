@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  AllowWhileEmailUnverified,
   AllowWhilePasswordChangeRequired,
   Auth,
   type AuthContext,
@@ -19,11 +20,14 @@ import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { OrganizationsService } from '../../organizations/organizations.service.js';
 import { AuthService } from '../application/auth.service.js';
+import { ContactEmailService } from '../application/contact-email.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import { SessionService } from '../application/sessions.service.js';
 import { SIGN_IN_DOORS } from '../application/sign-in-door.js';
 
 const NAMES_TTL_MS = 30_000;
+/** A student's or parent's contact address (spec 2026-12-15 §2.3). */
+const contactEmail = z.string().trim().toLowerCase().email().max(254);
 const names = new TtlCache<{
   name?: string;
   institution?: { name: string; brand_color: string | null; has_logo: boolean };
@@ -74,6 +78,7 @@ export class AuthController {
     @Inject(Db) private readonly db: Db,
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
+    @Inject(ContactEmailService) private readonly contactEmail: ContactEmailService,
   ) {}
 
   @Public()
@@ -141,6 +146,7 @@ export class AuthController {
 
   @SessionOnly()
   @AllowWhilePasswordChangeRequired()
+  @AllowWhileEmailUnverified()
   @Post('logout')
   @HttpCode(204)
   async logout(@Auth() auth: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
@@ -209,6 +215,7 @@ export class AuthController {
 
   @SessionOnly()
   @AllowWhilePasswordChangeRequired()
+  @AllowWhileEmailUnverified()
   @Get('me')
   async me(@Auth() auth: AuthContext) {
     // Display details for the app bar. Cosmetic, so a rename shows within NAMES_TTL_MS.
@@ -257,6 +264,7 @@ export class AuthController {
       mfaRequired: auth.mfaRequired,
       mfaVerified: auth.mfaVerified,
       mustChangePassword: auth.mustChangePassword,
+      mustVerifyEmail: auth.mustVerifyEmail,
       roles: auth.roles,
       campus: auth.campuses.find((c) => c.id === auth.campusId) ?? null,
       campuses: auth.campuses,
@@ -278,6 +286,7 @@ export class AuthController {
 
   @SessionOnly()
   @AllowWhilePasswordChangeRequired()
+  @AllowWhileEmailUnverified()
   @Post('change-password')
   @HttpCode(204)
   async changePassword(
@@ -295,6 +304,35 @@ export class AuthController {
     });
     this.limits.mfaConfirm.reset(`pw:${auth.userId}`);
     this.setCookie(reply, session.token);
+  }
+
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-email/send')
+  @HttpCode(200)
+  sendContactCode(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const { email } = z.object({ email: contactEmail }).parse(raw);
+    return this.contactEmail.send(auth.userId, email);
+  }
+
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-email/confirm')
+  @HttpCode(204)
+  async confirmContactEmail(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = z
+      .object({
+        email: contactEmail,
+        code: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/),
+      })
+      .parse(raw);
+    const limit = this.limits.mfaConfirm.check(`ce:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    await this.contactEmail.confirm(auth, b.email, b.code);
+    this.limits.mfaConfirm.reset(`ce:${auth.userId}`);
   }
 
   @SessionOnly()

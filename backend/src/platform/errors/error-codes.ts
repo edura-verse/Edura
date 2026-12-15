@@ -48,6 +48,13 @@ export const ERROR_CATALOG = {
     title: 'The temporary password must be changed before using the application',
   },
   AUTH_CURRENT_PASSWORD_INCORRECT: { status: 400, title: 'The current password is incorrect' },
+  AUTH_EMAIL_VERIFICATION_REQUIRED: {
+    status: 403,
+    title: 'Confirm your email address before using the application',
+  },
+  AUTH_EMAIL_CODE_INCORRECT: { status: 400, title: 'The code is wrong or has expired' },
+  EMAIL_NOT_CONFIGURED: { status: 503, title: 'Email is not set up on this server' },
+  EMAIL_NOT_SENT: { status: 503, title: 'The email could not be sent. Try again in a few minutes' },
   MCP_CONNECTION_LIMIT: {
     status: 409,
     title: 'You already have 5 AI app connections; remove one first',
@@ -634,6 +641,9 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   PLAN_TEACHER_LIMIT: 'RESOURCE_EXHAUSTED',
   PLAN_INSTITUTE_LIMIT: 'RESOURCE_EXHAUSTED',
   AUTH_PASSWORD_CHANGE_REQUIRED: 'FAILED_PRECONDITION',
+  AUTH_EMAIL_VERIFICATION_REQUIRED: 'FAILED_PRECONDITION',
+  EMAIL_NOT_CONFIGURED: 'FAILED_PRECONDITION',
+  EMAIL_NOT_SENT: 'UNAVAILABLE',
   TENANT_NOT_SELECTED: 'FAILED_PRECONDITION',
   CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
   STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',

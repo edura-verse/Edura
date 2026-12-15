@@ -104,6 +104,7 @@ import {
 import { HrController, MyHrController } from './modules/hr/http/hr.controller.js';
 import { LeaveController, MyLeaveController } from './modules/hr/http/leave.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
+import { ContactEmailService } from './modules/identity/application/contact-email.service.js';
 import { MfaService } from './modules/identity/application/mfa.service.js';
 import { OtpService } from './modules/identity/application/otp.service.js';
 import { AccessCache, SessionService } from './modules/identity/application/sessions.service.js';
@@ -439,6 +440,7 @@ export class AppModule {
         AuthService,
         MfaService,
         OtpService,
+        ContactEmailService,
         // Contact-email codes (spec 2026-12-15 §2.3); null when the gate is off, so nothing is sent.
         { provide: EMAIL, useValue: contactEmailGateOn(env) ? createEmail(env) : null },
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
