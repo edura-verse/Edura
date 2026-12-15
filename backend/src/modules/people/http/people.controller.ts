@@ -15,6 +15,7 @@ import { Auth, type AuthContext, RequirePermission } from '../../../platform/aut
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
+import { SecurityService } from '../../../platform/security/security.service.js';
 import { PeopleService } from '../application/people.service.js';
 
 // Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
@@ -149,7 +150,10 @@ export function allCampusesOwnerOnly(a: AuthContext) {
 
 @Controller('people')
 export class PeopleController {
-  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+  constructor(
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(SecurityService) private readonly security: SecurityService,
+  ) {}
 
   private actor = actorOf;
 
@@ -250,7 +254,13 @@ export class PeopleController {
   @RequirePermission('people:manage')
   @Post(':membershipId/reset-password')
   @HttpCode(200)
-  reset(@Auth() a: AuthContext, @Param('membershipId') id: string) {
-    return this.people.resetPassword(this.actor(a), a.permissions, z.string().uuid().parse(id));
+  async reset(@Auth() a: AuthContext, @Param('membershipId') id: string) {
+    const { tempPassword, userId } = await this.people.resetPassword(
+      this.actor(a),
+      a.permissions,
+      z.string().uuid().parse(id),
+    );
+    this.security.clearAccount(userId); // a new temporary password ends any wait at once
+    return { tempPassword }; // the person's id is not the client's business
   }
 }

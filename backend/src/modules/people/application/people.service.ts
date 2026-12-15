@@ -994,7 +994,7 @@ export class PeopleService {
         entityId: membershipId,
       }),
     );
-    return { tempPassword };
+    return { tempPassword, userId };
   }
 
   /**

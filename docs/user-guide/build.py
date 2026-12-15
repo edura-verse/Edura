@@ -120,7 +120,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Students: type the organization code, your username and your password.",
        "If two-step verification is on for your account, type the 6-digit code from your authenticator app."],
       "Every person has their own sign-in, so nobody needs to share a password and every action is recorded against the right person.",
-      "Too many wrong tries in a short time are blocked for a while to stop password guessing. Wait a few minutes and try again."),
+      "After a few wrong passwords in a row, the account waits before the next try: 1 minute, then 5, 15 and 60, up to 4 hours. During the wait even the right password is refused with the same message, so type nothing and wait, or ask an administrator to reset your password, which ends the wait at once. On a busy network wrong answers also come back more slowly; a right password is never slowed."),
     F("First sign-in and changing your password", "My Account &rarr; Change Password", "Everyone",
       "New staff, students and guardians receive a temporary password from the institute. Edura asks them to choose their own password the first time they sign in.",
       ["Sign in with the temporary password you were given.",

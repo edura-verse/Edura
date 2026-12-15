@@ -17,6 +17,7 @@ import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { SecurityService } from '../../../platform/security/security.service.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { OrganizationsService } from '../../organizations/organizations.service.js';
 import { AuthService } from '../application/auth.service.js';
@@ -76,6 +77,7 @@ export class AuthController {
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(ENV) private readonly env: Env,
     @Inject(Db) private readonly db: Db,
+    @Inject(SecurityService) private readonly security: SecurityService,
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
     @Inject(ContactEmailService) private readonly contactEmail: ContactEmailService,
@@ -97,7 +99,15 @@ export class AuthController {
     if (limits.some((l) => !l.allowed)) {
       throw new AppError('RATE_LIMITED', undefined, Math.max(...limits.map((l) => l.retryAfterS)));
     }
-    const r = await this.auth.login(body, { ip: req.ip, userAgent: req.headers['user-agent'] });
+    const r = await this.auth
+      .login(body, { ip: req.ip, userAgent: req.headers['user-agent'] })
+      .catch(async (e: unknown) => {
+        // Only a wrong answer is held (and only on a hot network). Asking for the one-time code,
+        // or any other step, is not a failure.
+        if (e instanceof AppError && e.code === 'AUTH_INVALID_CREDENTIALS')
+          await this.security.delayFailure(req.ip);
+        throw e;
+      });
     this.limits.loginIdentity.reset(idKey);
     this.setCookie(reply, r.token);
     return {
