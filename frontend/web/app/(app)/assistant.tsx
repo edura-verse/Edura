@@ -332,6 +332,16 @@ const INPUT: Record<string, string> = {
 };
 
 /** Rahbar's proposed change: nothing happens until the person checks the values and confirms. */
+/** Up to this many choices show as option buttons (a multiple-choice question); more stay a list. */
+const BUTTONS = 6;
+/** Lists longer than this get a search box. */
+const SEARCH = 10;
+
+/**
+ * Rahbar's proposed change as one quiz card (owner 2026-12-15): everything still missing is asked
+ * at once, short choices as option buttons, the rest as labelled boxes. Nothing happens until the
+ * person presses Confirm.
+ */
 function ActionCard({
   card,
   busy,
@@ -344,62 +354,132 @@ function ActionCard({
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(card.fields.map((f) => [f.key, f.value])),
   );
+  const [find, setFind] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState<string[]>([]);
   const [state, setState] = useState<'open' | 'done' | 'cancelled'>('open');
   const uid = useId();
-  const set = (k: string, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  const set = (k: string, v: string) => {
+    setValues((x) => ({ ...x, [k]: v }));
+    setMissing((m) => m.filter((x) => x !== k));
+  };
   if (state !== 'open')
     return (
       <p className="muted">{state === 'done' ? 'Done.' : 'Cancelled. Nothing was changed.'}</p>
     );
+  const blank = card.fields.filter((f) => f.required && !values[f.key]?.trim()).length;
   return (
     <form
       className={s.card}
+      noValidate
       onSubmit={async (e) => {
         e.preventDefault();
+        const empty = card.fields.filter((f) => f.required && !values[f.key]?.trim());
+        if (empty.length) {
+          setMissing(empty.map((f) => f.key));
+          return;
+        }
         if (await onConfirm(card, values)) setState('done');
       }}
     >
-      {card.fields.map((f) => (
-        <label key={f.key} htmlFor={`${uid}-${f.key}`}>
+      <p className={s.cardHint}>
+        {blank
+          ? `Fill in the ${blank === 1 ? 'blank' : `${blank} blanks`} marked *, check the rest, then press Confirm.`
+          : 'Check the details, then press Confirm.'}
+      </p>
+      {card.fields.map((f) => {
+        const id = `${uid}-${f.key}`;
+        const bad = missing.includes(f.key);
+        const title = (
           <span>
             {f.label}
             {f.required && ' *'}
           </span>
-          {f.options ? (
-            <select
-              id={`${uid}-${f.key}`}
-              value={values[f.key] ?? ''}
-              required={f.required}
-              onChange={(e) => set(f.key, e.target.value)}
-            >
-              <option value="">Choose…</option>
+        );
+        if (f.options && f.options.length <= BUTTONS)
+          return (
+            <fieldset key={f.key} className={`${s.choices} ${bad ? s.bad : ''}`}>
+              <legend>{title}</legend>
               {f.options.map((o) => (
-                <option key={o.value} value={o.value}>
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`chip ${s.choice}`}
+                  aria-pressed={values[f.key] === o.value}
+                  onClick={() =>
+                    set(f.key, values[f.key] === o.value && !f.required ? '' : o.value)
+                  }
+                >
                   {o.label}
-                </option>
+                </button>
               ))}
-            </select>
-          ) : f.type === 'textarea' ? (
-            <textarea
-              id={`${uid}-${f.key}`}
-              dir="auto"
-              value={values[f.key] ?? ''}
-              required={f.required}
-              onChange={(e) => set(f.key, e.target.value)}
-            />
-          ) : (
-            <input
-              id={`${uid}-${f.key}`}
-              dir="auto"
-              type={INPUT[f.type] ?? 'text'}
-              step={f.type === 'money' ? '0.01' : undefined}
-              value={values[f.key] ?? ''}
-              required={f.required}
-              onChange={(e) => set(f.key, e.target.value)}
-            />
-          )}
-        </label>
-      ))}
+            </fieldset>
+          );
+        if (f.options) {
+          const q = (find[f.key] ?? '').toLowerCase();
+          const shown = f.options.filter(
+            (o) => !q || o.value === values[f.key] || o.label.toLowerCase().includes(q),
+          );
+          return (
+            <label key={f.key} htmlFor={id} className={bad ? s.bad : undefined}>
+              {title}
+              {f.options.length > SEARCH && (
+                <input
+                  type="search"
+                  dir="auto"
+                  placeholder="Search…"
+                  aria-label={`Search ${f.label}`}
+                  value={find[f.key] ?? ''}
+                  onChange={(e) => setFind((x) => ({ ...x, [f.key]: e.target.value }))}
+                />
+              )}
+              <select
+                id={id}
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(f.key, e.target.value)}
+              >
+                <option value="">{shown.length ? 'Choose…' : 'Nothing matches'}</option>
+                {shown.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
+        return (
+          <label key={f.key} htmlFor={id} className={bad ? s.bad : undefined}>
+            {title}
+            {f.type === 'textarea' ? (
+              <textarea
+                id={id}
+                dir="auto"
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(f.key, e.target.value)}
+              />
+            ) : (
+              <input
+                id={id}
+                dir="auto"
+                type={INPUT[f.type] ?? 'text'}
+                step={f.type === 'money' ? '0.01' : undefined}
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(f.key, e.target.value)}
+              />
+            )}
+          </label>
+        );
+      })}
+      {missing.length > 0 && (
+        <p className={s.badNote} role="alert">
+          Still blank:{' '}
+          {card.fields
+            .filter((f) => missing.includes(f.key))
+            .map((f) => f.label)
+            .join(', ')}
+          .
+        </p>
+      )}
       <div className={s.cardButtons}>
         <button type="submit" className="btn small" disabled={busy}>
           Confirm

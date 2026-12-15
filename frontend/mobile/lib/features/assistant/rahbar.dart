@@ -343,12 +343,19 @@ class _ActionCardState extends ConsumerState<_ActionCard> {
     'textarea': TextInputType.multiline,
   };
 
+  /// Required fields left blank after Confirm was pressed (owner 2026-12-15: ask everything at once).
+  Set<String> _missing = {};
+
+  bool _blank(Map f) => f['required'] == true && (_values['${f['key']}'] ?? '').trim().isEmpty;
+
   Future<void> _confirm() async {
-    for (final f in _fields) {
-      if (f['required'] == true && (_values['${f['key']}'] ?? '').trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fill in ${f['label']}.')));
-        return;
-      }
+    final empty = {
+      for (final f in _fields)
+        if (_blank(f)) '${f['key']}',
+    };
+    if (empty.isNotEmpty) {
+      setState(() => _missing = empty);
+      return;
     }
     setState(() => _busy = true);
     final ok = await ref.read(rahbarProvider.notifier).confirm('${widget.card['name']}', _values);
@@ -357,6 +364,68 @@ class _ActionCardState extends ConsumerState<_ActionCard> {
       _busy = false;
       _state = ok ? 'done' : 'open';
     });
+  }
+
+  void _set(String key, String v) => setState(() {
+    _values[key] = v;
+    _missing.remove(key);
+  });
+
+  /// Up to 6 choices are option buttons (a multiple-choice question); longer lists can be searched.
+  Widget _field(Map f) {
+    final key = '${f['key']}';
+    final label = '${f['label']}${f['required'] == true ? ' *' : ''}';
+    final error = _missing.contains(key) ? 'Fill this in' : null;
+    final options = f['options'] is List ? [for (final o in f['options'] as List) o as Map] : null;
+    if (options != null && options.length <= 6) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: error == null ? Edu.muted : Edu.danger)),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final o in options)
+                ChoiceChip(
+                  label: Text('${o['label']}'),
+                  selected: _values[key] == '${o['value']}',
+                  onSelected: (on) => _set(key, on ? '${o['value']}' : ''),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (options != null) {
+      return LayoutBuilder(
+        builder: (_, box) => DropdownMenu<String>(
+          width: box.maxWidth,
+          label: Text(label),
+          errorText: error,
+          initialSelection: (_values[key] ?? '').isEmpty ? null : _values[key],
+          enableFilter: options.length > 10,
+          requestFocusOnTap: options.length > 10,
+          menuHeight: 300,
+          dropdownMenuEntries: [
+            for (final o in options) DropdownMenuEntry(value: '${o['value']}', label: '${o['label']}'),
+          ],
+          onSelected: (v) => _set(key, v ?? ''),
+        ),
+      );
+    }
+    return TextFormField(
+      initialValue: _values[key],
+      keyboardType: _keyboard[f['type']],
+      maxLines: f['type'] == 'textarea' ? 3 : 1,
+      decoration: InputDecoration(
+        labelText: label,
+        errorText: error,
+        hintText: f['type'] == 'date' ? 'YYYY-MM-DD' : null,
+      ),
+      onChanged: (v) => _set(key, v),
+    );
   }
 
   @override
@@ -370,39 +439,20 @@ class _ActionCardState extends ConsumerState<_ActionCard> {
         ),
       );
     }
+    final blanks = _fields.where(_blank).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final f in _fields)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: f['options'] is List
-                ? DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: (_values['${f['key']}'] ?? '').isEmpty ? null : _values['${f['key']}'],
-                    decoration: InputDecoration(
-                      labelText: '${f['label']}${f['required'] == true ? ' *' : ''}',
-                    ),
-                    items: [
-                      for (final o in f['options'] as List)
-                        DropdownMenuItem(
-                          value: '${o['value']}',
-                          child: Text('${o['label']}', overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    onChanged: (v) => _values['${f['key']}'] = v ?? '',
-                  )
-                : TextFormField(
-                    initialValue: _values['${f['key']}'],
-                    keyboardType: _keyboard[f['type']],
-                    maxLines: f['type'] == 'textarea' ? 3 : 1,
-                    decoration: InputDecoration(
-                      labelText: '${f['label']}${f['required'] == true ? ' *' : ''}',
-                      hintText: f['type'] == 'date' ? 'YYYY-MM-DD' : null,
-                    ),
-                    onChanged: (v) => _values['${f['key']}'] = v,
-                  ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            blanks == 0
+                ? 'Check the details, then press Confirm.'
+                : 'Fill in the ${blanks == 1 ? 'blank' : '$blanks blanks'} marked *, check the rest, then press Confirm.',
+            style: const TextStyle(color: Edu.muted),
           ),
+        ),
+        for (final f in _fields) Padding(padding: const EdgeInsets.only(top: 10), child: _field(f)),
         const SizedBox(height: 12),
         Row(
           children: [
