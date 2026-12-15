@@ -10,6 +10,10 @@ vi.mock('../lib/client', async (orig) => ({
 }));
 
 import { Importer, ImportReview } from '../app/(app)/students/import/importer';
+import {
+  StudentImporter,
+  StudentImportReview,
+} from '../app/(app)/students/import/student-importer';
 import { send } from '../lib/client';
 
 const pdf = () => new File(['%PDF-1.4'], 'class-6.pdf', { type: 'application/pdf' });
@@ -23,23 +27,48 @@ const STUDENTS = {
     {
       name: 'Amna Khan',
       username: 'amna.khan',
-      guardian: { name: 'Imran', email: 'imran@example.com', phone: '03001234567' },
+      place: { className: 'grade 5', section: 'a' },
+      matchKey: 'grade 5|a|',
     },
     {
-      name: 'Bad Row',
-      username: 'bad.row',
-      guardian: { name: 'Imran', email: 'imran@example.com', phone: '123' },
+      name: 'Bilal Ahmed',
+      username: 'bilal.ahmed',
+      place: { className: 'panchvi', section: 'b' },
+      matchKey: 'panchvi|b|',
     },
   ],
-  columns: [
-    { key: 'guardian.phone', field: 'Guardian phone', header: 'Contact No.' },
-    { key: 'guardian.name', field: 'Guardian name', header: "Father's Name" },
-    { key: 'name', field: 'Student name', header: 'Name of Student' },
-  ],
+  columns: [],
   missing: [],
-  ignored: ['Sr#', 'Class'],
+  ignored: [],
   generatedUsernames: 2,
+  places: {
+    campuses: [{ id: 'main', name: 'Main Campus' }],
+    classes: [
+      { id: 'g5a', campusId: 'main', name: 'Grade 5 A', section: 'Primary' },
+      { id: 'g5b', campusId: 'main', name: 'Grade 5 B', section: 'Primary' },
+    ],
+  },
+  matches: [
+    {
+      key: 'grade 5|a|',
+      className: 'grade 5',
+      section: 'a',
+      campus: '',
+      classId: 'g5a',
+      how: 'letter',
+    },
+    {
+      key: 'panchvi|b|',
+      className: 'panchvi',
+      section: 'b',
+      campus: '',
+      classId: null,
+      how: 'none',
+    },
+  ],
 };
+const studentUpload = async () =>
+  userEvent.upload(screen.getByLabelText('CSV or PDF file') as HTMLInputElement, pdf());
 beforeEach(() => {
   vi.mocked(send).mockReset();
   push.mockReset();
@@ -51,101 +80,101 @@ const handedOver = (kind: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('student import', () => {
-  it('says what is missing, when nothing was found, and when the file is too long', async () => {
-    render(<Importer />);
-    expect(screen.getByRole('link', { name: 'Download a template' }).getAttribute('download')).toBe(
-      'students-template.csv',
-    );
-    reads({ ...STUDENTS, missing: ['Guardian email'] });
-    await upload();
-    expect((await screen.findByRole('alert')).textContent).toMatch(
-      /no column for: Guardian email.*Guardian phone \(“Contact No.”\)/,
-    );
-    expect(screen.queryByRole('button', { name: 'Check the file' })).toBeNull();
+  it('offers a sample, and says when nothing was found or the file is too long', async () => {
+    render(<StudentImporter />);
+    expect(
+      screen
+        .getByRole('link', { name: 'Download a sample with 10 students' })
+        .getAttribute('download'),
+    ).toBe('students-sample.csv');
 
-    reads({ rows: [], columns: [], missing: [], ignored: [] });
-    await upload();
-    expect((await screen.findByRole('alert')).textContent).toMatch(/No list of students/);
+    reads({ ...STUDENTS, rows: [] });
+    await studentUpload();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/No students were found/);
 
-    reads({ ...STUDENTS, rows: Array.from({ length: 301 }, () => STUDENTS.rows[0]) });
-    await upload();
-    expect((await screen.findByRole('alert')).textContent).toMatch(/up to 300 students/);
+    reads({ ...STUDENTS, rows: Array.from({ length: 2001 }, () => STUDENTS.rows[0]) });
+    await studentUpload();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/up to 2000 students/);
 
     reads({ code: 'UNSUPPORTED_MEDIA_TYPE' }, false);
-    await upload();
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Upload a PDF or a CSV/);
+    await studentUpload();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Upload a CSV/);
     expect(push).not.toHaveBeenCalled(); // a file with problems never leaves the upload page
   });
 
-  it('opens what was read on the review page, checks first, then adds and shows the passwords once', async () => {
-    render(<Importer />);
+  it('opens the review page, where classes are matched and changed, flags are ticked, and all are added', async () => {
+    render(<StudentImporter />);
     reads(STUDENTS);
-    await upload();
+    await studentUpload();
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/students/import/review'));
     const [url, init] = vi.mocked(fetch).mock.lastCall as [string, RequestInit];
     expect(url).toBe('/api/student-tools/import/read?kind=students');
-    expect(init.body).toBeInstanceOf(File); // the file itself goes to the server to be read
+    expect(init.body).toBeInstanceOf(File);
     expect(handedOver('students')).toEqual(STUDENTS);
-    expect(screen.queryByRole('table')).toBeNull(); // the upload page does not grow a preview
     cleanup();
 
-    render(<ImportReview />);
-    expect(await screen.findByText(/2 students read/)).toBeTruthy();
-    // The person sees how their own column names were understood, and every row before going on.
-    expect(screen.getByText(/Guardian phone from “Contact No.”/).textContent).toMatch(
-      /Not imported: Sr#, Class\..*no username for 2 students/,
-    );
-    const preview = screen.getByRole('table');
-    expect(within(preview).getByText('amna.khan')).toBeTruthy();
-    expect(within(preview).getByText('03001234567')).toBeTruthy();
+    render(<StudentImportReview />);
+    expect(await screen.findByText(/2 students read: 1 ready, 1 need a class/)).toBeTruthy();
+    expect(screen.getByText('Section read as a letter')).toBeTruthy();
+    expect(screen.getByText('Not matched')).toBeTruthy();
+    // Choosing a class for "panchvi b" applies to every row with that value.
+    await userEvent.selectOptions(screen.getByLabelText('Class for panchvi'), 'g5b');
+    expect(await screen.findByText(/2 students read: 2 ready/)).toBeTruthy();
+    expect(screen.getByText('Chosen by you')).toBeTruthy();
 
     vi.mocked(send).mockResolvedValueOnce({
       ok: true,
       data: {
         valid: 1,
         created: [],
-        errors: [{ row: 2, field: 'guardian.phone', message: 'must be a Pakistani mobile number' }],
+        errors: [],
+        flags: [{ row: 2, message: 'a student called Bilal Ahmed is already in Grade 5 B' }],
       },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Check the file' }));
     expect(send).toHaveBeenLastCalledWith('POST', '/student-tools/import/students', {
       dryRun: true,
-      rows: STUDENTS.rows,
+      rows: [
+        { name: 'Amna Khan', username: 'amna.khan', classId: 'g5a' },
+        { name: 'Bilal Ahmed', username: 'bilal.ahmed', classId: 'g5b' },
+      ],
     });
-    expect(await screen.findByText(/1 row can be added; 1 problem to fix/)).toBeTruthy();
-    const problems = screen.getByRole('table');
-    expect(within(problems).getByText('2')).toBeTruthy(); // the row number shown in the list
-    expect(within(problems).getByText('must be a Pakistani mobile number')).toBeTruthy();
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: /Row 2: .*Already added\?/ }),
+    );
 
     vi.mocked(send).mockResolvedValueOnce({
       ok: true,
       data: {
-        valid: 1,
-        errors: [{ row: 2, message: 'PEOPLE_EMAIL_IN_USE' }],
+        valid: 2,
+        errors: [],
+        flags: [],
         created: [
           {
             row: 1,
             name: 'Amna Khan',
+            className: 'Grade 5 A',
             username: 'amna.khan',
-            tempPassword: 'Temp-Pass-123',
-            guardianTempPassword: null,
+            tempPassword: 'abcd-efgh-jkmn',
+            parentUsername: 'amna.khan.parent',
+            parentEmail: null,
+            parentTempPassword: 'pqrs-tuvw-xyz2',
           },
         ],
       },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Add 1 student' }));
-    expect(vi.mocked(send).mock.lastCall?.[2]).toMatchObject({ dryRun: false });
-    expect(await screen.findByText(/Added 1 student/)).toBeTruthy();
-    expect(screen.getByText('Temp-Pass-123')).toBeTruthy();
-    expect(screen.getByText('existing account')).toBeTruthy();
-    // A row refused while adding says why in words, not as a code.
-    expect(screen.getByText(/row 2 \(That email address already belongs/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Download the passwords/ })).toBeTruthy();
+    expect(vi.mocked(send).mock.lastCall?.[2]).toMatchObject({
+      dryRun: false,
+      rows: [{ classId: 'g5a' }, { classId: 'g5b', confirmDuplicate: true }],
+    });
+    expect(await screen.findByText(/Added 1 student\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download the passwords sheet/ })).toBeTruthy();
     expect(handedOver('students')).toBeNull(); // added: the rows no longer wait in the tab
   });
 
   it('says there is nothing to review when the tab holds no file', async () => {
-    render(<ImportReview />);
+    render(<StudentImportReview />);
     expect(
       (await screen.findByText(/Nothing to review/)).querySelector('a')?.getAttribute('href'),
     ).toBe('/students/import');
@@ -153,7 +182,7 @@ describe('student import', () => {
 
   it('handles a server refusal without losing the file', async () => {
     sessionStorage.setItem('edura-import-students', JSON.stringify(STUDENTS));
-    render(<ImportReview />);
+    render(<StudentImportReview />);
     vi.mocked(send).mockResolvedValueOnce({ ok: false, data: { code: 'AUTHZ_PERMISSION_DENIED' } });
     await userEvent.click(await screen.findByRole('button', { name: 'Check the file' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/do not have permission/);

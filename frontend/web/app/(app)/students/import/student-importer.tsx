@@ -67,6 +67,7 @@ interface Result {
     parentTempPassword: string | null;
   }[];
 }
+const students = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
 // A row that could not be added carries the reason as a code ("PEOPLE_EMAIL_IN_USE").
 const said = (m: string) => (/^[A-Z][A-Z0-9_]+$/.test(m) ? messageFor(m) : m);
 
@@ -309,7 +310,7 @@ export function StudentImportReview() {
             {check && (
               <div className="stack-sm">
                 <p role="status" className={check.errors.length ? 'status warn' : 'status ok'}>
-                  {check.valid} student{check.valid === 1 ? '' : 's'} can be added.
+                  {students(check.valid)} can be added.
                 </p>
                 {check.flags.map((f) => (
                   <label key={`f${f.row}`} className="check">
@@ -358,7 +359,7 @@ export function StudentImportReview() {
                       onClick={() => void run(false)}
                       {...hintProps('students.import.add')}
                     >
-                      {busy ? 'Adding…' : `Add ${check.valid} students`}
+                      {busy ? 'Adding…' : `Add ${students(check.valid)}`}
                     </button>
                     {(check.errors.length > 0 || check.flags.length > 0) && (
                       <span className="muted">
@@ -377,7 +378,7 @@ export function StudentImportReview() {
         <section className="card">
           <div className="card-body stack-sm">
             <p role="status" className="status ok">
-              Added {done.created.length} students. They wait for payment approval, as new students
+              Added {students(done.created.length)}. They wait for payment approval, as new students
               do.
             </p>
             {done.errors.length > 0 && (
