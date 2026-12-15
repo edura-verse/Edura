@@ -278,6 +278,7 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
     `marked the ${type === 'course' ? 'subject' : 'daily'} attendance of ${nm(m) || (type === 'course' ? 'a course' : 'a class')}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}${s(m, 'fromCourseId') ? ' from subject attendance' : ''}`,
   'auth.mfa_enabled': () => 'turned on two-step verification',
   'auth.session_started': () => 'signed in',
+  'auth.new_device': () => 'signed in from a new browser or phone',
   'billing.plan_changed': (m) =>
     s(m, 'from') && s(m, 'to')
       ? `changed the plan from ${s(m, 'from')} to ${s(m, 'to')}`

@@ -7,7 +7,7 @@ import { RESERVED_ROLE_KEYS } from '../../modules/tenancy/application/tenancy.se
 import { recordAudit } from '../audit/audit.js';
 import { Db } from '../db/db.js';
 import { AppError } from '../errors/app-error.js';
-import { Auth, type AuthContext, RequirePermission } from './access.js';
+import { Auth, type AuthContext, RequirePermission, StepUp } from './access.js';
 import { actorOf, tenantCtx } from './actor.js';
 import { isPermission, PERMISSIONS } from './permissions.js';
 import { rolePermissions, roles } from './schema.js';
@@ -65,6 +65,7 @@ export class RolesController {
 
   @RequirePermission('roles:manage')
   @RequireFeature('custom_roles')
+  @StepUp()
   @Post()
   async create(@Auth() auth: AuthContext, @Body() raw: unknown) {
     const body = createRole.parse(raw);

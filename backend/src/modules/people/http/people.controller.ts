@@ -11,11 +11,17 @@ import {
   Query,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  StepUp,
+} from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { SecurityService } from '../../../platform/security/security.service.js';
+import { TrustedDevices } from '../../../platform/security/trusted-devices.js';
 import { PeopleService } from '../application/people.service.js';
 
 // Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
@@ -135,6 +141,7 @@ export class PeopleController {
   constructor(
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(SecurityService) private readonly security: SecurityService,
+    @Inject(TrustedDevices) private readonly devices: TrustedDevices,
   ) {}
 
   private actor = actorOf;
@@ -234,6 +241,7 @@ export class PeopleController {
   }
 
   @RequirePermission('people:manage')
+  @StepUp()
   @Post(':membershipId/reset-password')
   @HttpCode(200)
   async reset(@Auth() a: AuthContext, @Param('membershipId') id: string) {
@@ -242,7 +250,10 @@ export class PeopleController {
       a.permissions,
       z.string().uuid().parse(id),
     );
-    this.security.clearAccount(userId); // a new temporary password ends any wait at once
+    // A new temporary password ends any wait at once, and the person starts with no trusted device:
+    // whoever had their password must not keep a device that skips the next cooldown.
+    this.security.clearAccount(userId);
+    await this.devices.forgetAll(userId);
     return { tempPassword }; // the person's id is not the client's business
   }
 }

@@ -139,6 +139,14 @@ export class HeatMap {
     r.cooldownUntil = 0;
   }
 
+  /** An administrator's reset: the account starts cold again. Locks and bans stay. */
+  cool(key: string, now: number): void {
+    const r = this.rows.get(key);
+    if (!r) return;
+    this.touch(r, now);
+    r.score = 0;
+  }
+
   /** A ban or lock of `baseMs`, doubled for each earlier one, at most 24 h. Returns when it ends. */
   lock(key: string, baseMs: number, now: number): number {
     const r = this.row(key, now);

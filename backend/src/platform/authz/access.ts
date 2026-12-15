@@ -25,6 +25,8 @@ export interface AuthContext {
   membershipId?: string;
   permissions: ReadonlySet<string>;
   mfaVerified: boolean;
+  /** When this session last proved the password (sign-in or step-up); see @StepUp(). */
+  stepUpAt?: Date;
   /** True when any of the membership's roles requires MFA. */
   mfaRequired: boolean;
   /** Role keys of the active membership (owner, teacher, student, guardian, ...). */
@@ -62,6 +64,16 @@ export const LIVE_WRITES_KEY = 'edura:live-writes';
  * liveWrites ceiling instead of userWrites, which a teacher drawing at the board would exhaust.
  */
 export const LiveWrites = () => SetMetadata(LIVE_WRITES_KEY, true);
+
+export const STEP_UP_KEY = 'edura:step-up';
+/** How long a sign-in or a password confirmation counts for a @StepUp() route. */
+export const STEP_UP_WINDOW_MS = 10 * 60_000;
+/**
+ * A risky action (roles, someone else's password, where families pay, administrators, bulk voucher
+ * delete): the password must have been proved within STEP_UP_WINDOW_MS, else AUTH_STEP_UP_REQUIRED
+ * and the client asks for it (POST /v1/auth/step-up) and retries. Security spec, Layer 2.
+ */
+export const StepUp = () => SetMetadata(STEP_UP_KEY, true);
 
 /** Marks the few routes usable while a temporary password is still in place. */
 export const AllowWhilePasswordChangeRequired = () => SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
@@ -170,6 +182,14 @@ export class AuthGuard implements CanActivate {
       if (auth.mfaRequired && !auth.mfaVerified)
         throw new AppError('AUTH_MFA_VERIFICATION_REQUIRED');
       if (!auth.permissions.has(access.permission)) throw new AppError('AUTHZ_PERMISSION_DENIED');
+      if (
+        this.reflector.getAllAndOverride<boolean | undefined>(STEP_UP_KEY, [
+          ctx.getHandler(),
+          ctx.getClass(),
+        ]) &&
+        !(auth.stepUpAt && Date.now() - auth.stepUpAt.getTime() <= STEP_UP_WINDOW_MS)
+      )
+        throw new AppError('AUTH_STEP_UP_REQUIRED');
     }
     req.auth = auth;
 

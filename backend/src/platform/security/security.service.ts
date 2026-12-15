@@ -18,12 +18,13 @@ import {
   HeatMap,
   type HeatRow,
   IP_CAP,
+  LOCK_BASE_MS,
   type Tier,
   tarpitDelayMs,
   WindowCounter,
 } from './heat.js';
 import { isPublicIp } from './public-ip.js';
-import { canaryTokens, securityEvents, securityState } from './schema.js';
+import { canaryTokens, securityEvents, securityState, trustedDevices } from './schema.js';
 
 /** Decoys look like the real thing. Pinned equal to the real prefixes by test/security-service.test.ts. */
 export const CANARY_PREFIX = { mcp: 'edura_mcp_', api_key: 'edura_sk_' } as const;
@@ -55,6 +56,7 @@ const FLUSH_MS = 5_000;
 const SWEEP_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const EVENT_KEEP_MS = 90 * DAY_MS;
+const DEVICE_KEEP_MS = 400 * DAY_MS;
 const EVENT_QUEUE_MAX = 1000;
 const CANARY_MAX = 10_000;
 const DECOY_DELAY_MS = 1_500;
@@ -165,8 +167,17 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
     this.bump(`ip:${ipKey(ip)}`, IP_POINTS[kind], IP_CAP);
   }
 
-  /** `unknown` = no such account (or none with a password): only the network is heated. */
-  loginFailed(ip: string, userId: string | null, why: 'password' | 'unknown' | 'mfa'): void {
+  /**
+   * `unknown` = no such account (or none with a password): only the network is heated.
+   * `deviceHash`: the failure came from a trusted device of this person, which heats that device too,
+   * so a stolen device cookie cannot be used to guess past the cooldown.
+   */
+  loginFailed(
+    ip: string,
+    userId: string | null,
+    why: 'password' | 'unknown' | 'mfa',
+    deviceHash?: string,
+  ): void {
     if (this.mode === 'off') return;
     this.ipEvent(
       ip,
@@ -175,7 +186,9 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
     if (!userId) return;
     const key = `acct:${userId}`;
     const now = this.now();
-    this.bump(key, why === 'mfa' ? ACCT_POINTS.mfa : ACCT_POINTS.password, undefined, userId);
+    const points = why === 'mfa' ? ACCT_POINTS.mfa : ACCT_POINTS.password;
+    this.bump(key, points, undefined, userId);
+    if (deviceHash) this.bump(`dev:${deviceHash}`, points, undefined, userId);
     const f = this.heat.fail(key, now);
     if (f.cooldownUntil > now)
       this.alert(
@@ -191,9 +204,40 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
     if (this.mode !== 'off') this.heat.clearStrikes(`acct:${userId}`, this.now());
   }
 
-  /** An administrator gave the person a new temporary password: the wait is over. */
+  /** An administrator gave the person a new temporary password: the wait is over, the heat gone. */
   clearAccount(userId: string): void {
+    if (this.mode === 'off') return;
     this.loginSucceeded(userId);
+    this.heat.cool(`acct:${userId}`, this.now());
+  }
+
+  /** A wrong password or code when confirming a risky action: heats the account, no strike. */
+  stepUpFailed(ip: string, userId: string): void {
+    if (this.mode === 'off') return;
+    this.ipEvent(ip, 'wrongPassword');
+    this.bump(`acct:${userId}`, ACCT_POINTS.password, undefined, userId);
+  }
+
+  /** A person signed in from a device they never used before (and they have others). */
+  newDevice(userId: string, meta: Record<string, unknown> = {}): void {
+    this.alert('new_device', `acct:${userId}`, null, meta, userId);
+  }
+
+  /** Locks the account: 60 minutes, doubling on repeat to 24 h. No trusted device bypasses it. */
+  lockAccount(userId: string, why = 'lock'): number {
+    if (this.mode === 'off') return 0;
+    const key = `acct:${userId}`;
+    const until = this.heat.lock(key, LOCK_BASE_MS, this.now());
+    this.alert(
+      why,
+      key,
+      this.heat.tier(key, this.now()),
+      {
+        lockedUntil: new Date(until).toISOString(),
+      },
+      userId,
+    );
+    return until;
   }
 
   observe(ip: string, r: { status: number; hasSession: boolean; path: string }): void {
@@ -210,11 +254,27 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- enforcement (only in `on`)
 
-  accountBlocked(userId: string): boolean {
+  /** A lock always blocks; a cooldown blocks unless the sign-in comes from a trusted device. */
+  accountBlocked(userId: string, trustedDevice = false): boolean {
     if (!this.enforcing) return false;
     const key = `acct:${userId}`;
     const now = this.now();
-    return this.heat.coolingUntil(key, now) > 0 || this.heat.lockedUntil(key, now) > 0;
+    if (this.heat.lockedUntil(key, now) > 0) return true;
+    return !trustedDevice && this.heat.coolingUntil(key, now) > 0;
+  }
+
+  /** Hot or burning: someone is working on this account, so unknown devices are kept out. */
+  accountHot(userId: string): boolean {
+    if (!this.enforcing) return false;
+    const t = this.tier(`acct:${userId}`);
+    return t === 'hot' || t === 'burning';
+  }
+
+  /** A trusted device that has itself been failing too often loses its bypass. */
+  deviceUsable(deviceHash: string): boolean {
+    if (!this.enforcing) return true;
+    const t = this.tier(`dev:${deviceHash}`);
+    return t !== 'hot' && t !== 'burning';
   }
 
   /** Seconds a banned address must wait; 0 = not banned (or not enforcing). */
@@ -381,6 +441,10 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
       // 24 h untouched means any score has decayed to nothing and any cooldown or lock is over.
       await tx.delete(securityState).where(lt(securityState.updatedAt, new Date(now - DAY_MS)));
       await tx.delete(securityEvents).where(lt(securityEvents.at, new Date(now - EVENT_KEEP_MS)));
+      // A device cookie lives 400 days: a device unused that long is forgotten.
+      await tx
+        .delete(trustedDevices)
+        .where(lt(trustedDevices.lastSeen, new Date(now - DEVICE_KEEP_MS)));
     });
   }
 }

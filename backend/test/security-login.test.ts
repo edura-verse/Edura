@@ -62,11 +62,16 @@ describe('cooldown', () => {
     await login(ip, { email, password: PASSWORD }); // a right password during the wait adds nothing
     expect(sec.score(`acct:${h.A.ownerUserId}`)).toBeCloseTo(before, 1);
 
-    sec.now = () => Date.now() + 61_000;
     try {
+      // The wait is over, but 35 points is a hot account: a browser it has never seen stays out.
+      sec.now = () => Date.now() + 61_000;
+      expect((await login(ip, { email, password: PASSWORD })).statusCode).toBe(401);
+      // An hour later the score has decayed below hot.
+      sec.now = () => Date.now() + 61 * 60_000;
       expect((await login(ip, { email, password: PASSWORD })).statusCode).toBe(200);
     } finally {
       sec.now = () => Date.now();
+      sec.clearAccount(h.A.ownerUserId);
     }
   }, 120_000);
 
