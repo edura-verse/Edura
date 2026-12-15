@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requirePermission } from '../../../../../lib/session';
 import { PageHead } from '../../../ui';
-import { ImportReview } from '../importer';
+import { StudentImportReview } from '../student-importer';
 
 export const metadata = { title: 'Import students' };
 
@@ -16,7 +16,7 @@ export default async function ImportReviewPage() {
         title="Check the students"
         sub="Look over what was read from your file, check it, then add everyone."
       />
-      <ImportReview />
+      <StudentImportReview />
     </div>
   );
 }
