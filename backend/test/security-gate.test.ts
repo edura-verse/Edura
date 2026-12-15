@@ -37,6 +37,23 @@ describe('the gate', () => {
     expect(forged.json().code).toBe('AUTH_UNAUTHENTICATED');
   });
 
+  it('a made-up cookie does not get a banned address into sign-in or other public routes', async () => {
+    sec.honeypotHit('203.0.113.104', '/v1/admin/backup', 'mcp');
+    const r = await h.app.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: {
+        'x-forwarded-for': '203.0.113.104',
+        origin: 'http://localhost:3000',
+        'content-type': 'application/json',
+        cookie: 'edura_session=made-up',
+      },
+      payload: { email: 'nobody@example.test', password: 'guess' },
+    });
+    expect(r.statusCode).toBe(429);
+    expect(r.json().code).toBe('RATE_LIMITED');
+  });
+
   it('never gates the health probes', async () => {
     sec.honeypotHit('203.0.113.103', '/v1/admin/backup', 'mcp');
     expect((await get('/healthz', '203.0.113.103')).statusCode).toBe(200);
