@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { AiService } from '../../../platform/ai/ai.service.js';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
@@ -11,6 +12,13 @@ import { headroom } from '../../billing/application/billing.service.js';
 import { staffBody, studentForm, studentProfile } from '../http/people.controller.js';
 import { type ImportKind, readImportFile } from './import-file.js';
 import { PeopleService } from './people.service.js';
+import { matchPlaces, type Pick, type Places, placeKey } from './placement-match.js';
+
+/** Rahbar's pick-a-number prompt (spec 2026-12-15 §4.2): the model only names an option. */
+const PICK_SYSTEM =
+  "You match an entry from an organization's student spreadsheet to one of the organization's own " +
+  'classes or campuses. Entries may have typos, other spellings, or Urdu or Roman Urdu words. Reply ' +
+  'with the number of the option the entry means, the number only. Reply 0 if no option fits.';
 
 export interface ImportRow {
   row: number;
@@ -24,7 +32,47 @@ export class PeopleToolsService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(AiService) private readonly ai: AiService,
   ) {}
+
+  /** The language model picks a numbered option; null when AI is off (spec 2026-12-15 §4.2). */
+  private pick(institutionId: string): Pick | null {
+    if (!this.ai.enabled) return null;
+    return async (entry, options) => {
+      const reply = await this.ai
+        .complete({
+          feature: 'import',
+          tenant: institutionId,
+          system: PICK_SYSTEM,
+          user: `Entry: "${entry.slice(0, 80)}"\n\n${options.map((o, i) => `${i + 1}. ${o.slice(0, 80)}`).join('\n')}`,
+          maxTokens: 8,
+        })
+        .catch(() => null);
+      const n = Number(/\d+/.exec(reply ?? '')?.[0] ?? 0);
+      return n >= 1 && n <= options.length ? n : null;
+    };
+  }
+
+  /** Campuses the actor may add into, and their current-year classes (RLS narrows classes too). */
+  private places(a: Actor): Promise<Places> {
+    const only = 'campusId' in a.campus ? a.campus.campusId : null;
+    return this.db.withTenant(tenantCtx(a), async (tx) => ({
+      campuses: (
+        await tx.execute<{ id: string; name: string }>(sql`
+          select id, name from campuses
+          where status = 'active' and (${only}::uuid is null or id = ${only}::uuid)
+          order by name`)
+      ).rows,
+      classes: (
+        await tx.execute<{ id: string; campusId: string; name: string; section: string }>(sql`
+          select c.id, c.campus_id as "campusId", c.name, s.name as section
+          from classes c join sections s on s.id = c.section_id
+          left join academic_sessions y on y.id = c.session_id
+          where c.session_id is null or y.is_current
+          order by c.name`)
+      ).rows,
+    }));
+  }
 
   // ── Families ───────────────────────────────────────────────────────────
 
@@ -250,7 +298,25 @@ export class PeopleToolsService {
         r.username = username;
       }
     }
-    return { ...read, generatedUsernames: blank.length };
+    if (kind !== 'students') return { ...read, generatedUsernames: blank.length };
+    // Class, section and campus as the file says them -> Edura's classes, once per distinct value.
+    const wanted = read.rows.flatMap((r) => {
+      const p = r.place as { className?: string; section?: string; campus?: string } | undefined;
+      if (!p?.className) return [];
+      const w = { className: p.className, section: p.section ?? '', campus: p.campus ?? '' };
+      r.matchKey = placeKey(w);
+      return [w];
+    });
+    const places = await this.places(a);
+    const matches = wanted.length
+      ? await matchPlaces(
+          wanted,
+          places,
+          'campusId' in a.campus ? a.campus.campusId : null,
+          this.pick(a.institutionId),
+        )
+      : [];
+    return { ...read, generatedUsernames: blank.length, places, matches };
   }
 
   /**
