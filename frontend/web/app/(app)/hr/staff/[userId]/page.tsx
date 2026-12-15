@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { fmtDate, fmtDay, todayPk } from '../../../../../lib/format';
 import { apiGet, can } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
-import { type LetterRow, LettersPanel, type LetterTemplate } from '../../../letters-panel';
+import { type LetterRow, LettersPanel } from '../../../letters-panel';
 import { Card, PageHead, Table } from '../../../ui';
 import { UploadDocument } from '../../client';
 import {
@@ -486,18 +486,10 @@ async function AppraisalsTab({ userId }: { userId: string }) {
 
 async function LettersTab({ userId, canIssue }: { userId: string; canIssue: boolean }) {
   if (!canIssue) return <p className="empty-state card">You cannot issue letters.</p>;
-  const [list, templates] = await Promise.all([
-    apiGet<LetterRow[]>(`/letters?userId=${userId}`),
-    apiGet<LetterTemplate[]>('/letters/templates'),
-  ]);
+  const list = await apiGet<LetterRow[]>(`/letters?userId=${userId}`);
   return (
     <Card title="Letters">
-      <LettersPanel
-        userId={userId}
-        audience="staff"
-        letters={list ?? []}
-        templates={templates ?? []}
-      />
+      <LettersPanel letters={list ?? []} issueHref={`/staff/${userId}/letter`} />
     </Card>
   );
 }
