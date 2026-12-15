@@ -2324,13 +2324,13 @@ select:focus-visible {
 .assistant .chip:hover {
   border-color: var(--primary);
 }
-.assistant form {
+.assistant > form {
   display: flex;
   gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid var(--border);
 }
-.assistant input {
+.assistant > form input {
   flex: 1;
   min-width: 0;
   height: 36px;
