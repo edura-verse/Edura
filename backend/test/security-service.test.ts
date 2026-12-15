@@ -31,7 +31,7 @@ function make(mode: 'off' | 'watch' | 'on' = 'on', env: Record<string, string> =
   return { s, slept, advance: (ms: number) => (t += ms) };
 }
 const alerts = (kind: string) =>
-  warn.mock.calls.filter((c) => String(c[0]).includes(`security.alert kind=${kind} `));
+  warn.mock.calls.filter((c: unknown[]) => String(c[0]).includes(`security.alert kind=${kind} `));
 
 it('the decoy prefixes are the real token prefixes', () => {
   expect(CANARY_PREFIX.mcp).toBe(MCP_TOKEN_PREFIX);

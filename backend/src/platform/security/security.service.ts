@@ -198,12 +198,14 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
 
   observe(ip: string, r: { status: number; hasSession: boolean; path: string }): void {
     if (this.mode === 'off') return;
-    if (r.status === 429) return this.ipEvent(ip, 'rateLimited');
-    // Sign-in has its own events; and a cookie the browser still sends after it expired is normal.
-    if (r.status === 401 && r.hasSession && !r.path.startsWith('/v1/auth/login'))
-      return this.ipEvent(ip, 'badSession');
-    if ((r.status === 403 || r.status === 404) && isPublicIp(ip))
+    if (r.status === 429) {
+      this.ipEvent(ip, 'rateLimited');
+    } else if (r.status === 401 && r.hasSession && !r.path.startsWith('/v1/auth/login')) {
+      // Sign-in has its own events; and a cookie the browser still sends after it expired is normal.
+      this.ipEvent(ip, 'badSession');
+    } else if ((r.status === 403 || r.status === 404) && isPublicIp(ip)) {
       if (this.probes.hit(ipKey(ip), r.path, this.now())) this.ipEvent(ip, 'probe');
+    }
   }
 
   // ---------------------------------------------------------------- enforcement (only in `on`)
