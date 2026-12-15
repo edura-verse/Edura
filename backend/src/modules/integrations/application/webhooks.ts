@@ -34,6 +34,26 @@ export async function emitEvent(
     from t`);
 }
 
+/** emitEvent for many records in one statement (a bulk import emits one event per student). */
+export async function emitEvents(
+  tx: Tx,
+  institutionId: string,
+  event: WebhookEvent,
+  datas: Record<string, unknown>[],
+): Promise<void> {
+  if (!datas.length) return;
+  await tx.execute(sql`
+    with t as (
+      select uuidv7() as id, e.id as endpoint_id, d.data
+      from webhook_endpoints e
+      cross join jsonb_array_elements(${JSON.stringify(datas)}::jsonb) as d(data)
+      where e.active and ${event} = any(e.events))
+    insert into webhook_deliveries (institution_id, id, endpoint_id, event, payload)
+    select ${institutionId}, t.id, t.endpoint_id, ${event},
+      jsonb_build_object('id', t.id, 'event', ${event}::text, 'at', now(), 'data', t.data)
+    from t`);
+}
+
 /** The webhook endpoint secret is sealed to its organization (SecretBox AAD). */
 export const secretAad = (institutionId: string) => `webhook:${institutionId}`;
 

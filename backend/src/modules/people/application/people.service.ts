@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { changes, customChanges } from '../../../platform/audit/describe.js';
+import { auditLog } from '../../../platform/audit/schema.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
 import { membershipRoles, rolePermissions, roles } from '../../../platform/authz/schema.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
@@ -18,7 +19,7 @@ import {
   hashTempPassword,
 } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
-import { emitEvent } from '../../integrations/application/webhooks.js';
+import { emitEvent, emitEvents } from '../../integrations/application/webhooks.js';
 import { deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
@@ -43,6 +44,39 @@ export interface NewStudent {
   /** Values of the school's custom fields (checked against its definitions). */
   custom?: Record<string, unknown>;
 }
+
+/** One checked row of a bulk student import (spec 2026-12-15 §4.4). */
+export interface BatchRow {
+  row: number;
+  name: string;
+  username: string;
+  campusId: string;
+  placement: { classId: string; sessionId: string; rollNo: string } | null;
+  profile: Partial<Omit<typeof students.$inferInsert, 'institutionId' | 'userId' | 'createdAt'>>;
+  /** Siblings share a key (their guardian's email); a username parent's key is unique to the row. */
+  parent:
+    | { kind: 'existing'; userId: string }
+    | {
+        kind: 'new';
+        key: string;
+        name: string;
+        email: string | null;
+        username: string | null;
+        phone: string | null;
+      };
+}
+export interface BatchMade {
+  row: number;
+  userId: string;
+  tempPassword: string;
+  parentTempPassword: string | null;
+}
+
+const CHUNK = 500; // rows per INSERT: well under Postgres's 65,535 parameters
+const chunks = <T>(xs: T[]) =>
+  Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) =>
+    xs.slice(i * CHUNK, (i + 1) * CHUNK),
+  );
 
 /** Employment details, asked when a staff member is added and editable afterwards. */
 export type StaffDetails = Partial<
@@ -740,6 +774,161 @@ export class PeopleService {
   }
 
   /**
+   * Adds many pending students (and their new parents) in the caller's transaction with a few
+   * multi-row inserts (spec 2026-12-15 §4.4): what insertStudent does per row, for a whole file.
+   * The caller has checked every row (usernames, class, seats, roll numbers, emails).
+   */
+  async insertStudentBatch(tx: Tx, a: Actor, rows: BatchRow[]): Promise<BatchMade[]> {
+    if (!rows.length) return [];
+    const inst = a.institutionId;
+    await assertHeadroom(tx, inst, 'students', rows.length);
+    const roleId = new Map(
+      (
+        await tx
+          .select({ key: roles.key, id: roles.id })
+          .from(roles)
+          .where(inArray(roles.key, ['student', 'guardian']))
+      ).map((r) => [r.key, r.id]),
+    );
+    const newIds = async (n: number) =>
+      (
+        await tx.execute<{ id: string }>(
+          sql`select uuidv7()::text as id from generate_series(1, ${n})`,
+        )
+      ).rows.map((r) => r.id);
+    type NewParent = Extract<BatchRow['parent'], { kind: 'new' }>;
+    const parents = new Map<
+      string,
+      { userId: string; membershipId: string; password: string; p: NewParent }
+    >();
+    for (const r of rows)
+      if (r.parent.kind === 'new' && !parents.has(r.parent.key))
+        parents.set(r.parent.key, {
+          userId: '',
+          membershipId: '',
+          password: generateTempPassword(),
+          p: r.parent,
+        });
+    const total = rows.length + parents.size;
+    const [userIds, memberIds] = [await newIds(total), await newIds(total)];
+    let k = 0;
+    for (const p of parents.values()) {
+      p.userId = userIds[k] as string;
+      p.membershipId = memberIds[k++] as string;
+    }
+    const kids = rows.map((r) => ({
+      r,
+      userId: userIds[k] as string,
+      membershipId: memberIds[k++] as string,
+      password: generateTempPassword(),
+    }));
+    const people = [
+      ...[...parents.values()].map((p) => ({
+        ...p,
+        name: p.p.name,
+        email: p.p.email,
+        role: 'guardian',
+      })),
+      ...kids.map((s) => ({ ...s, name: s.r.name, email: null, role: 'student' })),
+    ];
+    for (const c of chunks(people)) {
+      await tx
+        .insert(users)
+        .values(c.map((p) => ({ id: p.userId, email: p.email, displayName: p.name })));
+      await tx.insert(credentials).values(
+        c.map((p) => ({
+          userId: p.userId,
+          passwordHash: hashTempPassword(this.tempKey, p.password),
+          mustChangePassword: true,
+        })),
+      );
+      await tx
+        .insert(memberships)
+        .values(
+          c.map((p) => ({
+            id: p.membershipId,
+            institutionId: inst,
+            userId: p.userId,
+            status: 'pending_payment' as const,
+          })),
+        );
+      // Students and guardians hold their role with no campus (assignmentCampus).
+      await tx.insert(membershipRoles).values(
+        c.map((p) => ({
+          institutionId: inst,
+          membershipId: p.membershipId,
+          roleId: roleId.get(p.role) as string,
+          campusId: null,
+        })),
+      );
+    }
+    const logins = [
+      ...[...parents.values()].flatMap((p) =>
+        p.p.username ? [{ institutionId: inst, userId: p.userId, username: p.p.username }] : [],
+      ),
+      ...kids.map((s) => ({ institutionId: inst, userId: s.userId, username: s.r.username })),
+    ];
+    for (const c of chunks(logins)) await tx.insert(loginIdentifiers).values(c);
+    for (const c of chunks([...parents.values()]))
+      await tx.insert(guardians).values(
+        c.map((p) => ({
+          institutionId: inst,
+          userId: p.userId,
+          phone: p.p.phone ? this.box.sealPii(p.p.phone, inst, p.userId) : null,
+        })),
+      );
+    for (const c of chunks(kids)) {
+      const values = [];
+      for (const s of c) {
+        const { custom, ...profile } = s.r.profile;
+        values.push({
+          ...this.seal(a, s.userId, profile, SEALED_STUDENT),
+          institutionId: inst,
+          campusId: s.r.campusId,
+          userId: s.userId,
+          placementSessionId: s.r.placement?.sessionId ?? null,
+          placementClassId: s.r.placement?.classId ?? null,
+          placementRollNo: s.r.placement?.rollNo ?? null,
+          custom: custom ? await this.mergeCustom(tx, 'student', {}, custom) : {},
+        });
+      }
+      await tx.insert(students).values(values);
+      await tx.insert(guardianLinks).values(
+        c.map((s) => ({
+          institutionId: inst,
+          guardianUserId:
+            s.r.parent.kind === 'existing'
+              ? s.r.parent.userId
+              : (parents.get(s.r.parent.key)?.userId as string),
+          studentUserId: s.userId,
+        })),
+      );
+      await tx.insert(auditLog).values(
+        c.map((s) => ({
+          institutionId: inst,
+          actorUserId: a.userId,
+          action: 'people.student_added',
+          entityType: 'membership',
+          entityId: s.membershipId,
+        })),
+      );
+    }
+    await emitEvents(
+      tx,
+      inst,
+      'student.created',
+      kids.map((s) => ({ id: s.userId, name: s.r.name })),
+    );
+    return kids.map((s) => ({
+      row: s.r.row,
+      userId: s.userId,
+      tempPassword: s.password,
+      parentTempPassword:
+        s.r.parent.kind === 'new' ? (parents.get(s.r.parent.key)?.password ?? null) : null,
+    }));
+  }
+
+  /**
    * Deletes a student who was never paid for and is on no quote (added before the Student Store).
    * One on a quote is removed from the quote instead, so the quote is re-priced.
    */
@@ -900,11 +1089,6 @@ export class PeopleService {
   }
 }
 
-/**
- * Students and guardians are org-level members (their campus comes from the student record);
- * staff roles are given in the campus the administrator is working in (at organization level the
- * add forms pick one: the controller narrows the actor to that campus, see actorIn).
- */
 /** "amna.khan" -> "amna.khan.parent": the stem every parent username of that student starts with. */
 export const parentBase = (student: string) =>
   `${student.slice(0, 20).replace(/[._-]+$/, '')}.parent`;
@@ -917,6 +1101,11 @@ export function parentUsername(student: string, taken: ReadonlySet<string>): str
   return u;
 }
 
+/**
+ * Students and guardians are org-level members (their campus comes from the student record);
+ * staff roles are given in the campus the administrator is working in (at organization level the
+ * add forms pick one: the controller narrows the actor to that campus, see actorIn).
+ */
 export function assignmentCampus(a: Actor, roleKey: string): string | null {
   if (roleKey === 'student' || roleKey === 'guardian') return null;
   if ('campusId' in a.campus) return a.campus.campusId;

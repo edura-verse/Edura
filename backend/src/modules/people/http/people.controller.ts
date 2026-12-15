@@ -61,6 +61,20 @@ const teacherBody = z.object({ name, email, campusId, details: newStaffDetails }
 const guardianForm = z
   .object({ name: name.optional(), email: email.optional(), phone: phone.optional() })
   .default({});
+/** One row of a bulk student import (spec 2026-12-15 §4.4). */
+export const importRow = z.object({
+  name,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
+  classId: z.string().uuid().optional(),
+  guardian: guardianForm.optional(),
+  profile: z.unknown().optional(),
+  /** "Already added?" ticked: add it although a student of that name is in the class. */
+  confirmDuplicate: z.boolean().optional(),
+});
 /** One enrolment form (Add student, and each form in the Student Store). */
 export const studentForm = z.object({
   name,

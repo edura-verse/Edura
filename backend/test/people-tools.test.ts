@@ -172,14 +172,14 @@ describe('importing students', () => {
     expect(again.errors[0]?.message).toMatch(/already used/);
   });
 
-  it('is limited to staff who manage people, to 300 rows, and stays inside the school', async () => {
+  it('is limited to staff who manage people, to 2,000 rows, and stays inside the school', async () => {
     for (const cookie of [W.s1.cookie, W.s1.guardianCookie, W.teacher.cookie])
       expect((await imp([row(`n${uniq()}`)], true, cookie)).statusCode).toBe(403);
     expect((await imp([], true)).statusCode).toBe(400);
     expect(
       (
         await imp(
-          Array.from({ length: 301 }, (_, i) => row(`r${i}${uniq()}`)),
+          Array.from({ length: 2001 }, (_, i) => row(`r${i}${uniq()}`)),
           true,
         )
       ).statusCode,
