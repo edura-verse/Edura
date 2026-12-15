@@ -17,6 +17,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { SecurityService } from '../../../platform/security/security.service.js';
+import { DEVICE_COOKIE, DEVICE_MAX_AGE_S } from '../../../platform/security/trusted-devices.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { OrganizationsService } from '../../organizations/organizations.service.js';
 import { AuthService } from '../application/auth.service.js';
@@ -61,6 +62,7 @@ const changePasswordBody = z.object({
   newPassword: z.string().min(10).max(256),
 });
 const confirmBody = z.object({ code: z.string().regex(/^\d{6}$/) });
+const stepUpBody = z.object({ password: z.string().min(1).max(256), code: code6.optional() });
 const switchBody = z.object({ institutionId: z.string().uuid() });
 const scopeBody = z.object({ campusId: z.string().uuid().nullable() });
 
@@ -95,7 +97,11 @@ export class AuthController {
       throw new AppError('RATE_LIMITED', undefined, Math.max(...limits.map((l) => l.retryAfterS)));
     }
     const r = await this.auth
-      .login(body, { ip: req.ip, userAgent: req.headers['user-agent'] })
+      .login(body, {
+        ip: req.ip,
+        userAgent: req.headers['user-agent'],
+        device: req.cookies?.[DEVICE_COOKIE],
+      })
       .catch(async (e: unknown) => {
         // Only a wrong answer is held (and only on a hot network). Asking for the one-time code,
         // or any other step, is not a failure.
@@ -104,6 +110,12 @@ export class AuthController {
         throw e;
       });
     this.limits.loginIdentity.reset(idKey);
+    // The device cookie goes FIRST: older app builds keep only the last cookie they are sent, which
+    // must stay the session. It outlives sign-out on purpose.
+    void reply.setCookie(DEVICE_COOKIE, r.device, {
+      ...sessionCookieOptions(this.env),
+      maxAge: DEVICE_MAX_AGE_S,
+    });
     this.setCookie(reply, r.token);
     return {
       user: { id: r.user.id, displayName: r.user.displayName },
@@ -305,6 +317,18 @@ export class AuthController {
     });
     this.limits.mfaConfirm.reset(`pw:${auth.userId}`);
     this.setCookie(reply, session.token);
+  }
+
+  /** Confirms the password (and code) again before a risky action (@StepUp routes). */
+  @SessionOnly()
+  @Post('step-up')
+  @HttpCode(204)
+  async stepUp(@Auth() auth: AuthContext, @Body() raw: unknown, @Req() req: FastifyRequest) {
+    const body = stepUpBody.parse(raw);
+    const limit = this.limits.mfaConfirm.check(`su:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    await this.auth.stepUp(auth, body, req.ip);
+    this.limits.mfaConfirm.reset(`su:${auth.userId}`);
   }
 
   @SessionOnly()

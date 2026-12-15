@@ -3,6 +3,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AuthContext, ResolveOpts, SessionResolver } from '../../../platform/authz/access.js';
 import { TtlCache } from '../../../platform/cache/ttl-cache.js';
+import type { Env } from '../../../platform/config/env.js';
+import { ENV } from '../../../platform/config/tokens.js';
 import { Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
@@ -14,6 +16,10 @@ import { canUseOrgLevel, pickLevel } from './campus-level.js';
 const IDLE_MS = 8 * 60 * 60 * 1000;
 const ABSOLUTE_MS = 24 * 60 * 60 * 1000;
 const TOUCH_AFTER_MS = 60 * 1000;
+// People whose role needs two-step verification (staff, administrators, teachers, Owners): a browser
+// session ends after an hour unused or 12 hours after sign-in (security spec, Layer 2).
+const MFA_ROLE_IDLE_MS = 60 * 60 * 1000;
+const MFA_ROLE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 // AI app connections (Edura MCP, spec 2026-11-30 §5.1): long-lived, read-only, at most 5 a person.
 const MCP_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 const MCP_ABSOLUTE_MS = 90 * 24 * 60 * 60 * 1000;
@@ -53,6 +59,8 @@ export interface NewSession {
   institutionId?: string;
   membershipId?: string;
   mfaVerifiedAt?: Date;
+  /** The password was just proved (sign-in, change, MFA enrolment) or carried over on a rotation. */
+  stepUpAt?: Date;
   /** Chosen campus; null/absent = the member's default level (pickLevel). */
   activeCampusId?: string | null;
   ip?: string;
@@ -67,6 +75,7 @@ export class SessionService implements SessionResolver {
     @Inject(Db) private readonly db: Db,
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(AccessCache) private readonly accessCache: AccessCache,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** Returns the raw token once; only its SHA-256 is stored. */
@@ -83,6 +92,7 @@ export class SessionService implements SessionResolver {
           membershipId: input.membershipId,
           activeCampusId: input.activeCampusId ?? null,
           mfaVerifiedAt: input.mfaVerifiedAt,
+          stepUpAt: input.stepUpAt,
           ip: input.ip,
           userAgent: input.userAgent?.slice(0, 300),
           idleExpiresAt: new Date(now + IDLE_MS),
@@ -186,6 +196,7 @@ export class SessionService implements SessionResolver {
       absoluteExpiresAt: session.absoluteExpiresAt,
       permissions: new Set(),
       mfaVerified: Boolean(session.mfaVerifiedAt),
+      stepUpAt: session.stepUpAt ?? undefined,
       mfaRequired: false,
       roles: [],
       mustChangePassword: found.mustChange ?? false,
@@ -202,6 +213,22 @@ export class SessionService implements SessionResolver {
       );
       ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };
       if (live.status === 'alumni') ctx.readOnly = true;
+      // Shorter browser sessions for roles that need two-step verification. Checked here, not when the
+      // session is made: the role is only known now, and it changes with an institute or campus switch.
+      // `lastSeenAt` is the value from before this request's touch; rotations keep the absolute end.
+      if (access.mfaRequired && session.kind === 'web') {
+        const signedInAt = session.absoluteExpiresAt.getTime() - ABSOLUTE_MS;
+        const why =
+          now.getTime() - session.lastSeenAt.getTime() > MFA_ROLE_IDLE_MS
+            ? 'mfa_role_idle'
+            : now.getTime() - signedInAt > MFA_ROLE_MAX_AGE_MS
+              ? 'mfa_role_max_age'
+              : null;
+        if (why) {
+          await this.revoke(session.id, why);
+          return null;
+        }
+      }
     }
     return ctx;
   }
@@ -215,11 +242,13 @@ export class SessionService implements SessionResolver {
   ): Promise<TenantAccess> {
     const campusAccess = await this.tenancy.campusAccess(institutionId, userId, membershipId);
     const level = pickLevel(activeCampusId, campusAccess);
+    const from = this.env.MFA_STAFF_ENFORCED_FROM;
     const access = await this.tenancy.accessFor(
       institutionId,
       userId,
       membershipId,
       level.campusId,
+      Boolean(from) && Date.now() >= Date.parse(from as string),
     );
     return {
       permissions: access.permissions,

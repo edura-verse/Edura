@@ -257,6 +257,102 @@ Future<bool> confirm(
   return ok ?? false;
 }
 
+/// Asks for the password again before a risky action (the backend answered AUTH_STEP_UP_REQUIRED).
+/// [submit] returns null once the password (and code, if one was typed) is accepted, else what to
+/// tell the person: the dialog then stays open. True when it was accepted, false when cancelled.
+Future<bool> askPassword(
+  BuildContext context,
+  Future<String?> Function(String password, String? code) submit,
+) async => await showDialog<bool>(context: context, builder: (_) => _PasswordDialog(submit)) ?? false;
+
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog(this.submit);
+  final Future<String?> Function(String password, String? code) submit;
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  final _password = TextEditingController();
+  final _code = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    final code = _code.text.trim();
+    if (_password.text.isEmpty) return setState(() => _error = 'Enter your password.');
+    if (code.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(code)) {
+      return setState(() => _error = 'Enter the 6-digit code.');
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final problem = await widget.submit(_password.text, code.isEmpty ? null : code);
+    if (!mounted) return;
+    if (problem == null) return Navigator.pop(context, true);
+    setState(() {
+      _busy = false;
+      _error = problem;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Confirm your password', style: Theme.of(context).textTheme.titleMedium),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('For your safety, confirm your password to do this.'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _password,
+            autofocus: true,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Password'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _code,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            maxLength: 6,
+            onSubmitted: (_) => _busy ? null : _confirm(),
+            decoration: const InputDecoration(
+              labelText: 'Authenticator code (optional)',
+              helperText: 'Only needed if you use an authenticator app.',
+              counterText: '',
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(_error!, style: const TextStyle(color: Edu.danger)),
+            ),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
+      FilledButton(onPressed: _busy ? null : _confirm, child: const Text('Confirm')),
+    ],
+  );
+}
+
 /// "School  /  Teacher" above a screen title, as the website's breadcrumbs.
 class Crumbs extends StatelessWidget {
   const Crumbs(this.school, this.where, {super.key});

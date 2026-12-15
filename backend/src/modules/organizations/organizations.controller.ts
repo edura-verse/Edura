@@ -11,7 +11,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../platform/authz/access.js';
+import { Auth, type AuthContext, RequirePermission, StepUp } from '../../platform/authz/access.js';
 import { actorOf } from '../../platform/authz/actor.js';
 import { RESERVED } from '../tenancy/http/signup.controller.js';
 import { OrganizationsService } from './organizations.service.js';
@@ -99,6 +99,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Post('institutes/:id/admins')
   @HttpCode(201)
   appoint(@Auth() a: AuthContext, @Param('id') iid: string, @Body() raw: unknown) {
@@ -112,6 +113,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Delete('institutes/:id/admins/:userId')
   @HttpCode(204)
   async removeAdmin(
@@ -123,6 +125,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Post('payment-details')
   @HttpCode(201)
   addPayment(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -130,6 +133,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Patch('payment-details/:id')
   @HttpCode(204)
   async editPayment(@Auth() a: AuthContext, @Param('id') pid: string, @Body() raw: unknown) {
@@ -137,6 +141,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Delete('payment-details/:id')
   @HttpCode(204)
   async deletePayment(@Auth() a: AuthContext, @Param('id') pid: string) {
@@ -144,6 +149,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Post('payment-details/:id/default')
   @HttpCode(204)
   async defaultPayment(@Auth() a: AuthContext, @Param('id') pid: string) {
@@ -152,6 +158,7 @@ export class OrganizationsController {
 
   /** Which entry an institute (or one of its campuses) prints; null = fall back. */
   @RequirePermission('billing:manage')
+  @StepUp()
   @Put('institutes/:id/payment-detail')
   @HttpCode(204)
   async assignPayment(@Auth() a: AuthContext, @Param('id') iid: string, @Body() raw: unknown) {
@@ -160,6 +167,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Post('super-admins')
   @HttpCode(204)
   async addSuperAdmin(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -168,6 +176,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
+  @StepUp()
   @Delete('super-admins/:userId')
   @HttpCode(204)
   async removeSuperAdmin(@Auth() a: AuthContext, @Param('userId') userId: string) {

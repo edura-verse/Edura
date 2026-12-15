@@ -111,7 +111,8 @@ class SessionNotifier extends AsyncNotifier<Session?> {
 
   @override
   Future<Session?> build() async {
-    if (await ref.read(sessionCookieProvider).read() == null) return null;
+    // A device cookie alone (kept through sign-out) is not a session.
+    if (!await ref.read(sessionCookieProvider).hasSession()) return null;
     return _me();
   }
 

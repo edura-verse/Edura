@@ -81,7 +81,7 @@ their own part of the organization.</p>
 """ + table(["Portal", "Who uses it", "Signs in with", "What they can do"], [
         ["<b>Super Admin or Owner</b>", "The person who registered the organization", "Email, password and a two-step code", "Everything, across all campuses: campuses, administrators, plan and billing, settings"],
         ["<b>Administrators</b>", "Principal, office staff, accountant, librarian, campus administrator", "Email and password (plus two-step code if required)", "Run the institute or one campus day to day. Exactly what depends on the role given to them"],
-        ["<b>Teachers</b>", "Teaching staff", "Email and password", "Their classes: attendance, courses, quizzes, homework, marks, timetable"],
+        ["<b>Teachers</b>", "Teaching staff", "Email and password (plus two-step code once your organization is told it is required for all staff)", "Their classes: attendance, courses, quizzes, homework, marks, timetable"],
         ["<b>Students</b>", "Enrolled students", "Organization code, username and password", "Their own lessons, quizzes, homework, timetable, attendance, results and fees"],
         ["<b>Guardians</b>", "Parents and guardians", "Email and password", "The same things for each of their children, plus messages with teachers"],
     ], "portals tight") + """
@@ -119,7 +119,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Students: type the organization code, your username and your password.",
        "If two-step verification is on for your account, type the 6-digit code from your authenticator app."],
       "Every person has their own sign-in, so nobody needs to share a password and every action is recorded against the right person.",
-      "After a few wrong passwords in a row, the account waits before the next try: 1 minute, then 5, 15 and 60, up to 4 hours. During the wait even the right password is refused with the same message, so type nothing and wait, or ask an administrator to reset your password, which ends the wait at once. On a busy network wrong answers also come back more slowly; a right password is never slowed."),
+      "After a few wrong passwords in a row, the account waits before the next try: 1 minute, then 5, 15 and 60, up to 4 hours. During the wait even the right password is refused with the same message, so type nothing and wait, or ask an administrator to reset your password, which ends the wait at once. On a busy network wrong answers also come back more slowly; a right password is never slowed. A browser or phone you have signed in on before is remembered for 400 days: it can still sign in during a wait, unless the account has been locked. After many wrong tries, a browser or phone the account has never used is refused (with the same message) until things calm down, in about an hour; sign in from your usual device, or ask an administrator to reset your password. When you sign in from a new browser or phone, a line is written in the audit log."),
     F("First sign-in and changing your password", "My Account &rarr; Change Password", "Everyone",
       "New staff, students and guardians receive a temporary password from the institute. Edura asks them to choose their own password the first time they sign in.",
       ["Sign in with the temporary password you were given.",
@@ -128,7 +128,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "To change it later, open <b>My Account &rarr; Change Password</b> in the left menu (or your name at the top right, then <b>Change password</b>)."],
       "Only the person themselves knows their final password, not the office.",
       "Forgot your password? Ask your administrator to reset it. They will give you a new temporary password."),
-    F("Two-step verification", "My Account &rarr; Security", "Required for owners and administrators; available to all",
+    F("Two-step verification", "My Account &rarr; Security", "Required for owners and administrators, and for all other staff from a date your organization is told; students and guardians may turn it on",
       "Adds a second check at sign-in: a 6-digit code from an app on your phone. Even if someone learns your password, they cannot get in without your phone.",
       ["Install a free authenticator app on your phone (for example Google Authenticator or Microsoft Authenticator).",
        "In Edura, open <b>My Account &rarr; Security</b> in the left menu (or from the menu under your name) and start setup.",
@@ -136,7 +136,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "Type the 6-digit code the app shows to confirm.",
        "<b>Save your recovery codes</b> somewhere safe (print them or keep them in a locked place). Each one works once if you lose your phone."],
       "Protects the accounts that can see and change the most data in your organization.",
-      "Lost your phone? Sign in with one of your recovery codes, then set up two-step verification again on the new phone."),
+      "Lost your phone? Sign in with one of your recovery codes, then set up two-step verification again on the new phone. Set it up on the Edura website; the mobile app cannot set it up yet. If your role needs two-step verification, the website signs you out after 60 minutes without using Edura, and 12 hours after you signed in."),
     F("Your account page", "My Account &rarr; My Account (or your name, top right)", "Everyone",
       "Shows your profile, your roles, your recent sign-ins and your security settings.",
       ["Open <b>My Account &rarr; My Account</b> in the left menu, or <b>Account</b> from the menu under your name.",
@@ -201,6 +201,14 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
        "In the mobile app, press and hold a button for its note, or tap the <b>&#9432;</b>."],
       "Use Edura with confidence: know what a button does, and what cannot be undone, before you press it.",
       "Screen readers read the same note as the button's description."),
+    F("Confirm your password for important changes", "A pop-up over the page you are on", "Owners and administrators",
+      "Some changes can hurt a whole organization if the wrong person makes them: giving or removing roles, creating a role, resetting someone's password, appointing or removing administrators and Super Admins, changing where families pay, and deleting fee vouchers. Edura asks for your password again before these if you have not given it in the last 10 minutes.",
+      ["Make the change as usual.",
+       "If Edura asks, type your password in the <b>Confirm your password</b> pop-up. If you use an authenticator app, also type its 6-digit code.",
+       "Press <b>Confirm</b>. Edura makes the change; for the next 10 minutes it will not ask again.",
+       "Close the pop-up (or press <b>Cancel</b> in the mobile app) to leave the change unmade."],
+      "Someone who finds your computer still signed in cannot hand themselves more power without your password.",
+      "A wrong password or code keeps the pop-up open and counts like a wrong password at sign-in. Signing in, changing your password and turning on two-step verification all count as confirming."),
 ])
 
 chapter("Set up your organization in 10 steps", "A checklist for a new organization. The dashboard shows a setup checklist that ticks itself off as you go.", [

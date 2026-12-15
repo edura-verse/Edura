@@ -11,7 +11,12 @@ import {
   Put,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  StepUp,
+} from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { MembersService } from '../application/members.service.js';
@@ -36,6 +41,7 @@ export class MembersController {
   }
 
   @RequirePermission('roles:manage')
+  @StepUp()
   @Post('role-templates/:key')
   @HttpCode(201)
   addTemplate(@Auth() a: AuthContext, @Param('key') key: string) {
@@ -43,6 +49,7 @@ export class MembersController {
   }
 
   @RequirePermission('members:manage')
+  @StepUp()
   @Post(':userId/roles')
   @HttpCode(204)
   async assign(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
@@ -69,6 +76,7 @@ export class MembersController {
   }
 
   @RequirePermission('members:manage')
+  @StepUp()
   @Delete(':userId/roles/:roleId')
   @HttpCode(204)
   async unassign(

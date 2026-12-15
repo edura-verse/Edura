@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, jsonb, pgTable, real, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { users } from '../../modules/identity/infrastructure/schema.js';
 
 // Platform-level tables (no tenant, no institution_id: test/rls-inventory.test.ts would then demand
 // tenant RLS). Read and written through Db.global, like sessions.
@@ -50,3 +61,17 @@ export const canaryTokens = pgTable('canary_tokens', {
   issuedTo: text('issued_to').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Devices a person fully signed in from (security spec, Layer 2): only the cookie's hash is kept. */
+export const trustedDevices = pgTable(
+  'trusted_devices',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    deviceHash: text('device_hash').notNull(),
+    firstSeen: timestamp('first_seen', { withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp('last_seen', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.deviceHash] })],
+);

@@ -337,12 +337,17 @@ export class TenancyService {
     });
   }
 
-  /** Permissions of the roles that apply at this level (campusId null = organization level). */
+  /**
+   * Permissions of the roles that apply at this level (campusId null = organization level).
+   * `staffMfa` (from MFA_STAFF_ENFORCED_FROM): every role needs two-step verification except Edura's
+   * own student and guardian roles, so a membership is exempt only when all its roles are those.
+   */
   accessFor(
     institutionId: string,
     userId: string,
     membershipId: string,
     campusId: string | null,
+    staffMfa = false,
   ): Promise<{ permissions: Set<string>; mfaRequired: boolean; roles: string[] }> {
     // membership_roles / role_permissions are org-only; read-only
     const ctx = { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES };
@@ -354,7 +359,8 @@ export class TenancyService {
         where mr.membership_id = ${membershipId}
           and (mr.campus_id is null or mr.campus_id = ${campusId}::uuid)`);
       const mfa = await tx.execute<{ required: boolean }>(sql`
-        select coalesce(bool_or(r.requires_mfa), false) as required
+        select coalesce(bool_or(r.requires_mfa or (${staffMfa}
+          and not (r.is_system and r.key in ('student', 'guardian')))), false) as required
         from membership_roles mr
         join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
         where mr.membership_id = ${membershipId}

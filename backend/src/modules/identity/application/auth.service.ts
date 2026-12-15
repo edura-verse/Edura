@@ -5,13 +5,14 @@ import type { AuthContext } from '../../../platform/authz/access.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { SecurityService } from '../../../platform/security/security.service.js';
+import { TrustedDevices } from '../../../platform/security/trusted-devices.js';
 import { loginIdentifiers } from '../../people/infrastructure/schema.js';
 import {
   type MembershipSummary,
   TenancyService,
 } from '../../tenancy/application/tenancy.service.js';
 import { institutions } from '../../tenancy/infrastructure/schema.js';
-import { credentials, users } from '../infrastructure/schema.js';
+import { credentials, sessions, users } from '../infrastructure/schema.js';
 import { canUseOrgLevel } from './campus-level.js';
 import { MfaService } from './mfa.service.js';
 import { assertPasswordPolicy, dummyHash, hashPassword, verifyPassword } from './password.js';
@@ -23,6 +24,11 @@ export interface ClientMeta {
   userAgent?: string;
 }
 
+/** Sign-in only: the `edura_device` cookie the browser or app presented, if any. */
+export interface LoginMeta extends ClientMeta {
+  device?: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -31,6 +37,7 @@ export class AuthService {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(MfaService) private readonly mfa: MfaService,
     @Inject(SecurityService) private readonly security: SecurityService,
+    @Inject(TrustedDevices) private readonly devices: TrustedDevices,
   ) {}
 
   /** Finds the account for an email login, or for a (school code, username) student login. */
@@ -82,26 +89,42 @@ export class AuthService {
       recoveryCode?: string;
       door?: SignInDoor;
     },
-    meta: ClientMeta,
+    meta: LoginMeta,
   ) {
+    const { device, ...client } = meta;
     const { row, institutionId } = await this.findAccount(input);
     // Always verify something, so timing does not reveal whether the account exists.
     const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
+    // A device this person fully signed in from before (and which has not itself been failing).
+    const deviceHash = this.devices.hash(device);
+    const known =
+      row?.hash && deviceHash && (await this.devices.isTrusted(row.user.id, deviceHash))
+        ? deviceHash
+        : undefined;
     if (!ok) {
       // A wrong guess heats the network, and the account too when there is a password to guess.
       this.security.loginFailed(
         meta.ip ?? '',
         row?.hash ? row.user.id : null,
         row?.hash ? 'password' : 'unknown',
+        known,
       );
     }
     if (!row?.hash || !ok || row.user.status !== 'active') {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
+    const trusted = Boolean(known && this.security.deviceUsable(known));
     // A cooldown (or lock) is silent: even the right password gets the wrong-password answer, and
     // adds nothing, so a correct guess cannot be told apart and the wait cannot be stretched by it.
-    // Verified first on purpose, so the timing stays the same.
-    if (this.security.accountBlocked(row.user.id)) throw new AppError('AUTH_INVALID_CREDENTIALS');
+    // Verified first on purpose, so the timing stays the same. A trusted device skips a cooldown
+    // (so nobody can lock a person out of their own phone), never a lock. On a hot account an unknown
+    // device is kept out the same silent way (the design said RATE_LIMITED; that would tell a right
+    // password from a wrong one).
+    if (
+      this.security.accountBlocked(row.user.id, trusted) ||
+      (!trusted && this.security.accountHot(row.user.id))
+    )
+      throw new AppError('AUTH_INVALID_CREDENTIALS');
 
     let memberships = await this.tenancy.listActiveMemberships(row.user.id);
     // The door the person picked must match who they are. This runs only after the password was
@@ -139,7 +162,7 @@ export class AuthService {
     if (await this.mfa.hasFactor(row.user.id)) {
       if (!input.code && !input.recoveryCode) throw new AppError('AUTH_MFA_CODE_REQUIRED');
       if (!(await this.mfa.verifyLogin(row.user.id, input))) {
-        this.security.loginFailed(meta.ip ?? '', row.user.id, 'mfa');
+        this.security.loginFailed(meta.ip ?? '', row.user.id, 'mfa', known);
         throw new AppError('AUTH_INVALID_CREDENTIALS');
       }
       mfaVerifiedAt = new Date();
@@ -150,11 +173,29 @@ export class AuthService {
       institutionId: chosen?.institutionId,
       membershipId: chosen?.membershipId,
       mfaVerifiedAt,
-      ...meta,
+      stepUpAt: new Date(),
+      ...client,
     });
     this.security.loginSucceeded(row.user.id);
+    // Only a FULL sign-in (password, and code when there is a factor) makes a device trusted.
+    const dev = await this.devices.remember(row.user.id, device);
+    if (dev.isNew && !dev.first) {
+      this.security.newDevice(row.user.id, { institutionId: chosen?.institutionId ?? null });
+      const at = chosen?.institutionId;
+      if (at)
+        await this.db.withTenant(
+          { tenantId: at, actorUserId: row.user.id, campus: ALL_CAMPUSES },
+          (tx) =>
+            recordAudit(tx, {
+              institutionId: at,
+              actorUserId: row.user.id,
+              action: 'auth.new_device',
+              meta: { userAgent: client.userAgent?.slice(0, 200) ?? null },
+            }),
+        );
+    }
     if (chosen) await this.auditLogin(chosen.institutionId, row.user.id);
-    return { ...session, user: row.user, memberships, active: chosen };
+    return { ...session, device: dev.token, user: row.user, memberships, active: chosen };
   }
 
   /** Replaces a temporary or old password; all other sessions are revoked and this one is rotated. */
@@ -193,15 +234,51 @@ export class AuthService {
       membershipId: auth.membershipId,
       activeCampusId: auth.campusId ?? null,
       mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      stepUpAt: new Date(),
       ...meta,
     });
     await this.sessions.revokeAllForUser(auth.userId, 'password_changed', session.sessionId);
     return session;
   }
 
+  /**
+   * Confirms the password (and the code, when the person has an authenticator) for a @StepUp() route.
+   * A wrong answer is a 400, never a 401: the apps treat any 401 as "signed out".
+   */
+  async stepUp(
+    auth: { userId: string; sessionId: string },
+    input: { password: string; code?: string },
+    ip: string,
+  ): Promise<void> {
+    const [cred] = await this.db.global((tx) =>
+      tx
+        .select({ hash: credentials.passwordHash })
+        .from(credentials)
+        .where(eq(credentials.userId, auth.userId)),
+    );
+    const ok =
+      Boolean(cred) &&
+      (await verifyPassword(cred?.hash as string, input.password)) &&
+      (!(await this.mfa.hasFactor(auth.userId)) ||
+        (Boolean(input.code) && (await this.mfa.verifyLogin(auth.userId, { code: input.code }))));
+    if (!ok) {
+      this.security.stepUpFailed(ip, auth.userId);
+      throw new AppError('AUTH_STEP_UP_FAILED');
+    }
+    await this.db.global((tx) =>
+      tx.update(sessions).set({ stepUpAt: new Date() }).where(eq(sessions.id, auth.sessionId)),
+    );
+  }
+
   /** Picks the active institution from the user's own verified memberships; rotates the session. */
   async switchInstitution(
-    auth: { userId: string; sessionId: string; mfaVerified: boolean; absoluteExpiresAt?: Date },
+    auth: {
+      userId: string;
+      sessionId: string;
+      mfaVerified: boolean;
+      absoluteExpiresAt?: Date;
+      stepUpAt?: Date;
+    },
     institutionId: string,
     meta: ClientMeta,
   ) {
@@ -213,6 +290,7 @@ export class AuthService {
       institutionId: chosen.institutionId,
       membershipId: chosen.membershipId,
       mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      stepUpAt: auth.stepUpAt,
       absoluteExpiresAt: auth.absoluteExpiresAt,
       ...meta,
     });
@@ -238,6 +316,7 @@ export class AuthService {
       membershipId: auth.membershipId,
       activeCampusId: auth.campusId ?? null,
       mfaVerifiedAt: new Date(),
+      stepUpAt: new Date(),
       ...meta,
     });
     await this.sessions.revokeAllForUser(auth.userId, 'mfa_enrolled', session.sessionId);
@@ -261,6 +340,7 @@ export class AuthService {
       membershipId: auth.membershipId,
       activeCampusId: campusId,
       mfaVerifiedAt: auth.mfaVerified ? new Date() : undefined,
+      stepUpAt: auth.stepUpAt,
       absoluteExpiresAt: auth.absoluteExpiresAt,
       ...meta,
     });

@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../features/auth/session.dart';
+import 'widgets.dart';
 
 /// The Edura website. The app calls its `/api`, which forwards to the backend's `/v1` exactly as it
 /// does for the browser: the backend's own address stays private, and the website stamps the real
@@ -13,57 +15,95 @@ import '../features/auth/session.dart';
 const siteUrl = String.fromEnvironment('SITE_URL', defaultValue: 'http://10.0.2.2:3000');
 const appVersion = '0.6.0';
 
-/// Keeps the session cookie the backend sets and sends it back on every request: the same opaque,
-/// revocable token a browser holds in its HttpOnly cookie, never a password. Stored with
-/// flutter_secure_storage (encrypted with a key in the Android Keystore), never in plain text.
+/// Keeps the cookies the backend sets and sends them back on every request, as a browser does: the
+/// opaque, revocable session token (`edura_session`) and the trusted-device cookie (`edura_device`),
+/// never a password. Stored with flutter_secure_storage (encrypted with a key in the Android
+/// Keystore), never in plain text.
 class SessionCookie {
   SessionCookie(this._storage);
   final FlutterSecureStorage _storage;
-  static const _key = 'session.cookie';
-  String? _value;
-  bool _loaded = false;
+  static const _key = 'session.cookies'; // JSON, name -> value
+  static const _oldKey = 'session.cookie'; // one "name=value" pair, kept by builds before the device cookie
+  static const _session = 'edura_session';
+  Map<String, String>? _jar;
 
-  Future<String?> read() async {
-    if (!_loaded) {
-      _value = await _storage.read(key: _key);
-      _loaded = true;
+  Future<Map<String, String>> _load() async {
+    final cached = _jar;
+    if (cached != null) return cached;
+    final jar = <String, String>{};
+    final raw = await _storage.read(key: _key);
+    if (raw != null) {
+      try {
+        jar.addAll(Map<String, String>.from(jsonDecode(raw) as Map));
+      } on FormatException {
+        // Unreadable: start empty, which only means signing in again.
+      }
     }
-    return _value;
+    // An app updated from an older build stays signed in: its one pair moves into the jar.
+    final old = await _storage.read(key: _oldKey);
+    if (old != null) {
+      final eq = old.indexOf('=');
+      if (raw == null && eq > 0) {
+        jar[old.substring(0, eq)] = old.substring(eq + 1);
+        await _save(jar);
+      }
+      await _storage.delete(key: _oldKey);
+    }
+    return _jar = jar;
   }
 
+  Future<void> _save(Map<String, String> jar) =>
+      jar.isEmpty ? _storage.delete(key: _key) : _storage.write(key: _key, value: jsonEncode(jar));
+
+  /// The `cookie` header value, or null when there is nothing to send.
+  Future<String?> read() async {
+    final jar = await _load();
+    return jar.isEmpty ? null : jar.entries.map((e) => '${e.key}=${e.value}').join('; ');
+  }
+
+  /// Whether a session (not just the device cookie) is held: the device cookie outlives sign-out.
+  Future<bool> hasSession() async => (await _load()).containsKey(_session);
+
+  /// Drops the session only. The device cookie stays: it is what lets a returning person sign in even
+  /// while the account is in a security cooldown, so it must outlive sign-out.
   Future<void> clear() async {
-    _value = null;
-    _loaded = true;
-    await _storage.delete(key: _key);
+    final jar = await _load();
+    jar.remove(_session);
+    await _save(jar);
   }
 
-  /// Applies `Set-Cookie` headers: a new token replaces the old (sign-in, rotation); an empty or
-  /// expired one (sign-out) removes it.
+  /// Applies `Set-Cookie` headers by name: a new value replaces the old (sign-in, rotation); an
+  /// empty or expired one (sign-out) removes only that cookie.
   Future<void> take(List<String>? setCookies) async {
-    for (final header in setCookies ?? const <String>[]) {
+    if (setCookies == null || setCookies.isEmpty) return;
+    final jar = await _load();
+    for (final header in setCookies) {
       final parts = header.split(';');
       final pair = parts.first.trim();
       final eq = pair.indexOf('=');
       if (eq <= 0) continue;
-      final gone =
-          pair.substring(eq + 1).isEmpty || parts.skip(1).any((a) => a.trim().toLowerCase() == 'max-age=0');
+      final name = pair.substring(0, eq), value = pair.substring(eq + 1);
+      final gone = value.isEmpty || parts.skip(1).any((a) => a.trim().toLowerCase() == 'max-age=0');
       if (gone) {
-        await clear();
+        jar.remove(name);
       } else {
-        _value = pair;
-        _loaded = true;
-        await _storage.write(key: _key, value: pair);
+        jar[name] = value;
       }
     }
+    await _save(jar);
   }
 }
 
 final sessionCookieProvider = Provider((ref) => SessionCookie(const FlutterSecureStorage()));
 
+/// The router's root navigator, so the client can ask for a password over whatever screen is open.
+final rootNavigatorKeyProvider = Provider((ref) => GlobalKey<NavigatorState>(debugLabel: 'root'));
+
 /// One client for the whole app, so connections and timeouts are shared. It only carries the
 /// session: the backend decides every permission and tenant, never this app.
 final dioProvider = Provider<Dio>((ref) {
   final cookie = ref.read(sessionCookieProvider);
+  final navigator = ref.read(rootNavigatorKeyProvider);
   final dio = Dio(
     BaseOptions(
       baseUrl: '$siteUrl/api',
@@ -86,13 +126,50 @@ final dioProvider = Provider<Dio>((ref) {
       onError: (e, h) async {
         final r = e.response;
         if (r != null) await cookie.take(r.headers['set-cookie']);
-        // A 401 on sign-in means wrong details or a code is needed. Anywhere else the session has
-        // ended (expired, revoked, signed out on another device): back to sign-in.
-        if (r?.statusCode == 401 && e.requestOptions.path != '/auth/login') {
+        // A 401 on sign-in means wrong details or a code is needed; on step-up it is never sent for
+        // a wrong password. Anywhere else the session has ended (expired, revoked, signed out on
+        // another device): back to sign-in.
+        if (r?.statusCode == 401 && !const {'/auth/login', '/auth/step-up'}.contains(e.requestOptions.path)) {
           await cookie.clear();
           ref.read(sessionProvider.notifier).expired();
         }
         h.next(e);
+      },
+    ),
+  );
+  // Risky admin actions are refused until the person has proved their password in the last 10
+  // minutes: ask for it once, then send the same request again. Not queued with the interceptor
+  // above: the retry goes through the whole chain and, if it failed, would wait behind this one.
+  Future<bool>? asking; // one dialog, however many calls were refused meanwhile
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onError: (e, h) async {
+        final context = navigator.currentContext;
+        if (e.response?.statusCode != 403 ||
+            errorCode(e) != 'AUTH_STEP_UP_REQUIRED' ||
+            e.requestOptions.extra['stepUp'] == true ||
+            context == null) {
+          return h.next(e);
+        }
+        final ok = await (asking ??= askPassword(context, (password, code) async {
+          try {
+            await dio.post<void>(
+              '/auth/step-up',
+              data: {'password': password, 'code': ?code},
+              options: Options(extra: {'stepUp': true}),
+            );
+            return null;
+          } on DioException catch (failure) {
+            return friendlyError(failure);
+          }
+        }).whenComplete(() => asking = null));
+        if (!ok) return h.next(e); // cancelled: the original refusal stands
+        e.requestOptions.extra['stepUp'] = true; // once only
+        try {
+          h.resolve(await dio.fetch<dynamic>(e.requestOptions));
+        } on DioException catch (retry) {
+          h.reject(retry);
+        }
       },
     ),
   );
@@ -166,6 +243,8 @@ String friendlyError(Object e) => switch (errorCode(e)) {
   'AUTH_MFA_INVALID_CODE' => 'That code is not right or was already used. Try the newest code.',
   'AUTH_MFA_VERIFICATION_REQUIRED' =>
     'Your role needs two-step verification. Turn it on on the Edura website, then sign in again.',
+  'AUTH_STEP_UP_REQUIRED' => 'Please confirm your password to do this.',
+  'AUTH_STEP_UP_FAILED' => 'That password or code is not right.',
   'AUTHZ_PERMISSION_DENIED' => 'You do not have permission to see this.',
   'RESOURCE_NOT_FOUND' => 'That item was not found. It may have been removed.',
   'ATTENDANCE_FINALIZED' => 'This day is finalised. Ask an administrator to correct it.',

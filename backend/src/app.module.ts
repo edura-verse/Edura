@@ -211,6 +211,7 @@ import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // 
 import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
 import { HoneypotController } from './platform/security/honeypot.controller.js';
 import { SecurityService } from './platform/security/security.service.js';
+import { TrustedDevices } from './platform/security/trusted-devices.js';
 import {
   createRecordingStore,
   createStore,
@@ -317,6 +318,7 @@ export class AppModule {
         },
         RateLimits,
         SecurityService,
+        TrustedDevices,
         TenancyService,
         CampusesService,
         OrganizationsService,

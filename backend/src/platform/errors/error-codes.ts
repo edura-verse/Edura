@@ -37,6 +37,11 @@ export const ERROR_CATALOG = {
     status: 403,
     title: 'Multi-factor authentication must be completed before this action',
   },
+  AUTH_STEP_UP_REQUIRED: {
+    status: 403,
+    title: 'Confirm your password (and code) before this action',
+  },
+  AUTH_STEP_UP_FAILED: { status: 400, title: 'The password or code is not right' },
   AUTH_MFA_ALREADY_ENABLED: {
     status: 409,
     title: 'Multi-factor authentication is already enabled',

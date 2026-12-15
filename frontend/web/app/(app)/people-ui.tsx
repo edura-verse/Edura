@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
 
 const initials = (name: string) =>
@@ -117,24 +118,15 @@ export function ResetPasswordButton({
   async function reset() {
     setBusy(true);
     setError(null);
-    try {
-      const res = await fetch(`/api/people/${membershipId}/reset-password`, {
-        method: 'POST',
-        credentials: 'same-origin',
-      });
-      const body = (await res.json().catch(() => ({}))) as { tempPassword?: string };
-      if (res.ok && body.tempPassword) {
-        setPassword(body.tempPassword);
-        setAsking(false);
-        dialog.current?.showModal();
-      } else {
-        setError('Could not reset the password. Please try again.');
-      }
-    } catch {
-      setError('Could not reach the server. Please try again.');
-    } finally {
-      setBusy(false);
+    const res = await send('POST', `/people/${membershipId}/reset-password`);
+    if (res.ok && typeof res.data.tempPassword === 'string') {
+      setPassword(res.data.tempPassword);
+      setAsking(false);
+      dialog.current?.showModal();
+    } else {
+      setError(res.ok ? 'Could not reset the password. Please try again.' : messageFor(res.data));
     }
+    setBusy(false);
   }
 
   return (

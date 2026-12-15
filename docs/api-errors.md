@@ -53,6 +53,8 @@ Every error is `application/problem+json` (RFC 9457):
 | `AUTH_MFA_CODE_REQUIRED` | 401 | `UNAUTHENTICATED` | A one-time or recovery code is required to sign in |
 | `AUTH_MFA_INVALID_CODE` | 401 | `UNAUTHENTICATED` | The one-time code is invalid or already used |
 | `AUTH_MFA_VERIFICATION_REQUIRED` | 403 | `PERMISSION_DENIED` | Multi-factor authentication must be completed before this action |
+| `AUTH_STEP_UP_REQUIRED` | 403 | `PERMISSION_DENIED` | Confirm your password (and code) before this action |
+| `AUTH_STEP_UP_FAILED` | 400 | `INVALID_ARGUMENT` | The password or code is not right |
 | `AUTH_MFA_ALREADY_ENABLED` | 409 | `ALREADY_EXISTS` | Multi-factor authentication is already enabled |
 | `AUTH_MFA_NOT_STARTED` | 409 | `FAILED_PRECONDITION` | Multi-factor enrolment has not been started |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | `FAILED_PRECONDITION` | The temporary password must be changed before using the application |

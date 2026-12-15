@@ -12,7 +12,12 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  StepUp,
+} from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { FeesService } from '../application/fees.service.js';
@@ -137,6 +142,7 @@ export class FeesController {
 
   /** Deletes the chosen vouchers that have nothing recorded; the rest are kept and counted. */
   @RequirePermission('fees:manage')
+  @StepUp()
   @Post('vouchers/delete')
   @HttpCode(200)
   removeMany(@Auth() a: AuthContext, @Body() raw: unknown) {

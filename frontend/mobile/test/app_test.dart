@@ -55,7 +55,8 @@ Future<FakeApi> start(
   return api;
 }
 
-Future<String?> stored() => const FlutterSecureStorage().read(key: 'session.cookie');
+/// The `cookie` header the app would send now, read back from secure storage like a fresh launch.
+Future<String?> stored() => SessionCookie(const FlutterSecureStorage()).read();
 
 /// Stands in for the phone's voice: records what it was asked to read.
 class FakeSpeaker implements TtsSpeaker {
@@ -134,6 +135,164 @@ void main() {
     await c.take([clearedCookie]);
     expect(await c.read(), isNull);
     expect(await stored(), isNull);
+  });
+
+  test(
+    'the cookie jar keeps the session and the device cookie, and sign-out drops only the session',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final c = SessionCookie(const FlutterSecureStorage());
+      // The backend sets the device cookie first, then the session.
+      await c.take(['edura_device=dev43; Max-Age=34560000; Path=/; HttpOnly', sessionCookie]);
+      expect(await c.read(), 'edura_device=dev43; edura_session=tok123');
+      expect(await stored(), 'edura_device=dev43; edura_session=tok123'); // survives restart
+      await c.take(['edura_session=tok456; Max-Age=86400; Path=/; HttpOnly']); // rotation
+      expect(await c.read(), 'edura_device=dev43; edura_session=tok456');
+
+      await c.clear(); // sign-out
+      expect(await c.read(), 'edura_device=dev43');
+      expect(await c.hasSession(), isFalse); // the device cookie alone is not a session
+      expect(await stored(), 'edura_device=dev43');
+
+      await c.take(['edura_session=tok789; Path=/']);
+      await c.take(['edura_session=; Max-Age=0; Path=/']); // an empty Set-Cookie removes only that name
+      expect(await c.read(), 'edura_device=dev43');
+      await c.take(['edura_device=; Max-Age=0; Path=/']);
+      expect(await c.read(), isNull);
+      expect(await stored(), isNull);
+    },
+  );
+
+  test('an app updated from an older build stays signed in: its one cookie moves into the jar', () async {
+    FlutterSecureStorage.setMockInitialValues(Map.of(storedCookie));
+    final c = SessionCookie(const FlutterSecureStorage());
+    expect(await c.read(), 'edura_session=tok123');
+    expect(await c.hasSession(), isTrue);
+    const storage = FlutterSecureStorage();
+    expect(await storage.read(key: 'session.cookie'), isNull); // the old key is gone
+    expect(jsonDecode((await storage.read(key: 'session.cookies'))!), {'edura_session': 'tok123'});
+    expect(await stored(), 'edura_session=tok123');
+  });
+
+  testWidgets('a device cookie alone is not a session: sign-in, with no call to the backend', (tester) async {
+    final api = await start(
+      tester,
+      {},
+      secure: {
+        'session.cookies': jsonEncode({'edura_device': 'dev43'}),
+      },
+    );
+    expect(find.text('Who are you signing in as?'), findsOneWidget);
+    expect(api.requests, isEmpty);
+  });
+
+  group('confirm your password (step-up)', () {
+    /// Signed-in admin, plus two risky routes that refuse until `POST /auth/step-up` has succeeded.
+    Future<(FakeApi, Dio)> signedIn(WidgetTester tester, List<Answer> stepUp) async {
+      var proved = false;
+      Answer risky(RequestOptions _) => proved ? ok({'ok': true}) : problem(403, 'AUTH_STEP_UP_REQUIRED');
+      final api = await start(tester, {
+        'GET /auth/me': (_) => ok(adminMe()),
+        'GET /dashboard': (_) => ok(dashboard),
+        'GET /audit': (_) => ok(<Object>[]),
+        'GET /communications/notifications': (_) => ok(<Object>[]),
+        'POST /roles': risky,
+        'POST /people/reset': risky,
+        'POST /auth/step-up': (_) {
+          final a = stepUp.removeAt(0);
+          proved = a.status == 204;
+          return a;
+        },
+      }, secure: storedCookie);
+      final dio = ProviderScope.containerOf(tester.element(find.byType(EduraApp))).read(dioProvider);
+      return (api, dio);
+    }
+
+    int calls(FakeApi api, String call) => api.calls.where((c) => c == call).length;
+
+    testWidgets('asks once, stays open on a wrong password, then sends each refused call again once', (
+      tester,
+    ) async {
+      final (api, dio) = await signedIn(tester, [
+        problem(401, 'AUTH_UNAUTHENTICATED'), // never sent for a wrong password, but must not sign out
+        problem(400, 'AUTH_STEP_UP_FAILED'),
+        const Answer(204),
+      ]);
+      final roles = dio.post<Object?>('/roles', data: {'name': 'Bursar'});
+      final reset = dio.post<Object?>('/people/reset', data: {'userId': 'u2'});
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm your password'), findsOneWidget); // two refusals, one dialog
+      expect(find.text('Only needed if you use an authenticator app.'), findsOneWidget);
+
+      Future<void> confirmWith(String password, {String? code}) async {
+        await tester.enterText(find.widgetWithText(TextField, 'Password'), password);
+        await tester.enterText(find.widgetWithText(TextField, 'Authenticator code (optional)'), code ?? '');
+        await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your password.'), findsOneWidget); // nothing sent yet
+      await confirmWith('wrong-one', code: '12');
+      expect(find.text('Enter the 6-digit code.'), findsOneWidget);
+      expect(calls(api, 'POST /auth/step-up'), 0);
+
+      await confirmWith('wrong-one');
+      expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+      expect(find.text('Confirm your password'), findsOneWidget);
+      expect(await stored(), isNotNull); // a 401 here did not sign the person out
+
+      await confirmWith('wrong-two');
+      expect(find.text('That password or code is not right.'), findsOneWidget);
+      expect(find.text('Confirm your password'), findsOneWidget);
+
+      await confirmWith('right-one', code: '123456');
+      expect(find.text('Confirm your password'), findsNothing);
+      expect((await roles).statusCode, 200);
+      expect((await reset).statusCode, 200);
+      expect(
+        [for (final r in api.requests.where((r) => r.path == '/auth/step-up')) r.data],
+        [
+          {'password': 'wrong-one'},
+          {'password': 'wrong-two'},
+          {'password': 'right-one', 'code': '123456'},
+        ],
+      );
+      expect(calls(api, 'POST /roles'), 2); // refused, then sent again once
+      expect(calls(api, 'POST /people/reset'), 2);
+      expect(find.text('A calmer day'), findsOneWidget); // still signed in
+    });
+
+    testWidgets('cancelling lets the original refusal through, unchanged', (tester) async {
+      final (api, dio) = await signedIn(tester, []);
+      final refused = expectLater(
+        dio.post<Object?>('/roles', data: {'name': 'Bursar'}),
+        throwsA(
+          isA<DioException>()
+              .having(errorCode, 'code', 'AUTH_STEP_UP_REQUIRED')
+              .having(friendlyError, 'message', 'Please confirm your password to do this.'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      await refused;
+      expect(find.text('Confirm your password'), findsNothing);
+      expect(calls(api, 'POST /roles'), 1);
+      expect(calls(api, 'POST /auth/step-up'), 0);
+    });
+
+    test('with no screen to ask on, the refusal goes through', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final dio = container.read(dioProvider);
+      final api = FakeApi({'POST /roles': (_) => problem(403, 'AUTH_STEP_UP_REQUIRED')});
+      dio.httpClientAdapter = api;
+      await expectLater(dio.post<Object?>('/roles'), throwsA(isA<DioException>()));
+      expect(api.calls, ['POST /roles']);
+    });
   });
 
   testWidgets('administrator: sign in, live dashboard, bottom bar, notifications, account, sign out', (
