@@ -1,30 +1,48 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
+import { currentPlan } from '../../billing/application/billing.service.js';
+import { type Channel, isExternal } from '../domain/delivery.js';
+import { enqueueJob } from './ports.js';
 
-export type Channel = 'in_app' | 'email' | 'sms' | 'whatsapp';
+export type { Channel };
+
+/** What one recipient is sent when it differs from the shared title/body (campaign placeholders). */
+export interface PerUserText {
+  title: string;
+  body: string;
+  /** WhatsApp: the template variables for this person, in order. */
+  waParams?: string[];
+}
+
 export interface Payload {
   kind: string;
   title: string;
   body: string;
   link?: string;
   announcementId?: string;
-  /** In-app is always delivered. Others are recorded honestly: until a provider is configured they are `not_configured`. */
+  /**
+   * In-app is always delivered. Each other channel is queued for the dispatcher when the institute
+   * has switched it on, and recorded honestly as `not_configured` when it has not.
+   */
   channels?: Channel[];
   /** The campus the notifications belong to; default the session's (required at organization level). */
   campusId?: string;
+  campaignId?: string;
+  /** Overrides title/body per recipient. */
+  texts?: Map<string, PerUserText>;
+  /** WhatsApp: the approved template to send (variables come from `texts`). */
+  whatsapp?: { name: string; language: string };
+  /** Emergency notice: sent on every requested channel even where the person opted out. */
+  emergency?: boolean;
 }
 
 /**
- * External delivery adapters (email, SMS, WhatsApp) plug in here. None is configured because no
- * provider credentials exist yet, so requests for those channels are stored with status
- * `not_configured` and never reported as delivered.
+ * One notification per recipient, with a delivery row per requested channel.
+ * External rows start `queued` and are picked up by the dispatcher job (comms.dispatch); a person
+ * who opted out of a channel gets a `skipped` row instead (unless the notice is an emergency).
  */
-export const ADAPTERS: Partial<
-  Record<Channel, (to: string, p: Payload) => Promise<{ ref: string }>>
-> = {};
-
-/** One notification per recipient, with a delivery row per requested channel. */
 export async function notifyUsers(
   tx: Tx,
   institutionId: string,
@@ -33,32 +51,119 @@ export async function notifyUsers(
 ): Promise<number> {
   const ids = [...new Set(recipients)];
   if (!ids.length) return 0;
-  const rows = await tx.execute<{ id: string }>(
-    p.campusId
-      ? sql`
-    insert into notifications (institution_id, campus_id, recipient_user_id, announcement_id, kind, title, body, link)
-    select ${institutionId}, ${p.campusId}::uuid, u, ${p.announcementId ?? null}, ${p.kind}, ${p.title}, ${p.body}, ${p.link ?? null}
-    from unnest(array[${inList(ids)}]::uuid[]) as u returning id`
-      : sql`
-    insert into notifications (institution_id, recipient_user_id, announcement_id, kind, title, body, link)
-    select ${institutionId}, u, ${p.announcementId ?? null}, ${p.kind}, ${p.title}, ${p.body}, ${p.link ?? null}
-    from unnest(array[${inList(ids)}]::uuid[]) as u returning id`,
+  const textOf = (u: string) => p.texts?.get(u) ?? { title: p.title, body: p.body };
+  const people = JSON.stringify(ids.map((u) => ({ u, t: textOf(u).title, b: textOf(u).body })));
+  const campus = p.campusId
+    ? sql`${p.campusId}::uuid`
+    : sql`nullif(current_setting('app.campus_id', true), '')::uuid`;
+  const rows = await tx.execute<{ id: string; u: string }>(sql`
+    insert into notifications (institution_id, campus_id, recipient_user_id, announcement_id, kind, title, body, link, emergency)
+    select ${institutionId}, ${campus}, x.u, ${p.announcementId ?? null}, ${p.kind}, x.t, x.b, ${p.link ?? null}, ${p.emergency ?? false}
+    from jsonb_to_recordset(${people}::jsonb) as x(u uuid, t text, b text)
+    on conflict (announcement_id, recipient_user_id) where announcement_id is not null do nothing
+    returning id, recipient_user_id as u`);
+  const made = rows.rows;
+  if (!made.length) return 0;
+  const external = [...new Set((p.channels ?? []).filter(isExternal))];
+  const notifIds = JSON.stringify(made.map((r) => r.id));
+  // In-app: the message is in the person's inbox, which is the whole job.
+  await tx.execute(sql`
+    insert into notification_deliveries (institution_id, campus_id, notification_id, channel, status, campaign_id, delivered_at)
+    select ${institutionId}, ${campus}, n::uuid, 'in_app', 'delivered', ${p.campaignId ?? null}, now() from jsonb_array_elements_text(${notifIds}::jsonb) as n`);
+  if (!external.length) return made.length;
+
+  const enabled = new Map(
+    (
+      await tx.execute<{ channel: string; provider: string }>(
+        sql`select channel, provider from comms_channel_settings where enabled`,
+      )
+    ).rows.map((r) => [r.channel, r.provider]),
   );
-  const channels = [...new Set<Channel>(['in_app', ...(p.channels ?? [])])];
-  for (const ch of channels) {
-    const status = ch === 'in_app' ? 'delivered' : ADAPTERS[ch] ? 'queued' : 'not_configured';
-    const ns = inList(rows.rows.map((r) => r.id));
-    await tx.execute(
-      p.campusId
-        ? sql`
-      insert into notification_deliveries (institution_id, campus_id, notification_id, channel, status)
-      select ${institutionId}, ${p.campusId}::uuid, n, ${ch}, ${status} from unnest(array[${ns}]::uuid[]) as n`
-        : sql`
-      insert into notification_deliveries (institution_id, notification_id, channel, status)
-      select ${institutionId}, n, ${ch}, ${status} from unnest(array[${ns}]::uuid[]) as n`,
-    );
+  const planOk = (await currentPlan(tx, institutionId)).features.includes('comms_channels');
+  const optedOut = new Set(
+    (
+      await tx.execute<{ u: string; c: string }>(sql`
+        select user_id as u, channel as c from comms_preferences
+        where opted_out and user_id in (select (jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid)`)
+    ).rows.map((r) => `${r.u}|${r.c}`),
+  );
+  let queued = false;
+  for (const ch of external) {
+    const provider = enabled.get(ch);
+    const rows = made.map((r) => {
+      const t = textOf(r.u);
+      const out = optedOut.has(`${r.u}|${ch}`);
+      const bypass = out && Boolean(p.emergency);
+      let status = 'queued';
+      let error: string | null = null;
+      if (!planOk || !provider) {
+        status = 'not_configured';
+        error = planOk
+          ? 'No provider is set up for this channel.'
+          : 'Your plan does not include external channels.';
+      } else if (out && !bypass) {
+        status = 'skipped';
+        error = 'opted_out';
+      } else if (ch === 'whatsapp' && !p.whatsapp) {
+        status = 'not_configured';
+        error = 'WhatsApp needs an approved template.';
+      }
+      if (status === 'queued') queued = true;
+      const rendered =
+        status === 'queued'
+          ? {
+              subject: t.title,
+              text: t.body,
+              ...(ch === 'whatsapp' &&
+                p.whatsapp && { template: { ...p.whatsapp, params: t.waParams ?? [] } }),
+            }
+          : null;
+      return {
+        n: r.id,
+        s: status,
+        e: error,
+        k: deliveryKey(institutionId, r.id, ch),
+        r: rendered,
+        b: bypass,
+      };
+    });
+    // One statement per channel however many people: a school-wide campaign is thousands of rows.
+    await tx.execute(sql`
+      insert into notification_deliveries (institution_id, campus_id, notification_id, channel, status, error, campaign_id,
+        provider, idempotency_key, rendered, bypassed_opt_out)
+      select ${institutionId}, ${campus}, d.n, ${ch}, d.s, d.e, ${p.campaignId ?? null},
+        ${provider ?? null}, d.k, d.r, d.b
+      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as d(n uuid, s text, e text, k text, r jsonb, b boolean)`);
   }
-  return rows.rows.length;
+  if (queued) await wakeDispatcher(tx, institutionId);
+  return made.length;
+}
+
+/** Stable per delivery: the same notification and channel always give the same key. */
+export const deliveryKey = (institutionId: string, notificationId: string, channel: string) =>
+  createHash('sha256')
+    .update(`${institutionId}:${notificationId}:${channel}`)
+    .digest('hex')
+    .slice(0, 48);
+
+/**
+ * Asks the worker to look at this institute's queued deliveries (now, or at `runAt` for a retry).
+ * Skipped only while a run that has not started is already due by then: a run that finished (or is
+ * running) may have missed this delivery, and the platform queue never reuses an idempotency key,
+ * so every wake that is really needed gets its own key.
+ */
+export async function wakeDispatcher(tx: Tx, institutionId: string, runAt = new Date()) {
+  const due = await tx.execute(sql`
+    select 1 from jobs
+    where institution_id = ${institutionId} and kind = 'comms.dispatch' and status = 'queued' and run_at <= ${runAt.toISOString()}::timestamptz
+    limit 1`);
+  if (due.rows.length) return;
+  await enqueueJob(tx, institutionId, {
+    kind: 'comms.dispatch',
+    payload: {},
+    runAt,
+    idempotencyKey: `comms.dispatch:${runAt.getTime()}:${randomUUID().slice(0, 8)}`,
+  });
 }
 
 export async function guardiansOf(tx: Tx, studentIds: string[]): Promise<string[]> {

@@ -29,7 +29,10 @@ export function myFeatures(
   );
   return list.filter((f) => {
     if (f.perm && !permissions.includes(f.perm)) return false;
-    if (f.role && !roles.includes(f.role)) return false;
+    // 'staff' = anyone who is not a student or a guardian (the same rule as a menu item's `staff` flag)
+    if (f.role === 'staff') {
+      if (roles.some((r) => r === 'student' || r === 'guardian')) return false;
+    } else if (f.role && !roles.includes(f.role)) return false;
     const path = f.href.split(/[?#]/)[0] ?? '';
     const page = items
       .filter((i) => path === i.href || path.startsWith(`${i.href}/`))

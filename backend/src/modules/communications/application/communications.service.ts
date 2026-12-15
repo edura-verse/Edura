@@ -137,8 +137,9 @@ export class CommunicationsService extends TenantService {
             link: string | null;
             read: boolean;
             at: string;
+            emergency: boolean;
           }>(sql`
-          select id, kind, title, body, link, read_at is not null as read, created_at::text as at from notifications
+          select id, kind, title, body, link, read_at is not null as read, created_at::text as at, emergency from notifications
           where recipient_user_id = ${a.userId} order by created_at desc limit 100`)
         ).rows,
     );
@@ -165,7 +166,8 @@ export class CommunicationsService extends TenantService {
   }
 
   /** Tells the guardians of every student with an overdue balance. One reminder per voucher per day at most. */
-  feeReminders(a: Actor, channels?: Channel[]) {
+  feeReminders(a: Actor, channels?: Channel[], onlyStudentIds?: string[]) {
+    // os-s2: onlyStudentIds narrows it to a Defaulters selection
     return this.tenant(a, async (tx) => {
       const today = await todayFor(tx);
       const rows = (
@@ -179,6 +181,14 @@ export class CommunicationsService extends TenantService {
           select b.student_user_id, u.display_name as name, b.title, b.balance_minor as balance, b.id
           from fee_voucher_balances b join users u on u.id = b.student_user_id
           where b.balance_minor > 0 and b.due_on < ${today}::date
+            ${
+              onlyStudentIds
+                ? sql`and b.student_user_id in (${sql.join(
+                    onlyStudentIds.map((i) => sql`${i}`),
+                    sql`, `,
+                  )})`
+                : sql``
+            }
             and not exists (select 1 from notifications n where n.kind = 'fee_reminder' and n.link = ${sql`'/fees/' || b.id::text`} and n.created_at::date = ${today}::date)`)
       ).rows;
       let sent = 0;

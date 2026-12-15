@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { FREE_TIER, parseModels } from '../ai/chain.js';
 
 /** A line left empty in .env (`KEY=`) means "not set". */
 const blank = (v: unknown) => (v === '' ? undefined : v);
@@ -62,9 +63,27 @@ const schema = z.object({
   FACE_ENGINE: z.enum(['onnx', 'fake']).default('onnx'),
   // The webhook sender (modules/integrations). Tests turn it off and drive it by hand.
   WEBHOOK_WORKER: z.enum(['on', 'off']).default('on'),
+  // The background job runner (platform/jobs). The worker service runs it in production; the API runs
+  // it only where there is no worker (development). Tests turn it off and drive it by hand.
+  JOBS_WORKER: z.enum(['on', 'off']).default('on'), // os-s1
+  // 32 random bytes, base64: encrypts each institute's provider credentials (platform/secrets).
+  // Optional at boot; storing a credential without it is refused in production, dev uses a labelled dev key.
+  PROVIDER_SECRETS_KEY: z.preprocess(blank, z.string().min(40).max(64).optional()), // os-s1
   // The language model behind Rahbar and any later AI feature (platform/ai). `off` = no call ever
   // leaves the server and every feature uses its own non-AI path; this is also the kill switch.
-  AI_PROVIDER: z.enum(['off', 'bedrock']).default('off'),
+  AI_PROVIDER: z.enum(['off', 'bedrock', 'gemini']).default('off'),
+  // Google AI Studio API key for the Gemini API (free tier). Backend only: never in the web app or Git.
+  GEMINI_API_KEY: z.preprocess(blank, z.string().min(20).optional()),
+  // The Gemini models tried in this order; when one is full the next answers at once (platform/ai/chain).
+  // "id, id@perMinute/perDay"; unset = every free-tier model (FREE_TIER in chain.ts).
+  AI_MODELS: z.preprocess(blank, z.string().optional()).transform((v, ctx) => {
+    try {
+      return v === undefined ? FREE_TIER : parseModels(v);
+    } catch (e) {
+      ctx.addIssue({ code: 'custom', message: (e as Error).message });
+      return z.NEVER;
+    }
+  }),
   // Amazon Bedrock API key (AWS's own variable name). Backend only: never in the web app or Git.
   AWS_BEARER_TOKEN_BEDROCK: z.preprocess(blank, z.string().min(20).optional()),
   AWS_BEDROCK_REGION: z
@@ -81,6 +100,14 @@ const schema = z.object({
   AI_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(10),
   /** Calls to the provider per minute across all of Edura: stops a runaway loop or a flood. */
   AI_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // os-s9: AI teacher suite (modules/ai-tools). Generations are long answers, so they have their own
+  // output ceiling and timeout; Rahbar keeps AI_MAX_OUTPUT_TOKENS (300) and AI_TIMEOUT_MS.
+  AI_GENERATION_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(3000),
+  AI_GENERATION_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  /** Platform ceiling of AI generations per institute per month (an institute may set it lower). */
+  AI_TENANT_MONTHLY_QUOTA: z.coerce.number().int().nonnegative().default(300),
+  /** Generations one person may start per minute. */
+  AI_USER_PER_MINUTE: z.coerce.number().int().positive().default(6),
   // "input,output" in USD per million tokens, for a model whose price the code does not know.
   AI_PRICE_USD_PER_MTOK: z.preprocess(
     blank,
@@ -117,6 +144,11 @@ const schema = z.object({
       .regex(/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$|^localhost$/)
       .optional(),
   ),
+  // os-s5: Cloudflare Turnstile on the public enquiry form. Both unset = no check (honeypot and rate
+  // limits still apply). The site key is public (the page loads the widget with it); the secret is
+  // backend only. Setting one without the other is refused at boot.
+  TURNSTILE_SITE_KEY: z.preprocess(blank, z.string().min(8).max(100).optional()),
+  TURNSTILE_SECRET_KEY: z.preprocess(blank, z.string().min(8).max(200).optional()),
   WEB_ORIGINS: z
     .string()
     .default('http://localhost:3000')
@@ -134,6 +166,10 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const env = schema.parse(source);
   if (env.AI_PROVIDER === 'bedrock' && !env.AWS_BEARER_TOKEN_BEDROCK)
     throw new Error('AI_PROVIDER=bedrock needs AWS_BEARER_TOKEN_BEDROCK (a Bedrock API key)');
+  if (Boolean(env.TURNSTILE_SITE_KEY) !== Boolean(env.TURNSTILE_SECRET_KEY))
+    throw new Error('TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together'); // os-s5
+  if (env.AI_PROVIDER === 'gemini' && !env.GEMINI_API_KEY)
+    throw new Error('AI_PROVIDER=gemini needs GEMINI_API_KEY (an API key from Google AI Studio)');
   if (env.NODE_ENV === 'production') {
     if (!env.SESSION_COOKIE_NAME.startsWith('__Host-')) {
       throw new Error('SESSION_COOKIE_NAME must start with __Host- in production');
@@ -144,6 +180,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.APP_ENCRYPTION_KEY === 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=')
       throw new Error('APP_ENCRYPTION_KEY is the public local-dev key; generate a real one');
     if (env.FACE_ENGINE === 'fake') throw new Error('FACE_ENGINE=fake is for tests only');
+    if (process.env.EDURA_DEMO_APPROVALS === 'on')
+      // os-s1
+      throw new Error('EDURA_DEMO_APPROVALS=on is for development and tests only');
     if (/:[^:@/]*_dev@/.test(env.DATABASE_URL))
       throw new Error('DATABASE_URL uses a public local-dev password; set a real one');
   }

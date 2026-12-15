@@ -8,7 +8,16 @@ import { todayFor } from '../../academics/application/academics.service.js';
 import { accrueLateFees } from '../../fees/application/late-fees.js';
 import { money } from '../../fees/application/voucher-pdf.js';
 import { customFields } from '../../people/infrastructure/schema.js';
-import { type Ask, asksOf, BUILT_INS, fill, unknownPlaceholders } from '../domain/templates.js';
+import {
+  type Ask,
+  asksOf,
+  BUILT_INS,
+  contractLabel,
+  contractTerms,
+  fill,
+  statusWords,
+  unknownPlaceholders,
+} from '../domain/templates.js';
 import { letters, letterTemplates } from '../infrastructure/schema.js';
 import { renderLetters } from './letter-pdf.js';
 
@@ -57,7 +66,7 @@ export class LettersService extends TenantService {
 
   // ── Templates ────────────────────────────────────────────────────────────
 
-  /** The five built-ins (or this school's edited copy of each), then the school's own templates. */
+  /** The built-ins (or this school's edited copy of each), then the school's own templates. */
   private async allTemplates(tx: Tx) {
     const rows = await tx.select().from(letterTemplates).where(isNull(letterTemplates.archivedAt));
     const saved = new Map(rows.map((r) => [r.key, r]));
@@ -271,6 +280,56 @@ export class LettersService extends TenantService {
     };
   }
 
+  /** os-s3: a staff member's department, manager, contract and latest approved leave, as letter text. */
+  private async hrValues(tx: Tx, userId: string): Promise<Record<string, string>> {
+    const [e] = (
+      await tx.execute<{
+        department: string | null;
+        manager: string | null;
+        status: string | null;
+        contract_type: string | null;
+        contract_start: string | null;
+        contract_end: string | null;
+        probation_end: string | null;
+      }>(sql`
+        select p.department, mgr.display_name as manager, e.status, e.contract_type, e.contract_start::text,
+          e.contract_end::text, e.probation_end::text
+        from users u
+        left join staff_profiles p on p.user_id = u.id
+        left join hr_employment e on e.user_id = u.id
+        left join users mgr on mgr.id = e.reporting_manager_user_id
+        where u.id = ${userId}`)
+    ).rows;
+    const [lv] = (
+      await tx.execute<{ type_name: string; from_date: string; to_date: string; days: number }>(sql`
+        select t.name as type_name, a.from_date::text, a.to_date::text, a.days::float8 as days
+        from leave_applications a join leave_types t on t.id = a.leave_type_id
+        where a.user_id = ${userId} and a.status = 'approved' order by a.from_date desc limit 1`)
+    ).rows;
+    return {
+      department: e?.department ?? '',
+      reporting_manager: e?.manager ?? '',
+      employment_status: statusWords(e?.status),
+      contract_type: contractLabel(e?.contract_type),
+      contract_start: maybeDate(e?.contract_start),
+      contract_end: maybeDate(e?.contract_end),
+      probation_end: maybeDate(e?.probation_end),
+      contract_terms: contractTerms(
+        {
+          type: e?.contract_type ?? null,
+          start: e?.contract_start ?? null,
+          end: e?.contract_end ?? null,
+          probationEnd: e?.probation_end ?? null,
+        },
+        longDate,
+      ),
+      leave_type: lv?.type_name ?? '',
+      leave_from: maybeDate(lv?.from_date),
+      leave_to: maybeDate(lv?.to_date),
+      leave_days: lv ? String(lv.days) : '',
+    };
+  }
+
   /** Every placeholder's text for one person. `serial` stays a placeholder until the letter is issued. */
   private async values(tx: Tx, a: Actor, p: Person, userId: string, inputs: Inputs) {
     const [sch] = (
@@ -304,9 +363,11 @@ export class LettersService extends TenantService {
               ? longDate(String(v))
               : String(v);
     }
+    const hr = p.kind === 'staff' ? await this.hrValues(tx, userId) : {};
     return {
       name: p.name,
       ...p.own,
+      ...hr,
       fees_status: feesStatus,
       school: sch?.school ?? '',
       campus: sch?.campus ?? '',
@@ -316,6 +377,9 @@ export class LettersService extends TenantService {
       conduct: inputs.conduct ?? '',
       leaving_date: maybeDate(inputs.leaving_date),
       note: inputs.note ?? '',
+      new_designation: inputs.new_designation ?? '',
+      effective_date: maybeDate(inputs.effective_date),
+      new_contract_end: maybeDate(inputs.new_contract_end),
       ...custom,
     };
   }

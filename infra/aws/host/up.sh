@@ -121,17 +121,19 @@ url() { echo "postgres://$1${REF:+.$REF}:$2@$HOSTPORT/$DB?$SSL"; }
   echo "DATABASE_URL=$(url app_runtime "$RT")"
   echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
 } >"$R/migrate.env"
-# Optional: the AI provider behind Rahbar (Amazon Bedrock). It is on only while a Bedrock API key
-# sits in $P/bedrock-api-key (SecureString, made by Terraform: infra/aws/ai.tf); without the
-# parameter the API runs with AI off. $P/ai-model (String) chooses the model;
-# without it the API uses its built-in default. Spending limits keep the API's defaults.
-BEDROCK=$(param bedrock-api-key || true)
-if [ -n "$BEDROCK" ]; then
-  AI_MODEL_ID=$(param ai-model || true)
+# Optional: the AI provider behind Rahbar and the AI tools (Google Gemini, free tier). It is on only
+# while a Gemini API key sits in $P/gemini-api-key (SecureString, made by Terraform from a GitHub
+# secret: infra/aws/ai.tf); without the parameter the API runs with AI off. $P/ai-models (String,
+# "id, id@perMinute/perDay") chooses the models and their order; without it the API tries every
+# free-tier model in turn and the next takes over when one is full (backend/src/platform/ai/chain.ts).
+# Spending limits keep the API's defaults.
+GEMINI=$(param gemini-api-key || true)
+if [ -n "$GEMINI" ]; then
+  AI_MODEL_IDS=$(param ai-models || true)
   {
-    echo "AI_PROVIDER=bedrock"
-    echo "AWS_BEARER_TOKEN_BEDROCK=$BEDROCK"
-    if [ -n "$AI_MODEL_ID" ]; then echo "AI_MODEL=$AI_MODEL_ID"; fi
+    echo "AI_PROVIDER=gemini"
+    echo "GEMINI_API_KEY=$GEMINI"
+    if [ -n "$AI_MODEL_IDS" ]; then echo "AI_MODELS=$AI_MODEL_IDS"; fi
   } >>"$R/api.env"
 fi
 # Optional: Live Meetings video (Cloudflare Realtime), from $P/cf-* (infra/aws/meetings.tf).
@@ -142,16 +144,33 @@ for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-se
 done
 # Optional: container logs to Axiom (infra/aws/logs.tf). Without $P/axiom-token nothing is sent.
 AXIOM=$(param axiom-token || true)
-if [ -n "$AXIOM" ]; then echo "AXIOM_TOKEN=$AXIOM" >"$R/logs.env"; fi
+if [ -n "$AXIOM" ]; then
+  echo "AXIOM_TOKEN=$AXIOM" >"$R/logs.env"
+  # Dev/staging logs go to their own dataset; production keeps vector.yaml's default "edura".
+  if [ "$P" = /edura-dev ]; then echo "AXIOM_DATASET=development" >>"$R/logs.env"; fi
+fi
 [ -f "$R/origin.env" ] || : >"$R/origin.env"
 
 # ---- 4. Which release, and which tunnel.
-TAG=$(aws ssm get-parameter --name "$P/image-tag" --query Parameter.Value --output text 2>/dev/null || true)
-if [ -z "$TAG" ]; then
+# $P/image-tag is "api=<commit> web=<commit>" (aws.yml builds and releases only what changed), or
+# one <commit> for both (releases made before that).
+TAGS=$(aws ssm get-parameter --name "$P/image-tag" --query Parameter.Value --output text 2>/dev/null || true)
+if [ -z "$TAGS" ]; then
   log "no release yet: the first deploy starts the app"
   exit 0
 fi
-export API_IMAGE=$REGISTRY/edura-api:$TAG WEB_IMAGE=$REGISTRY/edura-web:$TAG
+API_TAG="" WEB_TAG=""
+for t in $TAGS; do
+  case $t in
+    api=*) API_TAG=${t#api=} ;;
+    web=*) WEB_TAG=${t#web=} ;;
+    *) API_TAG=$t WEB_TAG=$t ;;
+  esac
+done
+for t in "$API_TAG" "$WEB_TAG"; do
+  [[ $t =~ ^[0-9a-f]{7,40}$ ]] || { log "$P/image-tag is not understood: $TAGS"; exit 1; }
+done
+export API_IMAGE=$REGISTRY/edura-api:$API_TAG WEB_IMAGE=$REGISTRY/edura-web:$WEB_TAG
 TOKEN=$(param tunnel-token || true)
 if [ -n "$TOKEN" ]; then # named tunnel: fixed address on the product domain
   echo "TUNNEL_TOKEN=$TOKEN" >"$R/tunnel.env"
@@ -162,11 +181,43 @@ else # quick tunnel: random https://*.trycloudflare.com address, new on every st
 fi
 
 dc() { docker compose -f /opt/edura/compose.yml "$@"; }
-aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
-dc pull --quiet
+# The image a container runs, or nothing if it is not running.
+running() { docker inspect -f '{{if .State.Running}}{{.Config.Image}}{{end}}' "edura-$1-1" 2>/dev/null || true; }
+started() { docker inspect -f '{{.State.StartedAt}}' "edura-$1-1" 2>/dev/null | cut -c1-19 || true; }
+# A running color keeps its image; one that is not running would start on the new release.
+for c in blue green; do
+  C=${c^^}
+  i=$(running "api-$c"); export "API_${C}_IMAGE=${i:-$API_IMAGE}"
+  i=$(running "web-$c"); export "WEB_${C}_IMAGE=${i:-$WEB_IMAGE}"
+done
 
-# ---- 5. Migrations, tunnel, app.
-dc run --rm migrate
+# The watchdog leaves everything alone while this marker exists (or for 30 minutes at most).
+mkdir -p /opt/edura/state
+touch /opt/edura/state/deploying
+trap 'rm -f /opt/edura/state/deploying' EXIT
+
+aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
+# A registry that cannot answer (ECR keeps only the last 10 builds, which dev shares; Docker Hub
+# can be down or rate-limit) must not stop a server that already has the images: use those.
+for i in "$API_IMAGE" "$WEB_IMAGE"; do
+  docker pull -q "$i" >/dev/null || docker image inspect "$i" >/dev/null \
+    || { log "cannot get $i"; exit 1; }
+done
+dc pull --quiet gateway tunnel watchdog || log "WARNING: could not pull the gateway/tunnel/watchdog images; using the ones on this server"
+
+# ---- 5. Migrations, only when there is something to do: the release's migrations (the image
+# label edura.migrations, set by aws.yml) or the database settings changed since the last run on
+# this server. An image without the label (older releases) always migrates, as before.
+key=$(docker image inspect -f '{{json .Config.Labels}}' "$API_IMAGE" | jq -r '.["edura.migrations"] // empty')
+[ -z "$key" ] || key="$key $(sha256sum "$R/migrate.env" | cut -c1-16)"
+if [ -n "$key" ] && [ "$key" = "$(cat "$R/migrated" 2>/dev/null || true)" ]; then
+  log "migrations: nothing new"
+else
+  dc run --rm migrate
+  if [ -n "$key" ]; then echo "$key" >"$R/migrated"; fi
+fi
+
+# ---- 6. Tunnel and public address.
 dc up -d tunnel
 if [ -n "$TOKEN" ]; then
   PUBLIC_URL=$(param site-url)
@@ -187,8 +238,66 @@ if [ -n "$TOKEN" ]; then
 else
   SITE_DOMAIN=""
 fi
+before=$(cat "$R/origin.env")
 printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
-dc up -d --wait --remove-orphans api web
+# A new public address means new settings for both apps, even on the same release.
+moved=no
+[ "$before" = "$(cat "$R/origin.env")" ] || moved=yes
+
+# ---- 7. Gateway: started once, then only reloaded. Restarting it would cut web's network (web
+# lives in its namespace), so a changed Caddyfile is loaded in place.
+dc up -d --wait gateway
+docker exec edura-gateway-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile \
+  --address unix//tmp/caddy-admin.sock >/dev/null
+
+# ---- 8. API and web, blue/green: the new release starts beside the running one in the other
+# color, and the old one stops only once the new one is healthy. The gateway sends requests to
+# whichever is up and holds them up to 20 s while neither is. A service already on the wanted
+# release is not touched. A release that never gets healthy is removed, the old one keeps
+# serving, and this script fails: aws.yml then puts the previous release back.
+swap() { # swap api|web <image> <yes = also when already on that image>
+  local s=$1 want=$2 force=$3 live="" new c
+  for c in blue green; do
+    if [ -n "$(running "$s-$c")" ]; then live="$live $c"; fi
+  done
+  live=${live# }
+  if [ "$live" = "blue green" ]; then # left over from an interrupted deploy: keep one
+    c=green
+    [ "$(running "$s-green")" = "$want" ] && c=blue
+    dc stop -t 20 "$s-$c" && dc rm -f "$s-$c"
+    live=$([ $c = blue ] && echo green || echo blue)
+  fi
+  if [ -n "$live" ] && [ "$(running "$s-$live")" = "$want" ] && [ "$force" != yes ]; then
+    log "$s: unchanged (${want##*:})"
+    return 0
+  fi
+  new=$([ "$live" = blue ] && echo green || echo blue)
+  export "${s^^}_${new^^}_IMAGE=$want"
+  log "$s: starting $new on ${want##*:}"
+  if ! dc up -d --no-deps --force-recreate --wait --wait-timeout 300 "$s-$new"; then
+    log "$s: $new did not become healthy; ${live:-nothing} keeps serving"
+    dc logs --no-color --tail 40 "$s-$new" || true
+    dc rm -sf "$s-$new" >/dev/null 2>&1 || true
+    return 1
+  fi
+  if [ -n "$live" ]; then dc stop -t 20 "$s-$live" && dc rm -f "$s-$live"; fi
+  log "$s: $new is live"
+}
+# Web started before the gateway sits in the gateway's old network: it must be replaced.
+stale=no
+for c in blue green; do
+  w=$(started "web-$c")
+  if [ -n "$(running "web-$c")" ] && [[ $w < $(started gateway) ]]; then stale=yes; fi
+done
+swap api "$API_IMAGE" "$moved"
+swap web "$WEB_IMAGE" "$([ "$moved$stale" = nono ] && echo no || echo yes)"
+
+# ---- 9. The rest: each is recreated only when its own image or settings changed. Containers
+# of the old layout (api and web as single services) are removed once the new ones serve.
+# The worker is on no one's request path: if it does not get healthy the site stays up, the deploy
+# goes on, and webhooks wait in their queue (the watchdog keeps restarting it, within its budget).
+dc up -d --wait --wait-timeout 120 worker || log "WARNING: the worker is not healthy; webhooks wait in the queue"
+dc up -d --remove-orphans watchdog
 if [ -n "$AXIOM" ]; then
   dc --profile logs up -d logs
 else
@@ -197,4 +306,4 @@ else
 fi
 aws ssm put-parameter --name "$P/public-url" --type String --value "$PUBLIC_URL" --overwrite >/dev/null
 docker image prune -af --filter until=72h >/dev/null 2>&1 || true
-log "release $TAG is up at $PUBLIC_URL"
+log "release api ${API_TAG::7} web ${WEB_TAG::7} is up at $PUBLIC_URL"

@@ -19,6 +19,8 @@ ARG API_ORIGIN=http://127.0.0.1:4000
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 API_ORIGIN=$API_ORIGIN HOSTNAME=0.0.0.0 PORT=8080
 COPY --from=build /app/frontend/web/.next/standalone ./
 COPY --from=build /app/frontend/web/.next/static frontend/web/.next/static
+# Standalone output leaves public/ out: sounds, certificate templates, meet-tick.js.
+COPY --from=build /app/frontend/web/public frontend/web/public
 USER node
 EXPOSE 8080
 CMD ["node", "frontend/web/server.js"]

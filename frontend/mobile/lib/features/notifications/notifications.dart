@@ -19,6 +19,7 @@ class Notice {
     required this.read,
     required this.at,
     this.link,
+    this.emergency = false,
   });
   factory Notice.fromJson(Map<String, dynamic> j) => Notice(
     id: j['id'] as String,
@@ -27,16 +28,26 @@ class Notice {
     read: j['read'] == true,
     at: j['at'] as String? ?? '',
     link: j['link'] as String?,
+    emergency: j['emergency'] == true,
   );
   final String id, title, body, at;
-  final String? link; // a website path; opened in the app when the app has that screen
+  final String?
+  link; // a website path; opened in the app when the app has that screen
   final bool read;
+
+  /// An emergency notice: it also reached people who switched other channels off.
+  final bool emergency;
 }
 
 final notificationsProvider = FutureProvider<List<Notice>>((ref) async {
   if (ref.watch(sessionProvider).value == null) return const [];
-  final r = await ref.read(dioProvider).get<List<dynamic>>('/communications/notifications');
-  return [for (final j in r.data ?? const []) Notice.fromJson(j as Map<String, dynamic>)];
+  final r = await ref
+      .read(dioProvider)
+      .get<List<dynamic>>('/communications/notifications');
+  return [
+    for (final j in r.data ?? const [])
+      Notice.fromJson(j as Map<String, dynamic>),
+  ];
 });
 
 int unreadCount(List<Notice> list) => list.where((x) => !x.read).length;
@@ -44,13 +55,22 @@ int unreadCount(List<Notice> list) => list.where((x) => !x.read).length;
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
-  Future<void> _markRead(WidgetRef ref, BuildContext context, [String? id]) async {
+  Future<void> _markRead(
+    WidgetRef ref,
+    BuildContext context, [
+    String? id,
+  ]) async {
     try {
-      await ref.read(dioProvider).post<void>('/communications/notifications/${id == null ? '' : '$id/'}read');
+      await ref
+          .read(dioProvider)
+          .post<void>(
+            '/communications/notifications/${id == null ? '' : '$id/'}read',
+          );
       ref.invalidate(notificationsProvider);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     }
   }
@@ -79,12 +99,22 @@ class NotificationsScreen extends ConsumerWidget {
               children: [
                 Expanded(child: Text('Notifications', style: t.headlineSmall)),
                 if (unreadCount(value) > 0)
-                  TextButton(onPressed: () => _markRead(ref, context), child: const Text('Mark all read')),
+                  TextButton(
+                    onPressed: () => _markRead(ref, context),
+                    child: const Text('Mark all read'),
+                  ),
               ],
             ),
             Text(
               value.isEmpty ? 'Nothing yet' : '${unreadCount(value)} unread',
               style: t.bodyMedium?.copyWith(color: Edu.muted),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => context.go('/notifications/preferences'),
+                child: const Text('Notification preferences'),
+              ),
             ),
             const SizedBox(height: 16),
             if (value.isEmpty)
@@ -102,7 +132,10 @@ class NotificationsScreen extends ConsumerWidget {
                   children: [
                     for (var i = 0; i < value.length; i++) ...[
                       if (i > 0) const Divider(),
-                      _NoticeTile(value[i], onTap: _tap(ref, context, value[i])),
+                      _NoticeTile(
+                        value[i],
+                        onTap: _tap(ref, context, value[i]),
+                      ),
                     ],
                   ],
                 ),
@@ -111,7 +144,10 @@ class NotificationsScreen extends ConsumerWidget {
         ),
         AsyncError(:final error) => ListView(
           children: [
-            ErrorView(message: friendlyError(error), onRetry: () => ref.invalidate(notificationsProvider)),
+            ErrorView(
+              message: friendlyError(error),
+              onRetry: () => ref.invalidate(notificationsProvider),
+            ),
           ],
         ),
         _ => const LoadingView(),
@@ -136,13 +172,26 @@ class _NoticeTile extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 7, right: 12),
-            child: CircleAvatar(radius: 4, backgroundColor: n.read ? Colors.transparent : Edu.primary),
+            child: CircleAvatar(
+              radius: 4,
+              backgroundColor: n.read ? Colors.transparent : Edu.primary,
+            ),
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(n.title, style: TextStyle(fontWeight: n.read ? FontWeight.w500 : FontWeight.w600)),
+                if (n.emergency)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 4),
+                    child: StatusPill('Emergency'),
+                  ),
+                Text(
+                  n.title,
+                  style: TextStyle(
+                    fontWeight: n.read ? FontWeight.w500 : FontWeight.w600,
+                  ),
+                ),
                 if (n.body.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(n.body, maxLines: 3, overflow: TextOverflow.ellipsis),

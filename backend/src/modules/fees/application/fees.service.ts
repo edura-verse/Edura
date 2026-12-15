@@ -7,8 +7,10 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { guardiansOf, notifyUsers } from '../../communications/application/notify.js';
 import { emitEvent } from '../../integrations/application/webhooks.js';
 import type { Actor } from '../../people/application/people.service.js';
-import { feePayments, feeVouchers } from '../infrastructure/schema.js';
+import { feeVouchers } from '../infrastructure/schema.js';
+import { applyStandingConcessions } from './concessions.service.js'; // os-s2
 import { accrueLateFees, type LateFeeMode, MAX_MINOR } from './late-fees.js';
+import { recordPayments } from './payments.js'; // os-s2
 import { money, renderVouchers, type VoucherDoc, type VoucherPayment } from './voucher-pdf.js';
 
 export type FeeStatus = 'paid' | 'overdue' | 'partial' | 'unpaid';
@@ -28,6 +30,7 @@ const VOUCHERS = sql`
     b.title, b.net_minor as amount_minor, b.gross_minor, b.adjustments_minor, b.due_on::text as due_on,
     b.student_user_id, su.display_name as student_name, b.paid_minor as paid,
     v.charges, v.late_fee_mode, v.late_fee_minor,
+    v.fee_head_id, v.installment_no, v.installment_count, v.split_at is not null as is_split, b.refunded_minor,
     (select coalesce(sum(j.amount_minor), 0)::int from fee_adjustments j where j.voucher_id = b.id and j.kind = 'late_fee') as late_minor,
     ${VOUCHER_STATUS} as status
   from fee_voucher_balances b
@@ -51,6 +54,11 @@ type VoucherRow = {
   late_fee_mode: LateFeeMode | null;
   late_fee_minor: number | null;
   late_minor: number;
+  fee_head_id: string | null; // os-s2
+  installment_no: number | null;
+  installment_count: number | null;
+  is_split: boolean;
+  refunded_minor: number;
 };
 type Charge = { label: string; amountMinor: number };
 const shape = (x: VoucherRow) => ({
@@ -72,11 +80,16 @@ const shape = (x: VoucherRow) => ({
   charges: x.charges,
   lateFee: x.late_fee_mode ? { mode: x.late_fee_mode, amountMinor: x.late_fee_minor } : null,
   lateFeeChargedMinor: x.late_minor,
+  // os-s2
+  feeHeadId: x.fee_head_id,
+  refundedMinor: x.refunded_minor,
+  installment: x.installment_no ? { no: x.installment_no, of: x.installment_count } : null,
+  isSplit: x.is_split,
 });
 
 // A student's class, section and roll number this year (or their placement), admission number and
 // first guardian (a father first). Needs the students table as `s`.
-const STUDENT = sql`
+export const STUDENT = sql`
   coalesce(
     (select c.name from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
        join classes c on c.id = e.class_id where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
@@ -93,7 +106,7 @@ const STUDENT = sql`
   s.admission_no,
   (select gu.display_name from guardian_links gl join users gu on gu.id = gl.guardian_user_id
      where gl.student_user_id = s.user_id order by (gl.relationship = 'father') desc, gu.display_name limit 1) as guardian`;
-type StudentRow = {
+export type StudentRow = {
   user_id: string;
   name: string;
   class_name: string | null;
@@ -102,7 +115,7 @@ type StudentRow = {
   admission_no: string | null;
   guardian: string | null;
 };
-const student = (x: StudentRow) => ({
+export const student = (x: StudentRow) => ({
   userId: x.user_id,
   name: x.name,
   className: x.class_name,
@@ -162,6 +175,7 @@ export class FeesService {
   create(
     a: Actor,
     input: {
+      feeHeadId?: string; // os-s2
       title: string;
       amountMinor: number;
       dueOn: string;
@@ -197,12 +211,20 @@ export class FeesService {
             amountMinor: total,
             dueOn: input.dueOn,
             charges,
+            feeHeadId: input.feeHeadId ?? null, // os-s2
             lateFeeMode: input.lateFee?.mode ?? null,
             lateFeeMinor: input.lateFee?.amountMinor ?? null,
             createdBy: a.userId,
           })),
         )
         .returning({ id: feeVouchers.id });
+      // os-s2: standing concessions and the sibling rule take their share off the new vouchers.
+      await applyStandingConcessions(
+        this.db,
+        tx,
+        a,
+        made.map((v) => v.id),
+      );
       await recordAudit(tx, {
         institutionId: a.institutionId,
         actorUserId: a.userId,
@@ -235,10 +257,41 @@ export class FeesService {
         method: string;
         reference: string | null;
         recorded_by: string;
+        receipt_no: number;
       }>(sql`
-        select p.id, p.amount_minor, p.received_on::text as received_on, p.method, p.reference, u.display_name as recorded_by
-        from fee_payments p join users u on u.id = p.recorded_by
+        select p.id, p.amount_minor, p.received_on::text as received_on, p.method, p.reference, u.display_name as recorded_by,
+          r.receipt_no
+        from fee_payments p join users u on u.id = p.recorded_by join fee_receipts r on r.id = p.receipt_id
         where p.voucher_id = ${id} order by p.received_on, p.recorded_at`);
+      // os-s2: the installments of a split voucher, and refunds handed back.
+      const kids = (
+        await tx.execute<{
+          id: string;
+          voucher_no: number;
+          installment_no: number;
+          due_on: string;
+        }>(sql`
+          select id, voucher_no, installment_no, due_on::text as due_on from fee_vouchers
+          where parent_voucher_id = ${id} order by installment_no`)
+      ).rows;
+      const parent = v.installment_no
+        ? (
+            await tx.execute<{ id: string; voucher_no: number }>(sql`
+              select p.id, p.voucher_no from fee_vouchers p join fee_vouchers c on c.parent_voucher_id = p.id where c.id = ${id}`)
+          ).rows[0]
+        : undefined;
+      const refunds = (
+        await tx.execute<{
+          id: string;
+          amount_minor: number;
+          refunded_on: string;
+          method: string;
+          reference: string | null;
+          reason: string;
+        }>(sql`
+          select id, amount_minor, refunded_on::text as refunded_on, method, reference, reason
+          from fee_refunds where voucher_id = ${id} order by refunded_on, created_at`)
+      ).rows;
       const [st] = (
         await tx.execute<StudentRow>(sql`
           select s.user_id, u.display_name as name, ${STUDENT}
@@ -254,6 +307,22 @@ export class FeesService {
           method: x.method,
           reference: x.reference,
           recordedBy: x.recorded_by,
+          receiptNo: x.receipt_no,
+        })),
+        installments: kids.map((k) => ({
+          id: k.id,
+          voucherNo: k.voucher_no,
+          no: k.installment_no,
+          dueOn: k.due_on,
+        })),
+        parent: parent ? { id: parent.id, voucherNo: parent.voucher_no } : null,
+        refunds: refunds.map((x) => ({
+          id: x.id,
+          amountMinor: x.amount_minor,
+          refundedOn: x.refunded_on,
+          method: x.method,
+          reference: x.reference,
+          reason: x.reason,
         })),
       };
     });
@@ -283,6 +352,8 @@ export class FeesService {
           delete from fee_vouchers v where v.id in (${list})
             and not exists (select 1 from fee_payments p where p.voucher_id = v.id)
             and not exists (select 1 from fee_adjustments j where j.voucher_id = v.id)
+            and not exists (select 1 from fee_refunds f where f.voucher_id = v.id)
+            and v.parent_voucher_id is null
           returning v.id, v.title, v.student_user_id, v.amount_minor`)
       ).rows;
       if (gone.length)
@@ -311,61 +382,49 @@ export class FeesService {
     if (!r.deleted) throw new AppError('RESOURCE_NOT_FOUND');
   }
 
-  /** Records money received. Append-only: a mistake is corrected by the school, never edited away. */
+  /**
+   * Records money received for one voucher, with a receipt. Append-only: a mistake is corrected by the
+   * school (a refund or an adjustment), never edited away. A repeat of the same idempotencyKey returns
+   * the first payment instead of recording another.
+   */
   pay(
     a: Actor,
     id: string,
-    input: { amountMinor: number; receivedOn: string; method: string; reference?: string },
+    input: {
+      amountMinor: number;
+      receivedOn: string;
+      method: string;
+      reference?: string;
+      idempotencyKey?: string;
+    },
   ) {
     return this.tenant(a, async (tx) => {
-      // Lock the voucher so two simultaneous payments cannot together exceed what is owed.
-      await tx.execute(sql`select 1 from fee_vouchers where id = ${id} for update`);
       const [v] = (
-        await tx.execute<{ amount_minor: number }>(
-          sql`select net_minor as amount_minor from fee_voucher_balances where id = ${id}`,
+        await tx.execute<{ student_user_id: string }>(
+          sql`select student_user_id from fee_vouchers where id = ${id}`,
         )
       ).rows;
       if (!v) throw new AppError('RESOURCE_NOT_FOUND');
-      const [{ paid } = { paid: 0 }] = (
-        await tx.execute<{ paid: number }>(
-          sql`select coalesce(sum(amount_minor), 0)::int as paid from fee_payments where voucher_id = ${id}`,
+      const r = await recordPayments(tx, a, {
+        studentUserId: v.student_user_id,
+        allocations: [{ voucherId: id, amountMinor: input.amountMinor }],
+        receivedOn: input.receivedOn,
+        method: input.method,
+        reference: input.reference,
+        source: 'counter',
+        idempotencyKey: input.idempotencyKey,
+      });
+      const [b] = (
+        await tx.execute<{ balance_minor: number }>(
+          sql`select balance_minor from fee_voucher_balances where id = ${id}`,
         )
       ).rows;
-      if (paid + input.amountMinor > v.amount_minor) throw new AppError('FEE_OVERPAYMENT');
-      const [row] = await tx
-        .insert(feePayments)
-        .values({
-          institutionId: a.institutionId,
-          voucherId: id,
-          amountMinor: input.amountMinor,
-          receivedOn: input.receivedOn,
-          method: input.method,
-          reference: input.reference || null,
-          recordedBy: a.userId,
-        })
-        .returning({ id: feePayments.id });
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'fees.payment_recorded',
-        entityType: 'fee_voucher',
-        entityId: id,
-        meta: {
-          amountMinor: input.amountMinor,
-          method: input.method,
-          voucherNo: (
-            await tx.execute<{ no: number }>(
-              sql`select voucher_no as no from fee_vouchers where id = ${id}`,
-            )
-          ).rows[0]?.no,
-        },
-      });
-      await emitEvent(tx, a.institutionId, 'payment.recorded', {
-        id: row?.id,
-        voucherId: id,
-        amountMinor: input.amountMinor,
-      });
-      return { id: row?.id, balanceMinor: v.amount_minor - paid - input.amountMinor };
+      return {
+        id: r.payments[0]?.id,
+        receiptId: r.receiptId,
+        receiptNo: r.receiptNo,
+        balanceMinor: b?.balance_minor ?? 0,
+      };
     });
   }
 
@@ -426,12 +485,15 @@ export class FeesService {
           method: string;
           reference: string | null;
           recorded_by: string;
+          receipt_no: number;
         }>(sql`
           select p.id, v.id as voucher_id, v.voucher_no, v.title, p.amount_minor, p.received_on::text as received_on,
-            p.method, p.reference, u.display_name as recorded_by
+            p.method, p.reference, u.display_name as recorded_by, r.receipt_no
           from fee_payments p join fee_vouchers v on v.id = p.voucher_id join users u on u.id = p.recorded_by
+          join fee_receipts r on r.id = p.receipt_id
           where v.student_user_id = ${userId} order by p.received_on desc, p.recorded_at desc`)
       ).rows.map((x) => ({
+        receiptNo: x.receipt_no,
         id: x.id,
         voucherId: x.voucher_id,
         voucherNo: x.voucher_no,

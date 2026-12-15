@@ -14,7 +14,8 @@ type Sp = { classId?: string; teacherId?: string; roomId?: string };
 
 export default async function TimetablePage({ searchParams }: { searchParams: Promise<Sp> }) {
   const s = await requireSession();
-  const days = [1, 2, 3, 4, 5, 6];
+  // os-s7: the institute's working days (Settings), not a fixed Monday to Saturday.
+  const days = (await apiGet<{ days: number[] }>('/timetable/days'))?.days ?? [1, 2, 3, 4, 5, 6];
   const periods = (await apiGet<Period[]>('/timetable/periods')) ?? [];
 
   if (!s.permissions.includes('academics:read')) {
@@ -114,33 +115,44 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   const teacherId =
     sp.teacherId ??
     (!sp.classId && !sp.roomId && s.roles.includes('teacher') ? s.userId : undefined);
-  const subject = sp.classId
-    ? { kind: 'Class timetable', name: (classes ?? []).find((c) => c.id === sp.classId)?.name }
-    : teacherId
-      ? {
-          kind: 'Teacher timetable',
-          name:
-            teachers.find((t) => t.id === teacherId)?.name ??
-            (teacherId === s.userId ? s.displayName : undefined),
-        }
-      : sp.roomId
-        ? { kind: 'Room timetable', name: roomOpts.find((r) => r.id === sp.roomId)?.name }
-        : null;
-  const q = sp.classId
-    ? `classId=${sp.classId}`
-    : sp.teacherId
-      ? `teacherUserId=${sp.teacherId}`
-      : sp.roomId
-        ? `roomId=${sp.roomId}`
-        : s.roles.includes('teacher')
-          ? `teacherUserId=${s.userId}`
-          : '';
+  // Every field chosen narrows the timetable: class + teacher + room shows only that class's
+  // lessons with that teacher in that room.
+  const picked = [
+    {
+      kind: 'Class',
+      param: 'classId',
+      id: sp.classId,
+      name: (classes ?? []).find((c) => c.id === sp.classId)?.name,
+    },
+    {
+      kind: 'Teacher',
+      param: 'teacherUserId',
+      id: teacherId,
+      name:
+        teachers.find((t) => t.id === teacherId)?.name ??
+        (teacherId === s.userId ? s.displayName : undefined),
+    },
+    {
+      kind: 'Room',
+      param: 'roomId',
+      id: sp.roomId,
+      name: roomOpts.find((r) => r.id === sp.roomId)?.name,
+    },
+  ].filter((p): p is typeof p & { id: string } => Boolean(p.id));
+  const headingName = picked
+    .map((p) => p.name)
+    .filter(Boolean)
+    .join(' · ');
+  const heading = headingName
+    ? { kind: `${picked.map((p) => p.kind).join(' · ')} timetable`, name: headingName }
+    : undefined;
+  const q = new URLSearchParams(picked.map((p) => [p.param, p.id])).toString();
   const entries = q ? ((await apiGet<Row[]>(`/timetable/view?${q}`)) ?? []) : [];
   return (
     <div className="stack">
       <PageHead
         title="Timetables"
-        sub="Weekly timetable by class, teacher or room. Double-bookings are refused."
+        sub="Weekly timetable by class, teacher or room; choose more than one to narrow it down. Double-bookings are refused."
       />
       <form className="inline-form form card card-body" method="get">
         <label>
@@ -186,7 +198,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         </p>
       ) : q ? (
         <Grid
-          heading={subject?.name ? { kind: subject.kind, name: subject.name } : undefined}
+          heading={heading}
           classId={sp.classId}
           days={days}
           periods={periods}
@@ -194,10 +206,14 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           courses={courses}
           teachers={teachers}
           rooms={roomOpts}
-          canEdit={manage && Boolean(sp.classId)}
+          // Only the whole class timetable is editable: with a teacher or room filter too, a slot
+          // holding someone else's lesson would look empty.
+          canEdit={manage && Boolean(sp.classId) && picked.length === 1}
         />
       ) : (
-        <p className="empty-state card">Choose a class, teacher or room to see its timetable.</p>
+        <p className="empty-state card">
+          Choose a class, teacher or room (or more than one) to see the timetable.
+        </p>
       )}
       {manage && (
         <div className="grid-2">
@@ -225,6 +241,17 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                   placeholder: 'e.g. Room 12, Science Lab',
                 },
                 { name: 'capacity', label: 'Capacity', type: 'number', min: 1 },
+                {
+                  name: 'roomType', // os-s7
+                  label: 'Type of room',
+                  type: 'select',
+                  options: [
+                    { value: 'classroom', label: 'Classroom' },
+                    { value: 'lab', label: 'Science lab' },
+                    { value: 'computer', label: 'Computer lab' },
+                    { value: 'hall', label: 'Hall' },
+                  ],
+                },
               ]}
             />
             <p className="muted">{roomOpts.map((r) => r.name).join(', ') || 'No rooms yet.'}</p>

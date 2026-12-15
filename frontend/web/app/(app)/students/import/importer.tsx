@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { hintProps } from '../../../../lib/hints';
+import { InfoHint } from '../../info-hint';
 
 type Kind = 'students' | 'staff';
 const MAX = 300;
@@ -255,7 +257,13 @@ export function Importer({
               </table>
             </div>
             <div className="row">
-              <button type="button" className="btn" disabled={busy} onClick={() => run(true)}>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => run(true)}
+                {...hintProps('students.import.check')}
+              >
                 {busy ? 'Checking…' : 'Check the file'}
               </button>
             </div>
@@ -297,7 +305,13 @@ export function Importer({
             )}
             {file && result.valid > 0 && (
               <div className="row">
-                <button type="button" className="btn" disabled={busy} onClick={() => run(false)}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => run(false)}
+                  {...hintProps('students.import.add')}
+                >
                   {busy ? 'Adding…' : `Add ${count(result.valid)}`}
                 </button>
                 {result.errors.length > 0 && (
@@ -326,9 +340,15 @@ export function Importer({
               {kind === 'students' ? 'family' : 'person'} theirs.
             </p>
             <div className="row">
-              <button type="button" className="btn" onClick={download}>
+              <button
+                type="button"
+                className="btn"
+                onClick={download}
+                {...hintProps('students.import.passwords')}
+              >
                 Download the passwords (CSV)
               </button>
+              <InfoHint id="students.import.passwords" />
             </div>
             <div className="table-wrap">
               <table className="table">

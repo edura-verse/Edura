@@ -9,6 +9,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/sounds.dart';
 import '../../core/widgets.dart';
 
 /// Direct messages, as the website's Messages (frontend/web/app/(app)/messages): your conversations,
@@ -162,6 +163,13 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   @override
   Widget build(BuildContext context) {
     final thread = ref.watch(threadProvider(widget.id));
+    // A sound when a re-read brings a newer message from the other person.
+    ref.listen(threadProvider(widget.id), (before, now) {
+      final was = before?.value == null ? null : _rows(before!.value!['messages']);
+      final after = now.value == null ? null : _rows(now.value!['messages']);
+      if (was == null || after == null || after.length <= was.length) return;
+      if (after.last['mine'] != true) Sounds.play('receive');
+    });
     // Keep showing the conversation while a refresh is on its way.
     final t = thread.value;
     if (t == null) {

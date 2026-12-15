@@ -1,22 +1,34 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { eq, type SQL, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { subjects, timetableEntries, timetablePeriods } from '../infrastructure/schema.js';
+import {
+  assertRoomFits,
+  assertWorkingDay,
+  workingDaysOf,
+} from '../timetable-gen/application/rules.js';
 
 const hm = (t: string) => t.slice(0, 5);
 const CONFLICTS = {
   timetable_class_slot: 'TIMETABLE_CLASS_CONFLICT',
   timetable_teacher_slot: 'TIMETABLE_TEACHER_CONFLICT',
   timetable_room_slot: 'TIMETABLE_ROOM_CONFLICT',
+  // os-s7: the same teacher at overlapping CLOCK times (campuses have their own period ids)
+  timetable_teacher_clock: 'TIMETABLE_TEACHER_CONFLICT',
 } as const;
 
 @Injectable()
 export class TimetableService extends TenantService {
   constructor(@Inject(Db) db: Db) {
     super(db);
+  }
+
+  /** The institute's working days: what the timetable grid shows and what a lesson may be placed on. */
+  workingDays(a: Actor) {
+    return this.tenant(a, (tx) => workingDaysOf(tx));
   }
 
   listPeriods(a: Actor) {
@@ -94,6 +106,9 @@ export class TimetableService extends TenantService {
           .where(eq(timetablePeriods.id, input.periodId));
         if (!p) throw new AppError('RESOURCE_NOT_FOUND');
         if (p.isBreak) throw new AppError('TIMETABLE_BREAK_PERIOD');
+        // os-s7: a lesson only goes on a working day, and in a room that seats the class.
+        await assertWorkingDay(tx, input.day);
+        if (input.roomId) await assertRoomFits(tx, input.roomId, input.classId);
         // A period shared by every campus fits any class; a campus's own period only its classes.
         if (p.campusId && p.campusId !== input.campusId)
           throw new AppError('VALIDATION_FAILED', [
@@ -216,22 +231,25 @@ export class TimetableService extends TenantService {
     });
   }
 
-  /** Timetable grid for a class, a teacher, a room, or one student (via their current class). */
+  /**
+   * Timetable grid for a class, a teacher, a room, or one student (via their current class).
+   * Filters given together all apply: class + teacher + room is that class's lessons with that
+   * teacher in that room. No filter at all shows nothing.
+   */
   view(
     a: Actor,
     by: { classId?: string; teacherUserId?: string; roomId?: string; studentUserId?: string },
   ) {
     return this.tenant(a, async (tx) => {
-      const where = by.classId
-        ? sql`e.class_id = ${by.classId}`
-        : by.teacherUserId
-          ? sql`e.teacher_user_id = ${by.teacherUserId}`
-          : by.roomId
-            ? sql`e.room_id = ${by.roomId}`
-            : by.studentUserId
-              ? sql`e.class_id in (select ce.class_id from class_enrolments ce join academic_sessions x on x.id = ce.session_id and x.is_current
-                    where ce.student_user_id = ${by.studentUserId} and ce.status = 'enrolled')`
-              : sql`false`;
+      const conds = [
+        by.classId && sql`e.class_id = ${by.classId}`,
+        by.teacherUserId && sql`e.teacher_user_id = ${by.teacherUserId}`,
+        by.roomId && sql`e.room_id = ${by.roomId}`,
+        by.studentUserId &&
+          sql`e.class_id in (select ce.class_id from class_enrolments ce join academic_sessions x on x.id = ce.session_id and x.is_current
+                where ce.student_user_id = ${by.studentUserId} and ce.status = 'enrolled')`,
+      ].filter((c): c is SQL => Boolean(c));
+      const where = conds.length ? sql.join(conds, sql` and `) : sql`false`;
       const r = await tx.execute<{
         class_id: string;
         class_name: string;
@@ -243,9 +261,13 @@ export class TimetableService extends TenantService {
         teacher: string | null;
         room_id: string | null;
         room: string | null;
+        period_name: string | null; // os-s7: clock times for clients that cannot read the period list
+        starts_at: string | null;
+        ends_at: string | null;
       }>(sql`
         select e.class_id, c.name as class_name, e.day, e.period_id, e.subject_id, s.name as subject,
-               e.teacher_user_id as teacher_id, u.display_name as teacher, e.room_id, r.name as room
+               e.teacher_user_id as teacher_id, u.display_name as teacher, e.room_id, r.name as room,
+               p.name as period_name, p.starts_at::text as starts_at, p.ends_at::text as ends_at
         from timetable_entries e
         join classes c on c.id = e.class_id join subjects s on s.id = e.subject_id
         left join users u on u.id = e.teacher_user_id left join rooms r on r.id = e.room_id
@@ -263,6 +285,9 @@ export class TimetableService extends TenantService {
         teacher: x.teacher,
         roomId: x.room_id,
         room: x.room,
+        periodName: x.period_name,
+        startsAt: x.starts_at?.slice(0, 5) ?? null,
+        endsAt: x.ends_at?.slice(0, 5) ?? null,
       }));
     });
   }

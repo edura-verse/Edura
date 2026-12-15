@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { pkr } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { DateInput } from '../../../date-input';
+import { InfoHint } from '../../info-hint';
 
 export function PaymentForm({
   id,
@@ -18,6 +20,8 @@ export function PaymentForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Made when the form opens and renewed after each saved payment: a double click records one payment.
+  const [key, setKey] = useState(() => crypto.randomUUID());
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -30,10 +34,13 @@ export function PaymentForm({
       receivedOn: String(f.get('date') ?? ''),
       method: String(f.get('method') ?? ''),
       ...(ref ? { reference: ref } : {}),
+      idempotencyKey: key,
     });
     setBusy(false);
-    if (ok) router.refresh();
-    else
+    if (ok) {
+      setKey(crypto.randomUUID());
+      router.refresh();
+    } else
       setError(
         messageFor(data.code, {
           FEE_OVERPAYMENT: `That is more than the ${pkr(balanceMinor)} still due.`,
@@ -84,9 +91,10 @@ export function PaymentForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn" disabled={busy}>
+        <button type="submit" className="btn" disabled={busy} {...hintProps('fees.payment.record')}>
           {busy ? 'Saving…' : 'Record payment'}
         </button>
+        <InfoHint id="fees.payment.record" />
       </div>
     </form>
   );

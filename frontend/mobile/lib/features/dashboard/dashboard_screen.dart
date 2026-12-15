@@ -6,6 +6,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/hints.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 import '../notifications/notifications.dart';
@@ -69,10 +70,13 @@ class _SchoolOffice extends StatelessWidget {
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              onPressed: () => notInAppYet(context, 'Enrolling students'),
-              icon: const EduIcon('plus', size: 18, color: Colors.white),
-              label: const Text('Enrol new students'),
+            child: Tooltip(
+              message: Hints.studentsEnrol,
+              child: FilledButton.icon(
+                onPressed: () => notInAppYet(context, 'Enrolling students'),
+                icon: const EduIcon('plus', size: 18, color: Colors.white),
+                label: const Text('Enrol new students'),
+              ),
             ),
           ),
         ],
@@ -144,10 +148,13 @@ class _SchoolOffice extends StatelessWidget {
                           children: [
                             InfoRow(title: name, subtitle: plural(students, 'student')),
                             if (s.can('attendance:mark'))
-                              OutlinedButton(
-                                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
-                                onPressed: () => context.go('/attendance/$id'),
-                                child: const Text('Take attendance'),
+                              Tooltip(
+                                message: Hints.attendanceClassTake,
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)),
+                                  onPressed: () => context.go('/attendance/$id'),
+                                  child: const Text('Take attendance'),
+                                ),
                               ),
                           ],
                         ),
@@ -271,10 +278,13 @@ class _PersonalHome extends ConsumerWidget {
             subtitle: 'The menu lists every screen your role can use.',
             child: Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
-                icon: const EduIcon('grid', size: 18, color: Edu.primary),
-                label: const Text('Open the menu'),
+              child: Tooltip(
+                message: Hints.dashboardOpenMenu,
+                child: OutlinedButton.icon(
+                  onPressed: () => Scaffold.of(context).openEndDrawer(),
+                  icon: const EduIcon('grid', size: 18, color: Edu.primary),
+                  label: const Text('Open the menu'),
+                ),
               ),
             ),
           ),
@@ -313,7 +323,13 @@ class _NotificationsPreview extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                TextButton(onPressed: () => context.go('/notifications'), child: const Text('See all')),
+                Tooltip(
+                  message: Hints.dashboardNotifications,
+                  child: TextButton(
+                    onPressed: () => context.go('/notifications'),
+                    child: const Text('See all'),
+                  ),
+                ),
               ],
             ),
     );

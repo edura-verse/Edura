@@ -19,6 +19,7 @@ const PATHS = {
   check: 'M20 6 9 17l-5-5',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   help: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
+  info: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 16v-4.5M12 8h.01',
   external: 'M7 17 17 7M8 7h9v9',
   teacher: 'M3 4h18v12H3zM8 20l4-4 4 4M7 8h6M7 11h4',
   arrow: 'M5 12h14M13 6l6 6-6 6',

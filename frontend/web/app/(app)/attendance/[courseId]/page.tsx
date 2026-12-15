@@ -12,6 +12,7 @@ export const metadata = { title: 'Take attendance' };
 interface SheetData {
   course: { id: string; name: string };
   date: string;
+  dailyRegister: 'classTeacher' | 'firstLesson' | null;
   students: { studentUserId: string; name: string; status: string | null }[];
 }
 
@@ -45,6 +46,7 @@ export default async function CourseAttendance({
         today={today}
         students={sheet.students}
         canMark={can(session, 'attendance:mark')}
+        dailyRegister={sheet.dailyRegister}
       />
       <section className="card">
         <header>

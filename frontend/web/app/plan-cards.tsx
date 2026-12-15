@@ -13,40 +13,56 @@ export interface PlanView {
   monthlyMinor: number;
 }
 
-// Every feature of each plan, in plain words (each plan lists all it includes, not just what it
-// adds). The API (plans.features + PlanGuard) is what enforces it.
+// What each plan offers, in plain words. Every card lists everything its plan includes. The API (plans.features + PlanGuard) is
+// what enforces it; ungated features (certificates, letters, messages...) belong in BASIC.
 // ponytail: copy lives here; move it to the plans table if the owner wants to edit it without a release.
 const BASIC = [
-  'Students, guardians and staff',
-  'Classes, subjects, terms and timetables',
-  'Student attendance and homework',
+  'Students, guardians, staff and alumni',
+  'Classes, subjects, timetables and the calendar',
+  'Daily and subject attendance, and homework',
   'Courses, assignments and quizzes with marks',
-  'Exam results and report cards',
-  'Fee vouchers, receipts and balances',
-  'Announcements and year-end promotion',
+  'Exam results, class leaderboard and certificates in your own designs',
+  "Bank-challan fee vouchers, Collect Fee and each student's fee record",
+  'Messages with voice messages and files, announcements and notifications',
+  'Rahbar assistant, letters, custom fields and year-end promotion',
+  'Staff leave: apply, balances and approval', // os-s3
 ];
 const STANDARD = [
-  ...BASIC,
-  'Finance: fee structures, adjustments, collectors, income and expenses, fee reminders',
+  'Finance: fee structures, discounts and adjustments, fee collectors',
+  'Income and expenses, financial overview and fee reminders',
   'Gradebook, teacher remarks, aptitude ratings and comment bank',
   'Staff attendance with face and location check-in',
   'Phone alerts: phone use in class hours',
   'Custom roles and permissions',
   'Library, incidents and requisitions',
+  'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
+  'Admissions: enquiries, pipeline, follow-ups, public enquiry form and enrolment', // os-s5
+  'Communication hub: templates, audiences, scheduled messages, email, SMS and WhatsApp with delivery reports', // os-s6
+  'Timetable Generator: a clash-free timetable made for you, checked, approved and published', // os-s7
+];
+const ENTERPRISE = [
+  'Organizations: several schools, academies or colleges under one Super Admin and one bill',
+  'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
+  'Live Meetings: online classes with a whiteboard, recordings and live subtitles',
+  'Discussions and the guardian child-progress view',
+  'Play & Learn games',
+  'Integrations: API keys and webhooks for your own software',
+  // os-s8
+  'Inventory and assets: stock, purchase orders, asset tags with QR labels, and write-offs',
+  // os-s9
+  'AI teacher tools: lesson plans, worksheets, exam questions and an academic assistant',
+  // os-s10
+  'Head office: organization dashboard, campus comparison, shared library, reports hub with scheduled reports, and franchise billing',
 ];
 const COPY: Record<string, { tagline: string; points: string[] }> = {
   basic: { tagline: 'Everything an organization needs to run day to day.', points: BASIC },
-  standard: { tagline: 'For a growing organization with a second branch.', points: STANDARD },
+  standard: {
+    tagline: 'For a growing organization with a second branch.',
+    points: [...BASIC, ...STANDARD, '60% fewer ads than Basic'],
+  },
   enterprise: {
     tagline: 'For groups of institutes and a full learning platform.',
-    points: [
-      ...STANDARD,
-      'Organizations: several schools, academies or colleges under one Super Admin and one bill',
-      'Learning platform: online quizzes, revision, pathways, leaderboard and learning analytics',
-      'Discussions and the guardian child-progress view',
-      'Play & Learn games',
-      'Live Meetings: online classes with a shared whiteboard',
-    ],
+    points: [...BASIC, ...STANDARD, ...ENTERPRISE, 'No ads for anyone in your organization'],
   },
 };
 
@@ -73,7 +89,10 @@ export function PlanCards({
         const c = COPY[p.key];
         return (
           <li key={p.key} className={`plan-card${p.key === current ? ' current' : ''}`}>
-            <h3>{p.name}</h3>
+            <h3>
+              {p.name}
+              {p.key === 'standard' && <span className="plan-badge">Recommended</span>}
+            </h3>
             {c && <p className="muted">{c.tagline}</p>}
             <p className="plan-price">
               <strong>{pkr(p.monthlyMinor)}</strong> per student a month

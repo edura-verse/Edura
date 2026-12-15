@@ -66,6 +66,23 @@ Every error is `application/problem+json` (RFC 9457):
 | `PEOPLE_USERNAME_TAKEN` | 409 | `ALREADY_EXISTS` | That username is already used in this institution |
 | `PEOPLE_EMAIL_IN_USE` | 409 | `ALREADY_EXISTS` | That email address already belongs to another account |
 | `LETTER_TEMPLATE_INVALID` | 400 | `INVALID_ARGUMENT` | The letter template uses an unknown placeholder |
+| `HR_EXITED_USE_REHIRE` | 409 | `FAILED_PRECONDITION` | This person has left; rehire them to bring them back |
+| `HR_EXIT_ALREADY_STARTED` | 409 | `FAILED_PRECONDITION` | An exit is already in progress for this person |
+| `HR_EXIT_NOT_STARTED` | 409 | `FAILED_PRECONDITION` | No exit has been started for this person |
+| `HR_EXIT_NOT_DUE` | 409 | `FAILED_PRECONDITION` | The last working day has not come yet |
+| `HR_CLEARANCE_INCOMPLETE` | 409 | `FAILED_PRECONDITION` | Every clearance item must be cleared or waived first |
+| `HR_NOT_REHIREABLE` | 409 | `FAILED_PRECONDITION` | Only someone who has left can be rehired |
+| `LEAVE_INSUFFICIENT_BALANCE` | 409 | `FAILED_PRECONDITION` | Not enough leave balance for these days |
+| `LEAVE_OVERLAP` | 409 | `FAILED_PRECONDITION` | Leave is already booked on one of these days |
+| `LEAVE_NO_WORKING_DAYS` | 400 | `INVALID_ARGUMENT` | Those dates contain no working days |
+| `LEAVE_DOCUMENT_REQUIRED` | 400 | `INVALID_ARGUMENT` | A supporting document is needed for leave this long |
+| `LEAVE_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | This leave application has already been decided or cancelled |
+| `LEAVE_OWN_REQUEST` | 403 | `PERMISSION_DENIED` | You cannot decide your own leave |
+| `LEAVE_CANNOT_CANCEL` | 409 | `FAILED_PRECONDITION` | This leave has already started and can only be cancelled by an approver |
+| `APPRAISAL_CYCLE_STATE` | 409 | `FAILED_PRECONDITION` | The appraisal cycle is not in the right state for that |
+| `APPRAISAL_LOCKED` | 409 | `FAILED_PRECONDITION` | This appraisal belongs to a closed cycle and cannot change |
+| `APPRAISAL_WEIGHTS` | 400 | `INVALID_ARGUMENT` | Criteria weights must add up to exactly 100% |
+| `APPRAISAL_INCOMPLETE` | 400 | `INVALID_ARGUMENT` | Rate every criterion before submitting |
 
 ## Courses, attendance, assessments and fees
 
@@ -96,6 +113,23 @@ Every error is `application/problem+json` (RFC 9457):
 | `QUIZ_ATTEMPT_CLOSED` | 409 | `FAILED_PRECONDITION` | This attempt has ended and no longer accepts answers |
 | `QUIZ_ATTEMPTS_OPEN` | 409 | `FAILED_PRECONDITION` | Some attempts are still in progress |
 | `QUIZ_PENDING_REVIEW` | 409 | `FAILED_PRECONDITION` | Some answers still need to be marked before results can be published |
+
+## Approvals, background tasks and provider webhooks
+
+| Code | HTTP | Google | Meaning |
+| ---- | ---- | ------ | ------- |
+| `APPROVAL_KIND_UNKNOWN` | 400 | `INVALID_ARGUMENT` | That kind of approval does not exist |
+| `APPROVAL_DISABLED` | 409 | `FAILED_PRECONDITION` | Approval is switched off for this kind of request |
+| `APPROVAL_ALREADY_PENDING` | 409 | `FAILED_PRECONDITION` | This item is already waiting for approval |
+| `APPROVAL_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | This request has already been decided |
+| `APPROVAL_OWN_REQUEST` | 403 | `PERMISSION_DENIED` | Nobody can approve their own request |
+| `APPROVAL_NOT_ELIGIBLE` | 403 | `PERMISSION_DENIED` | You are not an approver for the current step of this request |
+| `APPROVAL_SAME_APPROVER` | 403 | `PERMISSION_DENIED` | Each step needs a different approver; you already approved an earlier step |
+| `JOB_KIND_UNKNOWN` | 400 | `INVALID_ARGUMENT` | That kind of background task is not registered |
+| `JOB_NOT_RETRYABLE` | 409 | `FAILED_PRECONDITION` | Only a failed or dead task can be retried |
+| `PROVIDER_SECRETS_NOT_CONFIGURED` | 503 | `UNAVAILABLE` | Provider credentials cannot be stored: the server has no secrets key |
+| `WEBHOOK_SIGNATURE_INVALID` | 401 | `UNAUTHENTICATED` | The webhook signature is not valid |
+| `WEBHOOK_TOO_OLD` | 400 | `INVALID_ARGUMENT` | The webhook is outside the allowed time window |
 
 ## Sign-up
 
@@ -147,6 +181,12 @@ Every error is `application/problem+json` (RFC 9457):
 | `TIMETABLE_TEACHER_CONFLICT` | 409 | `FAILED_PRECONDITION` | The teacher is already teaching another class in that slot |
 | `TIMETABLE_ROOM_CONFLICT` | 409 | `FAILED_PRECONDITION` | The room is already used by another class in that slot |
 | `TIMETABLE_BREAK_PERIOD` | 400 | `INVALID_ARGUMENT` | Lessons cannot be placed in a break period |
+| `TIMETABLE_NOT_WORKING_DAY` | 400 | `INVALID_ARGUMENT` | That day is not a working day of the institute |
+| `TIMETABLE_ROOM_TOO_SMALL` | 409 | `FAILED_PRECONDITION` | The room has fewer seats than the class has students |
+| `TIMETABLE_NOTHING_TO_GENERATE` | 400 | `INVALID_ARGUMENT` | No class has subjects with periods per week to schedule |
+| `TIMETABLE_VERSION_LOCKED` | 409 | `FAILED_PRECONDITION` | Only a draft timetable version can be changed |
+| `TIMETABLE_GENERATION_BUSY` | 409 | `FAILED_PRECONDITION` | A timetable is already being generated for that campus |
+| `TIMETABLE_PUBLISH_BLOCKED` | 409 | `FAILED_PRECONDITION` | The version clashes with live lessons or breaks a rule, so it cannot be published |
 | `ATTENDANCE_FINALIZED` | 409 | `FAILED_PRECONDITION` | Attendance for that day is finalised; only an administrator can correct it |
 | `FACE_NOT_ENROLLED` | 409 | `FAILED_PRECONDITION` | Set up face check-in before checking in |
 | `FACE_ALREADY_ENROLLED` | 409 | `ALREADY_EXISTS` | A face is already on file; ask the Owner to allow a re-scan |
@@ -161,14 +201,37 @@ Every error is `application/problem+json` (RFC 9457):
 | `FACE_ENGINE_UNAVAILABLE` | 503 | `UNAVAILABLE` | Face check-in is not available right now |
 | `STUDENT_NOT_IN_CLASS` | 409 | `FAILED_PRECONDITION` | The student is not enrolled in that class |
 | `FEE_ADJUSTMENT_EXCEEDS` | 409 | `FAILED_PRECONDITION` | The adjustment would take the voucher below zero or below what was already paid |
+| `FEE_REFUND_EXCEEDS` | 409 | `FAILED_PRECONDITION` | The refund is more than was received and not yet refunded for this voucher |
+| `FEE_REQUEST_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | That request was already decided |
+| `FEE_VOUCHER_SPLIT` | 409 | `FAILED_PRECONDITION` | This voucher cannot be split into installments |
+| `FEE_HEAD_NAME_TAKEN` | 409 | `ALREADY_EXISTS` | A fee head with that name already exists |
+| `PAYMENT_GATEWAY_NOT_AVAILABLE` | 409 | `FAILED_PRECONDITION` | Online payment is not available for this organization |
+| `PAYMENT_WEBHOOK_REJECTED` | 401 | `UNAUTHENTICATED` | The payment provider notification could not be verified |
 | `RESULTS_LOCKED` | 409 | `FAILED_PRECONDITION` | Marks can only be changed while the exam is a draft |
 | `RESULTS_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the exam’s current status |
 | `RESULTS_INCOMPLETE` | 409 | `FAILED_PRECONDITION` | Every subject needs marks for every student before the exam can move on |
 | `RESULTS_NOT_YOUR_SUBJECT` | 403 | `PERMISSION_DENIED` | You do not teach that subject in this class |
+| `PAPER_LOCKED` | 409 | `FAILED_PRECONDITION` | The exam paper is submitted; it can be changed only after it is returned |
+| `PAPER_EMPTY` | 409 | `FAILED_PRECONDITION` | Add at least one question before submitting the paper |
+| `AI_UNAVAILABLE` | 503 | `UNAVAILABLE` | The AI service is not available right now; nothing was saved |
+| `AI_QUOTA_EXCEEDED` | 429 | `RESOURCE_EXHAUSTED` | The AI allowance for this period is used; nothing was saved |
+| `AI_BAD_OUTPUT` | 503 | `UNAVAILABLE` | The AI answered in a form that could not be used; nothing was saved |
+| `AI_DISABLED` | 403 | `PERMISSION_DENIED` | AI tools are switched off for you in AI Settings |
+| `AI_NOT_READY` | 409 | `FAILED_PRECONDITION` | That generation is still being written or has failed |
 | `LIBRARY_NO_COPIES` | 409 | `FAILED_PRECONDITION` | No copy of that book is available |
 | `LIBRARY_ALREADY_RETURNED` | 409 | `FAILED_PRECONDITION` | That loan has already been returned |
 | `LIBRARY_COPIES_IN_USE` | 409 | `FAILED_PRECONDITION` | More copies are on loan than the new total |
 | `REQUISITION_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the requisition’s current status |
+| `INVENTORY_INSUFFICIENT_STOCK` | 409 | `FAILED_PRECONDITION` | There is not enough stock for that |
+| `INVENTORY_WRONG_ITEM_KIND` | 409 | `FAILED_PRECONDITION` | That works on counted stock only; assets are tracked one by one |
+| `INVENTORY_ARCHIVED` | 409 | `FAILED_PRECONDITION` | That item, place or supplier is archived |
+| `INVENTORY_NEGATIVE_STOCK_IN_USE` | 409 | `FAILED_PRECONDITION` | Some stock is already below zero; correct it before turning negative stock off |
+| `INVENTORY_PO_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the purchase order’s current status |
+| `INVENTORY_RECEIPT_EXCEEDS_ORDER` | 409 | `FAILED_PRECONDITION` | More was received than is still outstanding on the purchase order |
+| `INVENTORY_ASSET_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the asset’s current status |
+| `INVENTORY_ASSET_NOT_ASSIGNED` | 409 | `FAILED_PRECONDITION` | The asset is not assigned to anyone |
+| `INVENTORY_WRITE_OFF_NOT_PENDING` | 409 | `FAILED_PRECONDITION` | That write-off has already been decided |
+| `INVENTORY_LINE_NEEDS_ITEM` | 409 | `FAILED_PRECONDITION` | Every line needs an item from the catalog before a purchase order can be made |
 | `PLAN_FEATURE_NOT_INCLUDED` | 403 | `PERMISSION_DENIED` | Your plan does not include this feature |
 | `PLAN_CAMPUS_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | Your plan allows fewer campuses; archive a campus or choose a bigger plan |
 | `PLAN_STUDENT_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | Your plan allows fewer students; archive students or ask for a bigger plan |
@@ -176,6 +239,11 @@ Every error is `application/problem+json` (RFC 9457):
 | `PLAN_INSTITUTE_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | Only the Enterprise plan has more than one institute in an organization |
 | `MEETING_NOT_LIVE` | 409 | `FAILED_PRECONDITION` | The meeting has not started or has already ended |
 | `MEETING_BANNED` | 403 | `PERMISSION_DENIED` | The teacher has removed you from this meeting |
+| `COMMS_TEMPLATE_INVALID` | 400 | `INVALID_ARGUMENT` | The message template is not valid |
+| `COMMS_NO_RECIPIENTS` | 400 | `INVALID_ARGUMENT` | The audience has nobody in it |
+| `COMMS_CHANNEL_NOT_READY` | 409 | `FAILED_PRECONDITION` | A chosen channel is not set up and switched on |
+| `COMMS_SANDBOX_REFUSED` | 403 | `PERMISSION_DENIED` | The sandbox provider cannot be used in production |
+| `COMMS_CAMPAIGN_STATE` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the campaign’s current status |
 | `MEETING_LOCKED` | 403 | `PERMISSION_DENIED` | The teacher has locked this meeting |
 | `MEETING_NOT_IN_ROOM` | 409 | `FAILED_PRECONDITION` | Join the meeting before doing this |
 | `MEETING_SCREEN_BUSY` | 409 | `FAILED_PRECONDITION` | Someone else is already sharing their screen |
@@ -186,8 +254,40 @@ Every error is `application/problem+json` (RFC 9457):
 | `RECORDING_NOT_RUNNING` | 409 | `FAILED_PRECONDITION` | Nothing is being recorded right now |
 | `RECORDING_NOT_READY` | 409 | `FAILED_PRECONDITION` | This recording is still being made |
 | `RECORDING_EXPIRED` | 410 | `NOT_FOUND` | This recording was deleted after 72 hours |
+| `ADMISSIONS_NOT_APPROVED` | 409 | `FAILED_PRECONDITION` | Only an approved enquiry can be enrolled |
+| `ADMISSIONS_ALREADY_ENROLLED` | 409 | `FAILED_PRECONDITION` | This enquiry has already been enrolled |
+| `ADMISSIONS_CLOSED` | 409 | `FAILED_PRECONDITION` | This enquiry is enrolled or merged and can no longer be changed |
+| `ADMISSIONS_DECISION_PENDING` | 409 | `FAILED_PRECONDITION` | A decision on this enquiry is already waiting for approval |
+| `ADMISSIONS_STAGE_IN_USE` | 409 | `FAILED_PRECONDITION` | Enquiries are in this stage, or it is the last one of its kind |
+| `ADMISSIONS_BOT_CHECK_FAILED` | 400 | `INVALID_ARGUMENT` | The security check was not passed |
 | `INTEGRATION_LIMIT` | 409 | `FAILED_PRECONDITION` | The organization already has the most API keys or webhooks allowed |
 | `WEBHOOK_URL_NOT_ALLOWED` | 400 | `INVALID_ARGUMENT` | The webhook address is not allowed |
 | `ORG_SUPER_ADMIN_ONLY` | 403 | `PERMISSION_DENIED` | Only a Super Admin of the organization can do this |
 | `ORG_LAST_SUPER_ADMIN` | 409 | `FAILED_PRECONDITION` | An organization must keep at least one Super Admin |
 | `ORG_DEFAULT_PAYMENT_IN_USE` | 409 | `FAILED_PRECONDITION` | Make another payment entry the default before deleting this one |
+| `ORG_SHARED_KIND_UNAVAILABLE` | 409 | `FAILED_PRECONDITION` | This kind of shared item cannot be copied into an institute on this installation |
+| `FRANCHISE_NO_AGREEMENT` | 409 | `FAILED_PRECONDITION` | This institute has no active franchise agreement |
+| `FRANCHISE_INVOICE_EXISTS` | 409 | `FAILED_PRECONDITION` | An invoice for this institute and month already exists |
+| `FRANCHISE_OVERPAYMENT` | 409 | `FAILED_PRECONDITION` | The payment is more than the invoice still owes |
+| `FRANCHISE_INVOICE_VOID` | 409 | `FAILED_PRECONDITION` | This invoice has been voided |
+| `FRANCHISE_HAS_PAYMENTS` | 409 | `FAILED_PRECONDITION` | An invoice with payments cannot be voided; record a credit adjustment instead |
+| `REPORT_UNKNOWN` | 404 | `NOT_FOUND` | There is no such report |
+| `REPORT_TOO_LARGE` | 409 | `FAILED_PRECONDITION` | The report has too many rows to export; narrow the date range or the campus |
+| `REPORT_RECIPIENT_NOT_ALLOWED` | 400 | `INVALID_ARGUMENT` | Every recipient must be staff who may open this report |
+
+## Payroll (os-s4)
+
+| Code | HTTP | Google | Meaning |
+| ---- | ---- | ------ | ------- |
+| `PAYROLL_RUN_EXISTS` | 409 | `ALREADY_EXISTS` | This campus already has a payroll run for that month |
+| `PAYROLL_RUN_NOT_DRAFT` | 409 | `FAILED_PRECONDITION` | Only a draft payroll run can be changed |
+| `PAYROLL_RUN_LOCKED` | 409 | `FAILED_PRECONDITION` | An approved payroll run is locked; correct it with an adjustment run |
+| `PAYROLL_RUN_INVALID_TRANSITION` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the payroll run’s current status |
+| `PAYROLL_RUN_EMPTY` | 409 | `FAILED_PRECONDITION` | The payroll run has no payslips |
+| `PAYROLL_NEGATIVE_NET` | 409 | `FAILED_PRECONDITION` | A payslip has a negative net pay; fix it before submitting the run |
+| `PAYROLL_NOT_APPROVED` | 409 | `FAILED_PRECONDITION` | Only an approved payroll run can be paid |
+| `PAYROLL_ALREADY_PAID` | 409 | `ALREADY_EXISTS` | That payslip has already been paid |
+| `PAYROLL_STALE_RUN` | 409 | `FAILED_PRECONDITION` | Loans or pay changed since this run was calculated; recalculate it |
+| `PAYROLL_ADJUSTMENT_TARGET` | 409 | `FAILED_PRECONDITION` | Only an approved or paid payroll run can be corrected by an adjustment run |
+| `PAYROLL_LOAN_STATE` | 409 | `FAILED_PRECONDITION` | That change is not possible for the loan as it stands |
+| `PAYROLL_NOT_CONFIGURED` | 409 | `FAILED_PRECONDITION` | Approvals are not available yet, so a payroll run cannot be submitted |

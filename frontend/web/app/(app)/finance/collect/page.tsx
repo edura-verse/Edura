@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PaymentForm } from '../../fees/[id]/payment-form';
 import {
@@ -13,8 +14,15 @@ import {
 export const metadata = { title: 'Collect fee' };
 
 type Detail = Voucher & {
+  studentUserId: string;
   student: FeeStudent | null;
-  payments: { id: string; amountMinor: number; receivedOn: string; method: string }[];
+  payments: {
+    id: string;
+    amountMinor: number;
+    receivedOn: string;
+    method: string;
+    receiptNo: number | null;
+  }[];
 };
 
 /** The counter: the family reads out the voucher number, staff type it and record the payment. */
@@ -47,7 +55,7 @@ export default async function CollectPage({
             required
           />
         </label>
-        <button type="submit" className="btn">
+        <button type="submit" className="btn" {...hintProps('fees.collect.find')}>
           Find voucher
         </button>
       </form>
@@ -73,9 +81,22 @@ export default async function CollectPage({
                   · <span className={`status ${tone}`}>{label}</span>
                 </p>
               </div>
-              <Link className="btn secondary small" href={`/fees/${v.id}`}>
-                Open voucher
-              </Link>
+              <span className="row">
+                <Link
+                  className="btn secondary small"
+                  href={`/finance/collect/${v.studentUserId}`}
+                  {...hintProps('fees.collect.student')}
+                >
+                  Collect across vouchers
+                </Link>
+                <Link
+                  className="btn secondary small"
+                  href={`/fees/${v.id}`}
+                  {...hintProps('fees.collect.open')}
+                >
+                  Open voucher
+                </Link>
+              </span>
             </div>
             <div className="table-wrap">
               <table className="table">
@@ -118,7 +139,15 @@ export default async function CollectPage({
                         <td>{fmtDate(p.receivedOn)}</td>
                         <td>{pkr(p.amountMinor)}</td>
                         <td>
-                          <Link href={`/fees/receipt/${p.id}`}>Print receipt</Link>
+                          <Link
+                            href={
+                              p.receiptNo
+                                ? `/fees/receipts/${p.receiptNo}`
+                                : `/fees/receipt/${p.id}`
+                            }
+                          >
+                            Print receipt
+                          </Link>
                         </td>
                       </tr>
                     ))}

@@ -1,4 +1,5 @@
 import { todayPk } from '../../../../lib/format';
+import { hint, hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
 import { CheckInButtons, type MyDay } from '../../attendance-prompt';
 import { ActionButton, DataForm } from '../../kit';
@@ -116,7 +117,11 @@ export default async function StaffAttendancePage({
           <div className="row">
             <CheckInButtons me={me} />
             {me.checkIn && !me.checkOut && (
-              <ActionButton label="Check out" endpoint="/staff-attendance/check-out" />
+              <ActionButton
+                label="Check out"
+                endpoint="/staff-attendance/check-out"
+                hint={hint('attendance.staff.check_out')}
+              />
             )}
           </div>
         </Card>
@@ -128,7 +133,7 @@ export default async function StaffAttendancePage({
               Month
               <input type="month" name="month" defaultValue={month} />
             </label>
-            <button className="btn" type="submit">
+            <button className="btn" type="submit" {...hintProps('attendance.staff.month')}>
               Show
             </button>
           </form>
@@ -154,7 +159,7 @@ export default async function StaffAttendancePage({
               Date
               <input type="date" name="day" defaultValue={day} />
             </label>
-            <button className="btn" type="submit">
+            <button className="btn" type="submit" {...hintProps('attendance.staff.day')}>
               Show
             </button>
           </form>
@@ -201,6 +206,7 @@ export default async function StaffAttendancePage({
             method="PUT"
             endpoint="/staff-attendance"
             submit="Save"
+            hint={hint('attendance.staff.record')}
             fields={[
               {
                 name: 'userId',

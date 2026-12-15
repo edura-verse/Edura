@@ -653,6 +653,7 @@ export const GUIDES: Guide[] = [
     asks: {
       en: [
         'set up two-step verification',
+        'turn on two factor authentication',
         'enable MFA',
         'authenticator app setup',
         'secure my account',

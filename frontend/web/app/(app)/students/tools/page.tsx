@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { hintProps } from '../../../../lib/hints';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PageHead } from '../../ui';
 import { BulkArchive, type Person } from './bulk-archive';
@@ -27,10 +28,20 @@ export default async function ToolsPage() {
           <div className="card-body stack-sm">
             <p className="muted">Download a spreadsheet (.xlsx) of your students or staff.</p>
             <div className="row">
-              <a className="btn secondary" href="/api/student-tools/export/students.xlsx" download>
+              <a
+                className="btn secondary"
+                href="/api/student-tools/export/students.xlsx"
+                download
+                {...hintProps('students.export.students')}
+              >
                 Students
               </a>
-              <a className="btn secondary" href="/api/student-tools/export/staff.xlsx" download>
+              <a
+                className="btn secondary"
+                href="/api/student-tools/export/staff.xlsx"
+                download
+                {...hintProps('students.export.staff')}
+              >
                 Staff
               </a>
             </div>
@@ -47,10 +58,10 @@ export default async function ToolsPage() {
               before anything is added.
             </p>
             <div className="row">
-              <Link className="btn" href="/students/import">
+              <Link className="btn" href="/students/import" {...hintProps('students.import')}>
                 Import students
               </Link>
-              <Link className="btn secondary" href="/staff/import">
+              <Link className="btn secondary" href="/staff/import" {...hintProps('staff.import')}>
                 Import staff
               </Link>
             </div>

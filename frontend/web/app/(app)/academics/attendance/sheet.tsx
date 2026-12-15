@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { hintProps } from '../../../../lib/hints';
+import { InfoHint } from '../../info-hint';
 
 type Status = 'present' | 'absent' | 'late' | 'leave';
 const LABEL: Record<Status, string> = {
@@ -70,6 +72,7 @@ export function ClassSheet({
           <button
             type="button"
             className="btn small secondary"
+            {...hintProps('attendance.all_present')}
             onClick={() => setSt(Object.fromEntries(rows.map((r) => [r.studentUserId, 'present'])))}
           >
             Mark all present
@@ -123,7 +126,13 @@ export function ClassSheet({
             </p>
           )}
           <div className="row">
-            <button type="button" className="btn" disabled={busy} onClick={() => save(false)}>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => save(false)}
+              {...hintProps('attendance.class.save')}
+            >
               Save
             </button>
             {!finalized && (
@@ -132,10 +141,12 @@ export function ClassSheet({
                 className="btn secondary"
                 disabled={busy}
                 onClick={() => save(true)}
+                {...hintProps('attendance.class.finalise')}
               >
                 Save and finalise
               </button>
             )}
+            {!finalized && <InfoHint id="attendance.class.finalise" />}
           </div>
           {!finalized && (
             <p className="hint">

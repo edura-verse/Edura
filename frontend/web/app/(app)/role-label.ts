@@ -8,6 +8,7 @@ export function roleLabel(key: string): string {
     principal: 'Principal',
     accountant: 'Accountant',
     librarian: 'Librarian',
+    admission_officer: 'Admission officer', // os-s5
     teacher: 'Teacher',
     student: 'Student',
     guardian: 'Guardian',

@@ -6,13 +6,18 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
+import '../../core/sounds.dart';
 import '../../core/widgets.dart';
 import '../auth/session.dart';
 
 /// Your own account (`GET /auth/account`): email or username, roles, recent sign-ins.
 final accountProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   if (ref.watch(sessionProvider).value == null) return const {};
-  return (await ref.read(dioProvider).get<Map<String, dynamic>>('/auth/account')).data ?? const {};
+  return (await ref
+              .read(dioProvider)
+              .get<Map<String, dynamic>>('/auth/account'))
+          .data ??
+      const {};
 });
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -63,12 +68,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        child: Text('Working in', style: Theme.of(context).textTheme.titleMedium),
+                        child: Text(
+                          'Working in',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
                       for (final o in options)
                         ListTile(
                           title: Text(o.label),
-                          trailing: o.on ? const EduIcon('check', color: Edu.primary) : null,
+                          trailing: o.on
+                              ? const EduIcon('check', color: Edu.primary)
+                              : null,
                           onTap: () => Navigator.pop(context, (value: o.value)),
                         ),
                     ],
@@ -83,7 +93,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 if (mounted) context.go('/dashboard');
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(friendlyError(e))));
                 }
               } finally {
                 if (mounted) setState(() => _busy = false);
@@ -93,10 +104,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         title: title,
         subtitle: current,
         trailing: _busy
-            ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
             : const Text(
                 'Change',
-                style: TextStyle(color: Edu.primary, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  color: Edu.primary,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
       ),
     );
@@ -107,7 +124,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(sessionProvider).value;
-    if (s == null) return const SizedBox(); // signing out: the router is already moving away
+    if (s == null) {
+      return const SizedBox(); // signing out: the router is already moving away
+    }
     final t = Theme.of(context).textTheme;
     final account = ref.watch(accountProvider);
     final a = account.value ?? const {};
@@ -116,7 +135,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         [(r as Map)['name'], if (r['campus'] != null) r['campus']].join(' · '),
     ];
     final signIns = List<String>.from(a['signIns'] as List? ?? const []);
-    final remembered = ref.watch(prefsProvider).value?.getString(rememberedLoginKey) != null;
+    final remembered =
+        ref.watch(prefsProvider).value?.getString(rememberedLoginKey) != null;
     const gap = SizedBox(height: 16);
 
     return RefreshIndicator(
@@ -130,7 +150,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 radius: 32,
                 backgroundColor: Edu.primarySoft,
                 foregroundColor: Edu.primary,
-                child: Text(s.initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                child: Text(
+                  s.initials,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -143,7 +169,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final r in roles.isEmpty ? [s.portal] : roles) StatusPill(r, tone: Tone.ok),
+                        for (final r in roles.isEmpty ? [s.portal] : roles)
+                          StatusPill(r, tone: Tone.ok),
                       ],
                     ),
                   ],
@@ -153,24 +180,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           const SizedBox(height: 24),
           if (account.hasError)
-            ErrorView(message: friendlyError(account.error!), onRetry: () => ref.invalidate(accountProvider))
+            ErrorView(
+              message: friendlyError(account.error!),
+              onRetry: () => ref.invalidate(accountProvider),
+            )
           else
             SectionCard(
               title: 'Your details',
               child: DividedColumn(
                 children: [
-                  if (a['email'] != null) InfoRow(title: 'Email', subtitle: a['email'] as String),
-                  if (a['username'] != null) InfoRow(title: 'Username', subtitle: a['username'] as String),
+                  if (a['email'] != null)
+                    InfoRow(title: 'Email', subtitle: a['email'] as String),
+                  if (a['username'] != null)
+                    InfoRow(
+                      title: 'Username',
+                      subtitle: a['username'] as String,
+                    ),
                   _place(
                     'Institute',
-                    s.institution.isEmpty ? 'Choose an institute' : s.institution,
+                    s.institution.isEmpty
+                        ? 'Choose an institute'
+                        : s.institution,
                     !s.canSwitchSchool
                         ? null
                         : [
                             for (final i in s.institutes)
-                              (value: i.id, label: i.name, on: i.id == s.institutionId),
+                              (
+                                value: i.id,
+                                label: i.name,
+                                on: i.id == s.institutionId,
+                              ),
                           ],
-                    (id) => ref.read(sessionProvider.notifier).switchTo(institutionId: id),
+                    (id) => ref
+                        .read(sessionProvider.notifier)
+                        .switchTo(institutionId: id),
                   ),
                   if (s.campus.isNotEmpty || s.canSwitchCampus)
                     _place(
@@ -179,16 +222,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       !s.canSwitchCampus
                           ? null
                           : [
-                              if (s.canOrgLevel) (value: null, label: 'All campuses', on: s.orgLevel),
+                              if (s.canOrgLevel)
+                                (
+                                  value: null,
+                                  label: 'All campuses',
+                                  on: s.orgLevel,
+                                ),
                               for (final c in s.campuses)
-                                (value: c.id, label: c.name, on: c.id == s.campusId),
+                                (
+                                  value: c.id,
+                                  label: c.name,
+                                  on: c.id == s.campusId,
+                                ),
                             ],
-                      (id) => ref.read(sessionProvider.notifier).switchTo(campusId: id),
+                      (id) => ref
+                          .read(sessionProvider.notifier)
+                          .switchTo(campusId: id),
                     ),
                   if (a['memberSince'] != null)
                     InfoRow(
                       title: 'Member since',
-                      subtitle: fmtDate((a['memberSince'] as String).substring(0, 10)),
+                      subtitle: fmtDate(
+                        (a['memberSince'] as String).substring(0, 10),
+                      ),
                     ),
                 ],
               ),
@@ -197,8 +253,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             gap,
             SectionCard(
               title: 'Recent sign-ins',
-              subtitle: 'If one is not you, change your password on the website.',
-              child: DividedColumn(children: [for (final at in signIns) InfoRow(title: ago(at))]),
+              subtitle:
+                  'If one is not you, change your password on the website.',
+              child: DividedColumn(
+                children: [for (final at in signIns) InfoRow(title: ago(at))],
+              ),
             ),
           ],
           gap,
@@ -220,6 +279,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   value: remembered,
                   onChanged: remembered ? (_) => _forget() : null,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Sounds',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  subtitle: Text(
+                    'Soft sounds for taps, messages, notifications and results, on this phone.',
+                    style: t.bodySmall,
+                  ),
+                  value: Sounds.on,
+                  onChanged: (v) async {
+                    await Sounds.setOn(v);
+                    setState(() {});
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey('notification-prefs'), // os-s6
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Notification preferences',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  subtitle: Text(
+                    'Choose email, SMS and WhatsApp.',
+                    style: t.bodySmall,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go('/notifications/preferences'),
                 ),
                 const InfoRow(
                   title: 'Theme',
@@ -245,7 +334,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             label: const Text('Sign out'),
           ),
           const SizedBox(height: 20),
-          Text('Edura for Android · $appVersion', style: t.bodySmall, textAlign: TextAlign.center),
+          Text(
+            'Edura for Android · $appVersion',
+            style: t.bodySmall,
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );

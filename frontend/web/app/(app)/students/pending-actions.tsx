@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
+import { hintProps } from '../../../lib/hints';
+import { InfoHint } from '../info-hint';
 
 /**
  * A student not yet paid for: on a quote, manage them there (the quote is re-priced); on no quote
@@ -31,6 +33,7 @@ export function PendingStudent({
       <Link
         className={compact ? 'btn small secondary' : 'btn secondary'}
         href={`/quotes/${quote.id}`}
+        {...hintProps('students.quote.open')}
       >
         Quote {quote.label}
       </Link>
@@ -41,6 +44,7 @@ export function PendingStudent({
         type="button"
         className={compact ? 'btn small secondary danger-text' : 'btn secondary danger-text'}
         disabled={busy}
+        {...hintProps('students.delete_unpaid')}
         onClick={async () => {
           if (
             !window.confirm(
@@ -65,6 +69,7 @@ export function PendingStudent({
       >
         Delete student
       </button>
+      <InfoHint id="students.delete_unpaid" />
       {err && (
         <p role="alert" className="alert">
           {err}

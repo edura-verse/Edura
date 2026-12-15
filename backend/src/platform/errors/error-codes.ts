@@ -66,6 +66,45 @@ export const ERROR_CATALOG = {
     status: 400,
     title: 'The letter template uses an unknown placeholder',
   },
+  // os-s3: HR, leave and appraisals
+  HR_EXITED_USE_REHIRE: {
+    status: 409,
+    title: 'This person has left; rehire them to bring them back',
+  },
+  HR_EXIT_ALREADY_STARTED: { status: 409, title: 'An exit is already in progress for this person' },
+  HR_EXIT_NOT_STARTED: { status: 409, title: 'No exit has been started for this person' },
+  HR_EXIT_NOT_DUE: { status: 409, title: 'The last working day has not come yet' },
+  HR_CLEARANCE_INCOMPLETE: {
+    status: 409,
+    title: 'Every clearance item must be cleared or waived first',
+  },
+  HR_NOT_REHIREABLE: { status: 409, title: 'Only someone who has left can be rehired' },
+  LEAVE_INSUFFICIENT_BALANCE: { status: 409, title: 'Not enough leave balance for these days' },
+  LEAVE_OVERLAP: { status: 409, title: 'Leave is already booked on one of these days' },
+  LEAVE_NO_WORKING_DAYS: { status: 400, title: 'Those dates contain no working days' },
+  LEAVE_DOCUMENT_REQUIRED: {
+    status: 400,
+    title: 'A supporting document is needed for leave this long',
+  },
+  LEAVE_NOT_PENDING: {
+    status: 409,
+    title: 'This leave application has already been decided or cancelled',
+  },
+  LEAVE_OWN_REQUEST: { status: 403, title: 'You cannot decide your own leave' },
+  LEAVE_CANNOT_CANCEL: {
+    status: 409,
+    title: 'This leave has already started and can only be cancelled by an approver',
+  },
+  APPRAISAL_CYCLE_STATE: {
+    status: 409,
+    title: 'The appraisal cycle is not in the right state for that',
+  },
+  APPRAISAL_LOCKED: {
+    status: 409,
+    title: 'This appraisal belongs to a closed cycle and cannot change',
+  },
+  APPRAISAL_WEIGHTS: { status: 400, title: 'Criteria weights must add up to exactly 100%' },
+  APPRAISAL_INCOMPLETE: { status: 400, title: 'Rate every criterion before submitting' },
 
   // ── Courses, attendance, assessments, fees ───────────────────────────────
   STUDENT_NOT_ACTIVE: {
@@ -168,6 +207,31 @@ export const ERROR_CATALOG = {
     title: 'The room is already used by another class in that slot',
   },
   TIMETABLE_BREAK_PERIOD: { status: 400, title: 'Lessons cannot be placed in a break period' },
+  // os-s7: timetable generator
+  TIMETABLE_NOT_WORKING_DAY: {
+    status: 400,
+    title: 'That day is not a working day of the institute',
+  },
+  TIMETABLE_ROOM_TOO_SMALL: {
+    status: 409,
+    title: 'The room has fewer seats than the class has students',
+  },
+  TIMETABLE_NOTHING_TO_GENERATE: {
+    status: 400,
+    title: 'No class has subjects with periods per week to schedule',
+  },
+  TIMETABLE_VERSION_LOCKED: {
+    status: 409,
+    title: 'Only a draft timetable version can be changed',
+  },
+  TIMETABLE_GENERATION_BUSY: {
+    status: 409,
+    title: 'A timetable is already being generated for that campus',
+  },
+  TIMETABLE_PUBLISH_BLOCKED: {
+    status: 409,
+    title: 'The version clashes with live lessons or breaks a rule, so it cannot be published',
+  },
   ATTENDANCE_FINALIZED: {
     status: 409,
     title: 'Attendance for that day is finalised; only an administrator can correct it',
@@ -197,6 +261,25 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'The adjustment would take the voucher below zero or below what was already paid',
   },
+  // os-s2: fees and collections
+  FEE_REFUND_EXCEEDS: {
+    status: 409,
+    title: 'The refund is more than was received and not yet refunded for this voucher',
+  },
+  FEE_REQUEST_NOT_PENDING: { status: 409, title: 'That request was already decided' },
+  FEE_VOUCHER_SPLIT: {
+    status: 409,
+    title: 'This voucher cannot be split into installments',
+  },
+  FEE_HEAD_NAME_TAKEN: { status: 409, title: 'A fee head with that name already exists' },
+  PAYMENT_GATEWAY_NOT_AVAILABLE: {
+    status: 409,
+    title: 'Online payment is not available for this organization',
+  },
+  PAYMENT_WEBHOOK_REJECTED: {
+    status: 401,
+    title: 'The payment provider notification could not be verified',
+  },
   RESULTS_LOCKED: { status: 409, title: 'Marks can only be changed while the exam is a draft' },
   RESULTS_INVALID_TRANSITION: {
     status: 409,
@@ -207,6 +290,26 @@ export const ERROR_CATALOG = {
     title: 'Every subject needs marks for every student before the exam can move on',
   },
   RESULTS_NOT_YOUR_SUBJECT: { status: 403, title: 'You do not teach that subject in this class' },
+  PAPER_LOCKED: {
+    status: 409,
+    title: 'The exam paper is submitted; it can be changed only after it is returned',
+  },
+  PAPER_EMPTY: { status: 409, title: 'Add at least one question before submitting the paper' },
+  // ── AI teacher suite (os-s9) ──────────────────────────────────────────────
+  AI_UNAVAILABLE: {
+    status: 503,
+    title: 'The AI service is not available right now; nothing was saved',
+  },
+  AI_QUOTA_EXCEEDED: {
+    status: 429,
+    title: 'The AI allowance for this period is used; nothing was saved',
+  },
+  AI_BAD_OUTPUT: {
+    status: 503,
+    title: 'The AI answered in a form that could not be used; nothing was saved',
+  },
+  AI_DISABLED: { status: 403, title: 'AI tools are switched off for you in AI Settings' },
+  AI_NOT_READY: { status: 409, title: 'That generation is still being written or has failed' },
 
   // ── Library, requisitions, incidents, plans ──────────────────────────────
   LIBRARY_NO_COPIES: { status: 409, title: 'No copy of that book is available' },
@@ -215,6 +318,38 @@ export const ERROR_CATALOG = {
   REQUISITION_INVALID_TRANSITION: {
     status: 409,
     title: 'That change is not allowed from the requisition’s current status',
+  },
+  // os-s8: inventory and assets
+  INVENTORY_INSUFFICIENT_STOCK: { status: 409, title: 'There is not enough stock for that' },
+  INVENTORY_WRONG_ITEM_KIND: {
+    status: 409,
+    title: 'That works on counted stock only; assets are tracked one by one',
+  },
+  INVENTORY_ARCHIVED: { status: 409, title: 'That item, place or supplier is archived' },
+  INVENTORY_NEGATIVE_STOCK_IN_USE: {
+    status: 409,
+    title: 'Some stock is already below zero; correct it before turning negative stock off',
+  },
+  INVENTORY_PO_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the purchase order’s current status',
+  },
+  INVENTORY_RECEIPT_EXCEEDS_ORDER: {
+    status: 409,
+    title: 'More was received than is still outstanding on the purchase order',
+  },
+  INVENTORY_ASSET_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the asset’s current status',
+  },
+  INVENTORY_ASSET_NOT_ASSIGNED: { status: 409, title: 'The asset is not assigned to anyone' },
+  INVENTORY_WRITE_OFF_NOT_PENDING: {
+    status: 409,
+    title: 'That write-off has already been decided',
+  },
+  INVENTORY_LINE_NEEDS_ITEM: {
+    status: 409,
+    title: 'Every line needs an item from the catalog before a purchase order can be made',
   },
   PLAN_FEATURE_NOT_INCLUDED: { status: 403, title: 'Your plan does not include this feature' },
   PLAN_CAMPUS_LIMIT: {
@@ -242,6 +377,18 @@ export const ERROR_CATALOG = {
   // ── Live meetings ────────────────────────────────────────────────────────
   MEETING_NOT_LIVE: { status: 409, title: 'The meeting has not started or has already ended' },
   MEETING_BANNED: { status: 403, title: 'The teacher has removed you from this meeting' },
+  // os-s6: communication hub
+  COMMS_TEMPLATE_INVALID: { status: 400, title: 'The message template is not valid' }, // os-s6
+  COMMS_NO_RECIPIENTS: { status: 400, title: 'The audience has nobody in it' }, // os-s6
+  COMMS_CHANNEL_NOT_READY: { status: 409, title: 'A chosen channel is not set up and switched on' }, // os-s6
+  COMMS_SANDBOX_REFUSED: {
+    status: 403,
+    title: 'The sandbox provider cannot be used in production',
+  }, // os-s6
+  COMMS_CAMPAIGN_STATE: {
+    status: 409,
+    title: 'That change is not allowed from the campaign’s current status',
+  }, // os-s6
   MEETING_LOCKED: { status: 403, title: 'The teacher has locked this meeting' },
   MEETING_NOT_IN_ROOM: { status: 409, title: 'Join the meeting before doing this' },
   MEETING_SCREEN_BUSY: { status: 409, title: 'Someone else is already sharing their screen' },
@@ -256,6 +403,23 @@ export const ERROR_CATALOG = {
   RECORDING_NOT_READY: { status: 409, title: 'This recording is still being made' },
   RECORDING_EXPIRED: { status: 410, title: 'This recording was deleted after 72 hours' },
 
+  // ── Admissions (os-s5) ───────────────────────────────────────────────────
+  ADMISSIONS_NOT_APPROVED: { status: 409, title: 'Only an approved enquiry can be enrolled' },
+  ADMISSIONS_ALREADY_ENROLLED: { status: 409, title: 'This enquiry has already been enrolled' },
+  ADMISSIONS_CLOSED: {
+    status: 409,
+    title: 'This enquiry is enrolled or merged and can no longer be changed',
+  },
+  ADMISSIONS_DECISION_PENDING: {
+    status: 409,
+    title: 'A decision on this enquiry is already waiting for approval',
+  },
+  ADMISSIONS_STAGE_IN_USE: {
+    status: 409,
+    title: 'Enquiries are in this stage, or it is the last one of its kind',
+  },
+  ADMISSIONS_BOT_CHECK_FAILED: { status: 400, title: 'The security check was not passed' },
+
   // ── Organizations ────────────────────────────────────────────────────────
   ORG_SUPER_ADMIN_ONLY: {
     status: 403,
@@ -268,6 +432,100 @@ export const ERROR_CATALOG = {
   ORG_DEFAULT_PAYMENT_IN_USE: {
     status: 409,
     title: 'Make another payment entry the default before deleting this one',
+  },
+
+  // ── Approvals and background jobs (os-s1) ────────────────────────────────
+  APPROVAL_KIND_UNKNOWN: { status: 400, title: 'That kind of approval does not exist' }, // os-s1
+  APPROVAL_DISABLED: { status: 409, title: 'Approval is switched off for this kind of request' }, // os-s1
+  APPROVAL_ALREADY_PENDING: {
+    status: 409,
+    title: 'This item is already waiting for approval',
+  }, // os-s1
+  APPROVAL_NOT_PENDING: { status: 409, title: 'This request has already been decided' }, // os-s1
+  APPROVAL_OWN_REQUEST: { status: 403, title: 'Nobody can approve their own request' }, // os-s1
+  APPROVAL_NOT_ELIGIBLE: {
+    status: 403,
+    title: 'You are not an approver for the current step of this request',
+  }, // os-s1
+  APPROVAL_SAME_APPROVER: {
+    status: 403,
+    title: 'Each step needs a different approver; you already approved an earlier step',
+  }, // os-s1
+  JOB_KIND_UNKNOWN: { status: 400, title: 'That kind of background task is not registered' }, // os-s1
+  JOB_NOT_RETRYABLE: { status: 409, title: 'Only a failed or dead task can be retried' }, // os-s1
+  PROVIDER_SECRETS_NOT_CONFIGURED: {
+    status: 503,
+    title: 'Provider credentials cannot be stored: the server has no secrets key',
+  }, // os-s1
+  WEBHOOK_SIGNATURE_INVALID: { status: 401, title: 'The webhook signature is not valid' }, // os-s1
+  WEBHOOK_TOO_OLD: { status: 400, title: 'The webhook is outside the allowed time window' }, // os-s1
+  // ── Payroll (os-s4) ──────────────────────────────────────────────────────
+  PAYROLL_RUN_EXISTS: {
+    status: 409,
+    title: 'This campus already has a payroll run for that month',
+  },
+  PAYROLL_RUN_NOT_DRAFT: { status: 409, title: 'Only a draft payroll run can be changed' },
+  PAYROLL_RUN_LOCKED: {
+    status: 409,
+    title: 'An approved payroll run is locked; correct it with an adjustment run',
+  },
+  PAYROLL_RUN_INVALID_TRANSITION: {
+    status: 409,
+    title: 'That change is not allowed from the payroll run’s current status',
+  },
+  PAYROLL_RUN_EMPTY: { status: 409, title: 'The payroll run has no payslips' },
+  PAYROLL_NEGATIVE_NET: {
+    status: 409,
+    title: 'A payslip has a negative net pay; fix it before submitting the run',
+  },
+  PAYROLL_NOT_APPROVED: { status: 409, title: 'Only an approved payroll run can be paid' },
+  PAYROLL_ALREADY_PAID: { status: 409, title: 'That payslip has already been paid' },
+  PAYROLL_STALE_RUN: {
+    status: 409,
+    title: 'Loans or pay changed since this run was calculated; recalculate it',
+  },
+  PAYROLL_ADJUSTMENT_TARGET: {
+    status: 409,
+    title: 'Only an approved or paid payroll run can be corrected by an adjustment run',
+  },
+  PAYROLL_LOAN_STATE: {
+    status: 409,
+    title: 'That change is not possible for the loan as it stands',
+  },
+  PAYROLL_NOT_CONFIGURED: {
+    status: 409,
+    title: 'Approvals are not available yet, so a payroll run cannot be submitted',
+  },
+  // os-s10: head office
+  ORG_SHARED_KIND_UNAVAILABLE: {
+    status: 409,
+    title: 'This kind of shared item cannot be copied into an institute on this installation',
+  },
+  FRANCHISE_NO_AGREEMENT: {
+    status: 409,
+    title: 'This institute has no active franchise agreement',
+  },
+  FRANCHISE_INVOICE_EXISTS: {
+    status: 409,
+    title: 'An invoice for this institute and month already exists',
+  },
+  FRANCHISE_OVERPAYMENT: {
+    status: 409,
+    title: 'The payment is more than the invoice still owes',
+  },
+  FRANCHISE_INVOICE_VOID: { status: 409, title: 'This invoice has been voided' },
+  FRANCHISE_HAS_PAYMENTS: {
+    status: 409,
+    title: 'An invoice with payments cannot be voided; record a credit adjustment instead',
+  },
+  REPORT_UNKNOWN: { status: 404, title: 'There is no such report' },
+  REPORT_TOO_LARGE: {
+    status: 409,
+    title: 'The report has too many rows to export; narrow the date range or the campus',
+  },
+  REPORT_RECIPIENT_NOT_ALLOWED: {
+    status: 400,
+    title: 'Every recipient must be staff who may open this report',
   },
 
   // ── Sign-up ──────────────────────────────────────────────────────────────
@@ -368,6 +626,7 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   FACE_ALREADY_ENROLLED: 'ALREADY_EXISTS',
   CAMPUS_CODE_TAKEN: 'ALREADY_EXISTS',
   CAMPUS_KEY_CLASH: 'ALREADY_EXISTS',
+  FEE_HEAD_NAME_TAKEN: 'ALREADY_EXISTS', // os-s2
   MCP_CONNECTION_LIMIT: 'RESOURCE_EXHAUSTED',
   QUIZ_NO_ATTEMPTS_LEFT: 'RESOURCE_EXHAUSTED',
   PLAN_CAMPUS_LIMIT: 'RESOURCE_EXHAUSTED',
@@ -379,6 +638,8 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
   STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',
   RECORDING_EXPIRED: 'NOT_FOUND',
+  PAYROLL_RUN_EXISTS: 'ALREADY_EXISTS', // os-s4
+  PAYROLL_ALREADY_PAID: 'ALREADY_EXISTS', // os-s4
 };
 
 export const canonicalCode = (code: ErrorCode): CanonicalCode =>

@@ -6,12 +6,9 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertCourse, type Scope } from '../../courses/application/courses.service.js';
 import { attendance } from '../infrastructure/schema.js';
+import { percent, registerLesson, saveRegister } from './daily-attendance.service.js';
 
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'leave';
-
-/** Share of days attended: present and late count as attended; no records means no percentage. */
-export const percent = (present: number, late: number, total: number): number | null =>
-  total ? Math.round(((present + late) / total) * 100) : null;
 
 const inList = (ids: string[]) =>
   sql.join(
@@ -44,6 +41,8 @@ export class AttendanceService {
       return {
         course: { id: c.id, name: c.name },
         date,
+        /** Why saving this lesson also fills the class's daily register; null when it does not. */
+        dailyRegister: (await registerLesson(tx, courseId, date))?.via ?? null,
         students: r.rows.map((x) => ({
           studentUserId: x.student_user_id,
           name: x.name,
@@ -111,7 +110,17 @@ export class AttendanceService {
         entityId: input.courseId,
         meta: { date: input.date, count: input.marks.length },
       });
-      return { saved: input.marks.length };
+      // The class teacher's lesson, else the first lesson of the day, is the daily attendance too.
+      const classId = (await registerLesson(tx, input.courseId, input.date))?.classId;
+      const daily =
+        classId &&
+        (await saveRegister(
+          tx,
+          { ...s, admin: s.all },
+          { classId, date: input.date, marks: input.marks },
+          input.courseId,
+        ));
+      return { saved: input.marks.length, dailyRegister: Boolean(daily) };
     });
   }
 

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, type FormEvent, type ReactNode, useContext, useRef, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../lib/client';
+import { type HintText, hintAttrs } from '../../lib/hints';
 import { DateInput } from '../date-input';
 import { TimeInput } from '../time-input';
 
@@ -33,6 +34,8 @@ export interface Field {
   defaultValue?: string | number | boolean | string[];
   /** Rupees typed by the person, sent as paisa. */
   money?: boolean;
+  /** A percentage typed by the person (12.5), sent as basis points (1250). os-s4 */
+  percent?: boolean;
   /** A select whose value is sent as a number. */
   numeric?: boolean;
 }
@@ -102,6 +105,7 @@ export function DataForm({
   inline,
   reset = true,
   campus,
+  hint,
 }: {
   endpoint: string;
   method?: 'POST' | 'PUT' | 'PATCH';
@@ -116,6 +120,8 @@ export function DataForm({
   reset?: boolean;
   /** Creates a campus record: ask which campus at organization level (see CampusChoice). */
   campus?: 'one' | 'shared';
+  /** What the submit button does (lib/hints.ts). */
+  hint?: HintText;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -143,7 +149,7 @@ export function DataForm({
           fd.type === 'datetime-local'
             ? new Date(raw).toISOString()
             : fd.type === 'number'
-              ? fd.money
+              ? fd.money || fd.percent
                 ? Math.round(Number(raw) * 100)
                 : Number(raw)
               : fd.numeric
@@ -199,7 +205,7 @@ export function DataForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn" disabled={busy}>
+        <button type="submit" className="btn" disabled={busy} {...hintAttrs(hint)}>
           {busy ? 'Saving…' : submit}
         </button>
       </div>
@@ -303,6 +309,7 @@ export function ActionButton({
   confirm,
   tone,
   redirectTo,
+  hint,
 }: {
   label: string;
   endpoint: string;
@@ -312,6 +319,8 @@ export function ActionButton({
   tone?: 'danger';
   /** Where to go on success, for an action that removes the page's own record. */
   redirectTo?: string;
+  /** What the button does (lib/hints.ts). */
+  hint?: HintText;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -322,6 +331,7 @@ export function ActionButton({
         type="button"
         className={tone === 'danger' ? 'btn small secondary danger-text' : 'btn small secondary'}
         disabled={busy}
+        {...hintAttrs(hint)}
         onClick={async () => {
           if (confirm && !window.confirm(confirm)) return;
           setBusy(true);

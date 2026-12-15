@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { hintProps } from '../../../../lib/hints';
 import { DateInput } from '../../../date-input';
+import { InfoHint } from '../../info-hint';
 import { CampusChoice } from '../../kit';
 import { type PickStudent, StudentPicker } from '../../student-picker';
 
@@ -100,6 +102,7 @@ export function VoucherForm({ students }: { students: PickStudent[] }) {
               type="button"
               className="btn secondary"
               onClick={() => setCharges((cs) => cs.filter((x) => x.key !== c.key))}
+              {...hintProps('fees.charge.remove')}
             >
               Remove
             </button>
@@ -110,6 +113,7 @@ export function VoucherForm({ students }: { students: PickStudent[] }) {
             <button
               type="button"
               className="btn secondary"
+              {...hintProps('fees.charge.add')}
               onClick={() =>
                 setCharges((cs) => [...cs, { key: Date.now(), label: '', amount: '' }])
               }
@@ -156,10 +160,16 @@ export function VoucherForm({ students }: { students: PickStudent[] }) {
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn" disabled={busy || students.length === 0}>
+        <button
+          type="submit"
+          className="btn"
+          disabled={busy || students.length === 0}
+          {...hintProps('fees.create')}
+        >
           {busy ? 'Creating…' : 'Create vouchers'}
         </button>
-        <Link className="btn secondary" href="/fees">
+        <InfoHint id="fees.create" />
+        <Link className="btn secondary" href="/fees" {...hintProps('common.cancel')}>
           Cancel
         </Link>
       </div>

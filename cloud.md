@@ -50,14 +50,18 @@ APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
 SESSION_COOKIE_NAME=edura_session
 WEB_ORIGINS=http://localhost:3000
 API_ORIGIN=http://localhost:4000
-# AI provider behind Rahbar (Amazon Bedrock). Off until AI_PROVIDER=bedrock and a key are set.
-# The key is a secret: backend .env only, never in the web app, a commit or a chat.
+# AI provider behind Rahbar and the AI tools (Google Gemini, free tier). Off until AI_PROVIDER=gemini
+# and a key are set. The key is a secret: backend .env only, never in the web app, a commit or a chat.
 AI_PROVIDER=off
-AWS_BEARER_TOKEN_BEDROCK=
-AWS_BEDROCK_REGION=ap-southeast-2
-AI_MODEL=amazon.nova-lite-v1:0
+GEMINI_API_KEY=
+# Optional: the models in the order they are tried, "id, id@perMinute/perDay". Empty = every free-tier model.
+AI_MODELS=
 AI_DAILY_BUDGET_USD=1
 AI_MONTHLY_BUDGET_USD=10
+# os-s5: public enquiry form bot check (Cloudflare Turnstile). Both or neither. Empty = the form relies on
+# its hidden field and per-address rate limit only. The secret is backend .env only, never in the web app.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
 # Docker Compose only (Option 2)
 POSTGRES_PASSWORD=$A
 RUNTIME_PASSWORD=$R

@@ -79,14 +79,16 @@ export class CoursesService {
         teacher_name: string | null;
         class_id: string | null;
         class_name: string | null;
+        section_name: string | null;
         students: number;
         campus_id: string;
       }>(sql`
         select c.id, c.campus_id, c.name, c.code, c.teacher_user_id, tu.display_name as teacher_name,
-               c.class_id, cl.name as class_name,
+               c.class_id, cl.name as class_name, sec.name as section_name,
                (select count(*)::int from enrollments e where e.course_id = c.id) as students
         from courses c left join users tu on tu.id = c.teacher_user_id
         left join classes cl on cl.id = c.class_id
+        left join sections sec on sec.id = cl.section_id
         ${s.all ? sql`` : sql`where c.teacher_user_id = ${s.userId}`}
         order by c.name`);
       return r.rows.map((x) => ({
@@ -97,6 +99,7 @@ export class CoursesService {
         teacherName: x.teacher_name,
         classId: x.class_id,
         className: x.class_name,
+        sectionName: x.section_name,
         students: x.students,
         campusId: x.campus_id,
       }));

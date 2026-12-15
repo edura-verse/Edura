@@ -123,7 +123,7 @@ export default async function StudentFeeRecord({ params }: { params: Promise<{ i
                   <td>{pkr(v.balanceMinor)}</td>
                   <td>
                     <span className={`status ${FEE_STATUS[v.status]?.[1]}`}>
-                      {FEE_STATUS[v.status]?.[0]}
+                      {v.isSplit ? 'Moved to installments' : FEE_STATUS[v.status]?.[0]}
                     </span>
                   </td>
                   <td>

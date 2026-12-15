@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { todayPk } from '../../../../lib/format';
+import { hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
 import { DateInput } from '../../../date-input';
 import { Sheet } from '../../attendance/[courseId]/sheet';
@@ -94,6 +95,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const course = sp.classId && sp.courseId ? courses.find((c) => c.id === sp.courseId) : undefined;
   const courseSheet = course
     ? await apiGet<{
+        dailyRegister: 'classTeacher' | 'firstLesson' | null;
         students: { studentUserId: string; name: string; status: string | null }[];
       }>(`/attendance/sheet?courseId=${course.id}&date=${date}`)
     : null;
@@ -160,7 +162,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           Date
           <DateInput name="date" defaultValue={date} max={todayPk()} />
         </label>
-        <button className="btn" type="submit">
+        <button className="btn" type="submit" {...hintProps('attendance.class.open')}>
           Open register
         </button>
       </form>
@@ -179,6 +181,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             today={todayPk()}
             students={courseSheet.students}
             canMark={can(s, 'attendance:mark')}
+            dailyRegister={courseSheet.dailyRegister}
             datePicker={false}
           />
           <p>

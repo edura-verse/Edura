@@ -3,14 +3,19 @@ name: AWS
 # Infrastructure (Terraform) + release. Runs on every push to the feature branch that touches the
 # app or infra/aws; workflow_dispatch works once this file is on main.
 # environment (Run workflow input; a push means dev):
-#   dev  : build + release to the dev/staging server (edura-dev). Never runs Terraform, so any
-#          branch can be tried on dev without touching the infrastructure.
-#   prod : Terraform for everything (production and dev/staging), then build + release to
-#          production (edura-host). Run it from main.
-#   infra   : scan + terraform apply (state in R2); prod only
+#   dev  : dev/staging's own Terraform (infra/aws/dev, state aws/dev.tfstate), then build + release
+#          to the dev/staging server (edura-dev). Never touches production's infrastructure.
+#   prod : production's Terraform (infra/aws, state aws/terraform.tfstate), then build + release
+#          to production (edura-host). Never touches dev/staging's. Run it from main.
+#   infra   : scan + terraform apply (state in R2) of the chosen environment
+#   plan    : which images this commit changes, against what the server runs now (git diff
+#             since each service's released commit): only those are built and rolled out
 #   build   : arm64 images built natively, scanned, pushed to ECR
-#   release : record the release; if the server is on, roll it out now and smoke-test it.
+#   release : record the release; if the server is on, roll it out now (blue/green, up.sh) and
+#             smoke-test it; if either fails, put the previous release back and roll that out.
 #             If the server is off, it starts on this release at its next power-on.
+# rollback_to (Run workflow input): release that instead, building nothing. A commit, or the
+#   "api=<commit> web=<commit>" pair a release run printed in its summary.
 # AWS access (Free plan accounts cannot create OIDC providers, so these are access keys):
 #   infra         : IAM user edura-github-deploy (admin)
 #   build/release : IAM user edura-github-app (ECR push + this host's SSM/EC2 only, infra/aws/ci-access.tf)
@@ -22,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: Where to release. dev = the dev/staging server (no Terraform); prod = Terraform + production
+        description: Where to release. dev = dev/staging's Terraform + the dev/staging server; prod = production's Terraform + production
         type: choice
         options: [dev, prod]
         default: dev
@@ -32,6 +37,10 @@ on:
         default: false
       unlock_id:
         description: Release this stale Terraform state lock first (ID from a failed run's "Lock Info")
+        type: string
+        default: ""
+      rollback_to:
+        description: Roll back to this release instead of building (a commit, or "api=<commit> web=<commit>" from an earlier run's summary)
         type: string
         default: ""
   push:
@@ -58,9 +67,12 @@ env:
 
 jobs:
   infra:
-    if: (inputs.environment || 'dev') == 'prod'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Each environment has its own Terraform and its own state file; one never plans the other.
+      TF_DIR: ${{ (inputs.environment || 'dev') == 'prod' && 'infra/aws' || 'infra/aws/dev' }}
+      STATE_KEY: ${{ (inputs.environment || 'dev') == 'prod' && 'aws/terraform.tfstate' || 'aws/dev.tfstate' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -93,14 +105,14 @@ jobs:
             echo "::add-mask::$R2_ID"; echo "::add-mask::$R2_KEY"
           fi
           umask 077
-          cat > infra/aws/backend.hcl <<EOF
+          cat > "$TF_DIR/backend.hcl" <<EOF
           endpoints  = { s3 = "https://$CF_ACCOUNT.r2.cloudflarestorage.com" }
           access_key = "$R2_ID"
           secret_key = "$R2_KEY"
           EOF
 
       - name: Scan infrastructure code (report only)
-        run: docker run --rm -v "$PWD/infra/aws:/src:ro" "$TRIVY" config --quiet --severity HIGH,CRITICAL /src
+        run: docker run --rm -v "$PWD/$TF_DIR:/src:ro" "$TRIVY" config --quiet --severity HIGH,CRITICAL /src
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -111,23 +123,27 @@ jobs:
       # exactly that plan. A changed attribute that AWS cannot edit in place (a security group's
       # description, say) shows up here as a delete, instead of taking the server's network away.
       - name: Terraform plan, check, apply
-        working-directory: infra/aws
+        working-directory: ${{ env.TF_DIR }}
         env:
           TF_IN_AUTOMATION: "1"
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
           # The database moved to Sydney on 2026-11-26; SUPABASE_URL is the old,
           # read-only Seoul project, kept only as that workflow's source.
           TF_VAR_supabase_url: ${{ secrets.SUPABASE_URL_SYDNEY || secrets.SUPABASE_URL }}
-          # The dev/staging server's own Supabase project (infra/aws/dev.tf); empty = left alone.
+          # The dev/staging server's database, Neon (infra/aws/dev); empty = left alone.
           TF_VAR_dev_supabase_url: ${{ secrets.SUPABASE_URL_DEV }}
-          # "true" makes the Bedrock API key for Rahbar (infra/aws/ai.tf); anything else = no AI.
+          # The AI provider is Google Gemini (infra/aws/ai.tf, infra/aws/dev); empty = no AI. Dev has
+          # its own key (its own Google project) so it cannot use up production's free quota.
+          TF_VAR_gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          TF_VAR_dev_gemini_api_key: ${{ secrets.GEMINI_API_KEY_DEV }}
+          # "true" makes a Bedrock API key (infra/aws/ai.tf). Edura no longer uses Bedrock: leave it unset.
           TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}
           # Live Meetings video (infra/aws/meetings.tf); empty = meetings without video.
           TF_VAR_cf_realtime_app_id: ${{ secrets.CF_REALTIME_APP_ID }}
           TF_VAR_cf_realtime_app_secret: ${{ secrets.CF_REALTIME_APP_SECRET }}
           TF_VAR_cf_turn_key_id: ${{ secrets.CF_TURN_KEY_ID }}
           TF_VAR_cf_turn_key_secret: ${{ secrets.CF_TURN_KEY_SECRET }}
-          # Container logs to Axiom (infra/aws/logs.tf); empty = no log shipping.
+          # Container logs to Axiom (infra/aws/logs.tf, infra/aws/dev); empty = no log shipping.
           TF_VAR_axiom_token: ${{ secrets.AXIOM_TOKEN }}
           ALLOW_DESTROY: ${{ inputs.allow_destroy || false }}
           UNLOCK_ID: ${{ inputs.unlock_id || '' }}
@@ -162,7 +178,7 @@ jobs:
       # releases the lock only if THIS runner holds it, so it never breaks another run's lock.
       - name: Release the state lock after a cancel
         if: cancelled()
-        working-directory: infra/aws
+        working-directory: ${{ env.TF_DIR }}
         env:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACC_ID }}
         run: |
@@ -173,7 +189,7 @@ jobs:
           lock=$(env -u AWS_SESSION_TOKEN AWS_ACCESS_KEY_ID="$ak" AWS_SECRET_ACCESS_KEY="$sk" \
             AWS_REGION=auto AWS_DEFAULT_REGION=auto aws s3 cp --quiet \
             --endpoint-url "https://$CF_ACCOUNT.r2.cloudflarestorage.com" \
-            s3://edura-tfstate/aws/terraform.tfstate.tflock - 2>/dev/null || true)
+            "s3://edura-tfstate/$STATE_KEY.tflock" - 2>/dev/null || true)
           [ -n "$lock" ] || { echo "No lock is held."; exit 0; }
           who=$(jq -r '.Who // empty' <<<"$lock")
           id=$(jq -r '.ID // empty' <<<"$lock")
@@ -183,15 +199,86 @@ jobs:
             echo "The lock belongs to $who, not this run: left alone."
           fi
 
-  build:
+  # Which images to build: a service whose files did not change since the commit the server runs
+  # for it keeps that image, and its containers are not touched by the release.
+  plan:
     needs: infra
-    # infra is skipped on dev releases; build still runs then, but never after a failed infra.
+    # Never after a failed infra (skipped is accepted too, for a run with no infra job).
     if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      apps: ${{ steps.plan.outputs.apps }}
+      tags: ${{ steps.plan.outputs.tags }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the released commits, to diff against
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID || secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: plan
+        env:
+          ROLLBACK_TO: ${{ inputs.rollback_to || '' }}
+        run: |
+          set -euo pipefail
+          P=$([ "$TARGET" = prod ] && echo /edura || echo /edura-dev)
+          # What the server runs: "api=<commit> web=<commit>", or one commit for both (older releases).
+          previous=$(aws ssm get-parameter --name "$P/image-tag" --query Parameter.Value --output text 2>/dev/null || true)
+          tag() { # tag api|web <value>
+            local t out=""
+            for t in $2; do
+              case $t in "$1="*) out=${t#*=} ;; *=*) ;; *) out=$t ;; esac
+            done
+            echo "$out"
+          }
+          if [ -n "$ROLLBACK_TO" ]; then
+            api=$(tag api "$ROLLBACK_TO") web=$(tag web "$ROLLBACK_TO")
+            for a in api web; do
+              t=${!a}
+              [[ $t =~ ^[0-9a-f]{40}$ ]] || { echo "::error::rollback_to needs full 40-character commits for api and web"; exit 1; }
+              aws ecr describe-images --repository-name "edura-$a" --image-ids imageTag="$t" >/dev/null \
+                || { echo "::error::edura-$a:$t is not in ECR (only the last 10 builds are kept)"; exit 1; }
+            done
+            apps='[]'
+          else
+            # changed <released commit> <paths...>: true when unknown, or when a path differs.
+            changed() {
+              local base=$1; shift
+              [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null || return 0
+              ! git diff --quiet "$base" HEAD -- "$@"
+            }
+            shared=(package.json pnpm-lock.yaml pnpm-workspace.yaml)
+            api=$(tag api "$previous") web=$(tag web "$previous") apps=()
+            if changed "$api" backend database "${shared[@]}"; then api=$GITHUB_SHA apps+=(api); fi
+            if changed "$web" frontend/web ads "${shared[@]}"; then web=$GITHUB_SHA apps+=(web); fi
+            apps=$(printf '%s\n' "${apps[@]}" | jq -Rnc '[inputs | select(. != "")]')
+          fi
+          {
+            echo "apps=$apps"
+            echo "tags=api=$api web=$web"
+            echo "previous=$previous"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "### Plan ($TARGET)"
+            echo "- running now: \`${previous:-nothing}\`"
+            echo "- this release: \`api=$api web=$web\`"
+            echo "- images to build: $apps"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.apps != '[]' }}
     runs-on: ubuntu-24.04-arm # the server is ARM (Graviton): build natively, no emulation
     timeout-minutes: 30
     strategy:
       matrix:
-        app: [api, web]
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -219,21 +306,30 @@ jobs:
           fi
           file=$([ "$APP" = api ] && echo backend/Dockerfile || echo frontend/web/Dockerfile)
           image="$REGISTRY/edura-$APP:$GITHUB_SHA"
-          docker build -f "$file" -t "$image" .
+          # The API image says which migrations and database roles it carries: up.sh runs the
+          # migrate step only when that (or the database settings) changed since its last run.
+          label=edura.migrations=$(git rev-parse HEAD:database HEAD:backend/src/platform/db | tr '\n' . | cut -c1-81)
+          docker build -f "$file" --label "$label" -t "$image" .
           # Block the release on CRITICAL vulnerabilities that already have a fix.
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --quiet \
             --severity CRITICAL --ignore-unfixed --exit-code 1 "$image"
           docker push --quiet "$image"
 
   release:
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [plan, build]
+    # build is skipped when nothing changed (or on a rollback): the release still runs then.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      TAGS: ${{ needs.plan.outputs.tags }}
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            infra/aws/host
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
@@ -249,42 +345,45 @@ jobs:
             printf 'HOST_NAME=edura-dev\nPARAMS=/edura-dev\n' >>"$GITHUB_ENV"
           fi
 
-      - name: Roll out
-        id: rollout
+      # Production's host files come from Terraform (the infra job). Dev's come from this commit,
+      # so a branch's compose.yml/up.sh/gateway are tried on dev before they reach production.
+      - name: Dev host files
+        if: env.TARGET == 'dev'
         run: |
           set -euo pipefail
-          echo "### Release ${GITHUB_SHA::7} to $TARGET ($HOST_NAME)" >> "$GITHUB_STEP_SUMMARY"
-          aws ssm put-parameter --name "$PARAMS/image-tag" --type String --value "$GITHUB_SHA" --overwrite >/dev/null
-          read -r id state < <(aws ec2 describe-instances \
-            --filters Name=tag:Name,Values="$HOST_NAME" Name=instance-state-name,Values=pending,running,stopping,stopped \
-            --query 'Reservations[0].Instances[0].[InstanceId,State.Name]' --output text)
-          echo "server $id is $state"
-          if [ "$state" != running ] && [ "$state" != pending ]; then
-            echo "### Server is off: release ${GITHUB_SHA::7} starts at the next power-on" >> "$GITHUB_STEP_SUMMARY"
+          bucket=edura-host-$(aws sts get-caller-identity --query Account --output text)
+          # Before anything is recorded: older host files cannot read this release's image-tag.
+          aws s3 cp --quiet --recursive infra/aws/host "s3://$bucket/dev/" || {
+            echo "::error::Could not upload dev's host files. The s3:PutObject grant in infra/aws/dev (policy edura-dev-ci) is missing: this run's infra job should have made it."
+            exit 1
+          }
+          echo "### Dev host files from ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Roll out, smoke-test, roll back on failure
+        run: |
+          set -euo pipefail
+          put() { aws ssm put-parameter --name "$PARAMS/image-tag" --type String --value "$1" --overwrite >/dev/null; }
+          echo "### Release \`$TAGS\` to $TARGET ($HOST_NAME)" >> "$GITHUB_STEP_SUMMARY"
+          put "$TAGS"
+          rc=0
+          bash .github/scripts/rollout.sh "$HOST_NAME" || rc=$?
+          if [ "$rc" = 3 ]; then
+            echo "### Server is off: this release starts at the next power-on" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          aws ec2 wait instance-running --instance-ids "$id"
-          for _ in $(seq 60); do
-            [ "$(aws ssm describe-instance-information --filters Key=InstanceIds,Values="$id" \
-              --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ] && break
-            sleep 10
-          done
-          cmd=$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript \
-            --comment "deploy ${GITHUB_SHA::7}" --timeout-seconds 1200 \
-            --parameters 'commands=["/usr/local/bin/edura-up"]' --query Command.CommandId --output text)
-          while :; do
-            st=$(aws ssm get-command-invocation --command-id "$cmd" --instance-id "$id" --query Status --output text 2>/dev/null || echo Pending)
-            case "$st" in Pending|InProgress|Delayed) sleep 10 ;; *) break ;; esac
-          done
-          aws ssm get-command-invocation --command-id "$cmd" --instance-id "$id" \
-            --query '[StandardOutputContent,StandardErrorContent]' --output text
-          [ "$st" = Success ] || { echo "deploy on the server failed: $st"; exit 1; }
-          echo "live=yes" >> "$GITHUB_OUTPUT"
-
-      - name: Smoke test
-        if: steps.rollout.outputs.live == 'yes'
-        run: |
-          set -euo pipefail
           url=$(aws ssm get-parameter --name "$PARAMS/public-url" --query Parameter.Value --output text 2>/dev/null || true)
-          echo "### Site ($TARGET): $url" >> "$GITHUB_STEP_SUMMARY"
-          bash .github/scripts/smoke.sh "$url"
+          if [ "$rc" = 0 ] && bash .github/scripts/smoke.sh "$url"; then
+            echo "### Live ($TARGET): $url" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::The release failed (rollout or smoke test)."
+          if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$TAGS" ]; then
+            echo "Rolling back to $PREVIOUS"
+            put "$PREVIOUS"
+            if bash .github/scripts/rollout.sh "$HOST_NAME" && bash .github/scripts/smoke.sh "$url"; then
+              echo "### Failed, rolled back to \`$PREVIOUS\` (live)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "### Failed, and the rollback to \`$PREVIOUS\` failed too: look at the server" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          exit 1

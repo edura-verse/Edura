@@ -13,3 +13,4 @@ resource "aws_ssm_parameter" "axiom_token" {
   type        = "SecureString"
   value       = var.axiom_token
 }
+# The dev/staging server's copy (/edura-dev/axiom-token) is made by its own Terraform (infra/aws/dev).

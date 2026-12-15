@@ -1,0 +1,78 @@
+# The gateway (compose service "gateway", Caddy). Every request passes through it twice at most:
+#   tunnel -> :8080 -> web (web-blue on 3001 or web-green on 3002, in this container's network
+#                       namespace, so web still reaches the API on loopback as before)
+#   web    -> 127.0.0.1:4000 -> api (api-blue or api-green, on the "app" network)
+# Two copies of web and of the API exist only during a release (up.sh): the new one starts, gets
+# healthy, then the old one stops. Requests go to whichever copy is up. When none is (a crash,
+# a restart), a request waits up to 20 s for one instead of failing at once; after that the
+# visitor gets the maintenance page, the web app a 503 problem document.
+# Retries are safe: a request is re-sent only when it never reached the app (the connection
+# failed), or for GET/HEAD after other errors (Caddy's default); a POST is never sent twice.
+{
+	# Admin API on a socket in this container's own /tmp: web shares the network namespace, so a
+	# TCP admin port would be reachable from web. up.sh reloads the config through this socket.
+	admin unix//tmp/caddy-admin.sock
+	persist_config off
+	auto_https off
+	# Logs are JSON on stderr; vector.yaml reads their level. Warnings and errors only.
+	log {
+		level WARN
+	}
+	servers {
+		# The tunnel (172.x on "edge") and web (loopback) are proxies whose X-Forwarded-* headers
+		# are kept and appended to. Nothing else can reach these ports.
+		trusted_proxies static private_ranges
+		# Plain HTTP behind the tunnel: HTTP/2 and 3 need TLS here (and would log that at every start).
+		protocols h1
+	}
+}
+
+# Health check for Docker only (loopback; web shares it, which is harmless).
+http://127.0.0.1:8090 {
+	bind 127.0.0.1
+	respond "ok"
+}
+
+# The site, from the tunnel (which still dials api:8080: "api" is this gateway's alias on "edge").
+:8080 {
+	reverse_proxy 127.0.0.1:3001 127.0.0.1:3002 {
+		lb_policy first
+		lb_try_duration 20s
+		lb_try_interval 250ms
+		# A copy that refused a connection is skipped for 5 s (passive health check).
+		fail_duration 5s
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 90s
+		}
+	}
+	handle_errors 502 503 504 {
+		root * /etc/caddy
+		rewrite * /maintenance.html
+		header Retry-After 15
+		header Cache-Control no-store
+		file_server {
+			status 503
+		}
+	}
+}
+
+# The API, for web only (loopback, as when web shared the API's namespace).
+http://127.0.0.1:4000 {
+	bind 127.0.0.1
+	reverse_proxy api-blue:4000 api-green:4000 {
+		lb_policy first
+		lb_try_duration 20s
+		lb_try_interval 250ms
+		fail_duration 5s
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 90s
+		}
+	}
+	handle_errors 502 503 504 {
+		header Content-Type application/problem+json
+		header Retry-After 15
+		respond `{"type":"urn:edura:error:SERVICE_UNAVAILABLE","title":"The service is temporarily unavailable","status":503,"code":"SERVICE_UNAVAILABLE","canonicalCode":"UNAVAILABLE"}` 503
+	}
+}

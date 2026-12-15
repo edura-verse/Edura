@@ -23,6 +23,8 @@ export const RESERVED = new Set([
   'account',
   'admin',
   'administrator',
+  'admissions', // os-s5
+  'enquire', // os-s5
   'api',
   'app',
   'assessments',
@@ -39,6 +41,7 @@ export const RESERVED = new Set([
   'help',
   'home',
   'how-it-works',
+  'inventory', // os-s8
   'login',
   'mail',
   'meet',
@@ -46,6 +49,7 @@ export const RESERVED = new Set([
   'people',
   'platform',
   'pricing',
+  'reports', // os-s10
   'requisitions',
   'results',
   'root',

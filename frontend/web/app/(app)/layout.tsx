@@ -8,12 +8,14 @@ import { PageMotion } from '../motion-bits';
 import { SiteFooter } from '../site-shell';
 import { Assistant } from './assistant';
 import { AttendancePrompt } from './attendance-prompt';
+import { HintLayer } from './hint-layer';
 import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
 import { PendingPaymentReminder } from './pending-payment-reminder';
 import { PresencePing } from './presence-ping';
 import { Topbar } from './topbar';
 import { TrialBand } from './trial-band';
+import { UiSounds } from './ui-sounds';
 
 // Signed-in screens are private to each school: never index them.
 export const metadata = { robots: { index: false, follow: false } };
@@ -46,6 +48,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="app">
       <EduBackdrop quiet />
       <PageMotion />
+      <UiSounds />
+      <HintLayer />
       <Topbar
         permissions={session.permissions}
         roles={session.roles}

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { hintProps } from '../../../../../lib/hints';
 import type { Profile } from '../../../../../lib/learning';
 import { apiGet, can, forbiddenUnless, requireSession } from '../../../../../lib/session';
 import { LearningHome } from '../../../learn/learning-home';
@@ -21,7 +22,11 @@ export default async function PreviewPage({ params }: { params: Promise<{ userId
           <strong>Preview.</strong> This is how {p.student.name}’s learning page looks to them. You
           cannot change anything from here.
         </span>
-        <Link className="btn small secondary" href={`/students/${userId}`}>
+        <Link
+          className="btn small secondary"
+          href={`/students/${userId}`}
+          {...hintProps('common.back')}
+        >
           Back to the student
         </Link>
       </p>

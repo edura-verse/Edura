@@ -18,6 +18,34 @@ jobs:
       - name: Scan the tree for secrets
         run: docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.76.2 fs --quiet --scanners secret --secret-config /src/.github/trivy-secret.yaml --exit-code 1 /src
 
+  # Releases are blue/green: for a few seconds the old API runs against the new database, and a
+  # rollback runs old code on it for good. So a migration may only ADD (tables, columns with a
+  # default or nullable, indexes). Dropping, renaming or tightening breaks the old code: ship it
+  # in a later release, once no running code uses the thing, and say so in the file with a line
+  # "-- contract: <why it is safe now>".
+  migrations-expand-only:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          bad=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            grep -q -- '-- contract:' "$f" && continue
+            if grep -inE 'drop (table|column|function|view)|rename (to|column)|alter column [^;]*(type|set not null)' "$f"; then
+              echo "::error file=$f::This migration drops, renames or tightens something the running release may still use. Split it (expand now, contract in a later release) or add a '-- contract: <reason>' line."
+              bad=1
+            fi
+          done < <(git diff --name-only --diff-filter=AM "origin/$BASE...HEAD" -- 'database/migrations/*.sql')
+          exit $bad
+
   check:
     runs-on: ubuntu-latest
     services:

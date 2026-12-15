@@ -10,13 +10,14 @@ export type Area =
   | 'signin'
   | 'settings'
   | 'learning'
+  | 'inventory' // os-s8
   | 'other';
 export type Changes = Record<string, [unknown, unknown]>;
 type Meta = Record<string, unknown>;
 
 export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   { key: 'fees', label: 'Fees', prefixes: ['fees.'] },
-  { key: 'finance', label: 'Finance', prefixes: ['finance.'] },
+  { key: 'finance', label: 'Finance', prefixes: ['finance.', 'payroll.', 'franchise.'] }, // os-s4: payroll., os-s10: franchise.
   {
     key: 'results',
     label: 'Results and marks',
@@ -25,7 +26,19 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   {
     key: 'people',
     label: 'People',
-    prefixes: ['people.', 'promotions.', 'graduated', 'archive', 'letters.', 'custom_fields.'],
+    prefixes: [
+      'people.',
+      'promotions.',
+      'graduated',
+      'archive',
+      'letters.',
+      'custom_fields.',
+      // os-s3
+      'hr.',
+      'leave.',
+      'appraisal.',
+      'admissions.', // os-s5
+    ],
   },
   {
     key: 'signin',
@@ -35,7 +48,18 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
   {
     key: 'settings',
     label: 'Settings and plan',
-    prefixes: ['billing.', 'institution.', 'organization.', 'settings.', 'campus'],
+    prefixes: [
+      'billing.',
+      'institution.',
+      'organization.',
+      'settings.',
+      'campus',
+      'approval.', // os-s1
+      'job.', // os-s1
+      'provider_credential.', // os-s1
+      'org.', // os-s10
+      'report.', // os-s10
+    ],
   },
   {
     key: 'learning',
@@ -50,8 +74,11 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
       'games.',
       'discussion.',
       'meeting.',
+      'ai.', // os-s9
     ],
   },
+  // os-s8
+  { key: 'inventory', label: 'Inventory and assets', prefixes: ['inventory.'] },
 ];
 
 export const areaOf = (action: string): Area =>
@@ -188,17 +215,67 @@ const tally = (m: Meta, keys: string[]) =>
 const examStep = (verb: string) => (m: Meta) => `${verb} ${s(m, 'exam') || 'an exam'}`;
 
 /** Sentence after the actor's name. Keep alphabetical by action. */
-const TEXT: Record<string, (m: Meta) => string> = {
+/** `fee_refund` -> `fee refund` (the kind an approval entry is about). */
+const kindWords = (m: Meta) => (s(m, 'kind') || 'approval').replace(/_/g, ' '); // os-s1
+
+const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'academics.structure_copied': (m) =>
     `copied the sections, classes and subjects into ${the('academic year', m)}`,
+  // os-s5: admissions
+  'admissions.activity_logged': () => 'logged a note or call on an admission enquiry',
+  'admissions.assessment_removed': () => 'removed an entrance test result from an enquiry',
+  'admissions.assessment_saved': () => 'saved an entrance test result on an enquiry',
+  'admissions.decision_not_approved': () => 'did not approve a proposed admission decision',
+  'admissions.decision_proposed': (m) =>
+    `proposed to ${s(m, 'decision') === 'reject' ? 'reject' : 'approve'} an admission enquiry (waiting for approval)`,
+  'admissions.decision_withdrawn': () => 'withdrew a proposed admission decision',
+  'admissions.document_added': () => 'added a document to an admission enquiry',
+  'admissions.document_removed': () => 'removed a document from an admission enquiry',
+  'admissions.document_viewed': () => 'opened a document on an admission enquiry',
+  'admissions.enquiry_approved': () => 'approved an admission enquiry',
+  'admissions.enquiry_created': () => 'added an admission enquiry',
+  'admissions.enquiry_enrolled': () => 'enrolled an admission enquiry as a student',
+  'admissions.enquiry_merged': () => 'merged two admission enquiries',
+  'admissions.enquiry_rejected': () => 'rejected an admission enquiry',
+  'admissions.enquiry_submitted_public': () => 'a family sent an enquiry from the public form',
+  'admissions.enquiry_updated': () => 'changed the details of an admission enquiry',
+  'admissions.exported': () => 'exported the admission enquiries',
+  'admissions.settings_changed': () => 'changed the admission settings',
+  'admissions.stage_archived': () => 'archived an admission stage',
+  'admissions.stage_changed': (m) =>
+    s(m, 'from') && s(m, 'to')
+      ? `moved an admission enquiry from ${s(m, 'from')} to ${s(m, 'to')}`
+      : 'moved an admission enquiry to another stage',
+  'admissions.stage_created': () => 'added an admission stage',
+  'admissions.stage_renamed': () => 'renamed an admission stage',
+  'admissions.stages_reordered': () => 'reordered the admission stages',
+  // os-s1: approvals, background tasks and provider credentials
+  'approval.approved': (m) =>
+    `approved ${m.finished === false ? 'a step of ' : ''}a ${kindWords(m)} request`,
+  'approval.cancelled': (m) => `withdrew a ${kindWords(m)} request`,
+  'approval.delegated': (m) =>
+    `handed approvals over to a colleague${s(m, 'fromDate') ? ` from ${s(m, 'fromDate')} to ${s(m, 'toDate')}` : ''}`,
+  'approval.delegation_revoked': () => 'ended an approval delegation early',
+  'approval.escalated': (m) => `${kindWords(m)} request was flagged as overdue`,
+  'approval.policy_changed': (m) =>
+    `changed the approval rules for ${s(m, 'kind') || 'a request type'}`,
+  'approval.policy_reset': () => 'set an approval rule back to its default',
+  'approval.rejected': (m) => `rejected a ${kindWords(m)} request`,
+  'approval.requested': (m) => `asked for approval of a ${kindWords(m)} request`,
+  'job.retried': (m) => `retried the background task ${s(m, 'kind') || ''}`.trim(),
+  'provider_credential.removed': () => 'removed a saved provider credential',
+  'provider_credential.set': () => 'saved a provider credential',
   'assessment.created': (m) => `created ${the('assessment', m)}`,
   'assessment.published': (m) => `published ${the('assessment', m)}`,
   'assessment.results_saved': (m) => `saved results for ${the('assessment', m)}`,
   // Never the question itself: a student's words are not shown to everyone who can read the log.
   'assistant.asked': () => 'asked Rahbar a question',
-  'attendance.corrected': (m) => `corrected the attendance of ${nm(m) || 'a class'}${onDay(m)}`,
-  'attendance.marked': (m) =>
-    `marked the attendance of ${nm(m) || 'a class'}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}`,
+  'attendance.corrected': (m) =>
+    `corrected the daily attendance of ${nm(m) || 'a class'}${onDay(m)}`,
+  // A course row is subject attendance; a class row is the daily register (filled from a lesson's
+  // subject attendance when it carries fromCourseId).
+  'attendance.marked': (m, type) =>
+    `marked the ${type === 'course' ? 'subject' : 'daily'} attendance of ${nm(m) || (type === 'course' ? 'a course' : 'a class')}${onDay(m)}${num(m, 'count') === undefined ? '' : ` (${countOf(m, 'student')})`}${s(m, 'fromCourseId') ? ' from subject attendance' : ''}`,
   'auth.mfa_enabled': () => 'turned on two-step verification',
   'auth.session_started': () => 'signed in',
   'billing.plan_changed': (m) =>
@@ -235,6 +312,28 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'class.subject_removed': (m) =>
     `removed ${s(m, 'subject') || 'a subject'} from ${nm(m) || 'a class'}`,
   'class.updated': (m) => `updated ${the('class', m)}`,
+  // os-s6: the Communications hub
+  'comms.automations_saved': () => 'changed the automatic fee reminders and absence alerts',
+  'comms.campaign_cancelled': () => 'cancelled a message before it was sent',
+  'comms.campaign_created': (m) =>
+    m.emergency ? 'wrote an emergency message' : 'wrote a message for a chosen audience',
+  'comms.campaign_deleted': () => 'deleted a draft message',
+  'comms.campaign_scheduled': (m) =>
+    s(m, 'at') ? `scheduled a message for ${s(m, 'at')}` : 'scheduled a message',
+  'comms.campaign_sent': (m) =>
+    `sent a message${num(m, 'recipients') === undefined ? '' : ` to ${plural(num(m, 'recipients') as number, 'person', 'people')}`}`,
+  'comms.emergency_sent': (m) =>
+    `sent an EMERGENCY message${num(m, 'recipients') === undefined ? '' : ` to ${plural(num(m, 'recipients') as number, 'person', 'people')}`}${(num(m, 'optOutBypassed') ?? 0) > 0 ? `, reaching ${plural(num(m, 'optOutBypassed') as number, 'delivery', 'deliveries')} that people had opted out of` : ''}`,
+  'comms.preference_changed': (m) =>
+    `${m.optedOut ? 'stopped' : 'allowed'} ${words(s(m, 'channel')) || 'outside'} messages for themselves`,
+  'comms.provider_saved': (m) =>
+    `${m.enabled ? 'set up' : 'switched off'} ${words(s(m, 'channel')) || 'a message channel'}${s(m, 'provider') ? ` with ${s(m, 'provider')}` : ''}`,
+  'comms.retry_failed': (m) =>
+    `asked to send ${num(m, 'requeued') === undefined ? 'the failed messages' : plural(num(m, 'requeued') as number, 'failed message')} again`,
+  'comms.template_archived': () => 'archived a message template',
+  'comms.template_created': (m) => `created the message template ${s(m, 'name')}`,
+  'comms.template_restored': () => 'restored a message template',
+  'comms.template_updated': (m) => `updated ${the('message template', m)}`,
   'comms.fee_reminders': (m) =>
     `sent fee reminders${num(m, 'vouchers') === undefined ? '' : ` for ${plural(num(m, 'vouchers') as number, 'voucher')}`}`,
   'comms.sent': (m) =>
@@ -318,12 +417,183 @@ const TEXT: Record<string, (m: Meta) => string> = {
   'certificate_design.archived': (m) => `archived ${the('certificate design', m)}`,
   'certificate_design.created': (m) => `added ${the('certificate design', m)}`,
   'leaderboard.weights_changed': () => 'changed how the class leaderboard is weighted',
+  // os-s8: inventory and assets
+  'inventory.asset_added': (m) =>
+    `added the asset ${s(m, 'tagNo') || 'a new asset'} to the register`,
+  'inventory.asset_assigned': (m) =>
+    `gave the asset ${s(m, 'tagNo') || 'an asset'} to ${person(m, s(m, 'toKind') ? `a ${words(s(m, 'toKind'))}` : 'someone')}`,
+  'inventory.asset_changed': (m) =>
+    `changed the details of the asset ${s(m, 'tagNo') || 'an asset'}`,
+  'inventory.asset_returned': (m) =>
+    `took back the asset ${s(m, 'tagNo') || 'an asset'}${s(m, 'condition') ? ` (${s(m, 'condition')})` : ''}`,
+  'inventory.category_added': (m) => `added the stock category ${s(m, 'name') || ''}`.trim(),
+  'inventory.category_changed': () => 'changed a stock category',
+  'inventory.counted': () => 'booked a stock count',
+  'inventory.goods_received': (m) =>
+    `received goods${s(m, 'poNo') ? ` for purchase order ${s(m, 'poNo')}` : ''}`,
+  'inventory.issued': (m) =>
+    `issued ${num(m, 'qty') === undefined ? 'stock' : `${num(m, 'qty')} unit${num(m, 'qty') === 1 ? '' : 's'}`} from the store`,
+  'inventory.item_added': (m) => `added ${the('stock item', m)}`,
+  'inventory.item_changed': () => 'changed a stock item',
+  'inventory.location_added': (m) => `added ${the('store location', m)}`,
+  'inventory.location_changed': () => 'changed a store location',
+  'inventory.maintenance_finished': (m) =>
+    `finished the maintenance of the asset ${s(m, 'tagNo') || 'an asset'}`,
+  'inventory.maintenance_started': (m) =>
+    `sent the asset ${s(m, 'tagNo') || 'an asset'} for maintenance`,
+  'inventory.po_approved': (m) => `approved purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_cancelled': (m) => `cancelled purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_changed': () => 'changed a purchase order',
+  'inventory.po_closed': (m) => `closed purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_created': (m) => `created purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_ordered': (m) => `marked purchase order ${s(m, 'poNo')} as ordered`.trim(),
+  'inventory.po_rejected': (m) => `rejected purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_reopened': (m) => `reopened purchase order ${s(m, 'poNo')}`.trim(),
+  'inventory.po_submitted': (m) =>
+    `sent purchase order ${s(m, 'poNo')}${num(m, 'totalMinor') === undefined ? '' : ` (${money(m, 'totalMinor')})`} for approval`,
+  'inventory.settings_changed': () => 'changed the inventory settings',
+  'inventory.supplier_added': (m) => `added the supplier ${s(m, 'name')}`.trim(),
+  'inventory.supplier_changed': () => 'changed a supplier',
+  'inventory.transferred': () => 'moved stock between two store locations',
+  'inventory.write_off_approved': () => 'approved a write-off',
+  'inventory.write_off_cancelled': () => 'withdrew a write-off request',
+  'inventory.write_off_rejected': () => 'rejected a write-off',
+  'inventory.write_off_requested': (m) =>
+    `asked to write off ${s(m, 'summary') || 'stock or an asset'}`,
+  // os-s9: AI teacher tools
+  'ai.archived': () => 'archived an AI-generated draft',
+  'ai.edited': () => 'edited an AI-generated draft',
+  'ai.generated': (m) =>
+    `had the AI write ${s(m, 'kind') ? `a ${words(s(m, 'kind'))}` : 'a draft'}`,
+  'ai.generation_failed': (m) =>
+    `asked the AI for ${s(m, 'kind') ? `a ${words(s(m, 'kind'))}` : 'a draft'}, but it could not be written`,
+  'ai.regenerated': () => 'had the AI rewrite one part of a draft',
+  'ai.saved_to_bank': (m) =>
+    `saved ${num(m, 'saved') === undefined ? 'questions' : plural(num(m, 'saved') as number, 'question')} from an AI draft into the question bank`,
+  'ai.settings_changed': (m) =>
+    `${m.enabled === false ? 'turned the AI tools off' : 'changed the AI tools settings'}${num(m, 'monthlyQuota') === undefined ? '' : ` (monthly limit ${num(m, 'monthlyQuota')})`}`,
+  'ai.template_removed': () => 'removed an AI prompt template',
+  'ai.template_saved': (m) =>
+    `saved an AI prompt template${m.shared === true ? ' shared with the staff' : ''}`,
+  // os-s2: fee heads, concessions, refunds, split vouchers, bank statements, online payments
+  'fees.adjustment_requested': (m) =>
+    `asked to reduce ${voucher(m)}${m.amountMinor === undefined ? '' : ` by ${money(m, 'amountMinor')}`}${reason(m)} (waiting for approval)`,
+  'fees.adjustment_threshold_set': (m) =>
+    num(m, 'thresholdMinor') === undefined
+      ? 'turned off the extra approval for large fee reductions'
+      : `set large fee reductions, from ${money(m, 'thresholdMinor')}, to need an extra approval`,
+  'fees.concession_ended': () => 'ended a fee concession',
+  'fees.concession_requested': (m) =>
+    `gave a fee concession${s(m, 'reason') ? ` (${s(m, 'reason')})` : ''}`,
+  'fees.gateway_set': (m) =>
+    `${m.enabled === true ? 'turned on' : 'turned off'} online payments${s(m, 'provider') ? ` with ${s(m, 'provider')}` : ''}`,
+  'fees.head_created': (m) => `added the fee head ${s(m, 'name')}`.trim(),
+  'fees.head_updated': (m) => `changed the fee head ${s(m, 'name')}`.trim(),
+  'fees.online_payment_applied': (m) =>
+    `recorded an online payment${s(m, 'detail') ? ` (${s(m, 'detail')})` : ''}`,
+  'fees.online_payment_duplicate': () =>
+    'ignored an online payment message that had already arrived',
+  'fees.online_payment_failed': (m) =>
+    `an online payment did not go through${s(m, 'detail') ? ` (${s(m, 'detail')})` : ''}`,
+  'fees.online_payment_ignored': () => 'ignored an online payment message that matched nothing',
+  'fees.online_payment_received': () => 'received an online payment into a fee voucher',
+  'fees.online_payment_started': (m) =>
+    `started an online payment for ${voucher(m)}${m.amountMinor === undefined ? '' : ` of ${money(m, 'amountMinor')}`}`,
+  'fees.refund_requested': (m) =>
+    `asked to refund ${m.amountMinor === undefined ? 'money' : money(m, 'amountMinor')} on ${voucher(m)}${reason(m)}`,
+  'fees.request_cancelled': () => 'withdrew a fee request',
+  'fees.sibling_rule_set': (m) =>
+    m.enabled === false ? 'turned off the sibling discount' : 'changed the sibling discount',
+  'fees.statement_line_confirmed': () => 'matched a bank statement line to a payment',
+  'fees.statement_line_ignored': () => 'set aside a bank statement line',
+  'fees.statement_uploaded': (m) =>
+    `uploaded a bank statement${s(m, 'filename') ? ` (${s(m, 'filename')})` : ''}${num(m, 'lines') === undefined ? '' : ` with ${plural(num(m, 'lines') as number, 'line')}`}`,
+  'fees.voucher_split': (m) =>
+    `split ${voucher(m)} into ${num(m, 'installments') === undefined ? 'installments' : plural(num(m, 'installments') as number, 'installment')}`,
+  // os-s10: head office and franchise
+  'franchise.adjustment_recorded': (m) =>
+    `recorded an adjustment${m.amountMinor === undefined ? '' : ` of ${money(m, 'amountMinor')}`} on a franchise invoice${reason(m)}`,
+  'franchise.agreement_created': () => 'created a franchise agreement',
+  'franchise.agreement_updated': () => 'changed a franchise agreement',
+  'franchise.invoice_issued': (m) =>
+    `issued franchise invoice ${s(m, 'invoiceNo')}${s(m, 'period') ? ` for ${s(m, 'period')}` : ''}`.replace(
+      'invoice  ',
+      'invoice ',
+    ),
+  'franchise.invoice_voided': (m) => `voided a franchise invoice${reason(m)}`,
+  'franchise.payment_recorded': (m) =>
+    `recorded a franchise payment${m.amountMinor === undefined ? '' : ` of ${money(m, 'amountMinor')}`}`,
+  'org.defaults_push': (m) =>
+    `copied the organization defaults to ${num(m, 'institutes') === undefined ? 'its institutes' : plural(num(m, 'institutes') as number, 'institute')}`,
+  'org.defaults_pushed': () => 'received the organization defaults from head office',
+  'org.defaults_saved': () => 'saved the organization defaults',
+  'org.shared_item_added': (m) => `shared ${s(m, 'title') || 'an item'} with the institutes`,
+  'org.shared_item_archived': () => 'withdrew an item from the shared library',
+  'org.shared_item_copied': () => 'copied a shared library item into an institute',
+  'org.shared_item_received': (m) =>
+    `received ${s(m, 'title') || 'an item'} from the shared library`,
+  // os-s7/os-s10: reports
+  'report.exported': (m) =>
+    `downloaded a report${s(m, 'format') ? ` (${s(m, 'format')})` : ''}${num(m, 'rows') === undefined ? '' : ` of ${plural(num(m, 'rows') as number, 'row')}`}`,
+  'report.run_downloaded': () => 'downloaded a scheduled report',
+  'report.schedule_created': (m) =>
+    `scheduled a report${s(m, 'frequency') ? ` (${s(m, 'frequency')})` : ''}`,
+  'report.schedule_deleted': () => 'deleted a report schedule',
+  'report.schedule_paused': () => 'paused a report schedule',
+  'report.schedule_resumed': () => 'resumed a report schedule',
+  'report.scheduled_run': () => 'a scheduled report was made',
+  'report.scheduled_run_failed': () => 'a scheduled report could not be made',
+  // os-s5/exam papers
+  'results.paper_approved': () => 'approved an exam paper',
+  'results.paper_assigned': () => 'asked a teacher to set an exam paper',
+  'results.paper_returned': () => 'sent an exam paper back to its setter',
+  'results.paper_submitted': () => 'sent an exam paper for review',
   'letters.issued': (m) => `issued ${s(m, 'title')} ${s(m, 'serial')} to ${who(m, 'someone')}`,
   'letters.revoked': (m) => `revoked letter ${s(m, 'serial')}`,
   'letters.template_archived': (m) => `archived the letter template ${s(m, 'title')}`,
   'letters.template_restored': (m) =>
     `restored the letter template ${s(m, 'title')} to its original wording`,
   'letters.template_saved': (m) => `saved the letter template ${s(m, 'title')}`,
+  // os-s3: HR, leave and appraisals
+  'hr.employment_saved': (m) => `updated the employment record of ${person(m, 'a staff member')}`,
+  'hr.contact_added': (m) => `added an emergency contact for ${person(m, 'a staff member')}`,
+  'hr.contact_removed': (m) => `removed an emergency contact of ${person(m, 'a staff member')}`,
+  'hr.document_added': (m) =>
+    `added the document ${s(m, 'title')} to the file of ${person(m, 'a staff member')}`,
+  'hr.document_removed': (m) =>
+    `removed a document from the file of ${person(m, 'a staff member')}`,
+  'hr.exit_started': (m) =>
+    `started the exit of ${person(m, 'a staff member')} (${words(s(m, 'kind'))}, last day ${day(s(m, 'lastWorkingDay'))})`,
+  'hr.exit_completed': (m) => `completed the exit of ${person(m, 'a staff member')}`,
+  'hr.exit_cancelled': (m) => `cancelled the exit of ${person(m, 'a staff member')}`,
+  'hr.clearance_cleared': (m) => `cleared ${words(s(m, 'key'))} for ${person(m, 'a staff member')}`,
+  'hr.clearance_waived': (m) => `waived ${words(s(m, 'key'))} for ${person(m, 'a staff member')}`,
+  'hr.clearance_reopened': (m) =>
+    `reopened ${words(s(m, 'key'))} for ${person(m, 'a staff member')}`,
+  'hr.rehired': (m) => `rehired ${person(m, 'a staff member')}`,
+  'leave.applied': (m) =>
+    `applied for ${num(m, 'days') === undefined ? '' : `${plural(num(m, 'days') as number, 'day')} of `}${s(m, 'type') || 'leave'} (${day(s(m, 'from'))} to ${day(s(m, 'to'))})`,
+  'leave.approved': (m) => `approved the leave of ${person(m, 'a staff member')}`,
+  'leave.rejected': (m) =>
+    `rejected the leave of ${person(m, 'a staff member')}${s(m, 'note') ? ` (${s(m, 'note')})` : ''}`,
+  'leave.cancelled': (m) => `cancelled the leave of ${person(m, 'a staff member')}`,
+  'leave.adjusted': (m) =>
+    `adjusted the leave balance of ${person(m, 'a staff member')} by ${s(m, 'days')} days (${s(m, 'note')})`,
+  'leave.type_saved': (m) => `saved the leave type ${s(m, 'name')}`,
+  'leave.type_archived': () => 'archived a leave type',
+  'leave.type_restored': () => 'restored a leave type',
+  'leave.standard_types_added': (m) =>
+    `added ${plural(num(m, 'added') ?? 0, 'standard leave type')}`,
+  'appraisal.cycle_created': (m) => `created the appraisal cycle ${s(m, 'name')}`,
+  'appraisal.cycle_updated': (m) => `changed the appraisal cycle ${s(m, 'name')}`,
+  'appraisal.cycle_deleted': () => 'deleted a draft appraisal cycle',
+  'appraisal.cycle_opened': (m) =>
+    `opened the appraisal cycle ${s(m, 'name')} for ${plural(num(m, 'people') ?? 0, 'person', 'people')}`,
+  'appraisal.cycle_closed': (m) => `closed the appraisal cycle ${s(m, 'name')}`,
+  'appraisal.reviewer_assigned': (m) =>
+    `assigned a reviewer for the appraisal of ${person(m, 'a staff member')}`,
+  'appraisal.self_submitted': () => 'submitted their self-assessment',
+  'appraisal.completed': (m) => `completed the appraisal of ${person(m, 'a staff member')}`,
   'library.book_added': (m) => `added ${the('book', m)} to the library`,
   'library.copies_set': (m) =>
     `set the number of copies of ${nm(m) || 'a book'}${num(m, 'copies') === undefined ? '' : ` to ${num(m, 'copies')}`}`,
@@ -399,6 +669,41 @@ const TEXT: Record<string, (m: Meta) => string> = {
     const t = tally(m, ['promoted', 'repeated', 'transferred', 'left']);
     return `recorded year-end decisions for ${nm(m) || 'a class'}${t ? ` (${t})` : ''}`;
   },
+  // os-s4: payroll
+  'payroll.adjustment_added': (m) =>
+    `added ${m.kind === 'earning' ? 'an earning' : 'a deduction'}${s(m, 'label') ? ` (${s(m, 'label')})` : ''} to a payroll correction`,
+  'payroll.adjustment_removed': () => 'removed a line from a payroll correction',
+  'payroll.bank_file_exported': (m) =>
+    `downloaded the bank transfer file for payroll ${s(m, 'period')}${num(m, 'rows') === undefined ? '' : ` (${plural(num(m, 'rows') as number, 'payment')})`}`,
+  'payroll.component_saved': (m) => `saved the salary component ${nm(m)}`,
+  'payroll.loan_cancelled': () => 'cancelled a staff loan before anything was deducted',
+  'payroll.loan_change_applied': (m) =>
+    `approved ${m.kind === 'skip' ? 'skipping a month of' : 'settling early'} a staff loan`,
+  'payroll.loan_change_rejected': (m) =>
+    `declined a change to a staff loan${s(m, 'note') ? ` (${s(m, 'note')})` : ''}`,
+  'payroll.loan_change_requested': (m) =>
+    `asked to ${m.kind === 'skip' ? 'skip a month of' : 'settle early'} a staff loan${reason(m)}`,
+  'payroll.loan_created': (m) =>
+    `gave ${m.kind === 'advance' ? 'a salary advance' : 'a loan'} to be repaid in ${plural(num(m, 'installments') ?? 1, 'installment')}`,
+  'payroll.profile_saved': (m) =>
+    `saved a salary profile${s(m, 'effectiveFrom') ? ` effective ${day(s(m, 'effectiveFrom'))}` : ''}`,
+  'payroll.register_exported': (m) => `downloaded the payroll register for ${s(m, 'period')}`,
+  'payroll.run_approved': (m) =>
+    `approved payroll ${s(m, 'period')}${money(m, 'netMinor') ? ` (net ${money(m, 'netMinor')})` : ''}, which is now locked`,
+  'payroll.run_calculated': (m) => `recalculated the draft payroll for ${s(m, 'period')}`,
+  'payroll.run_created': (m) =>
+    `started ${m.kind === 'adjustment' ? 'a payroll correction' : 'the payroll'} for ${s(m, 'period')}`,
+  'payroll.run_discarded': (m) => `discarded the draft payroll for ${s(m, 'period')}`,
+  'payroll.run_paid': (m) =>
+    `finished paying payroll ${s(m, 'period')} (${money(m, 'amountMinor')} recorded under Salaries)`,
+  'payroll.run_rejected': (m) => `sent payroll ${s(m, 'period')} back${reason(m)}`,
+  'payroll.run_submitted': (m) =>
+    `sent payroll ${s(m, 'period')} for approval${money(m, 'netMinor') ? ` (net ${money(m, 'netMinor')})` : ''}`,
+  'payroll.settings_saved': () => 'changed the payroll settings',
+  'payroll.slip_paid': (m) =>
+    `recorded ${plural(num(m, 'count') ?? 0, 'salary payment')} by ${METHOD[s(m, 'method')] ?? 'another method'}`,
+  'payroll.structure_saved': (m) => `saved the salary structure ${nm(m)}`,
+  'payroll.tax_table_saved': (m) => `saved the tax table ${nm(m)}`,
   'promotions.hold_set': (m) =>
     `${m.holdBack ? 'held back' : 'cleared the hold on'} ${nm(m) || 'a student'} at year end`,
   'promotions.rollover': (m) => {
@@ -442,6 +747,7 @@ const TEXT: Record<string, (m: Meta) => string> = {
     `created ${the('role', m)}${len(m, 'permissions') === undefined ? '' : ` with ${plural(len(m, 'permissions') as number, 'permission')}`}`,
   'role.template_added': (m) => `added the ${words(s(m, 'key')) || 'standard'} role`,
   'room.created': (m) => `added ${the('room', m)}`,
+  'room.updated': (m) => `updated ${the('room', m)}`, // os-s7
   'section.created': (m) => `created ${the('section', m)}`,
   'section.deleted': (m) => `deleted ${the('section', m)}`,
   'session.created': (m) => `created ${the('academic year', m)}`,
@@ -475,6 +781,26 @@ const TEXT: Record<string, (m: Meta) => string> = {
     `set a lesson in the timetable of ${nm(m) || 'a class'}${weekday(m)}`,
   'timetable.period_created': (m) => `added ${the('timetable period', m)}`,
   'timetable.period_deleted': (m) => `deleted ${the('timetable period', m)}`,
+  // os-s7: timetable generator
+  'timetable.requirements_set': (m) =>
+    `set the weekly periods and rooms of ${plural(num(m, 'count') ?? 0, 'subject')} for the timetable`,
+  'timetable.availability_set': (m) => `set the hours ${nm(m) || 'a teacher'} can teach`,
+  'timetable.limits_set': (m) => `set the teaching limits of ${nm(m) || 'a teacher'}`,
+  'timetable.fixed_added': (m) => `pinned a lesson for ${nm(m) || 'a class'}${weekday(m)}`,
+  'timetable.fixed_removed': () => 'removed a pinned lesson',
+  'timetable.generation_started': (m) =>
+    `started making a timetable${s(m, 'name') ? ` (${s(m, 'name')})` : ''}`,
+  'timetable.generation_finished': (m) =>
+    `finished making a timetable${s(m, 'outcome') === 'partial' ? ' with some lessons left out' : ''}`,
+  'timetable.generation_failed': () => 'a timetable could not be made',
+  'timetable.version_created': () => 'started a timetable draft',
+  'timetable.version_entry_set': (m) => `set a lesson in a timetable draft${weekday(m)}`,
+  'timetable.version_entry_cleared': (m) => `cleared a lesson from a timetable draft${weekday(m)}`,
+  'timetable.version_deleted': (m) => `deleted the timetable draft ${s(m, 'name')}`.trim(),
+  'timetable.version_submitted': () => 'sent a timetable for approval',
+  'timetable.version_withdrawn': () => 'took a timetable back from approval',
+  'timetable.version_rejected': () => 'sent a timetable back for changes',
+  'timetable.version_published': (m) => `published the timetable ${s(m, 'name')}`.trim(),
 };
 
 /** True when the action has its own sentence (the test keeps every action in the code on this list). */
@@ -502,7 +828,7 @@ export function describeEntry(e: {
     const m: Meta = isObj(e.meta) ? e.meta : {};
     const known = hasText(e.action) ? TEXT[e.action] : undefined;
     if (!known) return `${actor}: ${plainText({ action: e.action, meta: m })}`;
-    const body = known(m)
+    const body = known(m, e.entityType)
       .replace(/\s{2,}/g, ' ') // a missing value must not leave a double space
       .trim();
     const tail = [changeText(m.changes), marksText(m.marks)].filter(Boolean).join('; ');

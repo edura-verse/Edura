@@ -29,7 +29,20 @@ describe('areaOf', () => {
     expect(areaOf('promotions.rollover')).toBe('people');
     expect(areaOf('member.role_assigned')).toBe('signin');
     expect(areaOf('role.created')).toBe('signin');
+    expect(areaOf('inventory.po_created')).toBe('inventory'); // os-s8
     expect(areaOf('something.new')).toBe('other');
+  });
+});
+
+// os-s8
+describe('inventory wording', () => {
+  it('reads as plain sentences', () => {
+    expect(
+      describeEntry(e('inventory.asset_assigned', { tagNo: 'LAP-000012', person: 'Sana Ali' })),
+    ).toBe('Ayesha Khan gave the asset LAP-000012 to Sana Ali');
+    expect(
+      describeEntry(e('inventory.po_submitted', { poNo: 'PO-000003', totalMinor: 150000 })),
+    ).toBe('Ayesha Khan sent purchase order PO-000003 (PKR 1,500) for approval');
   });
 });
 
@@ -254,7 +267,24 @@ describe('describeEntry', () => {
   it('reads everyday school actions as sentences using names and details', () => {
     const line = (a: string, m: Record<string, unknown>) => describeEntry(e(a, m));
     expect(line('attendance.marked', { name: 'Grade 7 A', date: '2026-12-01', count: 31 })).toBe(
-      'Ayesha Khan marked the attendance of Grade 7 A on 1 Dec 2026 (31 students)',
+      'Ayesha Khan marked the daily attendance of Grade 7 A on 1 Dec 2026 (31 students)',
+    );
+    const course = {
+      ...e('attendance.marked', { name: 'Maths', date: '2026-12-01', count: 19 }),
+      entityType: 'course',
+    };
+    expect(describeEntry(course)).toBe(
+      'Ayesha Khan marked the subject attendance of Maths on 1 Dec 2026 (19 students)',
+    );
+    expect(
+      line('attendance.marked', {
+        name: 'Grade 7 A',
+        date: '2026-12-01',
+        count: 18,
+        fromCourseId: 'x',
+      }),
+    ).toBe(
+      'Ayesha Khan marked the daily attendance of Grade 7 A on 1 Dec 2026 (18 students) from subject attendance',
     );
     expect(line('class.students_enrolled', { name: 'Grade 7 A', added: 1, skipped: 0 })).toBe(
       'Ayesha Khan enrolled 1 student in Grade 7 A',
@@ -308,9 +338,19 @@ describe('every audit action has wording', () => {
     'calendar.event_': ['published', 'unpublished'],
     'requisition.': ['submitted', 'under_review', 'approved', 'rejected', 'fulfilled'],
     'results.exam_': ['submitted', 'returned', 'approved', 'published'],
+    // os-s2: what became of an online payment message
+    'fees.online_payment_': ['received', 'applied', 'ignored', 'failed', 'duplicate'],
+    'results.paper_': ['returned', 'approved'],
   };
   // Passed through a helper (`repost(..., 'quote.students_added')`), which the scan cannot see into.
-  const VIA_HELPER = ['quote.students_added', 'quote.student_removed'];
+  const VIA_HELPER = [
+    'quote.students_added',
+    'quote.student_removed',
+    // os-s8: PurchasingService.step(..., action)
+    'inventory.po_ordered',
+    'inventory.po_reopened',
+    'inventory.po_closed',
+  ];
 
   const found = new Set<string>(VIA_HELPER);
   const templates = new Set<string>();
