@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/api.dart';
 import '../core/shell.dart';
 import '../features/approvals/approvals.dart'; // os-s1
 import '../features/admissions/admissions.dart'; // os-s5
@@ -40,6 +41,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(sessionProvider, (_, _) => refresh.value++);
 
   final router = GoRouter(
+    navigatorKey: ref.read(rootNavigatorKeyProvider),
     initialLocation: '/splash',
     refreshListenable: refresh,
     redirect: (context, state) {
