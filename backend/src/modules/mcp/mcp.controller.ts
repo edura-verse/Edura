@@ -2,6 +2,7 @@ import { Body, Controller, Get, Inject, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../platform/authz/access.js';
 import { RateLimits } from '../../platform/http/rate-limits.js';
+import { SecurityService } from '../../platform/security/security.service.js';
 import { MCP_TOKEN_PREFIX, SessionService } from '../identity/application/sessions.service.js';
 import { handleRpc } from './rpc.js';
 import { SchoolTools } from './school-tools.js';
@@ -19,6 +20,7 @@ export class McpController {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(SchoolTools) private readonly tools: SchoolTools,
     @Inject(RateLimits) private readonly limits: RateLimits,
+    @Inject(SecurityService) private readonly security: SecurityService,
   ) {}
 
   /** Stateless server: no server-to-client stream. */
@@ -33,14 +35,19 @@ export class McpController {
   async rpc(@Req() req: FastifyRequest, @Body() body: unknown, @Res() reply: FastifyReply) {
     const h = req.headers.authorization ?? '';
     const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-    const auth = token.startsWith(MCP_TOKEN_PREFIX)
-      ? await this.sessions.resolve(token, { mcp: true })
-      : null;
-    if (!auth)
+    // A decoy key (handed to a scanner by a honeypot) burns whoever uses it, then fails like any bad key.
+    const decoy = Boolean(token) && this.security.checkCanary(req.ip, token);
+    const auth =
+      !decoy && token.startsWith(MCP_TOKEN_PREFIX)
+        ? await this.sessions.resolve(token, { mcp: true })
+        : null;
+    if (!auth) {
+      await this.security.delayFailure(req.ip);
       return reply.status(401).header('www-authenticate', 'Bearer realm="edura"').send({
         code: 'AUTH_UNAUTHENTICATED',
         title: 'Connect this AI app again with a new key from Edura (Account, Connected AI apps)',
       });
+    }
     const limit = this.limits.mcp.check(auth.sessionId);
     if (!limit.allowed)
       return reply
