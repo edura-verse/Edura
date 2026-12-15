@@ -6,11 +6,12 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { gt, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { sessions } from '../../modules/identity/infrastructure/schema.js';
 import { TtlCache } from '../cache/ttl-cache.js';
 import type { Env } from '../config/env.js';
 import { ENV } from '../config/tokens.js';
-import { Db } from '../db/db.js';
+import { ALL_CAMPUSES, Db } from '../db/db.js';
 import { ipKey } from '../http/rate-limit.js';
 import {
   BAN_BASE_MS,
@@ -51,6 +52,31 @@ const IP_POINTS: Record<IpEvent, number> = {
   probe: 5,
 };
 const ACCT_POINTS = { password: 5, mfa: 8 } as const;
+
+/** Layer 3: what a signed-in person does (spec table "User heat"). */
+export type UserEvent = 'denied' | 'scan' | 'rateLimited' | 'export' | 'risky' | 'night';
+const USER_POINTS: Record<UserEvent, number> = {
+  denied: 1,
+  scan: 5,
+  rateLimited: 3,
+  export: 10,
+  risky: 5,
+  night: 2,
+};
+/** Exports in 10 minutes that cost nothing. */
+const EXPORTS_FREE = 2;
+/** Owner writes before this local hour count as night writes, at most NIGHT_MAX an hour. */
+const NIGHT_END_HOUR = 5;
+const NIGHT_MAX = 10;
+const DEFAULT_ZONE = 'Asia/Karachi';
+
+/** A signed-in caller as the response observer sees it. `watch` comes from @StepUp('risky' | 'export'). */
+export interface Caller {
+  userId: string;
+  institutionId?: string;
+  owner: boolean;
+  watch?: 'risky' | 'export';
+}
 
 const FLUSH_MS = 5_000;
 const SWEEP_MS = 3_600_000;
@@ -95,6 +121,13 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
   protected readonly heat = new HeatMap();
   private readonly failures = new WindowCounter(15 * 60_000);
   private readonly probes = new DistinctBurst();
+  private readonly userScans = new DistinctBurst();
+  private readonly exportsDone = new WindowCounter(10 * 60_000);
+  private readonly nightWrites = new WindowCounter(3_600_000);
+  /** institution id -> its time zone (institution_settings.timezone). */
+  private readonly zones = new TtlCache<string>(3_600_000);
+  /** Background work started by an event (night check, sign-out everywhere); see settled(). */
+  private readonly pending = new Set<Promise<unknown>>();
   /** hash -> the ip key the decoy was given to. */
   private readonly canaries = new Map<string, string>();
   private readonly decoys = new TtlCache<string>(3_600_000);
@@ -240,8 +273,20 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
     return until;
   }
 
-  observe(ip: string, r: { status: number; hasSession: boolean; path: string }): void {
+  observe(
+    ip: string,
+    r: {
+      status: number;
+      hasSession: boolean;
+      path: string;
+      /** The problem code of an error answer. */
+      code?: string;
+      write?: boolean;
+      caller?: Caller;
+    },
+  ): void {
     if (this.mode === 'off') return;
+    if (r.caller) this.observeCaller(r.caller, r);
     if (r.status === 429) {
       this.ipEvent(ip, 'rateLimited');
     } else if (r.status === 401 && r.hasSession && !r.path.startsWith('/v1/auth/login')) {
@@ -446,5 +491,98 @@ export class SecurityService implements OnModuleInit, OnModuleDestroy {
         .delete(trustedDevices)
         .where(lt(trustedDevices.lastSeen, new Date(now - DEVICE_KEEP_MS)));
     });
+  }
+
+  // ---------------------------------------------------------------- Layer 3: the signed-in person
+
+  private track(p: Promise<unknown>): void {
+    this.pending.add(p);
+    void p.finally(() => this.pending.delete(p));
+  }
+
+  /** Waits for background work started by events (tests). */
+  async settled(): Promise<void> {
+    await Promise.all([...this.pending]);
+  }
+
+  /** Burning: every session revoked and the account locked (60 min, doubling), only in `on`. */
+  userEvent(userId: string, kind: UserEvent): void {
+    if (this.mode === 'off') return;
+    const key = `user:${userId}`;
+    // Ordinary admin work (password resets at term start, setting up payment details, late
+    // nights) can make a person hot but never burning: only refusals, scans and exports can lock.
+    const cap = kind === 'risky' || kind === 'night' ? IP_CAP : undefined;
+    const r = this.heat.add(key, USER_POINTS[kind], this.now(), cap);
+    if (r.after === r.before) return;
+    this.alert('tier', key, r.after, { event: kind }, userId);
+    if (r.after === 'burning' && this.enforcing) this.track(this.burnUser(userId));
+  }
+
+  private async burnUser(userId: string): Promise<void> {
+    this.lockAccount(userId, 'user_burning');
+    await this.db
+      .global((tx) =>
+        tx
+          .update(sessions)
+          .set({ revokedAt: new Date(), revokedReason: 'security_lock' })
+          .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt))),
+      )
+      .catch((e: Error) => this.log.error(`sessions not revoked for ${userId}: ${e.message}`));
+  }
+
+  /** Hot or burning: a @StepUp() route then wants the password from the last minute. */
+  userHot(userId: string): boolean {
+    if (!this.enforcing) return false;
+    const t = this.tier(`user:${userId}`);
+    return t === 'hot' || t === 'burning';
+  }
+
+  /** An Owner or Edura staff decided this person is fine. Locks stay. */
+  clearUser(userId: string): void {
+    this.heat.cool(`user:${userId}`, this.now());
+  }
+
+  private observeCaller(
+    c: Caller,
+    r: { status: number; path: string; code?: string; write?: boolean },
+  ) {
+    const now = this.now();
+    if (r.status === 403 && r.code === 'AUTHZ_PERMISSION_DENIED')
+      this.userEvent(c.userId, 'denied');
+    else if (r.status === 404) {
+      if (this.userScans.hit(c.userId, r.path, now)) this.userEvent(c.userId, 'scan');
+    } else if (r.status >= 200 && r.status < 300) {
+      if (c.watch === 'export' && this.exportsDone.hit(c.userId, now) > EXPORTS_FREE)
+        this.userEvent(c.userId, 'export');
+      if (c.watch === 'risky') this.userEvent(c.userId, 'risky');
+      if (r.write && c.owner && c.institutionId)
+        this.track(this.nightWrite(c.userId, c.institutionId, now));
+    }
+  }
+
+  private async nightWrite(userId: string, institutionId: string, now: number): Promise<void> {
+    const zone = await this.zones
+      .getOrLoad(institutionId, () =>
+        this.db.withTenant({ tenantId: institutionId, campus: ALL_CAMPUSES }, async (tx) => {
+          const [row] = (await tx.execute(sql`select timezone from institution_settings limit 1`))
+            .rows as { timezone?: string }[];
+          return row?.timezone || DEFAULT_ZONE;
+        }),
+      )
+      .catch(() => DEFAULT_ZONE);
+    const hourIn = (timeZone: string) =>
+      Number(
+        new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(
+          now,
+        ),
+      );
+    let hour: number;
+    try {
+      hour = hourIn(zone);
+    } catch {
+      hour = hourIn(DEFAULT_ZONE); // a time zone name the runtime does not know
+    }
+    if (hour < NIGHT_END_HOUR && this.nightWrites.hit(userId, now) <= NIGHT_MAX)
+      this.userEvent(userId, 'night');
   }
 }

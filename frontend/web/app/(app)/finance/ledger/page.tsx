@@ -1,6 +1,7 @@
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DateInput } from '../../../date-input';
+import { DownloadButton } from '../../download-button';
 import { ActionButton, DataForm } from '../../kit';
 import { PageHead, Pill, Table } from '../../ui';
 
@@ -41,9 +42,9 @@ export default async function Ledger({
         title="Income & Expenses"
         sub="The organization's own money in and out. Entries are never deleted; a mistake is voided with a reason."
         actions={
-          <a className="btn secondary" href={`/api/finance/ledger/export?${q}`}>
+          <DownloadButton path={`/finance/ledger/export?${q}`} name="income-and-expenses.csv">
             Download CSV
-          </a>
+          </DownloadButton>
         }
       />
       <form method="get" className="inline-form form card card-body">

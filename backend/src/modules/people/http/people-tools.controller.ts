@@ -12,7 +12,12 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  StepUp,
+} from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { PeopleToolsService } from '../application/people-tools.service.js';
@@ -146,6 +151,7 @@ export class PeopleToolsController {
   }
 
   @RequirePermission('people:read')
+  @StepUp('export')
   @Get('export/students.xlsx')
   async students(@Auth() a: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
     reply
@@ -155,6 +161,7 @@ export class PeopleToolsController {
   }
 
   @RequirePermission('people:read')
+  @StepUp('export')
   @Get('export/staff.xlsx')
   async staff(@Auth() a: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
     reply

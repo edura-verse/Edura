@@ -142,10 +142,19 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   // What every response tells us about the caller (429s, stale cookies, scans): scoring only.
   fastify.addHook('onResponse', async (req, reply) => {
     if (req.url === '/healthz' || req.url === '/readyz') return;
+    const a = req.auth;
     security.observe(req.ip, {
       status: reply.statusCode,
       hasSession: Boolean(req.cookies?.[env.SESSION_COOKIE_NAME]),
       path: req.url.split('?')[0] ?? '',
+      code: req.errorCode,
+      write: !['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+      caller: a && {
+        userId: a.userId,
+        institutionId: a.institutionId,
+        owner: a.roles.includes('owner'),
+        watch: req.watch,
+      },
     });
   });
   app.enableShutdownHooks();

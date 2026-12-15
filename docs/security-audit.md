@@ -108,6 +108,23 @@ The owner asked that every chat be kept and that the super admin can read anyone
 
 Residual: anyone who can run SQL as `app_runtime` can set `app.dm_review` (as with every other `app.*` setting, the boundary is the application code, not the database role). Review reads are not limited to a campus: the super admin sees the whole organization by design.
 
+## Review 2026-12-15: three-layer security (gate, identity, inside)
+
+Spec: `docs/superpowers/specs/2026-12-15-three-layer-security-design.md`. Everything scores in `SECURITY_MODE=watch` first; only `on` delays, refuses or locks.
+
+| Control | How | Permanent test |
+| ------- | --- | -------------- |
+| Heat per network, account, device and user | `platform/security/heat.ts`: decaying scores (half-life 30 min), tiers cold/warm/hot/burning, persisted to `security_state` every 5 s | `heat.test.ts`, `security-service.test.ts` |
+| Gate | A banned address (honeypot route or canary key hit) gets 429 before any work; requests with a session cookie are never gated | `security-gate.test.ts` |
+| Sign-in cooldown and tarpit | Strikes per account (1, 5, 15, 60 min up to 4 h) answered exactly like a wrong password; failures held up to 20 s on a hot network, successes never | `security-login.test.ts` |
+| Trusted devices | `edura_device` cookie (400 days, hashed in `trusted_devices`): may sign in during a cooldown, never through a lock; unknown devices are refused while the account is hot; a new device is audited (`auth.new_device`) | `security-identity.test.ts` |
+| Step-up | `@StepUp()` routes (roles, password resets, administrators, payment details, voucher delete, exports) need the password within 10 min (60 s when the user is hot); `POST /auth/step-up` answers 400, never 401 | `security-identity.test.ts`, `security-inside.test.ts` |
+| Staff MFA | From `MFA_STAFF_ENFORCED_FROM`, every role but Edura's student and guardian roles needs MFA; such web sessions end after 60 min idle or 12 h | `security-mfa-roles.test.ts` |
+| User heat | 403 (1), 20 distinct 404s a minute (5), user rate limit (3), 3rd+ export in 10 min (10), role grant / payment details / password reset (5), Owner write 00:00-05:00 organization time (2, 10 an hour). Burning revokes every session and locks the account | `security-inside.test.ts` |
+| Audit tamper evidence | Hourly job seals each finished day per organization: `hash = sha256(prev_hash ‖ rows ordered (at, id))`, logged to Axiom; daily verify over 30 days logs `security.alert kind=audit_tamper`. `UPDATE`/`DELETE` on `audit_seals` revoked from both app roles | `security-inside.test.ts` |
+
+Residual: the seal runs under each organization's tenant context (the API never holds the platform role and the portal is not deployed), so a compromised `app_runtime` could insert a seal ahead of time; it would then fail verification. A database owner can rewrite the seal chain too; the Axiom copy is the off-box witness. Heat lives in memory between flushes; up to 5 s is lost on a crash. Thresholds are first guesses until production has run in `watch`.
+
 ## Secrets rules (enforced by tests where possible)
 
 1. Secrets live only in backend environment variables (`.env`, git-ignored, never pushed). There is no committed env template (owner decision 2026-11-06): `.env` is generated locally with random values (cloud.md, Local setup), `docker-compose.yml` reads every credential from it, and production refuses the formerly published local-dev key and `_dev` database passwords.

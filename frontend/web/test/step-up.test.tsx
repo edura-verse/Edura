@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StepUpDialog } from '../app/(app)/step-up-dialog';
-import { send, setStepUpAsker } from '../lib/client';
+import { download, send, setStepUpAsker } from '../lib/client';
 
 const NEEDS = { code: 'AUTH_STEP_UP_REQUIRED' };
 const reply = (status: number, body: unknown = {}) =>
@@ -50,6 +50,35 @@ describe('send and a password check', () => {
     expect(both.map((r) => r.ok)).toEqual([true, true]);
     expect(ask).toHaveBeenCalledOnce();
     expect(f).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('download and a password check', () => {
+  it('asks, fetches the file again and saves it under the name the server gives', async () => {
+    const file = new Response('a,b', {
+      status: 200,
+      headers: { 'content-disposition': 'attachment; filename="ledger.csv"' },
+    });
+    const f = stub(reply(403, NEEDS), file);
+    setStepUpAsker(async () => true);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    let saved = '';
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved = this.download;
+    });
+    expect(await download('/finance/ledger/export', 'fallback.csv')).toBeNull();
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(saved).toBe('ledger.csv');
+    click.mockRestore();
+  });
+
+  it('saves nothing and says why when the person cancels', async () => {
+    stub(reply(403, NEEDS));
+    setStepUpAsker(async () => false);
+    expect(await download('/student-tools/export/staff.xlsx', 'staff.xlsx')).toMatch(/password/i);
   });
 });
 

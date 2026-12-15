@@ -99,7 +99,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post('institutes/:id/admins')
   @HttpCode(201)
   appoint(@Auth() a: AuthContext, @Param('id') iid: string, @Body() raw: unknown) {
@@ -125,7 +125,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post('payment-details')
   @HttpCode(201)
   addPayment(@Auth() a: AuthContext, @Body() raw: unknown) {
@@ -133,7 +133,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Patch('payment-details/:id')
   @HttpCode(204)
   async editPayment(@Auth() a: AuthContext, @Param('id') pid: string, @Body() raw: unknown) {
@@ -141,7 +141,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Delete('payment-details/:id')
   @HttpCode(204)
   async deletePayment(@Auth() a: AuthContext, @Param('id') pid: string) {
@@ -149,7 +149,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post('payment-details/:id/default')
   @HttpCode(204)
   async defaultPayment(@Auth() a: AuthContext, @Param('id') pid: string) {
@@ -158,7 +158,7 @@ export class OrganizationsController {
 
   /** Which entry an institute (or one of its campuses) prints; null = fall back. */
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Put('institutes/:id/payment-detail')
   @HttpCode(204)
   async assignPayment(@Auth() a: AuthContext, @Param('id') iid: string, @Body() raw: unknown) {
@@ -167,7 +167,7 @@ export class OrganizationsController {
   }
 
   @RequirePermission('billing:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post('super-admins')
   @HttpCode(204)
   async addSuperAdmin(@Auth() a: AuthContext, @Body() raw: unknown) {

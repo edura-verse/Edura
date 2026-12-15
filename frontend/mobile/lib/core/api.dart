@@ -24,7 +24,8 @@ class SessionCookie {
   final FlutterSecureStorage _storage;
   static const _key = 'session.cookies'; // JSON, name -> value
   static const _oldKey = 'session.cookie'; // one "name=value" pair, kept by builds before the device cookie
-  static const _session = 'edura_session';
+  // Production names the session cookie `__Host-edura_session`; any cookie but the device one is it.
+  static const _device = 'edura_device';
   Map<String, String>? _jar;
 
   Future<Map<String, String>> _load() async {
@@ -62,13 +63,13 @@ class SessionCookie {
   }
 
   /// Whether a session (not just the device cookie) is held: the device cookie outlives sign-out.
-  Future<bool> hasSession() async => (await _load()).containsKey(_session);
+  Future<bool> hasSession() async => (await _load()).keys.any((k) => k != _device);
 
   /// Drops the session only. The device cookie stays: it is what lets a returning person sign in even
   /// while the account is in a security cooldown, so it must outlive sign-out.
   Future<void> clear() async {
     final jar = await _load();
-    jar.remove(_session);
+    jar.removeWhere((k, _) => k != _device);
     await _save(jar);
   }
 

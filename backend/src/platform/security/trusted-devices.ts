@@ -64,8 +64,25 @@ export class TrustedDevices {
           .delete(trustedDevices)
           .where(and(eq(trustedDevices.userId, userId), eq(trustedDevices.deviceHash, old.h)));
       }
-      const token = randomBytes(32).toString('base64url');
-      await tx.insert(trustedDevices).values({ userId, deviceHash: hashOf(token) });
+      // A browser or phone shared by a family: the cookie is another person's trusted device, so
+      // it becomes this person's too instead of being replaced (which would cost the other their
+      // trust). A cookie nobody trusts any more (forgotten by a reset) is replaced.
+      // ponytail: a scan on device_hash (the key is user first); add an index if the table grows.
+      const shared =
+        known &&
+        presented &&
+        (
+          await tx
+            .select({ h: trustedDevices.deviceHash })
+            .from(trustedDevices)
+            .where(eq(trustedDevices.deviceHash, known))
+            .limit(1)
+        ).length > 0;
+      const token = shared ? (presented as string) : randomBytes(32).toString('base64url');
+      await tx
+        .insert(trustedDevices)
+        .values({ userId, deviceHash: hashOf(token) })
+        .onConflictDoNothing();
       return { token, isNew: true, first: mine.length === 0 };
     });
   }

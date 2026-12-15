@@ -193,6 +193,7 @@ import { AiService } from './platform/ai/ai.service.js';
 import { ApprovalsController } from './platform/approvals/approvals.controller.js'; // os-s1
 import { ApprovalsService } from './platform/approvals/approvals.service.js'; // os-s1
 import { AuditController } from './platform/audit/audit.controller.js';
+import { AuditSeals } from './platform/audit/seals.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
 import { AccessCheck } from './platform/authz/access-check.js';
 import { RolesController } from './platform/authz/roles.controller.js';
@@ -319,6 +320,7 @@ export class AppModule {
         RateLimits,
         SecurityService,
         TrustedDevices,
+        AuditSeals,
         TenancyService,
         CampusesService,
         OrganizationsService,

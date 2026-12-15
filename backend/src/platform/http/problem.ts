@@ -48,6 +48,13 @@ function pgCode(err: unknown): string | undefined {
 }
 
 /** Converts every thrown error into one catalogued problem+json response. Internals never leak. */
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** The problem code this request was answered with, if it failed. */
+    errorCode?: string;
+  }
+}
+
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
   private readonly log = new Logger('http');
@@ -90,6 +97,8 @@ export class ProblemFilter implements ExceptionFilter {
         this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
       }
     }
+    // For the security observer (app.ts onResponse), which only sees the status otherwise.
+    http.getRequest<FastifyRequest>().errorCode = body.code;
     void reply.status(body.status).header('content-type', 'application/problem+json').send(body);
   }
 }

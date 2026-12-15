@@ -41,7 +41,7 @@ export class MembersController {
   }
 
   @RequirePermission('roles:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post('role-templates/:key')
   @HttpCode(201)
   addTemplate(@Auth() a: AuthContext, @Param('key') key: string) {
@@ -49,7 +49,7 @@ export class MembersController {
   }
 
   @RequirePermission('members:manage')
-  @StepUp()
+  @StepUp('risky')
   @Post(':userId/roles')
   @HttpCode(204)
   async assign(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
