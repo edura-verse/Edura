@@ -15,6 +15,7 @@ import {
   generateTempPassword,
   hashPassword,
   hashPasswordBulk,
+  hashTempPassword,
 } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { emitEvent } from '../../integrations/application/webhooks.js';
@@ -60,6 +61,13 @@ const SEALED_STUDENT: ('phone' | 'address' | 'emergencyName' | 'emergencyPhone')
 
 @Injectable()
 export class PeopleService {
+  private key?: Buffer;
+  /** Key of the temporary-password hash (spec 2026-12-15 §3). */
+  get tempKey(): Buffer {
+    this.key ??= this.box.derive('temp-password:v1');
+    return this.key;
+  }
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(SecretBox) private readonly box: SecretBox,
@@ -600,15 +608,16 @@ export class PeopleService {
     return this.db.withTenant(tenantCtx(a), (tx) => this.insertStudent(tx, a, input, secrets));
   }
 
-  /** Temporary passwords for a new student and guardian, hashed (slow: done outside transactions). */
+  /** Temporary passwords for a new student and guardian, with their keyed hashes (fast: spec 2026-12-15 §3). */
   async studentSecrets() {
     const studentPassword = generateTempPassword();
     const guardianPassword = generateTempPassword();
-    const [studentHash, guardianHash] = await Promise.all([
-      hashPasswordBulk(studentPassword),
-      hashPasswordBulk(guardianPassword),
-    ]);
-    return { studentPassword, studentHash, guardianPassword, guardianHash };
+    return {
+      studentPassword,
+      studentHash: hashTempPassword(this.tempKey, studentPassword),
+      guardianPassword,
+      guardianHash: hashTempPassword(this.tempKey, guardianPassword),
+    };
   }
 
   /**

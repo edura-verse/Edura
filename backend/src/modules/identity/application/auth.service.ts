@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import type { AuthContext } from '../../../platform/authz/access.js';
+import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { loginIdentifiers } from '../../people/infrastructure/schema.js';
@@ -24,19 +25,29 @@ export interface ClientMeta {
 
 @Injectable()
 export class AuthService {
+  /** Key of the temporary-password hash (spec 2026-12-15 §3). */
+  private readonly tempKey: Buffer;
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(MfaService) private readonly mfa: MfaService,
-  ) {}
+    @Inject(SecretBox) box: SecretBox,
+  ) {
+    this.tempKey = box.derive('temp-password:v1');
+  }
 
   /** Finds the account for an email login, or for a (school code, username) student login. */
   private async findAccount(input: { email?: string; school?: string; username?: string }) {
     const select = (userId?: string, email?: string) =>
       this.db.global(async (tx) => {
         const [row] = await tx
-          .select({ user: users, hash: credentials.passwordHash })
+          .select({
+            user: users,
+            hash: credentials.passwordHash,
+            mustChange: credentials.mustChangePassword,
+          })
           .from(users)
           .leftJoin(credentials, eq(credentials.userId, users.id))
           .where(userId ? eq(users.id, userId) : eq(users.email, email as string));
@@ -84,7 +95,10 @@ export class AuthService {
   ) {
     const { row, institutionId } = await this.findAccount(input);
     // Always verify something, so timing does not reveal whether the account exists.
-    const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password);
+    const ok = await verifyPassword(row?.hash ?? (await dummyHash()), input.password, {
+      key: this.tempKey,
+      mustChange: row?.mustChange ?? false,
+    });
     if (!row?.hash || !ok || row.user.status !== 'active') {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
@@ -156,11 +170,17 @@ export class AuthService {
   ) {
     const [cred] = await this.db.global((tx) =>
       tx
-        .select({ hash: credentials.passwordHash })
+        .select({ hash: credentials.passwordHash, mustChange: credentials.mustChangePassword })
         .from(credentials)
         .where(eq(credentials.userId, auth.userId)),
     );
-    if (!cred || !(await verifyPassword(cred.hash, current))) {
+    if (
+      !cred ||
+      !(await verifyPassword(cred.hash, current, {
+        key: this.tempKey,
+        mustChange: cred.mustChange,
+      }))
+    ) {
       throw new AppError('AUTH_CURRENT_PASSWORD_INCORRECT');
     }
     assertPasswordPolicy(next);

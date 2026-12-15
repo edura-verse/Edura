@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 
 // argon2id (library default), 46 MiB x 2 passes: above OWASP's minimum (19 MiB x 2). Hashing runs on
@@ -27,8 +27,30 @@ export async function hashPasswordBulk(password: string): Promise<string> {
   }
 }
 
-export const verifyPassword = (passwordHash: string, password: string): Promise<boolean> =>
-  verify(passwordHash, password).catch(() => false);
+/**
+ * Temporary passwords Edura makes (generateTempPassword: 12 random characters, about 60 bits) for new
+ * students and parents are stored as a keyed hash: argon2 for 4,000 of them took minutes (spec
+ * 2026-12-15 §3). Safe because the value is random, the key never leaves the server, and the hash is
+ * accepted only until the person chooses their own password, which is always argon2.
+ */
+export const TEMP_HASH_PREFIX = 'tmp$';
+export const hashTempPassword = (key: Buffer, password: string): string =>
+  TEMP_HASH_PREFIX + createHmac('sha256', key).update(password).digest('hex');
+
+export async function verifyPassword(
+  passwordHash: string,
+  password: string,
+  temp?: { key: Buffer; mustChange: boolean },
+): Promise<boolean> {
+  if (!passwordHash.startsWith(TEMP_HASH_PREFIX))
+    return verify(passwordHash, password).catch(() => false);
+  // Same time as an argon2 check, so a quick answer never reveals a still-temporary password.
+  await verify(await dummyHash(), password).catch(() => false);
+  if (!temp?.mustChange) return false;
+  const given = Buffer.from(hashTempPassword(temp.key, password));
+  const stored = Buffer.from(passwordHash);
+  return given.length === stored.length && timingSafeEqual(given, stored);
+}
 
 let dummy: Promise<string> | undefined;
 /** Verified against when the user does not exist, so timing does not reveal account existence. */
