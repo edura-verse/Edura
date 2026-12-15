@@ -72,21 +72,18 @@ const FIELDS: Record<ImportKind, Field[]> = {
     {
       key: 'guardian.email',
       label: 'Guardian email',
-      required: true,
       match: [re(`(${GUARDIAN}).*${MAIL}`), re(MAIL)],
       clean: email,
     },
     {
       key: 'guardian.phone',
       label: 'Guardian phone',
-      required: true,
       match: [re(`(${GUARDIAN}).*(${PHONE})`), re(PHONE)],
       clean: phone,
     },
     {
       key: 'guardian.name',
       label: 'Guardian name',
-      required: true,
       match: [
         re(`^(?!.*(${PHONE}|mail|cnic|occupation|profession|income|address)).*(${GUARDIAN})`),
       ],
@@ -110,6 +107,21 @@ const FIELDS: Record<ImportKind, Field[]> = {
       clean: isoDate,
     },
     { key: 'profile.address', label: 'Address', match: [/^(?!.*mail).*(address|residence)/] },
+    // Where the student goes (spec 2026-12-15 §4.1): matched to Edura's own classes after reading.
+    { key: 'place.campus', label: 'Campus', match: [/^(campus|branch)( name)?$/, /campus|branch/] },
+    {
+      key: 'place.section',
+      label: 'Section',
+      match: [/^(section|sec|wing)( name)?$/, /section|\bsec\b/],
+    },
+    {
+      key: 'place.className',
+      label: 'Class',
+      match: [
+        /^(class|grade|standard|std)( name)?$/,
+        /^(?!.*(teacher|roll|section)).*\b(class|grade)\b/,
+      ],
+    },
     {
       key: 'name',
       label: 'Student name',
@@ -243,12 +255,16 @@ interface Table {
   rows: string[][];
 }
 
-/** The header is the row that names the most fields (a title or a date line above it is skipped). */
+/**
+ * The header is the row that names the most fields (a title or a date line above it is skipped).
+ * A student header must name the student: "Amna Khan, Grade 5, A, Main Campus" is a row, not one.
+ */
 function tableFromGrid(grid: string[][], kind: ImportKind): Table | null {
   let at = -1;
   let best = 1;
   grid.slice(0, 50).forEach((r, i) => {
-    const score = matchColumns(r, kind).size;
+    const m = matchColumns(r, kind);
+    const score = kind === 'students' && !m.has('name') ? 0 : m.size;
     if (score > best) [at, best] = [i, score];
   });
   const headers = grid[at];
@@ -597,11 +613,22 @@ export async function readImportFile(bytes: Uint8Array, kind: ImportKind): Promi
     .filter((r) => [...r.values()].some(Boolean));
   const labelled = recordsFromLabels(grid, kind);
   const asTable = table && complete(tabled) >= complete(labelled.records) ? table : null;
-  const records = asTable ? tabled : labelled.records;
+  // A students CSV with no header row (spec 2026-12-15 §4.1): name, class, section, campus.
+  // (TextDecoder already drops Excel's byte-order mark.)
+  const FIXED = ['name', 'place.className', 'place.section', 'place.campus'];
+  const positional =
+    !isPdf && kind === 'students' && !table && !complete(labelled.records)
+      ? grid
+          .filter((r) => r.some((c) => c.trim()))
+          .map((r) => new Map(FIXED.map((key, i) => [key, (r[i] ?? '').trim()])))
+      : null;
+  const records = positional ?? (asTable ? tabled : labelled.records);
   // Field key -> the file's own name for it.
-  const found = asTable
-    ? new Map([...map].map(([key, col]) => [key, asTable.headers[col] ?? '']))
-    : labelled.labels;
+  const found = positional
+    ? new Map(FIXED.map((key, i) => [key, `(column ${i + 1})`]))
+    : asTable
+      ? new Map([...map].map(([key, col]) => [key, asTable.headers[col] ?? '']))
+      : labelled.labels;
   const used = new Set(map.values());
   const ignored = asTable ? asTable.headers.filter((h, i) => h.trim() && !used.has(i)) : [];
 
