@@ -270,6 +270,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'assessment.results_saved': (m) => `saved results for ${the('assessment', m)}`,
   // Never the question itself: a student's words are not shown to everyone who can read the log.
   'assistant.asked': () => 'asked Rahbar a question',
+  'assistant.tool_called': (m) =>
+    `had Rahbar read ${s(m, 'tool') || 'a list'}${m.ok === false ? ' (it failed)' : ''}`,
   'attendance.corrected': (m) =>
     `corrected the daily attendance of ${nm(m) || 'a class'}${onDay(m)}`,
   // A course row is subject attendance; a class row is the daily register (filled from a lesson's

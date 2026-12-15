@@ -20,6 +20,7 @@ typedef RahbarReply = ({
   List<String> lines,
   Map? link,
   List<String> suggestions,
+  Map? card,
 });
 
 /// One line of the chat: my question, Rahbar's reply, or why no reply came.
@@ -32,6 +33,7 @@ const _start = (
   lines: ['English, Roman Urdu and اردو all work.'],
   link: null,
   suggestions: ['What can you do?', 'How do I change my password?'],
+  card: null,
 );
 
 /// The conversation, kept while the app runs and cleared when someone else signs in.
@@ -48,11 +50,22 @@ class RahbarChat extends Notifier<List<RahbarMsg>> {
   Future<void> ask(String question) async {
     final text = question.trim();
     if (text.isEmpty || busy) return;
+    // Only my own earlier questions go back (Rahbar's answers carry real names).
+    final earlier = [
+      for (final m in state)
+        if (m.from == 'me') m.text!,
+    ];
     state = [...state, (from: 'me', text: text, reply: null)];
     try {
       final r = await ref
           .read(dioProvider)
-          .post<Map<String, dynamic>>('/assistant/ask', data: {'text': text});
+          .post<Map<String, dynamic>>(
+            '/assistant/ask',
+            data: {
+              'text': text,
+              'earlier': earlier.skip(earlier.length > 4 ? earlier.length - 4 : 0).toList(),
+            },
+          );
       final j = r.data!;
       state = [
         ...state,
@@ -66,11 +79,43 @@ class RahbarChat extends Notifier<List<RahbarMsg>> {
             lines: [for (final l in j['lines'] as List? ?? const []) '$l'],
             link: j['link'] as Map?,
             suggestions: [for (final s in j['suggestions'] as List? ?? const []) '$s'],
+            card: j['card'] as Map?,
           ),
         ),
       ];
     } catch (e) {
       state = [...state, (from: 'error', text: friendlyError(e), reply: null)];
+    }
+  }
+
+  /// Confirm on a card: the action runs through its own route as me. True when it was done.
+  Future<bool> confirm(String action, Map<String, String> values) async {
+    try {
+      final r = await ref
+          .read(dioProvider)
+          .post<Map<String, dynamic>>('/assistant/act', data: {'action': action, 'values': values});
+      final j = r.data!;
+      final link = j['link'] as String?;
+      state = [
+        ...state,
+        (
+          from: 'bot',
+          text: null,
+          reply: (
+            kind: 'answer',
+            lang: 'en',
+            title: '${j['title'] ?? 'Done.'}',
+            lines: [for (final l in j['lines'] as List? ?? const []) '$l'],
+            link: link == null ? null : {'href': link, 'label': 'Open in Edura'},
+            suggestions: const <String>[],
+            card: null,
+          ),
+        ),
+      ];
+      return true;
+    } catch (e) {
+      state = [...state, (from: 'error', text: friendlyError(e), reply: null)];
+      return false;
     }
   }
 }
@@ -239,6 +284,7 @@ class _Reply extends StatelessWidget {
                 ],
               ),
               for (final l in r.lines) Padding(padding: const EdgeInsets.only(top: 4), child: Text('•  $l')),
+              if (r.card != null) _ActionCard(r.card!),
               if (link != null) ...[
                 const SizedBox(height: 8),
                 OutlinedButton(
@@ -269,6 +315,106 @@ class _Reply extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Rahbar's proposed change: nothing happens until I check the values and press Confirm.
+class _ActionCard extends ConsumerStatefulWidget {
+  const _ActionCard(this.card);
+  final Map card;
+
+  @override
+  ConsumerState<_ActionCard> createState() => _ActionCardState();
+}
+
+class _ActionCardState extends ConsumerState<_ActionCard> {
+  late final List<Map> _fields = [for (final f in widget.card['fields'] as List? ?? const []) f as Map];
+  late final Map<String, String> _values = {for (final f in _fields) '${f['key']}': '${f['value'] ?? ''}'};
+  String _state = 'open';
+  bool _busy = false;
+
+  static const _keyboard = {
+    'email': TextInputType.emailAddress,
+    'tel': TextInputType.phone,
+    'number': TextInputType.number,
+    'money': TextInputType.numberWithOptions(decimal: true),
+    'date': TextInputType.datetime,
+    'textarea': TextInputType.multiline,
+  };
+
+  Future<void> _confirm() async {
+    for (final f in _fields) {
+      if (f['required'] == true && (_values['${f['key']}'] ?? '').trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fill in ${f['label']}.')));
+        return;
+      }
+    }
+    setState(() => _busy = true);
+    final ok = await ref.read(rahbarProvider.notifier).confirm('${widget.card['name']}', _values);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _state = ok ? 'done' : 'open';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_state != 'open') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          _state == 'done' ? 'Done.' : 'Cancelled. Nothing was changed.',
+          style: const TextStyle(color: Edu.muted),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final f in _fields)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: f['options'] is List
+                ? DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: (_values['${f['key']}'] ?? '').isEmpty ? null : _values['${f['key']}'],
+                    decoration: InputDecoration(
+                      labelText: '${f['label']}${f['required'] == true ? ' *' : ''}',
+                    ),
+                    items: [
+                      for (final o in f['options'] as List)
+                        DropdownMenuItem(
+                          value: '${o['value']}',
+                          child: Text('${o['label']}', overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (v) => _values['${f['key']}'] = v ?? '',
+                  )
+                : TextFormField(
+                    initialValue: _values['${f['key']}'],
+                    keyboardType: _keyboard[f['type']],
+                    maxLines: f['type'] == 'textarea' ? 3 : 1,
+                    decoration: InputDecoration(
+                      labelText: '${f['label']}${f['required'] == true ? ' *' : ''}',
+                      hintText: f['type'] == 'date' ? 'YYYY-MM-DD' : null,
+                    ),
+                    onChanged: (v) => _values['${f['key']}'] = v,
+                  ),
+          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            FilledButton(onPressed: _busy ? null : _confirm, child: const Text('Confirm')),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: _busy ? null : () => setState(() => _state = 'cancelled'),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

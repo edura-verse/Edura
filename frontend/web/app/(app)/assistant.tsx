@@ -1,20 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
 import s from './rahbar.module.css';
 import { type Mood, RahbarBot } from './rahbar-bot';
 import { ReadAloud } from './read-aloud';
 
+interface CardField {
+  key: string;
+  label: string;
+  type: string;
+  required: boolean;
+  value: string;
+  options?: { value: string; label: string }[];
+}
+interface Card {
+  name: string;
+  title: string;
+  fields: CardField[];
+}
 interface Reply {
-  kind: 'answer' | 'guide' | 'denied' | 'unsure';
+  kind: 'answer' | 'guide' | 'denied' | 'unsure' | 'action';
   lang: 'en' | 'ru' | 'ur';
   title: string;
   lines: string[];
   link?: { href: string; label: string };
   suggestions?: string[];
+  card?: Card;
 }
 type Msg = { id: number } & (
   | { from: 'me'; text: string }
@@ -100,11 +114,13 @@ export function Assistant() {
     const question = q.trim();
     if (!question || busy) return;
     const mine = seq.current++;
+    // Only the person's own earlier questions go back (Rahbar's answers carry real names).
+    const earlier = msgs.flatMap((m) => (m.from === 'me' ? [m.text] : [])).slice(-4);
     setMsgs((m) => [...m, { id: mine, from: 'me', text: question }]);
     setText('');
     setBusy(true);
     setMood('thinking');
-    const res = await send('POST', '/assistant/ask', { text: question });
+    const res = await send('POST', '/assistant/ask', { text: question, earlier });
     setBusy(false);
     setMood(res.ok && (res.data as unknown as Reply).kind !== 'denied' ? 'happy' : 'oops');
     const id = seq.current++;
@@ -114,6 +130,33 @@ export function Assistant() {
         ? { id, from: 'bot', reply: res.data as unknown as Reply }
         : { id, from: 'error', text: messageFor(res.data.code) },
     ]);
+  }
+  /** Confirm on a card: the action runs through its own route as this person. */
+  async function confirm(card: Card, values: Record<string, string>): Promise<boolean> {
+    setBusy(true);
+    setMood('thinking');
+    const res = await send('POST', '/assistant/act', { action: card.name, values });
+    setBusy(false);
+    setMood(res.ok ? 'happy' : 'oops');
+    const id = seq.current++;
+    const done = res.data as unknown as { title: string; lines: string[]; link?: string };
+    setMsgs((m) => [
+      ...m,
+      res.ok
+        ? {
+            id,
+            from: 'bot',
+            reply: {
+              kind: 'answer',
+              lang: 'en',
+              title: done.title,
+              lines: done.lines,
+              ...(done.link ? { link: { href: done.link, label: 'Open in Edura' } } : {}),
+            },
+          }
+        : { id, from: 'error', text: messageFor(res.data.code) },
+    ]);
+    return res.ok;
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -158,7 +201,12 @@ export function Assistant() {
                   lang={m.reply.lang === 'ur' ? 'ur' : 'en'}
                 >
                   <strong>{m.reply.title}</strong>
-                  <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
+                  {!m.reply.card && (
+                    <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
+                  )}
+                  {m.reply.card && (
+                    <ActionCard card={m.reply.card} busy={busy} onConfirm={confirm} />
+                  )}
                   {m.reply.lines.length > 0 && (
                     <ul>
                       {m.reply.lines.map((l, j) => (
@@ -272,5 +320,99 @@ export function Assistant() {
         <RahbarBot mood={mood} size={80} poke={poke} />
       </button>
     </>
+  );
+}
+
+const INPUT: Record<string, string> = {
+  email: 'email',
+  tel: 'tel',
+  date: 'date',
+  number: 'number',
+  money: 'number',
+};
+
+/** Rahbar's proposed change: nothing happens until the person checks the values and confirms. */
+function ActionCard({
+  card,
+  busy,
+  onConfirm,
+}: {
+  card: Card;
+  busy: boolean;
+  onConfirm: (card: Card, values: Record<string, string>) => Promise<boolean>;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(card.fields.map((f) => [f.key, f.value])),
+  );
+  const [state, setState] = useState<'open' | 'done' | 'cancelled'>('open');
+  const uid = useId();
+  const set = (k: string, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  if (state !== 'open')
+    return (
+      <p className="muted">{state === 'done' ? 'Done.' : 'Cancelled. Nothing was changed.'}</p>
+    );
+  return (
+    <form
+      className={s.card}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await onConfirm(card, values)) setState('done');
+      }}
+    >
+      {card.fields.map((f) => (
+        <label key={f.key} htmlFor={`${uid}-${f.key}`}>
+          <span>
+            {f.label}
+            {f.required && ' *'}
+          </span>
+          {f.options ? (
+            <select
+              id={`${uid}-${f.key}`}
+              value={values[f.key] ?? ''}
+              required={f.required}
+              onChange={(e) => set(f.key, e.target.value)}
+            >
+              <option value="">Choose…</option>
+              {f.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ) : f.type === 'textarea' ? (
+            <textarea
+              id={`${uid}-${f.key}`}
+              dir="auto"
+              value={values[f.key] ?? ''}
+              required={f.required}
+              onChange={(e) => set(f.key, e.target.value)}
+            />
+          ) : (
+            <input
+              id={`${uid}-${f.key}`}
+              dir="auto"
+              type={INPUT[f.type] ?? 'text'}
+              step={f.type === 'money' ? '0.01' : undefined}
+              value={values[f.key] ?? ''}
+              required={f.required}
+              onChange={(e) => set(f.key, e.target.value)}
+            />
+          )}
+        </label>
+      ))}
+      <div className={s.cardButtons}>
+        <button type="submit" className="btn small" disabled={busy}>
+          Confirm
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          disabled={busy}
+          onClick={() => setState('cancelled')}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

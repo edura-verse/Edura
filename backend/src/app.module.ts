@@ -36,6 +36,7 @@ import { AiToolsController } from './modules/ai-tools/http/ai-tools.controller.j
 import { ExamBuilderController } from './modules/ai-tools/http/exam-builder.controller.js'; // os-s9
 import { AssessmentsService } from './modules/assessments/application/assessments.service.js';
 import { AssessmentsController } from './modules/assessments/http/assessments.controller.js';
+import { RahbarAgent } from './modules/assistant/agent.js';
 import { AssistantController } from './modules/assistant/assistant.controller.js';
 import { AssistantService } from './modules/assistant/assistant.service.js';
 import { AttendanceService } from './modules/attendance/application/attendance.service.js';
@@ -439,6 +440,7 @@ export class AppModule {
         AccessCache,
         AiService,
         AssistantService,
+        RahbarAgent,
         AuthService,
         MfaService,
         OtpService,

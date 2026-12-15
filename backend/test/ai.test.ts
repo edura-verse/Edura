@@ -38,6 +38,10 @@ beforeEach(() => {
   answer = () => says('OK');
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string);
+    // Rahbar's agent (agent.ts) asks first; an answer that is not its JSON hands the question to
+    // the engine, whose routing these tests are about (the agent has test/rahbar-agent.test.ts).
+    if (/^(The person asked before|Question: )/.test(body.messages[0].content[0].text))
+      return new Response(JSON.stringify(says('-').body));
     calls.push({ url, headers: init.headers as Record<string, string>, body });
     const a = answer(body.messages[0].content[0].text);
     return new Response(JSON.stringify(a.body), { status: a.status });
@@ -295,7 +299,7 @@ describe('Rahbar through the central AI service', () => {
     expect(await usage('rahbar')).toMatchObject([{ requests: 1, inputTokens: 400 }]);
   });
 
-  it('a question the engine is sure of never reaches the model', async () => {
+  it('a question the engine is sure of is never sent for routing', async () => {
     expect((await rahbar(h.adminA, 'how do I add a student')).link?.href).toBe('/students/new');
     expect((await rahbar(h.adminA, 'hi')).intent).toBe('greeting');
     expect(calls.length).toBe(0);

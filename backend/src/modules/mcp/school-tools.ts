@@ -164,7 +164,11 @@ export class SchoolTools {
     @Inject(Pseudonyms) private readonly pseudonyms: Pseudonyms,
   ) {}
 
-  forRequest(token: string, auth: AuthContext, ip: string): ToolSet {
+  /**
+   * `web`: Rahbar (assistant/agent.ts) reads with the person's own browser session instead of an AI
+   * app key. Same tools, same privacy codes; no gate header (a browser session never carries one).
+   */
+  forRequest(token: string, auth: AuthContext, ip: string, web = false): ToolSet {
     return {
       // A tool whose route needs a permission this person lacks is left out; a tool only the
       // school's plan blocks stays in, so the AI app can pass on the upgrade answer.
@@ -182,8 +186,8 @@ export class SchoolTools {
           (typeof args.school !== 'string' || !PARAM.test(args.school))
         )
           return text('Invalid "school": use a code from list_my_schools.', true);
-        const r = await this.dispatch(name, args, token, auth, ip);
-        if (r) await this.audit(auth, name, args.school as string | undefined, !r.isError);
+        const r = await this.dispatch(name, args, token, auth, ip, web);
+        if (r) await this.audit(auth, name, args.school as string | undefined, !r.isError, web);
         return r;
       },
     };
@@ -195,6 +199,7 @@ export class SchoolTools {
     token: string,
     auth: AuthContext,
     ip: string,
+    web: boolean,
   ): Promise<ToolResult | null> {
     const t = ROUTE_TOOLS.find((x) => x.name === name);
     if (!t && !BUILT_INS.some((b) => b.name === name)) return null;
@@ -215,8 +220,10 @@ export class SchoolTools {
     switch (name) {
       case 'whoami': {
         // /auth/me already answers as the right membership (also for another "school").
-        const r = await this.replay('/auth/me', {}, args, token, ip);
-        return 'error' in r ? r.error : this.answer(name, await this.whoami(r.data as Me), scope);
+        const r = await this.replay('/auth/me', {}, args, token, ip, web);
+        return 'error' in r
+          ? r.error
+          : this.answer(name, await this.whoami(r.data as Me, web), scope);
       }
       case 'list_my_schools':
         return this.answer(
@@ -278,14 +285,14 @@ export class SchoolTools {
       if (v) query[k] = v.slice(0, 200);
     }
     for (const k of t.required ?? []) if (!query[k]) return text(`Missing "${k}".`, true);
-    const r = await this.replay(path, query, args, token, ip);
+    const r = await this.replay(path, query, args, token, ip, web);
     if ('error' in r) return r.error;
     // The filters as the AI app gave them (codes, not ids), so it can state what was asked.
     const filters: Record<string, unknown> = {};
     for (const k of [...Object.keys(t.params ?? {}), ...Object.keys(t.query ?? {})])
       if (typeof args[k] === 'string' && args[k]) filters[k] = args[k];
     if (school) filters.school = school;
-    return this.answer(name, r.data, scope, filters, t.screen);
+    return this.answer(name, r.data, scope, filters, t.screen, web);
   }
 
   /**
@@ -298,6 +305,7 @@ export class SchoolTools {
     scope: CodeScope,
     filters?: Record<string, unknown>,
     screen?: string,
+    web = false,
   ): ToolResult {
     const p = protect(POLICIES[name], data, this.pseudonyms.coder(scope), filters);
     const body = render(p);
@@ -306,7 +314,8 @@ export class SchoolTools {
     const links: string[] = [];
     if (screen) links.push(`Open in Edura: ${origin}${screen}`);
     const codes = codesIn(JSON.stringify(p.data));
-    if (codes.length)
+    // Rahbar puts the names back itself, so it gets no reveal link.
+    if (codes.length && !web)
       links.push(
         `The person can see who these codes are in Edura (signed in): ${origin}/account/ai-apps/reveal?c=${scope.connection}&d=${scope.day}${codes.length <= 50 ? `&codes=${codes.join(',')}` : ''}`,
       );
@@ -324,6 +333,7 @@ export class SchoolTools {
     args: Record<string, unknown>,
     token: string,
     ip: string,
+    web = false,
   ): Promise<{ data: unknown } | { error: ToolResult }> {
     const school = typeof args.school === 'string' ? args.school.slice(0, 64) : '';
     const q = new URLSearchParams(query);
@@ -334,8 +344,8 @@ export class SchoolTools {
       remoteAddress: ip,
       headers: {
         cookie: `${this.env.SESSION_COOKIE_NAME}=${token}`,
-        [McpGate.HEADER]: this.gate.secret,
-        ...(school ? { [McpGate.SCHOOL]: school } : {}),
+        ...(web ? {} : { [McpGate.HEADER]: this.gate.secret }),
+        ...(school && !web ? { [McpGate.SCHOOL]: school } : {}),
       },
     });
     let body: unknown;
@@ -374,7 +384,7 @@ export class SchoolTools {
     return m;
   }
 
-  private async whoami(me: Me) {
+  private async whoami(me: Me, web = false) {
     const first = await this.firstPlanWith();
     const has = new Set(me.plan?.features ?? []);
     const name = (f: string) => FEATURE_NAMES[f] ?? f;
@@ -387,7 +397,11 @@ export class SchoolTools {
       featuresNotIncluded: [...first.keys()]
         .filter((f) => !has.has(f))
         .map((f) => ({ feature: name(f), comesWith: first.get(f) })),
-      note: 'Edura answers only with what your own Edura screens show you. Nothing can be changed from here.',
+      ...(web
+        ? {}
+        : {
+            note: 'Edura answers only with what your own Edura screens show you. Nothing can be changed from here.',
+          }),
     };
   }
 
@@ -395,7 +409,13 @@ export class SchoolTools {
    * One audit row per tool call (tool, outcome; never the data or the question), in the log of the
    * institute that was read: with "school" that is the other institute, not the key's default one.
    */
-  private async audit(a: AuthContext, tool: string, school: string | undefined, ok: boolean) {
+  private async audit(
+    a: AuthContext,
+    tool: string,
+    school: string | undefined,
+    ok: boolean,
+    web = false,
+  ) {
     const institutionId = school
       ? (await this.tenancy.listActiveMemberships(a.userId)).find((m) => m.slug === school)
           ?.institutionId
@@ -406,8 +426,8 @@ export class SchoolTools {
         recordAudit(tx, {
           institutionId,
           actorUserId: a.userId,
-          action: 'mcp.tool_called',
-          entityType: 'ai_connection',
+          action: web ? 'assistant.tool_called' : 'mcp.tool_called',
+          entityType: web ? 'session' : 'ai_connection',
           entityId: a.sessionId,
           meta: { tool, ok },
         }),
