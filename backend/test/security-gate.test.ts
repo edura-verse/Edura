@@ -84,7 +84,7 @@ describe('watch mode', () => {
     try {
       const s = w.app.get(SecurityService);
       s.honeypotHit('203.0.113.120', '/v1/admin/backup', 'mcp');
-      expect(s.score('ip:203.0.113.120')).toBeGreaterThan(99); // burned, then decaying in real time
+      expect(s.tier('ip:203.0.113.120')).toBe('burning');
       const res = await w.app.inject({
         method: 'GET',
         url: '/v1/billing/plans',

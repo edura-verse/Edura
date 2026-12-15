@@ -28,12 +28,15 @@ export interface HeatRow {
   updatedAt: number;
 }
 
+/** Events that add up to a threshold reach it even after the milliseconds of decay between them. */
+const SLACK = 0.01;
+
 export const tierOf = (score: number): Tier =>
-  score >= TIER_AT.burning
+  score + SLACK >= TIER_AT.burning
     ? 'burning'
-    : score >= TIER_AT.hot
+    : score + SLACK >= TIER_AT.hot
       ? 'hot'
-      : score >= TIER_AT.warm
+      : score + SLACK >= TIER_AT.warm
         ? 'warm'
         : 'cold';
 
