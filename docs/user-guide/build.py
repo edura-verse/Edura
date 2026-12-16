@@ -155,7 +155,7 @@ chapter("Getting started", "Signing in, keeping your account safe and finding yo
     F("Rahbar (help chat)", "Rahbar button on every page", "Everyone",
       "Rahbar (\"guide\") is the built-in help chat. It answers simple questions and explains how to do common tasks. It understands English, Roman Urdu and Urdu.",
       ["Click the <b>Rahbar</b> robot (green graduation cap) in the bottom-right corner of any page. You can drag the robot anywhere on the screen and it stays where you leave it. Rahbar waves, thinks while it works out an answer and hops when it has one; click it in the chat header for a little trick.",
-       "Type a question, for example <i>\"meri attendance\"</i>, <i>\"how do I add a student\"</i> or <i>\"fees due\"</i>.",
+       "Type a question, for example <i>\"meri attendance\"</i>, <i>\"how do I add a student\"</i> or <i>\"fees due\"</i>. Ask <i>\"who are you\"</i> (or <i>\"aap kaun ho\"</i>) to learn what Rahbar is, what it answers from, and that it only shows what your role is allowed to see.",
        "Read the answer or follow the steps it gives. Press the speaker button beside an answer to hear it read aloud (see 3.11)."],
       "Quick answers without waiting for the office. Students can ask about their own attendance, results, fees and timetable.",
       "To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Google), which only picks the matching help topic. Your organization's records are never sent, and every answer comes from Edura itself. At very busy times Rahbar answers from its built-in knowledge instead."),
