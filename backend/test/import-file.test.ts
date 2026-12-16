@@ -39,8 +39,9 @@ describe('recognising columns by what their name means', () => {
       'guardian.phone': 2,
       'guardian.email': 4,
     });
-    // Class name, admission date and father's CNIC are none of the fields.
+    // Admission date and father's CNIC are none of the fields; the class name says where they go.
     expect(student('Class Name', 'Admission Date', 'Father CNIC', 'Mother Name', 'Pupil')).toEqual({
+      'place.className': 0,
       'guardian.name': 3,
       name: 4,
     });
@@ -158,6 +159,7 @@ describe('reading a PDF list', () => {
       {
         name: 'Amna Khan',
         guardian: { name: 'Imran Khan', email: 'imran@example.com', phone: '03001234567' },
+        place: { className: '5-A' },
         profile: { dateOfBirth: '2015-03-12', gender: 'female' },
       },
       {
@@ -172,11 +174,13 @@ describe('reading a PDF list', () => {
           email: 'tariq.mehmood@example.com',
           phone: '+923331234567',
         },
+        place: { className: '6-B' },
         profile: { dateOfBirth: '2014-01-05', gender: 'male' },
       },
       {
         name: 'Sara Ali',
         guardian: { name: 'Ali Hassan', email: 'ali.hassan@example.com', phone: '03451234567' },
+        place: { className: '6-B' },
         profile: { dateOfBirth: '2014-09-30', gender: 'female' },
       },
     ]);
@@ -186,10 +190,10 @@ describe('reading a PDF list', () => {
       header: 'Contact No.',
     });
     expect(r.missing).toEqual([]);
-    expect(r.ignored).toEqual(['Sr#', 'Class']);
+    expect(r.ignored).toEqual(['Sr#']);
   });
 
-  it('reads a header printed on two lines and says which required column is absent', async () => {
+  it('reads a header printed on two lines, with no guardian email column', async () => {
     const pdf = pdfOf([
       [
         ...line(
@@ -219,9 +223,9 @@ describe('reading a PDF list', () => {
     ]);
     const r = await readImportFile(pdf, 'students');
     expect(r.rows).toEqual([
-      { name: 'Amna Khan', guardian: { name: 'Imran Khan', email: '', phone: '03001234567' } },
+      { name: 'Amna Khan', guardian: { name: 'Imran Khan', phone: '03001234567' } },
     ]);
-    expect(r.missing).toEqual(['Guardian email']);
+    expect(r.missing).toEqual([]);
   });
 
   it('reads forms with one person per block ("Name: ...")', async () => {
@@ -245,10 +249,12 @@ describe('reading a PDF list', () => {
       {
         name: 'Amna Khan',
         guardian: { name: 'Imran Khan', email: 'imran@example.com', phone: '03001234567' },
+        place: { className: '5' },
       },
       {
         name: 'Sara Ali',
         guardian: { name: 'Imran Khan', email: 'ali@example.com', phone: '03001234567' },
+        place: { className: '5' },
       },
     ]);
   });
@@ -378,5 +384,39 @@ describe('parseCsv', () => {
   it('returns nothing for an empty file', () => {
     expect(parseCsv('')).toEqual([]);
     expect(parseCsv('\n\n')).toEqual([]);
+  });
+});
+
+describe('the 4-column student file (name, class, section, campus)', () => {
+  it('reads it with a header row, in any case', async () => {
+    const r = await readImportFile(
+      csv('STUDENT NAME,class,Section,CAMPUS\nAmna Khan,Grade 5,A,Main Campus\n'),
+      'students',
+    );
+    expect(r.rows).toEqual([
+      { name: 'Amna Khan', place: { className: 'Grade 5', section: 'A', campus: 'Main Campus' } },
+    ]);
+    expect(r.missing).toEqual([]);
+  });
+
+  it('reads it with no header row, as Excel saves it (BOM, CRLF, blank section)', async () => {
+    const r = await readImportFile(
+      csv('﻿Amna Khan,Grade 5,Primary,Main Campus\r\nBilal Ahmed,grade 6,,city campus\r\n'),
+      'students',
+    );
+    expect(r.rows).toEqual([
+      {
+        name: 'Amna Khan',
+        place: { className: 'Grade 5', section: 'Primary', campus: 'Main Campus' },
+      },
+      { name: 'Bilal Ahmed', place: { className: 'grade 6', campus: 'city campus' } },
+    ]);
+    expect(r.columns.map((c) => c.field)).toEqual(['Campus', 'Section', 'Class', 'Student name']);
+  });
+
+  it('no longer needs guardian columns', async () => {
+    const r = await readImportFile(csv('Name,Class\nAmna Khan,5-A\n'), 'students');
+    expect(r.missing).toEqual([]);
+    expect(r.rows).toEqual([{ name: 'Amna Khan', place: { className: '5-A' } }]);
   });
 });

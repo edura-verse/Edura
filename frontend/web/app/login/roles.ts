@@ -32,7 +32,7 @@ export const ROLES: {
     icon: 'students',
     blurb: "Your child's attendance, results and fees",
     hue: 'orange',
-    hint: 'Use the email and password your child’s school, academy or college gave you.',
+    hint: 'Use the email, or the organization code and username, and the password your child’s organization gave you.',
   },
   {
     slug: 'administrator',

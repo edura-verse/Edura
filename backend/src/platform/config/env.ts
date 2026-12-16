@@ -88,6 +88,13 @@ const schema = z.object({
   AI_PROVIDER: z.enum(['off', 'bedrock', 'gemini']).default('off'),
   // Google AI Studio API key for the Gemini API (free tier). Backend only: never in the web app or Git.
   GEMINI_API_KEY: z.preprocess(blank, z.string().min(20).optional()),
+  // Resend (platform/email): sends the codes students and parents use to confirm their email.
+  // Backend only. MAIL_FROM must be on a domain verified in Resend to reach anyone but the account owner.
+  RESEND_API_KEY: z.preprocess(blank, z.string().min(10).optional()),
+  MAIL_FROM: z.preprocess(blank, z.string().optional()),
+  // Students and parents (username sign-in) confirm an email before using Edura (spec 2026-12-15 §2.3).
+  // Tests turn it off and the suites that test it turn it on.
+  CONTACT_EMAIL_GATE: z.enum(['on', 'off']).default('on'),
   // The Gemini models tried in this order; when one is full the next answers at once (platform/ai/chain).
   // "id, id@perMinute/perDay"; unset = every free-tier model (FREE_TIER in chain.ts).
   AI_MODELS: z.preprocess(blank, z.string().optional()).transform((v, ctx) => {

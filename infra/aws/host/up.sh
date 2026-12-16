@@ -136,6 +136,16 @@ if [ -n "$GEMINI" ]; then
     if [ -n "$AI_MODEL_IDS" ]; then echo "AI_MODELS=$AI_MODEL_IDS"; fi
   } >>"$R/api.env"
 fi
+# Optional: email codes (Resend), from $P/resend-api-key and $P/mail-from (infra/aws/email.tf).
+# Without the key the API never asks students and parents to confirm an email.
+RESEND=$(param resend-api-key || true)
+if [ -n "$RESEND" ]; then
+  MAIL_FROM_VALUE=$(param mail-from || true)
+  {
+    echo "RESEND_API_KEY=$RESEND"
+    if [ -n "$MAIL_FROM_VALUE" ]; then echo "MAIL_FROM=$MAIL_FROM_VALUE"; fi
+  } >>"$R/api.env"
+fi
 # Optional: Live Meetings video (Cloudflare Realtime), from $P/cf-* (infra/aws/meetings.tf).
 # Without them meetings have the whiteboard and chat, but no sound or video.
 for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-secret; do

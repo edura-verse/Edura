@@ -167,7 +167,8 @@ export const guardians = pgTable(
       .notNull()
       .references(() => institutions.id),
     userId: uuid('user_id').notNull(),
-    phone: text('phone').notNull(),
+    // Optional: a parent made by a bulk upload has no phone yet (spec 2026-12-15 §2.1).
+    phone: text('phone'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.institutionId, t.userId] }), tenantMember(t)],

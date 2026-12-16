@@ -38,7 +38,7 @@ const doors = [
     'Guardians',
     'students',
     "Your child's attendance, results and fees",
-    'Use the email and password your child’s organization gave you.',
+    'Use the email, or the organization code and username, and the password your child’s organization gave you.',
     Edu.orange,
   ),
   Door(
@@ -105,6 +105,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   bool get _student => _door?.slug == 'student';
+  bool get _guardian => _door?.slug == 'guardian';
+
+  /// Students always, guardians when they type a username rather than an email (spec 2026-12-15 §2.2).
+  bool get _byUsername =>
+      _student ||
+      (_guardian &&
+          _login.text.trim().isNotEmpty &&
+          !_login.text.contains('@'));
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -119,9 +127,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .signIn(
             door: door.slug,
             password: _password.text,
-            email: _student ? null : _login.text.trim(),
-            school: _student ? _school.text.trim().toLowerCase() : null,
-            username: _student ? _login.text.trim() : null,
+            email: _byUsername ? null : _login.text.trim(),
+            school: _byUsername ? _school.text.trim().toLowerCase() : null,
+            username: _byUsername ? _login.text.trim() : null,
             code: _needsCode ? _code.text.trim() : null,
           );
       final prefs = ref.read(prefsProvider).value;
@@ -129,7 +137,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await prefs?.setString(rememberedDoorKey, door.slug);
         await prefs?.setString(
           rememberedLoginKey,
-          _student ? '${_school.text.trim()}/${_login.text.trim()}' : _login.text.trim(),
+          _byUsername
+              ? '${_school.text.trim()}/${_login.text.trim()}'
+              : _login.text.trim(),
         );
       } else {
         await prefs?.remove(rememberedDoorKey);
@@ -150,12 +160,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _forgotPassword() => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Forgot your password?', style: Theme.of(context).textTheme.titleMedium),
+      title: Text(
+        'Forgot your password?',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       // The user guide's answer: there is no self-service reset in Edura.
       content: const Text(
         'Ask your organization’s administrator to reset it. They will give you a new temporary password.',
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('OK'),
+        ),
+      ],
     ),
   );
 
@@ -163,7 +181,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _register() => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Register your organization', style: Theme.of(context).textTheme.titleMedium),
+      title: Text(
+        'Register your organization',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,10 +194,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             'and create your Owner login. Then sign in here with that email and password.',
           ),
           const SizedBox(height: 12),
-          SelectableText('$siteUrl/signup', style: const TextStyle(fontWeight: FontWeight.w600)),
+          SelectableText(
+            '$siteUrl/signup',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ],
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('OK'),
+        ),
+      ],
     ),
   );
 
@@ -190,7 +219,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             constraints: const BoxConstraints(maxWidth: 420),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
-              child: _door == null ? _chooser(context) : _formFor(context, _door!),
+              child: _door == null
+                  ? _chooser(context)
+                  : _formFor(context, _door!),
             ),
           ),
         ),
@@ -208,7 +239,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 32),
         Text('Sign in to Edura', style: t.headlineSmall),
         const SizedBox(height: 6),
-        Text('Who are you signing in as?', style: t.bodyMedium?.copyWith(color: Edu.muted)),
+        Text(
+          'Who are you signing in as?',
+          style: t.bodyMedium?.copyWith(color: Edu.muted),
+        ),
         const SizedBox(height: 20),
         for (final d in doors) ...[
           Card(
@@ -226,7 +260,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(color: d.hue.$2, borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(
+                        color: d.hue.$2,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       alignment: Alignment.center,
                       child: EduIcon(d.icon, color: d.hue.$1),
                     ),
@@ -235,7 +272,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(d.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            d.label,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
                           Text(d.blurb, style: t.bodySmall),
                         ],
                       ),
@@ -264,9 +304,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: Edu.muted),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  foregroundColor: Edu.muted,
+                ),
                 onPressed: _busy ? null : () => setState(() => _door = null),
-                icon: Transform.flip(flipX: true, child: const EduIcon('arrow', size: 16, color: Edu.muted)),
+                icon: Transform.flip(
+                  flipX: true,
+                  child: const EduIcon('arrow', size: 16, color: Edu.muted),
+                ),
                 label: const Text('Choose another door'),
               ),
             ),
@@ -276,7 +322,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(color: door.hue.$2, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                    color: door.hue.$2,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   alignment: Alignment.center,
                   child: EduIcon(door.icon, color: door.hue.$1),
                 ),
@@ -294,42 +343,80 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 autofillHints: const [AutofillHints.organizationName],
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(hintText: 'alpha-academy'),
-                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your organization code.' : null,
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? 'Enter your organization code.'
+                    : null,
               ),
               const SizedBox(height: 16),
             ],
-            _Label(_student ? 'Username' : 'Email'),
+            _Label(
+              _student
+                  ? 'Username'
+                  : (_guardian ? 'Email or username' : 'Email'),
+            ),
             TextFormField(
               controller: _login,
-              keyboardType: _student ? TextInputType.text : TextInputType.emailAddress,
+              keyboardType: _student || _guardian
+                  ? TextInputType.text
+                  : TextInputType.emailAddress,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(hintText: _student ? null : 'you@institute.edu.pk'),
+              onChanged: _guardian ? (_) => setState(() {}) : null,
+              decoration: InputDecoration(
+                hintText: _student ? null : 'you@institute.edu.pk',
+              ),
               validator: (v) {
                 final s = (v ?? '').trim();
-                if (s.isEmpty) return _student ? 'Enter your username.' : 'Enter your email.';
-                final email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$'); // the backend refuses "a@b"
-                if (!_student && !email.hasMatch(s)) return 'Enter an email address.';
+                if (s.isEmpty)
+                  return _student
+                      ? 'Enter your username.'
+                      : 'Enter your email.';
+                final email = RegExp(
+                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                ); // the backend refuses "a@b"
+                if (!_byUsername && !email.hasMatch(s))
+                  return 'Enter an email address.';
                 return null;
               },
             ),
             const SizedBox(height: 16),
+            if (_guardian && _byUsername) ...[
+              const _Label('Organization code'),
+              TextFormField(
+                controller: _school,
+                autofillHints: const [AutofillHints.organizationName],
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(hintText: 'alpha-academy'),
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? 'Enter your organization code.'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+            ],
             const _Label('Password'),
             TextFormField(
               controller: _password,
               obscureText: _hidePassword,
               autofillHints: const [AutofillHints.password],
-              textInputAction: _needsCode ? TextInputAction.next : TextInputAction.done,
+              textInputAction: _needsCode
+                  ? TextInputAction.next
+                  : TextInputAction.done,
               onFieldSubmitted: (_) => _busy || _needsCode ? null : _submit(),
               decoration: InputDecoration(
                 hintText: 'Your password',
                 suffixIcon: IconButton(
                   tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                  onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                  icon: EduIcon(_hidePassword ? 'eye' : 'eyeOff', size: 18, color: Edu.muted),
+                  onPressed: () =>
+                      setState(() => _hidePassword = !_hidePassword),
+                  icon: EduIcon(
+                    _hidePassword ? 'eye' : 'eyeOff',
+                    size: 18,
+                    color: Edu.muted,
+                  ),
                 ),
               ),
-              validator: (v) => (v ?? '').isEmpty ? 'Enter your password.' : null,
+              validator: (v) =>
+                  (v ?? '').isEmpty ? 'Enter your password.' : null,
             ),
             if (_needsCode) ...[
               const SizedBox(height: 16),
@@ -340,10 +427,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 maxLength: 6,
-                decoration: const InputDecoration(counterText: '', hintText: '6 digits'),
+                decoration: const InputDecoration(
+                  counterText: '',
+                  hintText: '6 digits',
+                ),
                 onFieldSubmitted: (_) => _busy ? null : _submit(),
-                validator: (v) =>
-                    RegExp(r'^\d{6}$').hasMatch((v ?? '').trim()) ? null : 'Enter the 6-digit code.',
+                validator: (v) => RegExp(r'^\d{6}$').hasMatch((v ?? '').trim())
+                    ? null
+                    : 'Enter the 6-digit code.',
               ),
             ],
             const SizedBox(height: 8),
@@ -355,13 +446,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onTap: () => setState(() => _remember = !_remember),
                     child: Row(
                       children: [
-                        Checkbox(value: _remember, onChanged: (v) => setState(() => _remember = v ?? false)),
-                        Flexible(child: Text(_student ? 'Remember me' : 'Remember my email')),
+                        Checkbox(
+                          value: _remember,
+                          onChanged: (v) =>
+                              setState(() => _remember = v ?? false),
+                        ),
+                        Flexible(
+                          child: Text(
+                            _student ? 'Remember me' : 'Remember my email',
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
-                TextButton(onPressed: _forgotPassword, child: const Text('Forgot password?')),
+                TextButton(
+                  onPressed: _forgotPassword,
+                  child: const Text('Forgot password?'),
+                ),
               ],
             ),
             if (_error != null) ...[
@@ -375,14 +477,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(_error!, style: const TextStyle(color: Edu.danger)),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Edu.danger),
+                  ),
                 ),
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Signing in…' : 'Sign in')),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: Text(_busy ? 'Signing in…' : 'Sign in'),
+            ),
             const SizedBox(height: 8),
-            TextButton(onPressed: _register, child: const Text('New organization? Register')),
+            TextButton(
+              onPressed: _register,
+              child: const Text('New organization? Register'),
+            ),
           ],
         ),
       ),

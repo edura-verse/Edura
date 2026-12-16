@@ -268,6 +268,38 @@ void main() {
     expect(find.text('Gradebook'), findsNothing);
   });
 
+  testWidgets('a username account confirms an email by code before the app opens', (tester) async {
+    var verified = false;
+    final api = await start(tester, {
+      ...studentRoutes(),
+      'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': !verified}),
+      'POST /auth/contact-email/send': (_) => ok({'expiresInS': 600}),
+      'POST /auth/contact-email/confirm': (_) {
+        verified = true;
+        return const Answer(204);
+      },
+    }, secure: storedCookie);
+
+    expect(find.text('Confirm your email'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Family@Example.com');
+    await tapVisible(tester, find.text('Send code'));
+    expect(find.textContaining('family@example.com'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '123456');
+    await tapVisible(tester, find.text('Confirm'));
+    expect(api.calls, contains('POST /auth/contact-email/confirm'));
+    expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+  });
+
+  testWidgets('guardian sign-in: a username asks for the organization code too', (tester) async {
+    await start(tester, {});
+    await tapVisible(tester, find.text('Guardians'));
+    expect(find.text('Email or username'), findsOneWidget);
+    expect(find.text('Organization code'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).first, 'ayesha.parent');
+    await tester.pumpAndSettle();
+    expect(find.text('Organization code'), findsOneWidget);
+  });
+
   testWidgets('the menu shows the school logo and colour; a bad colour falls back to Edura green', (
     tester,
   ) async {
@@ -1679,7 +1711,11 @@ void main() {
       await tester.enterText(fields.at(1), 'Science');
       await tester.enterText(fields.at(2), 'Water cycle');
       await tester.enterText(fields.at(3), 'Name the stages');
-      await tester.scrollUntilVisible(find.text('Write the lesson plan'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.text('Write the lesson plan'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tapVisible(tester, find.text('Write the lesson plan'));
       final sent =
           api.requests.firstWhere((r) => r.method == 'POST' && r.path == '/ai-tools/generations').data as Map;
@@ -1710,7 +1746,11 @@ void main() {
       await tester.enterText(fields.at(0), 'Grade 7');
       await tester.enterText(fields.at(1), 'Science');
       await tester.enterText(fields.at(2), 'Water cycle');
-      await tester.scrollUntilVisible(find.text('Write the lesson plan'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.text('Write the lesson plan'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tapVisible(tester, find.text('Write the lesson plan'));
       expect(find.textContaining('Nothing was saved or counted'), findsOneWidget);
       expect(find.text('Write the lesson plan'), findsOneWidget); // still on the form

@@ -123,7 +123,7 @@ export class PeopleToolsController {
   import(@Auth() a: AuthContext, @Body() raw: unknown) {
     const b = z
       .object({
-        rows: z.array(z.unknown()).min(1).max(300),
+        rows: z.array(z.unknown()).min(1).max(2000),
         dryRun: z.boolean().default(true),
         campusId: id.optional(),
       })

@@ -20,6 +20,7 @@ const FRAME_ROUTES = new Set([
   '/v1/staff-attendance/check-in',
   '/v1/staff-attendance/face',
   '/v1/fees/reconciliation/statements', // os-s2: a bank statement CSV (up to 2 MiB)
+  '/v1/student-tools/import/students', // up to 2,000 rows with parent details (spec 2026-12-15)
 ]);
 
 export async function createApp(env: Env): Promise<NestFastifyApplication> {

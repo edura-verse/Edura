@@ -7,16 +7,10 @@ import { messageFor, send } from '../../../../lib/client';
 import { hintProps } from '../../../../lib/hints';
 import { InfoHint } from '../../info-hint';
 
-type Kind = 'students' | 'staff';
+/** Staff import. Students have their own importer (student-importer.tsx). */
+type Kind = 'staff';
 const MAX = 300;
 const WORDS = {
-  students: {
-    one: 'student',
-    many: 'students',
-    template:
-      'name,username,guardian_name,guardian_email,guardian_phone\nAmna Khan,amna.khan,Imran Khan,imran@example.com,0300 1234567\n',
-    needs: 'the student’s name and the guardian’s name, email and mobile number',
-  },
   staff: {
     one: 'staff member',
     many: 'staff',
@@ -32,7 +26,7 @@ const OWN = {
 
 /** Where the read rows wait for the review page: this browser tab only, removed once added. */
 const stored = (kind: Kind) => `edura-import-${kind}`;
-const base = (kind: Kind) => (kind === 'students' ? '/students/import' : '/staff/import');
+const base = (_kind: Kind) => '/staff/import';
 
 /** What the server read from the file: the rows, and how it understood each column. */
 interface FileRead {
@@ -40,7 +34,6 @@ interface FileRead {
   columns: { key: string; field: string; header: string }[];
   missing: string[];
   ignored: string[];
-  generatedUsernames?: number;
 }
 interface Check {
   valid: number;
@@ -50,7 +43,6 @@ interface Check {
     name: string;
     username: string;
     tempPassword: string;
-    guardianTempPassword?: string | null;
   }[];
 }
 
@@ -63,7 +55,7 @@ function cell(row: Record<string, unknown>, key: string): string {
 }
 
 /** Import, step 1: upload the list. What was read opens on its own page, …/import/review. */
-export function Importer({ kind = 'students' }: { kind?: Kind }) {
+export function Importer({ kind = 'staff' }: { kind?: Kind }) {
   const w = WORDS[kind];
   const router = useRouter();
   const [problem, setProblem] = useState<string | null>(null);
@@ -143,7 +135,7 @@ export function Importer({ kind = 'students' }: { kind?: Kind }) {
 
 /** Import, step 2: look over what was read, check it, then add everyone. */
 export function ImportReview({
-  kind = 'students',
+  kind = 'staff',
   customRoles = [],
 }: {
   kind?: Kind;
@@ -167,17 +159,14 @@ export function ImportReview({
   async function run(dryRun: boolean) {
     setBusy(true);
     setProblem(null);
-    const body =
-      kind === 'students'
-        ? { rows: file?.rows, dryRun }
-        : {
-            rows: file?.rows,
-            dryRun,
-            defaults: {
-              roleKey,
-              ...(salary.trim() ? { salaryMinor: Math.round(Number(salary) * 100) } : {}),
-            },
-          };
+    const body = {
+      rows: file?.rows,
+      dryRun,
+      defaults: {
+        roleKey,
+        ...(salary.trim() ? { salaryMinor: Math.round(Number(salary) * 100) } : {}),
+      },
+    };
     const { ok, data } = await send('POST', `/student-tools/import/${kind}`, body);
     setBusy(false);
     if (!ok) return setProblem(messageFor(data.code as string | undefined));
@@ -189,18 +178,15 @@ export function ImportReview({
   }
 
   const download = () => {
-    const guardian = kind === 'students';
     const csv = [
-      `name,${guardian ? 'username' : 'email'},temporary_password${guardian ? ',guardian_temporary_password' : ''}`,
+      'name,email,temporary_password',
       ...(result?.created ?? []).map((c) =>
-        [c.name, c.username, c.tempPassword, ...(guardian ? [c.guardianTempPassword ?? ''] : [])]
-          .map((v) => `"${v.replace(/"/g, '""')}"`)
-          .join(','),
+        [c.name, c.username, c.tempPassword].map((v) => `"${v.replace(/"/g, '""')}"`).join(','),
       ),
     ].join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `new-${kind === 'students' ? 'student' : 'staff'}-passwords.csv`;
+    a.download = 'new-staff-passwords.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -231,47 +217,41 @@ export function ImportReview({
               Read as:{' '}
               {file.columns.map((c) => `${c.field} from “${c.header}”`).join('; ') || 'nothing'}.
               {file.ignored.length > 0 && ` Not imported: ${file.ignored.join(', ')}.`}
-              {file.generatedUsernames
-                ? ` The file gave no username for ${count(file.generatedUsernames)}, so one was made from each name.`
-                : ''}
             </p>
-            {kind === 'staff' && (
-              <div className="row">
-                <label>
-                  Role, when the file does not name one
-                  <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)}>
-                    <option value="teacher">Teacher</option>
-                    <option value="administrator">Administrator</option>
-                    <option value="principal">Principal</option>
-                    <option value="accountant">Accountant</option>
-                    <option value="librarian">Librarian</option>
-                    <option value="campus_admin">Campus Administrator</option>
-                    {customRoles.map((r) => (
-                      <option key={r.key} value={r.key}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Monthly salary (PKR), when the file does not give one
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    placeholder="e.g. 45000"
-                    value={salary}
-                    onChange={(e) => setSalary(e.target.value)}
-                  />
-                </label>
-              </div>
-            )}
+            <div className="row">
+              <label>
+                Role, when the file does not name one
+                <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)}>
+                  <option value="teacher">Teacher</option>
+                  <option value="administrator">Administrator</option>
+                  <option value="principal">Principal</option>
+                  <option value="accountant">Accountant</option>
+                  <option value="librarian">Librarian</option>
+                  <option value="campus_admin">Campus Administrator</option>
+                  {customRoles.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Monthly salary (PKR), when the file does not give one
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="e.g. 45000"
+                  value={salary}
+                  onChange={(e) => setSalary(e.target.value)}
+                />
+              </label>
+            </div>
             <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
                     <th>Row</th>
-                    {kind === 'students' && <th>Username</th>}
                     {file.columns
                       .filter((c) => c.key !== 'username')
                       .map((c) => (
@@ -284,7 +264,6 @@ export function ImportReview({
                     // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
                     <tr key={i}>
                       <td>{i + 1}</td>
-                      {kind === 'students' && <td>{cell(r, 'username')}</td>}
                       {file.columns
                         .filter((c) => c.key !== 'username')
                         .map((c) => (
@@ -375,8 +354,8 @@ export function ImportReview({
               </p>
             )}
             <p className="hint">
-              These temporary passwords are shown only now. Download them and give each{' '}
-              {kind === 'students' ? 'family' : 'person'} theirs.
+              These temporary passwords are shown only now. Download them and give each person
+              theirs.
             </p>
             <div className="row">
               <button
@@ -394,9 +373,8 @@ export function ImportReview({
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th>{kind === 'students' ? 'Username' : 'Email'}</th>
+                    <th>Email</th>
                     <th>Password</th>
-                    {kind === 'students' && <th>Guardian password</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -407,15 +385,6 @@ export function ImportReview({
                       <td>
                         <code>{c.tempPassword}</code>
                       </td>
-                      {kind === 'students' && (
-                        <td>
-                          {c.guardianTempPassword ? (
-                            <code>{c.guardianTempPassword}</code>
-                          ) : (
-                            'existing account'
-                          )}
-                        </td>
-                      )}
                     </tr>
                   ))}
                 </tbody>

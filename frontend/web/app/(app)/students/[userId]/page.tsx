@@ -30,7 +30,7 @@ interface S {
   className: string | null;
   rollNo: string | null;
   quote: { id: string; label: string } | null;
-  guardians: { name: string; email: string | null; phone: string }[];
+  guardians: { name: string; email: string | null; phone: string | null }[];
   custom: Record<string, unknown>;
 }
 
@@ -126,7 +126,13 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
             {x.guardians.map((g) => (
               <li key={`${g.name}-${g.phone}`}>
                 <span>
-                  {g.name} · <Tel n={g.phone} />
+                  {g.name}
+                  {g.phone && (
+                    <>
+                      {' · '}
+                      <Tel n={g.phone} />
+                    </>
+                  )}
                   {g.email && (
                     <>
                       {' · '}

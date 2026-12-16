@@ -17,6 +17,10 @@ export const users = pgTable(
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     // Nullable: young students may have no email (username login arrives with the students module).
     email: text('email').unique(),
+    // Students and parents who sign in with a username confirm an address here at first sign-in
+    // (spec 2026-12-15 §2). NOT unique: one family address may serve a parent and every child.
+    contactEmail: text('contact_email'),
+    contactEmailVerifiedAt: timestamp('contact_email_verified_at', { withTimezone: true }),
     displayName: text('display_name').notNull(),
     locale: text('locale').notNull().default('en'),
     status: text('status').notNull().default('active'),
@@ -24,6 +28,7 @@ export const users = pgTable(
   },
   (t) => [
     check('users_email_lowercase', sql`${t.email} = lower(${t.email})`),
+    check('users_contact_email_lowercase', sql`${t.contactEmail} = lower(${t.contactEmail})`),
     check('users_status_valid', sql`${t.status} in ('active', 'disabled')`),
   ],
 );

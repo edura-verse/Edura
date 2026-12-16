@@ -60,6 +60,7 @@ export const RESERVED = new Set([
   'students',
   'support',
   'system',
+  'verify-email',
   'www',
   // Infrastructure names: a school code is also its web address <code>.<SITE_DOMAIN>.
   'assets',

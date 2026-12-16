@@ -1,16 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { AiService } from '../../../platform/ai/ai.service.js';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { type Actor, tenantCtx } from '../../../platform/authz/actor.js';
 import { ROLE_TEMPLATES } from '../../../platform/authz/permissions.js';
-import { Db } from '../../../platform/db/db.js';
+import { Db, type Tx } from '../../../platform/db/db.js';
 import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { buildXlsx } from '../../../platform/export/xlsx.js';
+import { maybeCurrentSessionId } from '../../academics/application/academics.service.js';
 import { headroom } from '../../billing/application/billing.service.js';
-import { staffBody, studentForm, studentProfile } from '../http/people.controller.js';
+import { importRow, staffBody, studentProfile } from '../http/people.controller.js';
 import { type ImportKind, readImportFile } from './import-file.js';
-import { PeopleService } from './people.service.js';
+import { type BatchRow, PeopleService, parentBase, parentUsername } from './people.service.js';
+import { matchPlaces, type Pick, type Places, placeKey } from './placement-match.js';
+
+/** Rahbar's pick-a-number prompt (spec 2026-12-15 §4.2): the model only names an option. */
+const PICK_SYSTEM =
+  "You match an entry from an organization's student spreadsheet to one of the organization's own " +
+  'classes or campuses. Entries may have typos, other spellings, or Urdu or Roman Urdu words. Reply ' +
+  'with the number of the option the entry means, the number only. Reply 0 if no option fits.';
 
 export interface ImportRow {
   row: number;
@@ -24,7 +33,47 @@ export class PeopleToolsService {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(AiService) private readonly ai: AiService,
   ) {}
+
+  /** The language model picks a numbered option; null when AI is off (spec 2026-12-15 §4.2). */
+  private pick(institutionId: string): Pick | null {
+    if (!this.ai.enabled) return null;
+    return async (entry, options) => {
+      const reply = await this.ai
+        .complete({
+          feature: 'import',
+          tenant: institutionId,
+          system: PICK_SYSTEM,
+          user: `Entry: "${entry.slice(0, 80)}"\n\n${options.map((o, i) => `${i + 1}. ${o.slice(0, 80)}`).join('\n')}`,
+          maxTokens: 8,
+        })
+        .catch(() => null);
+      const n = Number(/\d+/.exec(reply ?? '')?.[0] ?? 0);
+      return n >= 1 && n <= options.length ? n : null;
+    };
+  }
+
+  /** Campuses the actor may add into, and their current-year classes (RLS narrows classes too). */
+  private places(a: Actor): Promise<Places> {
+    const only = 'campusId' in a.campus ? a.campus.campusId : null;
+    return this.db.withTenant(tenantCtx(a), async (tx) => ({
+      campuses: (
+        await tx.execute<{ id: string; name: string }>(sql`
+          select id, name from campuses
+          where status = 'active' and (${only}::uuid is null or id = ${only}::uuid)
+          order by name`)
+      ).rows,
+      classes: (
+        await tx.execute<{ id: string; campusId: string; name: string; section: string }>(sql`
+          select c.id, c.campus_id as "campusId", c.name, s.name as section
+          from classes c join sections s on s.id = c.section_id
+          left join academic_sessions y on y.id = c.session_id
+          where c.session_id is null or y.is_current
+          order by c.name`)
+      ).rows,
+    }));
+  }
 
   // ── Families ───────────────────────────────────────────────────────────
 
@@ -121,101 +170,275 @@ export class PeopleToolsService {
   // ── Import ─────────────────────────────────────────────────────────────
 
   /**
-   * Checks every row (shape, phone, duplicates inside the file, usernames already taken); with
-   * `dryRun` false it then adds each valid student, reporting any row that still fails. Students are
-   * added exactly as the Add student form does: waiting for payment approval, with temporary passwords.
+   * Checks every row (shape, usernames, admission numbers, class, seats, plan, names already in the
+   * class); with `dryRun` false adds every ready row in ONE transaction: all or none (spec
+   * 2026-12-15 §4.4). Students wait for payment approval, with temporary passwords, as Add student.
    */
-  async importStudents(a: Actor, rows: unknown[], dryRun: boolean) {
+  async importStudents(a: Actor, raw: unknown[], dryRun: boolean) {
     const errors: ImportRow[] = [];
-    const valid: {
+    const flags: { row: number; message: string }[] = [];
+    type Ok = {
       row: number;
-      value: ReturnType<typeof studentForm.parse>;
+      v: ReturnType<typeof importRow.parse>;
       profile: ReturnType<typeof studentProfile.parse>;
-    }[] = [];
+    };
+    const ok: Ok[] = [];
     const seen = new Map<string, number>();
-    rows.forEach((raw, i) => {
-      const parsed = studentForm.safeParse(raw);
+    raw.forEach((r, i) => {
+      const v = importRow.safeParse(r);
       // Extra details a file may carry (admission no, gender, date of birth, address).
-      const profile = studentProfile.safeParse(
-        (raw as { profile?: unknown } | null)?.profile ?? {},
-      );
-      for (const [under, r] of [
-        ['', parsed],
-        ['profile.', profile],
+      const p = studentProfile.safeParse((r as { profile?: unknown } | null)?.profile ?? {});
+      for (const [under, x] of [
+        ['', v],
+        ['profile.', p],
       ] as const)
-        for (const issue of r.error?.issues ?? [])
+        for (const issue of x.error?.issues ?? [])
           errors.push({ row: i + 1, field: under + issue.path.join('.'), message: issue.message });
-      if (!parsed.success || !profile.success) return;
-      const key = parsed.data.username;
-      if (seen.has(key)) {
+      if (!v.success || !p.success) return;
+      if (seen.has(v.data.username)) {
         errors.push({
           row: i + 1,
           field: 'username',
-          message: `same username as row ${seen.get(key)}`,
+          message: `same username as row ${seen.get(v.data.username)}`,
         });
         return;
       }
-      seen.set(key, i + 1);
-      valid.push({ row: i + 1, value: parsed.data, profile: profile.data });
+      seen.set(v.data.username, i + 1);
+      ok.push({ row: i + 1, v: v.data, profile: p.data });
     });
-    const taken = new Set(
-      (
-        await this.db.withTenant(tenantCtx(a), (tx) =>
-          tx.execute<{ username: string }>(
-            sql`select username from login_identifiers where username in (${inList(valid.map((v) => v.value.username))})`,
-          ),
-        )
-      ).rows.map((r) => r.username),
-    );
-    const ready = await this.withinPlan(
-      a,
-      'students',
-      valid.filter((v) => {
-        if (!taken.has(v.value.username)) return true;
-        errors.push({
-          row: v.row,
-          field: 'username',
-          message: 'already used in this organization',
-        });
-        return false;
-      }),
-      errors,
-    );
-    if (dryRun)
-      return {
-        dryRun,
-        valid: ready.length,
-        errors: errors.sort((x, y) => x.row - y.row),
-        created: [],
-      };
 
-    const created: {
-      row: number;
-      name: string;
-      username: string;
-      tempPassword: string;
-      guardianTempPassword: string | null;
-    }[] = [];
-    for (const v of ready) {
-      try {
-        const r = await this.people.addStudent(a, v.value);
-        created.push({
-          row: v.row,
-          name: v.value.name,
-          username: v.value.username,
-          tempPassword: r.tempPassword,
-          guardianTempPassword: r.guardian.tempPassword,
+    const classNames = new Map<string, string>();
+    type Made = Awaited<ReturnType<PeopleService['insertStudentBatch']>>;
+    const run = async (tx: Tx): Promise<{ ready: BatchRow[]; made: Made }> => {
+      if (!ok.length) return { ready: [], made: [] };
+      const usernames = ok.map((o) => o.v.username);
+      const taken = new Set(
+        (
+          await tx.execute<{ username: string }>(sql`
+            select username from login_identifiers
+            where username in (${inList(usernames)})
+              or username like any (array[${inList(usernames.map((u) => `${parentBase(u)}%`))}]::text[])`)
+        ).rows.map((r) => r.username),
+      );
+      const classIds = [...new Set(ok.flatMap((o) => (o.v.classId ? [o.v.classId] : [])))];
+      const current = classIds.length ? await maybeCurrentSessionId(tx) : null;
+      // Locked: two imports into one class at once cannot both take its last seats or roll numbers.
+      const classes = new Map(
+        (classIds.length
+          ? (
+              await tx.execute<{
+                id: string;
+                name: string;
+                campus_id: string;
+                session_id: string | null;
+                capacity: number | null;
+                seats: number;
+                max_roll: number;
+              }>(sql`
+                select c.id, c.name, c.campus_id, c.session_id, c.capacity,
+                  (select count(*)::int from class_enrolments e where e.class_id = c.id
+                     and e.session_id = coalesce(c.session_id, ${current}::uuid) and e.status = 'enrolled')
+                  + (select count(*)::int from students st
+                     where st.placement_class_id = c.id and st.archived_at is null) as seats,
+                  greatest(
+                    coalesce((select max(nullif(regexp_replace(e.roll_no, '\D', '', 'g'), '')::bigint)
+                              from class_enrolments e where e.class_id = c.id
+                                and e.session_id = coalesce(c.session_id, ${current}::uuid) and e.status = 'enrolled'), 0),
+                    coalesce((select max(nullif(regexp_replace(st.placement_roll_no, '\D', '', 'g'), '')::bigint)
+                              from students st where st.placement_class_id = c.id and st.archived_at is null), 0)
+                  )::bigint as max_roll
+                from classes c where c.id in (${inList(classIds)}) for update of c`)
+            ).rows
+          : []
+        ).map((c) => [c.id, { ...c, max_roll: Number(c.max_roll) }]),
+      );
+      for (const c of classes.values()) classNames.set(c.id, c.name);
+      // Who is already in those classes, by name: "Muhammad Ali" twice is common (spec §4.3).
+      const inClass = new Set(
+        (classIds.length
+          ? (
+              await tx.execute<{ k: string }>(sql`
+                select x.class_id || '|' || lower(u.display_name) as k from (
+                  select student_user_id as user_id, class_id from class_enrolments
+                  where class_id in (${inList(classIds)}) and status = 'enrolled'
+                  union all
+                  select user_id, placement_class_id from students
+                  where placement_class_id in (${inList(classIds)}) and archived_at is null) x
+                join users u on u.id = x.user_id`)
+            ).rows
+          : []
+        ).map((r) => r.k),
+      );
+      const admissions = [
+        ...new Set(ok.flatMap((o) => (o.profile.admissionNo ? [o.profile.admissionNo] : []))),
+      ];
+      const admissionTaken = new Set(
+        (admissions.length
+          ? (
+              await tx.execute<{ k: string }>(sql`
+                select campus_id || '|' || admission_no as k from students
+                where admission_no in (${inList(admissions)})`)
+            ).rows
+          : []
+        ).map((r) => r.k),
+      );
+      const emails = [
+        ...new Set(ok.flatMap((o) => (o.v.guardian?.email ? [o.v.guardian.email] : []))),
+      ];
+      const known = new Map(
+        (emails.length
+          ? (
+              await tx.execute<{ email: string; user_id: string; guardian: boolean }>(sql`
+                select u.email, u.id as user_id,
+                  exists (select 1 from guardians g where g.user_id = u.id) as guardian
+                from users u where u.email in (${inList(emails)})`)
+            ).rows
+          : []
+        ).map((r) => [r.email, r]),
+      );
+
+      const ready: BatchRow[] = [];
+      const fileNames = new Set<string>();
+      const seats = new Map<string, number>(); // class id -> seats taken so far
+      const rolls = new Map<string, number>(); // class id -> last roll number given
+      const selected = 'campusId' in a.campus ? a.campus.campusId : null;
+      for (const o of ok) {
+        if (taken.has(o.v.username)) {
+          errors.push({
+            row: o.row,
+            field: 'username',
+            message: 'already used in this organization',
+          });
+          continue;
+        }
+        const c = o.v.classId ? classes.get(o.v.classId) : undefined;
+        if (o.v.classId && !c) {
+          errors.push({
+            row: o.row,
+            field: 'classId',
+            message: 'class not found in a campus you manage',
+          });
+          continue;
+        }
+        const campusId = c?.campus_id ?? selected;
+        if (!campusId) {
+          errors.push({
+            row: o.row,
+            field: 'classId',
+            message: 'choose a class (no campus is selected)',
+          });
+          continue;
+        }
+        if (c && !c.session_id && !current) {
+          errors.push({ row: o.row, field: 'classId', message: 'ACADEMICS_NO_CURRENT_SESSION' });
+          continue;
+        }
+        const admission = o.profile.admissionNo ? `${campusId}|${o.profile.admissionNo}` : null;
+        if (admission && admissionTaken.has(admission)) {
+          errors.push({
+            row: o.row,
+            field: 'profile.admissionNo',
+            message: 'admission no. already used in this campus',
+          });
+          continue;
+        }
+        if (c) {
+          const nameKey = `${c.id}|${o.v.name.trim().toLowerCase()}`;
+          const twice = inClass.has(nameKey) || fileNames.has(nameKey);
+          fileNames.add(nameKey);
+          if (twice && !o.v.confirmDuplicate) {
+            flags.push({
+              row: o.row,
+              message: `a student called ${o.v.name} is already in ${c.name}`,
+            });
+            continue;
+          }
+          const seat = (seats.get(c.id) ?? c.seats) + 1;
+          if (c.capacity !== null && seat > c.capacity) {
+            errors.push({ row: o.row, field: 'classId', message: 'the class is full' });
+            continue;
+          }
+          seats.set(c.id, seat);
+        }
+        const email = o.v.guardian?.email ?? null;
+        const k = email ? known.get(email) : undefined;
+        if (k && !k.guardian) {
+          errors.push({ row: o.row, field: 'guardian.email', message: 'PEOPLE_EMAIL_IN_USE' });
+          continue;
+        }
+        let parentLogin: string | null = null;
+        if (!email) {
+          parentLogin = parentUsername(o.v.username, taken);
+          taken.add(parentLogin);
+        }
+        let placement: BatchRow['placement'] = null;
+        if (c) {
+          const roll = (rolls.get(c.id) ?? c.max_roll) + 1;
+          rolls.set(c.id, roll);
+          placement = {
+            classId: c.id,
+            sessionId: c.session_id ?? (current as string),
+            rollNo: String(roll),
+          };
+        }
+        if (admission) admissionTaken.add(admission);
+        taken.add(o.v.username);
+        ready.push({
+          row: o.row,
+          name: o.v.name,
+          username: o.v.username,
+          campusId,
+          placement,
+          profile: o.profile,
+          parent: k
+            ? { kind: 'existing', userId: k.user_id }
+            : {
+                kind: 'new',
+                key: email ?? `row:${o.row}`,
+                name: o.v.guardian?.name?.trim() || `Parent of ${o.v.name.trim()}`,
+                email,
+                username: parentLogin,
+                phone: o.v.guardian?.phone ?? null,
+              },
         });
-        await this.people
-          .updateStudentProfile(a, r.userId, v.profile)
-          .catch(() =>
-            errors.push({ row: v.row, message: 'added, but the extra details could not be saved' }),
-          );
-      } catch (e) {
-        errors.push({ row: v.row, message: e instanceof AppError ? e.code : 'could not be added' });
       }
+      // The plan's student limit (assertHeadroom in the batch insert stays the real check).
+      const room = await headroom(tx, a.institutionId, 'students');
+      const fits = room === null ? ready : ready.slice(0, room);
+      for (const r of ready.slice(fits.length))
+        errors.push({ row: r.row, message: 'PLAN_STUDENT_LIMIT' });
+      if (dryRun) return { ready: fits, made: [] };
+      return { ready: fits, made: await this.people.insertStudentBatch(tx, a, fits) };
+    };
+
+    let out: { ready: BatchRow[]; made: Made } = { ready: [], made: [] };
+    try {
+      out = await this.db.withTenant(tenantCtx(a), run);
+    } catch (e) {
+      if (dryRun || !(e instanceof AppError)) throw e;
+      // All or none: one failure inside the transaction adds nobody.
+      errors.push({ row: 0, message: e.code });
     }
-    return { dryRun, valid: ready.length, errors: errors.sort((x, y) => x.row - y.row), created };
+    const byRow = new Map(out.ready.map((r) => [r.row, r]));
+    return {
+      dryRun,
+      valid: out.ready.length,
+      errors: errors.sort((x, y) => x.row - y.row),
+      flags,
+      created: out.made.map((m) => {
+        const r = byRow.get(m.row) as BatchRow;
+        return {
+          row: m.row,
+          name: r.name,
+          className: r.placement ? (classNames.get(r.placement.classId) ?? null) : null,
+          username: r.username,
+          tempPassword: m.tempPassword,
+          parentUsername: r.parent.kind === 'new' ? r.parent.username : null,
+          parentEmail: r.parent.kind === 'new' ? r.parent.email : null,
+          parentTempPassword: m.parentTempPassword,
+        };
+      }),
+    };
   }
 
   /**
@@ -250,7 +473,25 @@ export class PeopleToolsService {
         r.username = username;
       }
     }
-    return { ...read, generatedUsernames: blank.length };
+    if (kind !== 'students') return { ...read, generatedUsernames: blank.length };
+    // Class, section and campus as the file says them -> Edura's classes, once per distinct value.
+    const wanted = read.rows.flatMap((r) => {
+      const p = r.place as { className?: string; section?: string; campus?: string } | undefined;
+      if (!p?.className) return [];
+      const w = { className: p.className, section: p.section ?? '', campus: p.campus ?? '' };
+      r.matchKey = placeKey(w);
+      return [w];
+    });
+    const places = await this.places(a);
+    const matches = wanted.length
+      ? await matchPlaces(
+          wanted,
+          places,
+          'campusId' in a.campus ? a.campus.campusId : null,
+          this.pick(a.institutionId),
+        )
+      : [];
+    return { ...read, generatedUsernames: blank.length, places, matches };
   }
 
   /**

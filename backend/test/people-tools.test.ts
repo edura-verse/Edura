@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildXlsx } from '../src/platform/export/xlsx.js';
@@ -171,14 +172,14 @@ describe('importing students', () => {
     expect(again.errors[0]?.message).toMatch(/already used/);
   });
 
-  it('is limited to staff who manage people, to 300 rows, and stays inside the school', async () => {
+  it('is limited to staff who manage people, to 2,000 rows, and stays inside the school', async () => {
     for (const cookie of [W.s1.cookie, W.s1.guardianCookie, W.teacher.cookie])
       expect((await imp([row(`n${uniq()}`)], true, cookie)).statusCode).toBe(403);
     expect((await imp([], true)).statusCode).toBe(400);
     expect(
       (
         await imp(
-          Array.from({ length: 301 }, (_, i) => row(`r${i}${uniq()}`)),
+          Array.from({ length: 2001 }, (_, i) => row(`r${i}${uniq()}`)),
           true,
         )
       ).statusCode,
@@ -472,5 +473,29 @@ describe('families and notes', () => {
       (await h.call('GET', `/student-tools/students/${W.s1.userId}/notes`, h.adminB)).statusCode,
     ).toBe(404);
     expect((await note(h.adminB, { body: 'cross school' })).statusCode).toBe(404);
+  });
+});
+
+describe('temporary passwords of new students', () => {
+  it('are stored as the fast keyed hash, sign in once, and become argon2 when changed', async () => {
+    const s = await h.student(h.adminA);
+    const hashOf = async () =>
+      (
+        await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, (tx) =>
+          tx.execute<{ password_hash: string }>(
+            sql`select password_hash from credentials where user_id = ${s.userId}`,
+          ),
+        )
+      ).rows[0]?.password_hash ?? '';
+    expect(await hashOf()).toMatch(/^tmp\$/);
+    await h.signIn({ school: h.A.slug, username: s.username }, s.tempPassword);
+    expect(await hashOf()).toMatch(/^\$argon2id\$/);
+    // The temporary password no longer works once a real one is chosen.
+    const again = await h.login({
+      school: h.A.slug,
+      username: s.username,
+      password: s.tempPassword,
+    });
+    expect(again.res.statusCode).toBe(401);
   });
 });
