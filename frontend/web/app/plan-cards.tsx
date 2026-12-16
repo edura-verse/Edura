@@ -91,6 +91,32 @@ export function recommendPlan(
     );
 }
 
+export interface SizeRange {
+  label: string;
+  /** The number sent and checked against plan limits: the range's top, or just past the last limit. */
+  value: number;
+}
+
+/**
+ * Range cards cut at the plans' own limits, so each range fits a plan exactly:
+ * limits 180 and 450 give "Up to 180", "181–450" and "More than 450".
+ */
+export function sizeRanges(limits: (number | null)[], min: number): SizeRange[] {
+  const cuts = [...new Set(limits.filter((n): n is number => n !== null))].sort((a, b) => a - b);
+  const out: SizeRange[] = [];
+  let lo = min;
+  for (const max of cuts) {
+    if (max < lo) continue;
+    out.push({
+      label: lo === max ? `${max}` : lo === min ? `Up to ${max}` : `${lo}–${max}`,
+      value: max,
+    });
+    lo = max + 1;
+  }
+  out.push({ label: `More than ${lo - 1}`, value: lo });
+  return out;
+}
+
 /** The plan cards, shared by the public pricing page and the in-app plan screen. */
 export function PlanCards({
   plans,

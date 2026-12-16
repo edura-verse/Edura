@@ -3,22 +3,65 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
 import { PasswordInput } from '../password-input';
-import { PlanCards, type PlanView, recommendPlan } from '../plan-cards';
+import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
 
-type Step = 1 | 2 | 3;
-const STEPS = ['Organization details', 'Choose a plan', 'Create your login'] as const;
+type Step = 1 | 2 | 3 | 4 | 5 | 6;
+const STEPS = [
+  'Organization details',
+  'Students',
+  'Teachers',
+  'Campuses',
+  'Choose a plan',
+  'Create your login',
+] as const;
+const PLAN_STEP = 5;
+const LOGIN_STEP = 6;
+
+type SizeKey = 'students' | 'teachers' | 'campuses';
+/** Steps 2-4: one question per page, answered with range cards cut at the plans' limits. */
+const SIZE: {
+  key: SizeKey;
+  step: Step;
+  question: string;
+  hint?: string;
+  min: number;
+  limit: (p: PlanView) => number | null;
+}[] = [
+  {
+    key: 'students',
+    step: 2,
+    question: 'How many students do you have?',
+    min: 0,
+    limit: (p) => p.maxStudents,
+  },
+  {
+    key: 'teachers',
+    step: 3,
+    question: 'How many teachers do you have?',
+    min: 0,
+    limit: (p) => p.maxTeachers,
+  },
+  {
+    key: 'campuses',
+    step: 4,
+    question: 'How many campuses (branches) do you have?',
+    hint: 'Count your main campus too.',
+    min: 1,
+    limit: (p) => p.maxCampuses,
+  },
+];
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
 // Each message also names the step to go back to.
 const MESSAGES: Record<string, [string, Step]> = {
   SIGNUP_UNAVAILABLE: [
     'That email or organization code cannot be used. Try another organization code, or sign in if you already have an Edura account.',
-    3,
+    LOGIN_STEP,
   ],
-  PLAN_STUDENT_LIMIT: ['That plan has room for fewer students. Choose a bigger plan.', 2],
-  PLAN_TEACHER_LIMIT: ['That plan has room for fewer teachers. Choose a bigger plan.', 2],
-  RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', 3],
-  ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', 3],
+  PLAN_STUDENT_LIMIT: ['That plan has room for fewer students. Choose a bigger plan.', PLAN_STEP],
+  PLAN_TEACHER_LIMIT: ['That plan has room for fewer teachers. Choose a bigger plan.', PLAN_STEP],
+  RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', LOGIN_STEP],
+  ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', LOGIN_STEP],
 };
 
 // Which field failed validation (path from the API) -> a plain-language message and its step.
@@ -32,11 +75,14 @@ const FIELD_MESSAGES: Record<string, [string, Step]> = {
   city: ['Please enter your city.', 1],
   phone: ['Please enter a Pakistani mobile number, like 0300 1234567.', 1],
   contactEmail: ['Please enter a valid email for your organization.', 1],
-  students: ['Please enter how many students you have (0 or more).', 1],
-  teachers: ['Please enter how many teachers you have (0 or more).', 1],
-  adminName: ['Please enter your name.', 3],
-  email: ['Please enter a valid email address.', 3],
-  password: ['Your password must be at least 10 characters and different from your email.', 3],
+  students: ['Please choose how many students you have.', 2],
+  teachers: ['Please choose how many teachers you have.', 3],
+  adminName: ['Please enter your name.', LOGIN_STEP],
+  email: ['Please enter a valid email address.', LOGIN_STEP],
+  password: [
+    'Your password must be at least 10 characters and different from your email.',
+    LOGIN_STEP,
+  ],
 };
 
 const TYPES = [
@@ -58,8 +104,9 @@ const suggestCode = (name: string) =>
     .replace(/-+$/, '');
 
 /**
- * Registration in three steps: organization details, plan, login (owner request 2026-12-09;
- * details first so the plan step can recommend a plan that fits, 2026-12-16).
+ * Registration: organization details, then students / teachers / campuses as range cards (one
+ * per page), then the plans with the one that fits recommended, then the login (owner requests
+ * 2026-12-09 and 2026-12-16).
  * One form, sent only at the last step, so leaving half-way never leaves a half-made organization.
  * Hidden steps stay in the page, so Back keeps what was typed.
  */
@@ -69,7 +116,12 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   const [planKey, setPlanKey] = useState(preset?.key ?? '');
   // A plan chosen on the pricing page stays selected; the plan step still shows it, with the recommendation.
   const [step, setStep] = useState<Step>(1);
-  const [need, setNeed] = useState({ students: 0, teachers: 0, campuses: 1 });
+  const [size, setSize] = useState<Partial<Record<SizeKey, SizeRange>>>({});
+  const need = {
+    students: size.students?.value ?? 0,
+    teachers: size.teachers?.value ?? 0,
+    campuses: size.campuses?.value ?? 1,
+  };
   const [code, setCode] = useState('');
   const [codeEdited, setCodeEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +137,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     window.scrollTo({ top: 0 });
   };
 
-  /** Step 1 -> plans only when every field of step 1 passes the browser's own checks. */
+  /** Step 1 -> the size questions only when every field of step 1 passes the browser's own checks. */
   function next() {
     for (const f of details.current?.querySelectorAll<HTMLInputElement>(
       'input, select, textarea',
@@ -95,15 +147,13 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         return;
       }
     }
-    const f = new FormData(details.current?.form ?? undefined);
-    const n = (k: string) => Number(f.get(k) ?? 0);
-    setNeed({ students: n('students'), teachers: n('teachers'), campuses: n('campuses') || 1 });
-    go(plans.length ? 2 : 3);
+    // ponytail: no plans loaded = no ranges to offer; the API still checks the plan.
+    go(plans.length ? 2 : LOGIN_STEP);
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (step !== 3) return next(); // Enter on step 1 means Next, never "create"
+    if (step !== LOGIN_STEP) return next(); // Enter on step 1 means Next, never "create"
     setBusy(true);
     setError(null);
     const f = new FormData(e.currentTarget);
@@ -125,8 +175,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
           email: text('email'),
           password: text('password'),
           planKey: planKey || undefined,
-          students: Number(text('students')),
-          teachers: Number(text('teachers')),
+          students: need.students,
+          teachers: need.teachers,
         }),
       });
       if (res.ok) {
@@ -143,9 +193,9 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
       const [message, back] = MESSAGES[body.code ?? ''] ??
         FIELD_MESSAGES[field ?? ''] ?? [
           'Sign-up failed. Please check the details and try again.',
-          3,
+          LOGIN_STEP,
         ];
-      setStep(plans.length === 0 && back === 2 ? 1 : back);
+      setStep(plans.length === 0 && back > 1 && back < LOGIN_STEP ? 1 : back);
       setError(message);
     } catch {
       setError('Could not reach the server. Please try again.');
@@ -163,21 +213,59 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   return (
     <>
       <p className="center muted" aria-live="polite">
-        Step {step} of 3: <strong>{STEPS[step - 1]}</strong>
+        Step {step} of {STEPS.length}: <strong>{STEPS[step - 1]}</strong>
       </p>
 
-      {step === 2 && (
+      {SIZE.map(
+        (q) =>
+          step === q.step && (
+            <section key={q.key} className="narrow size-step">
+              <h2 className="center">{q.question}</h2>
+              {q.hint && <p className="center muted">{q.hint}</p>}
+              {alert}
+              <div className="size-cards">
+                {sizeRanges(plans.map(q.limit), q.min).map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    className={`size-card${size[q.key]?.label === r.label ? ' current' : ''}`}
+                    aria-pressed={size[q.key]?.label === r.label}
+                    onClick={() => {
+                      setSize((s) => ({ ...s, [q.key]: r }));
+                      go((q.step + 1) as Step);
+                    }}
+                  >
+                    <strong>{r.label}</strong>{' '}
+                    <span className="muted">{r.label === '1' ? 'campus' : q.key}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="center">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => go((q.step - 1) as Step)}
+                >
+                  Back
+                </button>
+              </p>
+            </section>
+          ),
+      )}
+
+      {step === PLAN_STEP && (
         <>
           {alert}
           <p className="center">
-            For {need.students} students, {need.teachers} teachers and {need.campuses} campus
-            {need.campuses === 1 ? '' : 'es'},{' '}
+            For {size.students?.label.toLowerCase()} students, {size.teachers?.label.toLowerCase()}{' '}
+            teachers and {size.campuses?.label.toLowerCase()}{' '}
+            {size.campuses?.label === '1' ? 'campus' : 'campuses'},{' '}
             {recommended ? (
               <>
                 we recommend <strong>{recommended.name}</strong>.
               </>
             ) : (
-              'no plan has room. Go back to the details and check the numbers.'
+              'no plan has room. Go back and check your answers.'
             )}
           </p>
           <PlanCards
@@ -192,7 +280,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
                   className={p.key === recommended?.key ? 'btn' : 'btn secondary'}
                   onClick={() => {
                     setPlanKey(p.key);
-                    go(3);
+                    go(LOGIN_STEP);
                   }}
                 >
                   Claim free trial
@@ -208,8 +296,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             Every plan starts with a 14-day free trial of that plan. No card is needed to start.
           </p>
           <p className="center">
-            <button type="button" className="btn secondary" onClick={() => go(1)}>
-              Back to details
+            <button type="button" className="btn secondary" onClick={() => go(4)}>
+              Back
             </button>
           </p>
         </>
@@ -220,7 +308,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         method="post"
         onSubmit={onSubmit}
         className="form card card-body narrow signup-steps"
-        hidden={step === 2}
+        hidden={step !== 1 && step !== LOGIN_STEP}
       >
         <fieldset ref={details} hidden={step !== 1}>
           <h2>Your organization</h2>
@@ -237,6 +325,25 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
                 if (!codeEdited) setCode(suggestCode(e.target.value));
               }}
             />
+          </label>
+          <label>
+            Organization code
+            <input
+              name="schoolCode"
+              value={code}
+              onChange={(e) => {
+                setCodeEdited(true);
+                setCode(e.target.value.toLowerCase());
+              }}
+              placeholder="alpha-school"
+              pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
+              minLength={3}
+              maxLength={40}
+              required
+            />
+            <span className="hint">
+              Your students and staff will use this to sign in. Letters, numbers and hyphens only.
+            </span>
           </label>
           <label>
             Type
@@ -298,40 +405,6 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               Where Edura and families can reach your office. It can be the same as your own.
             </span>
           </label>
-          <div className="grid-2">
-            <label>
-              Expected number of students
-              <input name="students" type="number" min={0} max={100000} required />
-            </label>
-            <label>
-              Expected number of teachers
-              <input name="teachers" type="number" min={0} max={100000} required />
-            </label>
-          </div>
-          <label>
-            Number of campuses (branches)
-            <input name="campuses" type="number" min={1} max={1000} defaultValue={1} required />
-            <span className="hint">Used only to recommend a plan. Count your main campus too.</span>
-          </label>
-          <label>
-            Organization code
-            <input
-              name="schoolCode"
-              value={code}
-              onChange={(e) => {
-                setCodeEdited(true);
-                setCode(e.target.value.toLowerCase());
-              }}
-              placeholder="alpha-school"
-              pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
-              minLength={3}
-              maxLength={40}
-              required
-            />
-            <span className="hint">
-              Your students and staff will use this to sign in. Letters, numbers and hyphens only.
-            </span>
-          </label>
           {step === 1 && alert}
           <div className="signup-nav">
             <button type="button" className="btn" onClick={next}>
@@ -340,7 +413,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
           </div>
         </fieldset>
 
-        <fieldset hidden={step !== 3}>
+        <fieldset hidden={step !== LOGIN_STEP}>
           <h2>Your login</h2>
           <p className="muted">
             You will be the organization’s Owner (Super Admin) and can add everyone else.
@@ -348,7 +421,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
           {chosen && (
             <p className="muted">
               Plan: <strong>{chosen.name}</strong>{' '}
-              <button type="button" className="link-button" onClick={() => go(2)}>
+              <button type="button" className="link-button" onClick={() => go(PLAN_STEP)}>
                 Change plan
               </button>
             </p>
@@ -378,12 +451,12 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             />
             <span className="hint">At least 10 characters. A few random words work well.</span>
           </label>
-          {step === 3 && alert}
+          {step === LOGIN_STEP && alert}
           <div className="signup-nav">
             <button
               type="button"
               className="btn secondary"
-              onClick={() => go(plans.length ? 2 : 1)}
+              onClick={() => go(plans.length ? PLAN_STEP : 1)}
             >
               Back
             </button>

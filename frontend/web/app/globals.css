@@ -146,6 +146,45 @@ mark {
 .signup-nav > :only-child {
   margin-inline-start: auto;
 }
+/* Steps 2-4: one size question per page, answered by picking a range card. */
+.size-step {
+  display: grid;
+  gap: 16px;
+  margin-inline: auto;
+}
+.size-step h2,
+.size-step p {
+  margin: 0;
+}
+.size-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.size-card {
+  display: grid;
+  gap: 4px;
+  padding: 20px 16px;
+  font: inherit;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+.size-card strong {
+  font-size: 1.25rem;
+  color: var(--primary-ink);
+}
+.size-card:hover,
+.size-card:focus-visible {
+  border-color: var(--primary);
+}
+.size-card.current {
+  border: 2px solid var(--primary);
+}
 .register-cta {
   display: grid;
   justify-items: center;

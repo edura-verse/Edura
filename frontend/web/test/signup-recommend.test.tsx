@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { type PlanView, recommendPlan } from '../app/plan-cards';
+import { type PlanView, recommendPlan, sizeRanges } from '../app/plan-cards';
 import { SignupForm } from '../app/signup/signup-form';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
@@ -39,6 +39,22 @@ describe('plan recommendation', () => {
   });
 });
 
+describe('size ranges', () => {
+  it('cuts the range cards at the plans own limits', () => {
+    const label = (min: number, limits: (number | null)[]) =>
+      sizeRanges(limits, min).map((r) => `${r.label}=${r.value}`);
+    expect(label(0, [null, 180, 450])).toEqual([
+      'Up to 180=180',
+      '181–450=450',
+      'More than 450=451',
+    ]);
+    expect(label(1, [null, 1, 2])).toEqual(['1=1', '2=2', 'More than 2=3']);
+    // Every range but the last fits a plan exactly at its top value.
+    for (const r of sizeRanges([180, 450, null], 0).slice(0, -1))
+      expect(recommendPlan(plans, { students: r.value, teachers: 0, campuses: 1 })).toBeDefined();
+  });
+});
+
 describe('registration', () => {
   it('asks for details first, then shows every plan with the fitting one recommended', () => {
     const { container } = render(<SignupForm plans={plans} />);
@@ -54,10 +70,17 @@ describe('registration', () => {
     set('city', 'Lahore');
     set('phone', '0300 1234567');
     set('contactEmail', 'office@alpha.edu.pk');
-    set('students', '300');
-    set('teachers', '20');
-    set('campuses', '1');
+    set('schoolCode', 'alpha-school');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    // One question per page, answered by a range card.
+    expect(screen.getByText('How many students do you have?')).toBeTruthy();
+    expect(screen.queryByText('How many teachers do you have?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /181–450/ }));
+    expect(screen.getByText('How many teachers do you have?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /16–35/ }));
+    expect(screen.getByText('How many campuses (branches) do you have?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^1 campus$/ }));
 
     expect(screen.getByText('Choose a plan')).toBeTruthy();
     expect(container.querySelectorAll('.plan-card')).toHaveLength(3);
