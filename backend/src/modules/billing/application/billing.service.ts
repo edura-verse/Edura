@@ -225,11 +225,13 @@ export class BillingService extends TenantService {
     );
   }
 
-  /** Sign-up check, before the organization exists: the plan is real and the headcount fits it. */
-  async assertSignupFits(planKey: string, count: Headcount) {
+  /**
+   * Sign-up check, before the organization exists: the plan is real. The headcount need not fit
+   * it (owner 2026-12-16: any plan can be claimed); the plan's limits apply when people are added.
+   */
+  async assertSignupPlan(planKey: string) {
     const p = (await this.plans()).find((x) => x.key === planKey);
     if (!p) throw new AppError('VALIDATION_FAILED', [{ path: 'planKey', message: 'unknown plan' }]);
-    assertFits(p, count);
   }
 
   private async request(

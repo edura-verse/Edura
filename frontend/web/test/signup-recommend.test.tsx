@@ -87,7 +87,12 @@ describe('registration', () => {
     expect(container.querySelector('.plan-badge')?.closest('.plan-card')?.textContent).toContain(
       'Standard',
     );
-    expect(screen.getByRole('button', { name: 'Too small for your numbers' })).toBeTruthy();
+    // Every plan can be claimed, not only the recommended one (owner 2026-12-16).
+    for (const name of ['Basic', 'Standard', 'Enterprise'])
+      expect(
+        (screen.getByRole('button', { name: `Claim free trial of ${name}` }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Claim free trial of Standard' }));
     expect(screen.getByText('Create your login')).toBeTruthy();
