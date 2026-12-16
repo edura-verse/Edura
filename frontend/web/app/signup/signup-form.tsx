@@ -58,8 +58,6 @@ const MESSAGES: Record<string, [string, Step]> = {
     'That email or organization code cannot be used. Try another organization code, or sign in if you already have an Edura account.',
     LOGIN_STEP,
   ],
-  PLAN_STUDENT_LIMIT: ['That plan has room for fewer students. Choose a bigger plan.', PLAN_STEP],
-  PLAN_TEACHER_LIMIT: ['That plan has room for fewer teachers. Choose a bigger plan.', PLAN_STEP],
   RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', LOGIN_STEP],
   ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', LOGIN_STEP],
 };
@@ -129,7 +127,6 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   const details = useRef<HTMLFieldSetElement>(null);
   const chosen = plans.find((p) => p.key === planKey);
   const recommended = recommendPlan(plans, need);
-  const roomFor = (p: PlanView) => recommendPlan([p], need) !== undefined;
 
   const go = (s: Step) => {
     setError(null);
@@ -265,35 +262,30 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
                 we recommend <strong>{recommended.name}</strong>.
               </>
             ) : (
-              'no plan has room. Go back and check your answers.'
+              'none of the plans holds that many yet. You can still start a trial of any plan.'
             )}
           </p>
           <PlanCards
             plans={plans}
             current={planKey}
             recommended={recommended?.key ?? ''}
-            action={(p) =>
-              roomFor(p) ? (
-                <button
-                  type="button"
-                  aria-label={`Claim free trial of ${p.name}`}
-                  className={p.key === recommended?.key ? 'btn' : 'btn secondary'}
-                  onClick={() => {
-                    setPlanKey(p.key);
-                    go(LOGIN_STEP);
-                  }}
-                >
-                  Claim free trial
-                </button>
-              ) : (
-                <button type="button" className="btn secondary" disabled>
-                  Too small for your numbers
-                </button>
-              )
-            }
+            action={(p) => (
+              <button
+                type="button"
+                aria-label={`Claim free trial of ${p.name}`}
+                className={p.key === recommended?.key ? 'btn' : 'btn secondary'}
+                onClick={() => {
+                  setPlanKey(p.key);
+                  go(LOGIN_STEP);
+                }}
+              >
+                Claim free trial
+              </button>
+            )}
           />
           <p className="center muted">
-            Every plan starts with a 14-day free trial of that plan. No card is needed to start.
+            Every plan starts with a 14-day free trial of that plan. No card is needed to start. A
+            smaller plan works too: add people up to its limits and ask to move up later.
           </p>
           <p className="center">
             <button type="button" className="btn secondary" onClick={() => go(4)}>

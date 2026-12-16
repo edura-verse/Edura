@@ -248,14 +248,10 @@ describe('pricing plans', () => {
     expect([free.r.statusCode, code(free.r)]).toEqual([400, 'VALIDATION_FAILED']);
     expect((await plan('free')).statusCode).toBe(404);
 
-    // Too many for the plan picked: refused before any organization is created.
-    const big = await signUp('basic', { students: 200, teachers: 5 });
-    expect([big.r.statusCode, code(big.r)]).toEqual([409, 'PLAN_STUDENT_LIMIT']);
-    const none = await asPlatform<unknown[]>(
-      async (tx) =>
-        (await tx.execute(sql`select 1 from institutions where slug = ${big.slug}`)).rows,
-    );
-    expect(none).toEqual([]);
+    // More than the plan picked holds: still allowed (owner 2026-12-16); its limits apply when
+    // people are added (see "caps students and teachers on every way in").
+    const big = await signUp('basic', { students: 200, teachers: 20 }, '198.51.100.9');
+    expect(big.r.statusCode).toBe(201);
   });
 
   it('registration keeps the address, city, phone and email, and lists it in the portal', async () => {

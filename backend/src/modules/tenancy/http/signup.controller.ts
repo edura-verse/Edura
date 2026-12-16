@@ -102,7 +102,7 @@ const signupBody = z
     // The plan picked at registration: the organization starts a 14-day free trial of it (owner
     // 2026-12-09; there is no Free plan).
     planKey: planKey.default('basic'),
-    // How many students and teachers the school has; must fit the plan picked.
+    // How many students and teachers the organization expects (recorded; need not fit the plan).
     ...headcount.shape,
   })
   .refine((b) => b.password.toLowerCase() !== b.email.toLowerCase(), {
@@ -134,7 +134,7 @@ export class SignupController {
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
 
     const count = { students: body.students, teachers: body.teachers };
-    await this.billing.assertSignupFits(body.planKey, count);
+    await this.billing.assertSignupPlan(body.planKey);
 
     const org = await this.tenancy.signUpInstitution({
       slug: body.schoolCode,
