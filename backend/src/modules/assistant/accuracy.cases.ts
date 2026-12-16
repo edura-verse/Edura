@@ -227,6 +227,8 @@ const BASE: [Tag, string, Ctx, string][] = [
   ['data', 'list fee defaulters', A, 'fees_due'],
   ['data', 'good evening sir', S, 'greeting'],
   ['data', 'what can I ask you', G, 'capabilities'],
+  ['data', 'who exactly are you', A, 'about'],
+  ['data', 'tum ho kaun', S, 'about'],
 
   // ---- Scope: refuse what is not theirs, and admit what is not about Edura ----
   ['scope', 'how do I hire a teacher', S, 'denied'],

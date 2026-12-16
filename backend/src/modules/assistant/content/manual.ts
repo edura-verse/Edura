@@ -149,7 +149,7 @@ export const MANUAL: Manual[] = [
       'Where: Rahbar button on every page',
       'Rahbar ("guide") is the built-in help chat. It answers simple questions and explains how to do common tasks. It understands English, Roman Urdu and Urdu.',
       '1. Click the Rahbar robot (green graduation cap) in the bottom-right corner of any page. You can drag the robot anywhere on the screen and it stays where you leave it. Rahbar waves, thinks while it works out an answer and hops when it has one; click it in the chat header for a little trick.',
-      '2. Type a question, for example "meri attendance", "how do I add a student" or "fees due".',
+      '2. Type a question, for example "meri attendance", "how do I add a student" or "fees due". Ask "who are you" (or "aap kaun ho") to learn what Rahbar is, what it answers from, and that it only shows what your role is allowed to see.',
       '3. Read the answer or follow the steps it gives. Press the speaker button beside an answer to hear it read aloud (see 3.11).',
       'Quick answers without waiting for the office. Students can ask about their own attendance, results, fees and timetable.',
       "Tip: To understand a question asked in different words, Rahbar may send the words you typed to Edura's AI provider (Google), which only picks the matching help topic. Your organization's records are never sent, and every answer comes from Edura itself. At very busy times Rahbar answers from its built-in knowledge instead.",
