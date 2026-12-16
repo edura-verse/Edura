@@ -5,7 +5,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { PasswordInput } from '../password-input';
 import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
 
-type Step = 1 | 2 | 3 | 4 | 5 | 6;
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 const STEPS = [
   'Organization details',
   'Students',
@@ -13,9 +13,12 @@ const STEPS = [
   'Campuses',
   'Choose a plan',
   'Create your login',
+  'Confirm your email',
 ] as const;
 const PLAN_STEP = 5;
 const LOGIN_STEP = 6;
+/** Owner 2026-12-16: a code goes to the owner's email before the organization is made. */
+const VERIFY_STEP = 7;
 
 type SizeKey = 'students' | 'teachers' | 'campuses';
 /** Steps 2-4: one question per page, answered with range cards cut at the plans' limits. */
@@ -59,6 +62,18 @@ const MESSAGES: Record<string, [string, Step]> = {
     LOGIN_STEP,
   ],
   RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', LOGIN_STEP],
+  AUTH_EMAIL_CODE_INCORRECT: [
+    'That code is wrong or has expired. Check the email, or go Back and press Create organization for a new code.',
+    VERIFY_STEP,
+  ],
+  AUTH_EMAIL_VERIFICATION_REQUIRED: [
+    'Please confirm your email: press Create organization to get a code.',
+    LOGIN_STEP,
+  ],
+  EMAIL_NOT_SENT: [
+    'We could not send the email. Check the address and try again in a few minutes.',
+    LOGIN_STEP,
+  ],
   ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', LOGIN_STEP],
 };
 
@@ -124,6 +139,10 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   const [codeEdited, setCodeEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The email a code was sent to, and the proof that it was confirmed (good for an hour, so a
+  // sign-up that fails for another reason can be retried without a new code).
+  const [sentTo, setSentTo] = useState('');
+  const [proof, setProof] = useState<{ email: string; value: string } | null>(null);
   const details = useRef<HTMLFieldSetElement>(null);
   const chosen = plans.find((p) => p.key === planKey);
   const recommended = recommendPlan(plans, need);
@@ -148,33 +167,71 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     go(plans.length ? 2 : LOGIN_STEP);
   }
 
+  const post = (url: string, body: object) =>
+    fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  /** Shows the API's error in plain words, on the step where it can be fixed. */
+  async function fail(res: Response) {
+    const body = (await res.json().catch(() => ({}))) as {
+      code?: string;
+      detail?: { path?: string }[];
+    };
+    if (body.code === 'AUTH_EMAIL_VERIFICATION_REQUIRED') setProof(null);
+    const field = Array.isArray(body.detail) ? body.detail[0]?.path : undefined;
+    const [message, back] = MESSAGES[body.code ?? ''] ??
+      FIELD_MESSAGES[field ?? ''] ?? [
+        'Sign-up failed. Please check the details and try again.',
+        LOGIN_STEP,
+      ];
+    setStep(plans.length === 0 && back > 1 && back < LOGIN_STEP ? 1 : back);
+    setError(message);
+  }
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (step !== LOGIN_STEP) return next(); // Enter on step 1 means Next, never "create"
+    if (step !== LOGIN_STEP && step !== VERIFY_STEP) return next(); // Enter on step 1 = Next
     setBusy(true);
     setError(null);
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? '');
+    const email = text('email').trim().toLowerCase();
     try {
-      const res = await fetch('/api/signup', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          organizationName: text('organizationName'),
-          type: text('type'),
-          schoolCode: code,
-          address: text('address'),
-          city: text('city'),
-          phone: text('phone'),
-          contactEmail: text('contactEmail'),
-          adminName: text('adminName'),
-          email: text('email'),
-          password: text('password'),
-          planKey: planKey || undefined,
-          students: need.students,
-          teachers: need.teachers,
-        }),
+      let emailProof = proof?.email === email ? proof.value : undefined;
+      if (!emailProof && step === LOGIN_STEP) {
+        const r = await post('/api/signup/email-code', { email });
+        if (!r.ok) return await fail(r);
+        // required: false = this server cannot send email, so no code is asked.
+        if (((await r.json()) as { required: boolean }).required) {
+          setSentTo(email);
+          return go(VERIFY_STEP);
+        }
+      }
+      if (!emailProof && step === VERIFY_STEP) {
+        const r = await post('/api/signup/email-code/verify', { email, code: text('emailCode') });
+        if (!r.ok) return await fail(r);
+        emailProof = ((await r.json()) as { emailProof: string }).emailProof;
+        setProof({ email, value: emailProof });
+      }
+      const res = await post('/api/signup', {
+        organizationName: text('organizationName'),
+        type: text('type'),
+        schoolCode: code,
+        address: text('address'),
+        city: text('city'),
+        phone: text('phone'),
+        contactEmail: text('contactEmail'),
+        adminName: text('adminName'),
+        email: text('email'),
+        password: text('password'),
+        planKey: planKey || undefined,
+        students: need.students,
+        teachers: need.teachers,
+        emailProof,
       });
       if (res.ok) {
         // New administrators must turn on two-step verification, so start there.
@@ -182,18 +239,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         router.refresh();
         return;
       }
-      const body = (await res.json().catch(() => ({}))) as {
-        code?: string;
-        detail?: { path?: string }[];
-      };
-      const field = Array.isArray(body.detail) ? body.detail[0]?.path : undefined;
-      const [message, back] = MESSAGES[body.code ?? ''] ??
-        FIELD_MESSAGES[field ?? ''] ?? [
-          'Sign-up failed. Please check the details and try again.',
-          LOGIN_STEP,
-        ];
-      setStep(plans.length === 0 && back > 1 && back < LOGIN_STEP ? 1 : back);
-      setError(message);
+      await fail(res);
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {
@@ -300,7 +346,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         method="post"
         onSubmit={onSubmit}
         className="form card card-body narrow signup-steps"
-        hidden={step !== 1 && step !== LOGIN_STEP}
+        hidden={step !== 1 && step !== LOGIN_STEP && step !== VERIFY_STEP}
       >
         <fieldset ref={details} hidden={step !== 1}>
           <h2>Your organization</h2>
@@ -431,6 +477,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               placeholder="you@school.edu.pk"
               required
             />
+            <span className="hint">We will email you a code to confirm it.</span>
           </label>
           <label>
             Password
@@ -457,6 +504,37 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             </button>
           </div>
         </fieldset>
+
+        {/* Rendered only on its step, so its required code never blocks the step-6 submit. */}
+        {step === VERIFY_STEP && (
+          <fieldset>
+            <h2>Confirm your email</h2>
+            <p className="muted">
+              We sent a 6-digit code to <strong>{sentTo}</strong>. Enter it to create your
+              organization. It works for 10 minutes; if it does not arrive, check your spam folder.
+            </p>
+            <label>
+              Code
+              <input
+                name="emailCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\s*\d{6}\s*"
+                maxLength={8}
+                required
+              />
+            </label>
+            {alert}
+            <div className="signup-nav">
+              <button type="button" className="btn secondary" onClick={() => go(LOGIN_STEP)}>
+                Back
+              </button>
+              <button type="submit" className="btn" disabled={busy}>
+                {busy ? 'Creating your account…' : 'Confirm and create'}
+              </button>
+            </div>
+          </fieldset>
+        )}
       </form>
       <p className="center muted">
         You will be asked to turn on two-step verification next. Already registered?{' '}

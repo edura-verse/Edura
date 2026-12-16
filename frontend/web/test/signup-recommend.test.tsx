@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { type PlanView, recommendPlan, sizeRanges } from '../app/plan-cards';
 import { SignupForm } from '../app/signup/signup-form';
@@ -56,7 +56,7 @@ describe('size ranges', () => {
 });
 
 describe('registration', () => {
-  it('asks for details first, then shows every plan with the fitting one recommended', () => {
+  it('asks for details first, then shows every plan with the fitting one recommended', async () => {
     const { container } = render(<SignupForm plans={plans} />);
     expect(screen.getByText('Organization details')).toBeTruthy();
     expect(container.querySelector('.plan-cards')).toBeNull();
@@ -96,5 +96,36 @@ describe('registration', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Claim free trial of Standard' }));
     expect(screen.getByText('Create your login')).toBeTruthy();
+
+    // Owner 2026-12-16: a code goes to the email; the organization is made only after it is entered.
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const answers: Record<string, object> = {
+      '/api/signup/email-code': { required: true, expiresInS: 600 },
+      '/api/signup/email-code/verify': { emailProof: 'proof-1' },
+      '/api/signup': { active: true },
+    };
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify(answers[url]), { status: 200 });
+    });
+    set('adminName', 'Hassan Ali');
+    set('email', 'Owner@Alpha.edu.pk');
+    set('password', 'a long enough password');
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Confirm your email' })).toBeTruthy(),
+    );
+    expect(calls.map((c) => c.url)).toEqual(['/api/signup/email-code']);
+    expect(calls[0]?.body).toEqual({ email: 'owner@alpha.edu.pk' });
+
+    set('emailCode', '123456');
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[1]?.body).toEqual({ email: 'owner@alpha.edu.pk', code: '123456' });
+    expect(calls[2]).toMatchObject({
+      url: '/api/signup',
+      body: { emailProof: 'proof-1', planKey: 'standard', students: 450, teachers: 35 },
+    });
+    vi.unstubAllGlobals();
   });
 });

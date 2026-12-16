@@ -1,9 +1,12 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Public } from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
-import { ENV } from '../../../platform/config/tokens.js';
+import { EMAIL, ENV } from '../../../platform/config/tokens.js';
+import { SecretBox } from '../../../platform/crypto/secretbox.js';
+import type { EmailPort } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
@@ -11,6 +14,7 @@ import { phone } from '../../academics/http/schemas.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { headcount, planKey } from '../../billing/http/billing.controller.js';
 import { AuthService } from '../../identity/application/auth.service.js';
+import { OtpService } from '../../identity/application/otp.service.js';
 import { sessionCookieOptions } from '../../identity/http/auth.controller.js';
 import { TenancyService } from '../application/tenancy.service.js';
 
@@ -100,6 +104,9 @@ const signupBody = z
     adminName: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     password: z.string().min(10).max(256),
+    // From POST /signup/email-code/verify: proves the owner's email got the code (needed when the
+    // server can send email).
+    emailProof: z.string().max(200).optional(),
     // The plan picked at registration: the organization starts a 14-day free trial of it (owner
     // 2026-12-09; there is no Free plan).
     planKey: planKey.default('basic'),
@@ -111,15 +118,85 @@ const signupBody = z
     message: 'must not equal the email address',
   });
 
+const email = z.string().trim().toLowerCase().email().max(254);
+const CODE_PURPOSE = 'signup_email';
+/** How long a confirmed email stays good for finishing the sign-up. */
+const PROOF_TTL_MS = 60 * 60 * 1000;
+
 @Controller('signup')
 export class SignupController {
+  private readonly proofKey: Buffer;
+
   constructor(
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(RateLimits) private readonly limits: RateLimits,
     @Inject(ENV) private readonly env: Env,
     @Inject(BillingService) private readonly billing: BillingService,
-  ) {}
+    @Inject(OtpService) private readonly otp: OtpService,
+    // Null when email cannot be sent (production without a Resend key): then no code is asked.
+    @Inject(EMAIL) private readonly mail: EmailPort | null,
+    @Inject(SecretBox) box: SecretBox,
+  ) {
+    this.proofKey = box.derive('signup-email-proof:v1');
+  }
+
+  private sign(address: string, exp: number) {
+    return createHmac('sha256', this.proofKey).update(`${address}\0${exp}`).digest('hex');
+  }
+
+  private proofOk(address: string, proof?: string) {
+    const [exp, mac] = (proof ?? '').split('.');
+    if (!exp || !mac || !(Number(exp) > Date.now())) return false;
+    const want = Buffer.from(this.sign(address.toLowerCase(), Number(exp)), 'hex');
+    const got = Buffer.from(mac, 'hex');
+    return got.length === want.length && timingSafeEqual(got, want);
+  }
+
+  /**
+   * Owner 2026-12-16: the owner's email is confirmed with a code before the organization is made.
+   * `required: false` = this server cannot send email, so the sign-up goes ahead without a code.
+   */
+  @Public()
+  @Post('email-code')
+  @HttpCode(200)
+  async sendCode(@Body() raw: unknown, @Req() req: FastifyRequest) {
+    const to = z.object({ email }).parse(raw).email;
+    if (!this.mail) return { required: false };
+    const limit = this.limits.signupCodeIp.check(ipKey(req.ip));
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    const { code, expiresInS } = await this.otp.issue({ purpose: CODE_PURPOSE, destination: to });
+    try {
+      await this.mail.send({
+        to,
+        subject: 'Your Edura sign-up code',
+        text: `Your Edura code is ${code}. Enter it on the sign-up page to finish registering your organization. It works for ${expiresInS / 60} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
+      });
+    } catch {
+      throw new AppError('EMAIL_NOT_SENT');
+    }
+    return { required: true, expiresInS };
+  }
+
+  /** Checks the code; the proof it returns lets the sign-up be retried for an hour without a new code. */
+  @Public()
+  @Post('email-code/verify')
+  @HttpCode(200)
+  async verifyCode(@Body() raw: unknown) {
+    const b = z
+      .object({
+        email,
+        code: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/),
+      })
+      .parse(raw);
+    if (!(await this.otp.verify({ purpose: CODE_PURPOSE, destination: b.email }, b.code)))
+      throw new AppError('AUTH_EMAIL_CODE_INCORRECT');
+    const exp = Date.now() + PROOF_TTL_MS;
+    return { emailProof: `${exp}.${this.sign(b.email, exp)}` };
+  }
 
   /** Registers an organization and its administrator, then signs the administrator in. */
   @Public()
@@ -131,6 +208,8 @@ export class SignupController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const body = signupBody.parse(raw);
+    if (this.mail && !this.proofOk(body.email, body.emailProof))
+      throw new AppError('AUTH_EMAIL_VERIFICATION_REQUIRED');
     const limit = this.limits.signupIp.check(ipKey(req.ip));
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
 
