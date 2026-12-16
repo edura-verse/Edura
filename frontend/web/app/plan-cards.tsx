@@ -73,14 +73,35 @@ const campuses = (max: number | null) =>
       ? 'Main campus'
       : `Main campus + ${max - 1} sub-campus${max > 2 ? 'es' : ''}`;
 
+/** Room for `n` under a plan limit (null = unlimited). */
+const fits = (max: number | null, n: number) => max === null || n <= max;
+
+/** The cheapest plan with room for these numbers, or undefined when none has. */
+export function recommendPlan(
+  plans: PlanView[],
+  need: { students: number; teachers: number; campuses: number },
+) {
+  return [...plans]
+    .sort((a, b) => a.monthlyMinor - b.monthlyMinor)
+    .find(
+      (p) =>
+        fits(p.maxStudents, need.students) &&
+        fits(p.maxTeachers, need.teachers) &&
+        fits(p.maxCampuses, need.campuses),
+    );
+}
+
 /** The plan cards, shared by the public pricing page and the in-app plan screen. */
 export function PlanCards({
   plans,
   current,
+  recommended = 'standard',
   action,
 }: {
   plans: PlanView[];
   current?: string;
+  /** The plan that gets the Recommended badge ('' for none). */
+  recommended?: string;
   action: (p: PlanView) => ReactNode;
 }) {
   return (
@@ -91,7 +112,7 @@ export function PlanCards({
           <li key={p.key} className={`plan-card${p.key === current ? ' current' : ''}`}>
             <h3>
               {p.name}
-              {p.key === 'standard' && <span className="plan-badge">Recommended</span>}
+              {p.key === recommended && <span className="plan-badge">Recommended</span>}
             </h3>
             {c && <p className="muted">{c.tagline}</p>}
             <p className="plan-price">

@@ -70,8 +70,8 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
           />
           {role.slug === 'owner' && !brand && (
             <p className="muted">
-              New organization? <Link href="/signup">Register it here</Link>: choose a plan, then
-              add your details.
+              New organization? <Link href="/signup">Register it here</Link>: add your details, then
+              choose a plan.
             </p>
           )}
         </div>

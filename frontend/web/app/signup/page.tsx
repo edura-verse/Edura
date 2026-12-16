@@ -21,7 +21,10 @@ export default async function SignUp({
       <section className="container section">
         <div className="section-head center">
           <h1>Register your organization</h1>
-          <p>Choose a plan, tell us about your organization, then create your Owner login.</p>
+          <p>
+            Tell us about your organization, choose a plan (we recommend one), then create your
+            Owner login.
+          </p>
         </div>
         <SignupForm plans={plans} plan={plan} />
       </section>
