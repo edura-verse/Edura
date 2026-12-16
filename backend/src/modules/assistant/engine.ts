@@ -102,6 +102,7 @@ export interface Candidate {
 const SMALL_TALK: Record<string, string> = {
   greeting: 'A greeting or thanks (hi, salam, shukriya)',
   capabilities: 'What can this help chat do?',
+  about: 'Who or what is this help chat (Rahbar)?',
 };
 
 /**

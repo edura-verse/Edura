@@ -8,6 +8,21 @@ const T = {
     ru: 'Salam! Main Rahbar hun, aap ka Edura guide. Aap mujh se is tarah ke sawal pooch sakte hain:',
     ur: 'سلام! میں رہبر ہوں، آپ کا Edura رہنما۔ آپ مجھ سے اس طرح کے سوال پوچھ سکتے ہیں:',
   },
+  aboutTitle: {
+    en: 'I am Rahbar, the guide built into Edura.',
+    ru: 'Main Rahbar hun, Edura ke andar bana guide.',
+    ur: 'میں رہبر ہوں، Edura کے اندر بنا رہنما۔',
+  },
+  aboutWhat: {
+    en: 'I explain how to do things in Edura and answer questions about your organization from its own records.',
+    ru: 'Main batata hun ke Edura mein kaam kaise karna hai, aur aap ki organization ke sawalon ke jawab usi ke record se deta hun.',
+    ur: 'میں بتاتا ہوں کہ Edura میں کام کیسے کرنا ہے، اور آپ کی تنظیم کے سوالوں کے جواب اسی کے ریکارڈ سے دیتا ہوں۔',
+  },
+  aboutScope: {
+    en: 'I only show what your role is allowed to see. English, Roman Urdu and Urdu all work.',
+    ru: 'Main sirf wohi dikhata hun jo aap ka role dekh sakta hai. English, Roman Urdu aur Urdu sab chalti hain.',
+    ur: 'میں صرف وہی دکھاتا ہوں جو آپ کا رول دیکھ سکتا ہے۔ انگریزی، رومن اردو اور اردو سب چلتی ہیں۔',
+  },
   capsTitle: {
     en: 'What I can help with',
     ru: 'Main kin cheezon mein madad kar sakta hun',

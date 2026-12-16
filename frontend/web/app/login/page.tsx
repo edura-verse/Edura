@@ -43,7 +43,7 @@ export default async function LoginChooser() {
         {!brand && (
           <div className="center register-cta">
             <p className="muted">
-              <strong>New organization?</strong> Choose a plan, add your organization’s details and
+              <strong>New organization?</strong> Add your organization’s details, choose a plan and
               create your Owner login.
             </p>
             <Link className="btn" href="/signup">
