@@ -83,7 +83,9 @@ export function Topbar({
   useEffect(() => {
     setOpen(null);
     setMenu(false);
-    setDrawer(null);
+    // On a wide screen the drawer is docked beside the page, so it stays open while you move
+    // between its pages; on a phone it covers the page and closes.
+    if (!window.matchMedia('(min-width: 901px)').matches) setDrawer(null);
   }, [view]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: recount unread messages on navigation
   useEffect(() => {
@@ -154,7 +156,11 @@ export function Topbar({
 
   return (
     <>
-      <aside id="sidebar" className={menu ? 'sidebar show' : 'sidebar'} aria-label="Main">
+      <aside
+        id="sidebar"
+        className={['sidebar', menu && 'show', drawn && 'rail'].filter(Boolean).join(' ')}
+        aria-label="Main"
+      >
         <div className="sb-brand">
           <Link href="/dashboard" aria-label="Edura home">
             <Logo />
@@ -177,9 +183,14 @@ export function Topbar({
         <nav className="sb-nav">
           {groups.map((g) =>
             g.href ? (
-              <Link key={g.label} href={g.href} aria-current={active(g.href) ? 'page' : undefined}>
+              <Link
+                key={g.label}
+                href={g.href}
+                title={drawer ? portal.home : undefined}
+                aria-current={active(g.href) ? 'page' : undefined}
+              >
                 <Icon name="grid" size={18} />
-                {portal.home}
+                <span className="sb-text">{portal.home}</span>
               </Link>
             ) : (
               <button
@@ -192,10 +203,11 @@ export function Topbar({
                 }
                 aria-expanded={drawer === g.label}
                 aria-controls="sb-drawer"
+                title={drawer ? g.label : undefined}
                 onClick={() => setDrawer((d) => (d === g.label ? null : g.label))}
               >
                 <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={18} />
-                {g.label}
+                <span className="sb-text">{g.label}</span>
                 <Icon name="chevron" size={14} />
               </button>
             ),

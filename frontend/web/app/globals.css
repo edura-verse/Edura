@@ -6290,6 +6290,77 @@ mark,
     animation: none;
   }
 }
+/* Wide screens: the open drawer docks beside the page instead of covering it. The sidebar
+   shrinks to an icon rail, the drawer sits next to it, and the page narrows to fit, so the
+   page stays fully usable while the drawer is open. */
+@media (min-width: 901px) {
+  .app {
+    --rail-w: 76px;
+    --drawer-w: 272px;
+    transition: padding-left 0.28s var(--ease);
+  }
+  .sidebar {
+    transition: width 0.28s var(--ease), padding 0.28s var(--ease);
+  }
+  .app:has(.sb-drawer) {
+    padding-left: calc(var(--rail-w) + var(--drawer-w));
+  }
+  .sidebar.rail {
+    width: var(--rail-w);
+    padding-inline: 12px;
+    overflow-x: hidden;
+  }
+  .sidebar.rail .sb-brand small,
+  .sidebar.rail .sb-school > div,
+  .sidebar.rail > .campus-switch,
+  .sidebar.rail .sb-help,
+  .sidebar.rail .sb-user > div,
+  .sidebar.rail .sb-text,
+  .sidebar.rail .sb-nav > button > svg:last-child {
+    display: none;
+  }
+  .sidebar.rail .sb-brand {
+    padding: 0;
+    justify-items: center;
+  }
+  .sidebar.rail .sb-brand .logo {
+    font-size: 1.25rem;
+  }
+  .sidebar.rail .sb-school {
+    justify-content: center;
+    padding: 12px 0;
+  }
+  .sidebar.rail .sb-label {
+    margin-inline: 0;
+    overflow: hidden;
+    font-size: 0;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar.rail .sb-nav > a,
+  .sidebar.rail .sb-nav > button {
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar.rail .sb-user {
+    justify-content: center;
+    margin-top: auto;
+    padding-inline: 0;
+  }
+  .sb-drawer {
+    left: var(--rail-w);
+    width: var(--drawer-w);
+    box-shadow: none;
+  }
+  .sb-drawer-scrim {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  .app,
+  .sidebar {
+    transition: none;
+  }
+}
 .sb-help {
   display: grid;
   gap: 8px;
