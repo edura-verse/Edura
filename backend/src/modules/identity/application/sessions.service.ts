@@ -3,7 +3,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AuthContext, ResolveOpts, SessionResolver } from '../../../platform/authz/access.js';
 import { TtlCache } from '../../../platform/cache/ttl-cache.js';
+import type { Env } from '../../../platform/config/env.js';
+import { ENV } from '../../../platform/config/tokens.js';
 import { Db } from '../../../platform/db/db.js';
+import { contactEmailGateOn } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
@@ -63,11 +66,17 @@ export interface NewSession {
 
 @Injectable()
 export class SessionService implements SessionResolver {
+  /** Whether username accounts must confirm an email (spec 2026-12-15 §2.3). */
+  private readonly emailGate: boolean;
+
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(AccessCache) private readonly accessCache: AccessCache,
-  ) {}
+    @Inject(ENV) env: Env,
+  ) {
+    this.emailGate = contactEmailGateOn(env);
+  }
 
   /** Returns the raw token once; only its SHA-256 is stored. */
   async create(input: NewSession): Promise<{ token: string; sessionId: string }> {
@@ -109,6 +118,7 @@ export class SessionService implements SessionResolver {
           session: sessions,
           userStatus: users.status,
           mustChange: credentials.mustChangePassword,
+          noEmail: sql<boolean>`${users.email} is null and ${users.contactEmailVerifiedAt} is null`,
           // Same effect as Db.withUser, without its extra round trip: the user context (which
           // memberships RLS reads) is set from the session row the token matched.
           userCtx: sql`set_config('app.user_id', ${sessions.userId}::text, true)`,
@@ -173,7 +183,14 @@ export class SessionService implements SessionResolver {
           })
           .where(eq(sessions.id, session.id));
       }
-      return { session, mustChange: s.mustChange, live, institutionId, membershipId };
+      return {
+        session,
+        mustChange: s.mustChange,
+        mustVerify: s.noEmail,
+        live,
+        institutionId,
+        membershipId,
+      };
     });
     if (!found) return null;
     const { session, live, institutionId, membershipId } = found;
@@ -189,6 +206,7 @@ export class SessionService implements SessionResolver {
       mfaRequired: false,
       roles: [],
       mustChangePassword: found.mustChange ?? false,
+      mustVerifyEmail: this.emailGate && (found.mustVerify ?? false),
       campusId: null,
       orgLevel: false,
       canOrgLevel: false,

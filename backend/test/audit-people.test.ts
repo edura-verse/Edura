@@ -135,7 +135,7 @@ it('F2: no one can reset, suspend, demote or archive someone holding permissions
   await h.ok(h.call('POST', `/people/${iam}/reset-password`, h.adminA, {}));
 });
 
-it('F6: an import at the plan cap hashes nothing, and imports never hash more than 2 at once', async () => {
+it('F6: an import at the plan cap hashes nothing, imports use no argon2, and adding staff never hashes more than 2 at once', async () => {
   const C = await seedTenant(h.db, 'cap', { plan: 'basic' });
   const c = (await h.login({ email: C.ownerEmail, password: PASSWORD })).cookie;
   await plat(sql`
@@ -155,9 +155,8 @@ it('F6: an import at the plan cap hashes nothing, and imports never hash more th
   expect(r.errors.map((e) => e.message)).toEqual(Array(10).fill('PLAN_STUDENT_LIMIT'));
   expect(k.hashes).toBe(0);
 
-  // Three concurrent imports (2 hashes per student) share the 2-lane gate.
+  // Imports make students and parents with the keyed temporary hash: no argon2 at all (spec 2026-12-15 §3).
   k.hashes = 0;
-  k.peak = 0;
   const res = await Promise.all(
     [0, 1, 2].map(() =>
       h.call('POST', '/student-tools/import/students', h.adminA, {
@@ -168,7 +167,22 @@ it('F6: an import at the plan cap hashes nothing, and imports never hash more th
     ),
   );
   expect(res.map((x) => x.json().created.length)).toEqual([2, 2, 2]);
-  expect(k.hashes).toBe(12);
+  expect(k.hashes).toBe(0);
+
+  // Staff still get argon2 temporary passwords, through the 2-lane gate that keeps sign-ins free.
+  k.hashes = 0;
+  k.peak = 0;
+  const added = await Promise.all(
+    [0, 1, 2, 3, 4, 5].map((i) =>
+      h.call('POST', '/people/teachers', h.adminA, {
+        name: 'Teach Er',
+        email: `lane-${uniq()}-${i}@example.test`,
+        details: { salaryMinor: 100000 },
+      }),
+    ),
+  );
+  expect(added.map((x) => x.statusCode)).toEqual(Array(6).fill(201));
+  expect(k.hashes).toBe(6);
   expect(k.peak).toBeLessThanOrEqual(2);
 }, 120_000);
 

@@ -58,6 +58,24 @@ const staffProfile = z.object({
 /** Adding someone: the details are asked up front, and the monthly salary is compulsory. */
 const newStaffDetails = staffProfile.extend({ salaryMinor: salary });
 const teacherBody = z.object({ name, email, campusId, details: newStaffDetails });
+/** A parent's details: all optional (spec 2026-12-15 §2.2); without an email the parent gets a username. */
+const guardianForm = z
+  .object({ name: name.optional(), email: email.optional(), phone: phone.optional() })
+  .default({});
+/** One row of a bulk student import (spec 2026-12-15 §4.4). */
+export const importRow = z.object({
+  name,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
+  classId: z.string().uuid().optional(),
+  guardian: guardianForm.optional(),
+  profile: z.unknown().optional(),
+  /** "Already added?" ticked: add it although a student of that name is in the class. */
+  confirmDuplicate: z.boolean().optional(),
+});
 /** One enrolment form (Add student, and each form in the Student Store). */
 export const studentForm = z.object({
   name,
@@ -66,7 +84,7 @@ export const studentForm = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
-  guardian: z.object({ name, email, phone }),
+  guardian: guardianForm,
   placement: z
     .object({
       classId: z.string().uuid(),
@@ -82,7 +100,7 @@ const studentBody = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
-  guardian: z.object({ name, email, phone }),
+  guardian: guardianForm,
   campusId,
   placement: z
     .object({

@@ -26,6 +26,8 @@ export class RateLimits {
   readonly assistant = new RateLimiter(30, MINUTE);
   /** Public organization sign-up: few per IP per hour (each creates a tenant). */
   readonly signupIp = new RateLimiter(5, 4 * QUARTER_HOUR);
+  /** Sign-up email codes sent from one address (each email is also capped by OTP_LIMITS). */
+  readonly signupCodeIp = new RateLimiter(10, 4 * QUARTER_HOUR);
   /** Live meeting changes per person (whiteboard, chat, video signalling); reads are still `user`. */
   readonly liveWrites = new RateLimiter(240, MINUTE);
   /** Chat file and voice-message uploads per person. */

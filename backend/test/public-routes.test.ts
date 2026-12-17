@@ -90,6 +90,8 @@ const OPEN_ON_PURPOSE = new Set<string>([
   'POST /mcp',
   'POST /payments/webhooks/:provider/:institutionId',
   'POST /signup',
+  'POST /signup/email-code', // owner 2026-12-16: the owner's email is confirmed first
+  'POST /signup/email-code/verify',
   'POST /webhooks/comms/:channel/:institutionId',
 ]);
 

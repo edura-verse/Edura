@@ -16,6 +16,8 @@ export interface Session {
   mfaRequired: boolean;
   mfaVerified: boolean;
   mustChangePassword: boolean;
+  /** A username account that must confirm an email first (spec 2026-12-15 §2.3). */
+  mustVerifyEmail: boolean;
   roles: string[];
   /** Where the member is working now (null at organization level). */
   campus: { id: string; name: string } | null;
@@ -86,11 +88,18 @@ export const getSession = cache(async (): Promise<Session | null> => {
  * security and password pages opt out with allowWithoutMfa).
  */
 export async function requireSession(
-  opts: { allowPasswordChange?: boolean; allowWithoutMfa?: boolean } = {},
+  opts: {
+    allowPasswordChange?: boolean;
+    allowWithoutMfa?: boolean;
+    allowEmailVerification?: boolean;
+  } = {},
 ): Promise<Session> {
   const session = await getSession();
   if (!session) unauthorized(); // 401 page (proxy.ts normally sends signed-out visitors to sign in)
   if (session.mustChangePassword && !opts.allowPasswordChange) redirect('/change-password');
+  // Then a username account confirms an email (the API refuses everything else until then).
+  if (session.mustVerifyEmail && !session.mustChangePassword && !opts.allowEmailVerification)
+    redirect('/verify-email');
   if (session.mfaRequired && !session.mfaVerified && !opts.allowWithoutMfa) {
     redirect('/dashboard?verify=1');
   }

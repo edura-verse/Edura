@@ -389,6 +389,7 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'games.file_read': (m) =>
     `read a teaching document for Play and Learn${nm(m) ? ` in ${nm(m)}` : ''}${num(m, 'topics') === undefined ? '' : ` (${plural(num(m, 'topics') as number, 'topic')} found)`}`,
   'games.topic_published': (m) => `published ${the('game topic', m)}`,
+  'identity.contact_email_confirmed': () => 'confirmed their email',
   'homework.created': (m) => `set ${the('homework', m)}`,
   'homework.graded': (m) => `graded ${the('homework', m)} for ${person(m, 'a student')}`,
   'homework.submitted': (m) => `handed in ${the('homework', m)}${m.late ? ' late' : ''}`,

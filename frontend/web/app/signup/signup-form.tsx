@@ -3,40 +3,99 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
 import { PasswordInput } from '../password-input';
-import { PlanCards, type PlanView } from '../plan-cards';
+import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
 
-type Step = 1 | 2 | 3;
-const STEPS = ['Choose a plan', 'Organization details', 'Create your login'] as const;
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+const STEPS = [
+  'Organization details',
+  'Students',
+  'Teachers',
+  'Campuses',
+  'Choose a plan',
+  'Create your login',
+  'Confirm your email',
+] as const;
+const PLAN_STEP = 5;
+const LOGIN_STEP = 6;
+/** Owner 2026-12-16: a code goes to the owner's email before the organization is made. */
+const VERIFY_STEP = 7;
+
+type SizeKey = 'students' | 'teachers' | 'campuses';
+/** Steps 2-4: one question per page, answered with range cards cut at the plans' limits. */
+const SIZE: {
+  key: SizeKey;
+  step: Step;
+  question: string;
+  hint?: string;
+  min: number;
+  limit: (p: PlanView) => number | null;
+}[] = [
+  {
+    key: 'students',
+    step: 2,
+    question: 'How many students do you have?',
+    min: 0,
+    limit: (p) => p.maxStudents,
+  },
+  {
+    key: 'teachers',
+    step: 3,
+    question: 'How many teachers do you have?',
+    min: 0,
+    limit: (p) => p.maxTeachers,
+  },
+  {
+    key: 'campuses',
+    step: 4,
+    question: 'How many campuses (branches) do you have?',
+    hint: 'Count your main campus too.',
+    min: 1,
+    limit: (p) => p.maxCampuses,
+  },
+];
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
 // Each message also names the step to go back to.
 const MESSAGES: Record<string, [string, Step]> = {
   SIGNUP_UNAVAILABLE: [
     'That email or organization code cannot be used. Try another organization code, or sign in if you already have an Edura account.',
-    3,
+    LOGIN_STEP,
   ],
-  PLAN_STUDENT_LIMIT: ['That plan has room for fewer students. Choose a bigger plan.', 1],
-  PLAN_TEACHER_LIMIT: ['That plan has room for fewer teachers. Choose a bigger plan.', 1],
-  RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', 3],
-  ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', 3],
+  RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', LOGIN_STEP],
+  AUTH_EMAIL_CODE_INCORRECT: [
+    'That code is wrong or has expired. Check the email, or go Back and press Create organization for a new code.',
+    VERIFY_STEP,
+  ],
+  AUTH_EMAIL_VERIFICATION_REQUIRED: [
+    'Please confirm your email: press Create organization to get a code.',
+    LOGIN_STEP,
+  ],
+  EMAIL_NOT_SENT: [
+    'We could not send the email. Check the address and try again in a few minutes.',
+    LOGIN_STEP,
+  ],
+  ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', LOGIN_STEP],
 };
 
 // Which field failed validation (path from the API) -> a plain-language message and its step.
 const FIELD_MESSAGES: Record<string, [string, Step]> = {
-  organizationName: ['Please enter your organization’s name.', 2],
+  organizationName: ['Please enter your organization’s name.', 1],
   schoolCode: [
     'The organization code must be 3 to 40 letters, numbers or hyphens, and cannot be a reserved word.',
-    2,
+    1,
   ],
-  address: ['Please enter your organization’s full address.', 2],
-  city: ['Please enter your city.', 2],
-  phone: ['Please enter a Pakistani mobile number, like 0300 1234567.', 2],
-  contactEmail: ['Please enter a valid email for your organization.', 2],
-  students: ['Please enter how many students you have (0 or more).', 2],
-  teachers: ['Please enter how many teachers you have (0 or more).', 2],
-  adminName: ['Please enter your name.', 3],
-  email: ['Please enter a valid email address.', 3],
-  password: ['Your password must be at least 10 characters and different from your email.', 3],
+  address: ['Please enter your organization’s full address.', 1],
+  city: ['Please enter your city.', 1],
+  phone: ['Please enter a Pakistani mobile number, like 0300 1234567.', 1],
+  contactEmail: ['Please enter a valid email for your organization.', 1],
+  students: ['Please choose how many students you have.', 2],
+  teachers: ['Please choose how many teachers you have.', 3],
+  adminName: ['Please enter your name.', LOGIN_STEP],
+  email: ['Please enter a valid email address.', LOGIN_STEP],
+  password: [
+    'Your password must be at least 10 characters and different from your email.',
+    LOGIN_STEP,
+  ],
 };
 
 const TYPES = [
@@ -58,7 +117,9 @@ const suggestCode = (name: string) =>
     .replace(/-+$/, '');
 
 /**
- * Registration in three steps: plan, organization details, login (owner request 2026-12-09).
+ * Registration: organization details, then students / teachers / campuses as range cards (one
+ * per page), then the plans with the one that fits recommended, then the login (owner requests
+ * 2026-12-09 and 2026-12-16).
  * One form, sent only at the last step, so leaving half-way never leaves a half-made organization.
  * Hidden steps stay in the page, so Back keeps what was typed.
  */
@@ -66,14 +127,25 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   const router = useRouter();
   const preset = plans.find((p) => p.key === plan);
   const [planKey, setPlanKey] = useState(preset?.key ?? '');
-  // A plan already chosen on the pricing page skips step 1 (it can still be changed).
-  const [step, setStep] = useState<Step>(preset || plans.length === 0 ? 2 : 1);
+  // A plan chosen on the pricing page stays selected; the plan step still shows it, with the recommendation.
+  const [step, setStep] = useState<Step>(1);
+  const [size, setSize] = useState<Partial<Record<SizeKey, SizeRange>>>({});
+  const need = {
+    students: size.students?.value ?? 0,
+    teachers: size.teachers?.value ?? 0,
+    campuses: size.campuses?.value ?? 1,
+  };
   const [code, setCode] = useState('');
   const [codeEdited, setCodeEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The email a code was sent to, and the proof that it was confirmed (good for an hour, so a
+  // sign-up that fails for another reason can be retried without a new code).
+  const [sentTo, setSentTo] = useState('');
+  const [proof, setProof] = useState<{ email: string; value: string } | null>(null);
   const details = useRef<HTMLFieldSetElement>(null);
   const chosen = plans.find((p) => p.key === planKey);
+  const recommended = recommendPlan(plans, need);
 
   const go = (s: Step) => {
     setError(null);
@@ -81,7 +153,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     window.scrollTo({ top: 0 });
   };
 
-  /** Step 2 -> 3 only when every field of step 2 passes the browser's own checks. */
+  /** Step 1 -> the size questions only when every field of step 1 passes the browser's own checks. */
   function next() {
     for (const f of details.current?.querySelectorAll<HTMLInputElement>(
       'input, select, textarea',
@@ -91,36 +163,75 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         return;
       }
     }
-    go(3);
+    // ponytail: no plans loaded = no ranges to offer; the API still checks the plan.
+    go(plans.length ? 2 : LOGIN_STEP);
+  }
+
+  const post = (url: string, body: object) =>
+    fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  /** Shows the API's error in plain words, on the step where it can be fixed. */
+  async function fail(res: Response) {
+    const body = (await res.json().catch(() => ({}))) as {
+      code?: string;
+      detail?: { path?: string }[];
+    };
+    if (body.code === 'AUTH_EMAIL_VERIFICATION_REQUIRED') setProof(null);
+    const field = Array.isArray(body.detail) ? body.detail[0]?.path : undefined;
+    const [message, back] = MESSAGES[body.code ?? ''] ??
+      FIELD_MESSAGES[field ?? ''] ?? [
+        'Sign-up failed. Please check the details and try again.',
+        LOGIN_STEP,
+      ];
+    setStep(plans.length === 0 && back > 1 && back < LOGIN_STEP ? 1 : back);
+    setError(message);
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (step !== 3) return next(); // Enter on step 2 means Next, never "create"
+    if (step !== LOGIN_STEP && step !== VERIFY_STEP) return next(); // Enter on step 1 = Next
     setBusy(true);
     setError(null);
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? '');
+    const email = text('email').trim().toLowerCase();
     try {
-      const res = await fetch('/api/signup', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          organizationName: text('organizationName'),
-          type: text('type'),
-          schoolCode: code,
-          address: text('address'),
-          city: text('city'),
-          phone: text('phone'),
-          contactEmail: text('contactEmail'),
-          adminName: text('adminName'),
-          email: text('email'),
-          password: text('password'),
-          planKey: planKey || undefined,
-          students: Number(text('students')),
-          teachers: Number(text('teachers')),
-        }),
+      let emailProof = proof?.email === email ? proof.value : undefined;
+      if (!emailProof && step === LOGIN_STEP) {
+        const r = await post('/api/signup/email-code', { email });
+        if (!r.ok) return await fail(r);
+        // required: false = this server cannot send email, so no code is asked.
+        if (((await r.json()) as { required: boolean }).required) {
+          setSentTo(email);
+          return go(VERIFY_STEP);
+        }
+      }
+      if (!emailProof && step === VERIFY_STEP) {
+        const r = await post('/api/signup/email-code/verify', { email, code: text('emailCode') });
+        if (!r.ok) return await fail(r);
+        emailProof = ((await r.json()) as { emailProof: string }).emailProof;
+        setProof({ email, value: emailProof });
+      }
+      const res = await post('/api/signup', {
+        organizationName: text('organizationName'),
+        type: text('type'),
+        schoolCode: code,
+        address: text('address'),
+        city: text('city'),
+        phone: text('phone'),
+        contactEmail: text('contactEmail'),
+        adminName: text('adminName'),
+        email: text('email'),
+        password: text('password'),
+        planKey: planKey || undefined,
+        students: need.students,
+        teachers: need.teachers,
+        emailProof,
       });
       if (res.ok) {
         // New administrators must turn on two-step verification, so start there.
@@ -128,18 +239,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         router.refresh();
         return;
       }
-      const body = (await res.json().catch(() => ({}))) as {
-        code?: string;
-        detail?: { path?: string }[];
-      };
-      const field = Array.isArray(body.detail) ? body.detail[0]?.path : undefined;
-      const [message, back] = MESSAGES[body.code ?? ''] ??
-        FIELD_MESSAGES[field ?? ''] ?? [
-          'Sign-up failed. Please check the details and try again.',
-          3,
-        ];
-      setStep(plans.length === 0 && back === 1 ? 2 : back);
-      setError(message);
+      await fail(res);
     } catch {
       setError('Could not reach the server. Please try again.');
     } finally {
@@ -156,23 +256,73 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   return (
     <>
       <p className="center muted" aria-live="polite">
-        Step {step} of 3: <strong>{STEPS[step - 1]}</strong>
+        Step {step} of {STEPS.length}: <strong>{STEPS[step - 1]}</strong>
       </p>
 
-      {step === 1 && (
+      {SIZE.map(
+        (q) =>
+          step === q.step && (
+            <section key={q.key} className="narrow size-step">
+              <h2 className="center">{q.question}</h2>
+              {q.hint && <p className="center muted">{q.hint}</p>}
+              {alert}
+              <div className="size-cards">
+                {sizeRanges(plans.map(q.limit), q.min).map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    className={`size-card${size[q.key]?.label === r.label ? ' current' : ''}`}
+                    aria-pressed={size[q.key]?.label === r.label}
+                    onClick={() => {
+                      setSize((s) => ({ ...s, [q.key]: r }));
+                      go((q.step + 1) as Step);
+                    }}
+                  >
+                    <strong>{r.label}</strong>{' '}
+                    <span className="muted">{r.label === '1' ? 'campus' : q.key}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="center">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => go((q.step - 1) as Step)}
+                >
+                  Back
+                </button>
+              </p>
+            </section>
+          ),
+      )}
+
+      {step === PLAN_STEP && (
         <>
           {alert}
+          <p className="center">
+            For {size.students?.label.toLowerCase()} students, {size.teachers?.label.toLowerCase()}{' '}
+            teachers and {size.campuses?.label.toLowerCase()}{' '}
+            {size.campuses?.label === '1' ? 'campus' : 'campuses'},{' '}
+            {recommended ? (
+              <>
+                we recommend <strong>{recommended.name}</strong>.
+              </>
+            ) : (
+              'none of the plans holds that many yet. You can still start a trial of any plan.'
+            )}
+          </p>
           <PlanCards
             plans={plans}
             current={planKey}
+            recommended={recommended?.key ?? ''}
             action={(p) => (
               <button
                 type="button"
                 aria-label={`Claim free trial of ${p.name}`}
-                className="btn"
+                className={p.key === recommended?.key ? 'btn' : 'btn secondary'}
                 onClick={() => {
                   setPlanKey(p.key);
-                  go(2);
+                  go(LOGIN_STEP);
                 }}
               >
                 Claim free trial
@@ -180,7 +330,13 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             )}
           />
           <p className="center muted">
-            Every plan starts with a 14-day free trial of that plan. No card is needed to start.
+            Every plan starts with a 14-day free trial of that plan. No card is needed to start. A
+            smaller plan works too: add people up to its limits and ask to move up later.
+          </p>
+          <p className="center">
+            <button type="button" className="btn secondary" onClick={() => go(4)}>
+              Back
+            </button>
           </p>
         </>
       )}
@@ -190,18 +346,10 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         method="post"
         onSubmit={onSubmit}
         className="form card card-body narrow signup-steps"
-        hidden={step === 1}
+        hidden={step !== 1 && step !== LOGIN_STEP && step !== VERIFY_STEP}
       >
-        <fieldset ref={details} hidden={step !== 2}>
+        <fieldset ref={details} hidden={step !== 1}>
           <h2>Your organization</h2>
-          {chosen && (
-            <p className="muted">
-              Plan: <strong>{chosen.name}</strong>{' '}
-              <button type="button" className="link-button" onClick={() => go(1)}>
-                Change plan
-              </button>
-            </p>
-          )}
           <label>
             Organization name
             <input
@@ -215,6 +363,25 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
                 if (!codeEdited) setCode(suggestCode(e.target.value));
               }}
             />
+          </label>
+          <label>
+            Organization code
+            <input
+              name="schoolCode"
+              value={code}
+              onChange={(e) => {
+                setCodeEdited(true);
+                setCode(e.target.value.toLowerCase());
+              }}
+              placeholder="alpha-school"
+              pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
+              minLength={3}
+              maxLength={40}
+              required
+            />
+            <span className="hint">
+              Your students and staff will use this to sign in. Letters, numbers and hyphens only.
+            </span>
           </label>
           <label>
             Type
@@ -276,53 +443,27 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               Where Edura and families can reach your office. It can be the same as your own.
             </span>
           </label>
-          <div className="grid-2">
-            <label>
-              Expected number of students
-              <input name="students" type="number" min={0} max={100000} required />
-            </label>
-            <label>
-              Expected number of teachers
-              <input name="teachers" type="number" min={0} max={100000} required />
-            </label>
-          </div>
-          <label>
-            Organization code
-            <input
-              name="schoolCode"
-              value={code}
-              onChange={(e) => {
-                setCodeEdited(true);
-                setCode(e.target.value.toLowerCase());
-              }}
-              placeholder="alpha-school"
-              pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
-              minLength={3}
-              maxLength={40}
-              required
-            />
-            <span className="hint">
-              Your students and staff will use this to sign in. Letters, numbers and hyphens only.
-            </span>
-          </label>
-          {step === 2 && alert}
+          {step === 1 && alert}
           <div className="signup-nav">
-            {plans.length > 0 && (
-              <button type="button" className="btn secondary" onClick={() => go(1)}>
-                Back
-              </button>
-            )}
             <button type="button" className="btn" onClick={next}>
               Next
             </button>
           </div>
         </fieldset>
 
-        <fieldset hidden={step !== 3}>
+        <fieldset hidden={step !== LOGIN_STEP}>
           <h2>Your login</h2>
           <p className="muted">
             You will be the organization’s Owner (Super Admin) and can add everyone else.
           </p>
+          {chosen && (
+            <p className="muted">
+              Plan: <strong>{chosen.name}</strong>{' '}
+              <button type="button" className="link-button" onClick={() => go(PLAN_STEP)}>
+                Change plan
+              </button>
+            </p>
+          )}
           <label>
             Your name
             <input name="adminName" autoComplete="name" minLength={2} maxLength={100} required />
@@ -336,6 +477,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               placeholder="you@school.edu.pk"
               required
             />
+            <span className="hint">We will email you a code to confirm it.</span>
           </label>
           <label>
             Password
@@ -348,9 +490,13 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             />
             <span className="hint">At least 10 characters. A few random words work well.</span>
           </label>
-          {step === 3 && alert}
+          {step === LOGIN_STEP && alert}
           <div className="signup-nav">
-            <button type="button" className="btn secondary" onClick={() => go(2)}>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => go(plans.length ? PLAN_STEP : 1)}
+            >
               Back
             </button>
             <button type="submit" className="btn" disabled={busy}>
@@ -358,6 +504,37 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             </button>
           </div>
         </fieldset>
+
+        {/* Rendered only on its step, so its required code never blocks the step-6 submit. */}
+        {step === VERIFY_STEP && (
+          <fieldset>
+            <h2>Confirm your email</h2>
+            <p className="muted">
+              We sent a 6-digit code to <strong>{sentTo}</strong>. Enter it to create your
+              organization. It works for 10 minutes; if it does not arrive, check your spam folder.
+            </p>
+            <label>
+              Code
+              <input
+                name="emailCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\s*\d{6}\s*"
+                maxLength={8}
+                required
+              />
+            </label>
+            {alert}
+            <div className="signup-nav">
+              <button type="button" className="btn secondary" onClick={() => go(LOGIN_STEP)}>
+                Back
+              </button>
+              <button type="submit" className="btn" disabled={busy}>
+                {busy ? 'Creating your account…' : 'Confirm and create'}
+              </button>
+            </div>
+          </fieldset>
+        )}
       </form>
       <p className="center muted">
         You will be asked to turn on two-step verification next. Already registered?{' '}

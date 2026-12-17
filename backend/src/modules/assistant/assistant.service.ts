@@ -206,6 +206,10 @@ export class AssistantService extends TenantService {
 
   private readonly handlers: Record<string, (c: C) => Promise<Body>> = {
     greeting: async (c) => ({ title: c.t('hello'), lines: suggest(c.ctx, c.lang) }),
+    about: async (c) => ({
+      title: c.t('aboutTitle'),
+      lines: [c.t('aboutWhat'), c.t('aboutScope'), ...suggest(c.ctx, c.lang)],
+    }),
     capabilities: async (c) => ({
       title: c.t('capsTitle'),
       lines: [c.t('capsGuide'), c.t('capsData'), ...suggest(c.ctx, c.lang)],

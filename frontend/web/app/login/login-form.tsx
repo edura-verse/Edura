@@ -23,7 +23,11 @@ export function LoginForm({
   school?: { code: string; name: string };
 }) {
   const student = door === 'student';
+  const guardian = door === 'guardian';
   const router = useRouter();
+  // Guardians type an email, or a username their child's organization gave them (spec 2026-12-15 §2.2).
+  const [login, setLogin] = useState('');
+  const byUsername = student || (guardian && login.trim() !== '' && !login.includes('@'));
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,13 +44,13 @@ export function LoginForm({
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          ...(student
+          ...(byUsername
             ? {
                 school: school?.code ?? String(form.get('school') ?? '').trim(),
-                username: String(form.get('username') ?? '').trim(),
+                username: String(form.get(student ? 'username' : 'login') ?? '').trim(),
               }
             : {
-                email: String(form.get('email') ?? ''),
+                email: String(form.get(guardian ? 'login' : 'email') ?? '').trim(),
                 ...(school ? { institutionSlug: school.code } : {}),
               }),
           password: String(form.get('password') ?? ''),
@@ -116,6 +120,31 @@ export function LoginForm({
             Username
             <input name="username" autoComplete="username" required />
           </label>
+        </>
+      ) : guardian ? (
+        <>
+          <label>
+            Email or username
+            <input
+              name="login"
+              autoComplete="username"
+              placeholder="you@example.com or amna.khan.parent"
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+              required
+            />
+          </label>
+          {byUsername && !school && (
+            <label>
+              Organization code
+              <input
+                name="school"
+                autoComplete="organization"
+                placeholder="alpha-school"
+                required
+              />
+            </label>
+          )}
         </>
       ) : (
         <label>

@@ -24,7 +24,7 @@ export interface StudentRow {
   name: string;
   username: string | null;
   status: string;
-  guardians: { name: string; email: string | null; phone: string }[];
+  guardians: { name: string; email: string | null; phone: string | null }[];
 }
 
 /** The most students one quote can hold (the quote API's limit). */
@@ -223,10 +223,10 @@ export function StudentsTable({
                     <div key={`${g.email}${g.phone}`} className="cell-stack">
                       <span>{g.name}</span>
                       <small>
-                        <Tel n={g.phone} />
+                        {g.phone && <Tel n={g.phone} />}
                         {g.email && (
                           <>
-                            {' · '}
+                            {g.phone && ' · '}
                             <Mail to={g.email} />
                           </>
                         )}

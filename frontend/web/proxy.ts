@@ -68,6 +68,7 @@ const PAGES = new Set([
   'staff',
   'store',
   'students',
+  'verify-email',
 ]);
 const COOKIE = {
   path: '/',
@@ -114,6 +115,8 @@ h1{margin:0 0 8px;font-size:1.6rem}p{margin:0;color:var(--muted)}
 interface Me {
   institutionSlug: string | null;
   mustChangePassword: boolean;
+  /** A username account that has not confirmed an email yet (spec 2026-12-15 §2.3). */
+  mustVerifyEmail?: boolean;
 }
 
 /** A remembered view this visitor may open, or null (a default is used instead). */
@@ -236,9 +239,13 @@ export async function proxy(req: NextRequest) {
     if (school && (view === '/' || MAIN_ONLY.test(view.split('?')[0])))
       view = me ? '/dashboard' : '/login';
     if (search) view = view.split('?')[0] + search;
-    const next = me && !me.mustChangePassword ? allowed(req.cookies.get(NEXT)?.value, me) : null;
+    const next =
+      me && !me.mustChangePassword && !me.mustVerifyEmail
+        ? allowed(req.cookies.get(NEXT)?.value, me)
+        : null;
     if (next) view = next;
     if (me?.mustChangePassword) view = '/change-password';
+    else if (me?.mustVerifyEmail) view = '/verify-email';
     const res = remember(NextResponse.rewrite(new URL(view, req.url), withView(view)), view);
     if (next) res.cookies.delete(NEXT);
     return res;
@@ -257,6 +264,8 @@ export async function proxy(req: NextRequest) {
     if (!PUBLIC.test(pathname)) return NextResponse.redirect(new URL('/login', req.url));
   } else if (me.mustChangePassword && pathname !== '/change-password') {
     return NextResponse.redirect(new URL('/change-password', req.url));
+  } else if (!me.mustChangePassword && me.mustVerifyEmail && pathname !== '/verify-email') {
+    return NextResponse.redirect(new URL('/verify-email', req.url));
   }
   return remember(NextResponse.next(withView(pathname + search)));
 }

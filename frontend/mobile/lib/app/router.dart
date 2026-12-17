@@ -50,7 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       final s = session.value;
       if (s == null) return at == '/login' ? null : '/login';
-      if (s.mustChangePassword || s.needsMfa) {
+      if (s.mustChangePassword || s.needsMfa || s.mustVerifyEmail) {
         return at == '/action' ? null : '/action';
       }
       return const {'/splash', '/login', '/action'}.contains(at)
@@ -105,7 +105,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, _) => const NoTransitionPage(child: FeesScreen()),
             routes: [
               // os-s2: a fixed path before ':id'
-              GoRoute(path: 'receipts', pageBuilder: (_, _) => const NoTransitionPage(child: ReceiptsScreen())),
+              GoRoute(
+                path: 'receipts',
+                pageBuilder: (_, _) =>
+                    const NoTransitionPage(child: ReceiptsScreen()),
+              ),
               GoRoute(
                 path: ':id',
                 pageBuilder: (_, state) => NoTransitionPage(
@@ -125,20 +129,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           // os-s5: Admission CRM
           GoRoute(
             path: '/admissions/my',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyApplicationsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyApplicationsScreen()),
           ),
           GoRoute(
             path: '/admissions/enquiries',
-            pageBuilder: (_, _) => const NoTransitionPage(child: EnquiriesScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: EnquiriesScreen()),
           ),
           GoRoute(
             path: '/admissions/follow-ups',
-            pageBuilder: (_, _) => const NoTransitionPage(child: FollowUpsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: FollowUpsScreen()),
           ),
           GoRoute(
             // os-s1: Approvals queue, one request, approve / reject
             path: '/approvals',
-            pageBuilder: (_, _) => const NoTransitionPage(child: ApprovalsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: ApprovalsScreen()),
             routes: [
               GoRoute(
                 path: ':id',
@@ -159,11 +167,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/inventory/my-assets',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyAssetsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyAssetsScreen()),
           ),
           GoRoute(
             path: '/inventory/count',
-            pageBuilder: (_, _) => const NoTransitionPage(child: StockCountScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: StockCountScreen()),
           ),
           GoRoute(
             path: '/letters',
@@ -173,18 +183,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           // os-s4: a staff member's own payslips.
           GoRoute(
             path: '/payroll/my',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyPayslipsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyPayslipsScreen()),
             routes: [
               GoRoute(
                 path: ':id',
-                pageBuilder: (_, state) =>
-                    NoTransitionPage(key: state.pageKey, child: PayslipScreen(state.pathParameters['id']!)),
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: PayslipScreen(state.pathParameters['id']!),
+                ),
               ),
             ],
           ),
           GoRoute(
             path: '/timetable', // os-s7
-            pageBuilder: (_, _) => const NoTransitionPage(child: TimetableScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: TimetableScreen()),
           ),
           GoRoute(
             path: '/collect-fee',
@@ -279,17 +293,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           // os-s3: HR
           GoRoute(
             path: '/leave',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyLeaveScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyLeaveScreen()),
             routes: [
               GoRoute(
                 path: 'new',
-                pageBuilder: (_, _) => const NoTransitionPage(child: LeaveApplyScreen()),
+                pageBuilder: (_, _) =>
+                    const NoTransitionPage(child: LeaveApplyScreen()),
               ),
             ],
           ),
           GoRoute(
             path: '/hr/leave',
-            pageBuilder: (_, _) => const NoTransitionPage(child: LeaveApprovalsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: LeaveApprovalsScreen()),
           ),
           GoRoute(
             path: '/hr/my',
@@ -297,22 +314,27 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/appraisals',
-            pageBuilder: (_, _) => const NoTransitionPage(child: MyAppraisalsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: MyAppraisalsScreen()),
             routes: [
               GoRoute(
                 path: ':id',
-                pageBuilder: (_, state) =>
-                    NoTransitionPage(key: state.pageKey, child: AppraisalScreen(state.pathParameters['id']!)),
+                pageBuilder: (_, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: AppraisalScreen(state.pathParameters['id']!),
+                ),
               ),
             ],
           ),
           GoRoute(
             path: '/ai/lesson-planner',
-            pageBuilder: (_, _) => const NoTransitionPage(child: LessonPlannerScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: LessonPlannerScreen()),
           ),
           GoRoute(
             path: '/ai/generations',
-            pageBuilder: (_, _) => const NoTransitionPage(child: GenerationsScreen()),
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: GenerationsScreen()),
             routes: [
               GoRoute(
                 path: ':id',
