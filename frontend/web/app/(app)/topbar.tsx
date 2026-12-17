@@ -58,6 +58,8 @@ export function Topbar({
   const path = view.split('?')[0];
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  // The menu section whose pages show in the drawer beside the sidebar.
+  const [drawer, setDrawer] = useState<string | null>(null);
   const bar = useRef<HTMLElement>(null);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Note[] | null>(null);
@@ -81,6 +83,7 @@ export function Topbar({
   useEffect(() => {
     setOpen(null);
     setMenu(false);
+    setDrawer(null);
   }, [view]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: recount unread messages on navigation
   useEffect(() => {
@@ -93,7 +96,11 @@ export function Topbar({
     const away = (e: MouseEvent) => {
       if (bar.current && !bar.current.contains(e.target as Node)) setOpen(null);
     };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(null);
+      setDrawer(null);
+    };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
     return () => {
@@ -141,10 +148,7 @@ export function Topbar({
     .sort((a, b) => b.href.length - a.href.length)[0];
   const here = groups.find((g) => current && g.items.includes(current));
   const page = current?.label ?? 'Workspace';
-  // Sections open in place, like the Figma sidebar; the one holding this page starts open.
-  const [shut, setShut] = useState<Record<string, boolean>>({});
-  const isOpen = (label: string) =>
-    shut[label] === false || (shut[label] !== true && here?.label === label);
+  const drawn = groups.find((g) => !g.href && g.label === drawer);
   const portal = PORTAL(roles);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
 
@@ -174,42 +178,26 @@ export function Topbar({
           {groups.map((g) =>
             g.href ? (
               <Link key={g.label} href={g.href} aria-current={active(g.href) ? 'page' : undefined}>
-                <Icon name="grid" size={20} />
+                <Icon name="grid" size={18} />
                 {portal.home}
               </Link>
             ) : (
-              <div key={g.label} className={isOpen(g.label) ? 'sb-group open' : 'sb-group'}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen(g.label)}
-                  className={here?.label === g.label ? 'on' : undefined}
-                  onClick={() => setShut((x) => ({ ...x, [g.label]: isOpen(g.label) }))}
-                >
-                  <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={20} />
-                  {g.label}
-                  <Icon name="chevron" size={16} />
-                </button>
-                {isOpen(g.label) && (
-                  <ul>
-                    {g.items.map((i, n) => (
-                      <Fragment key={i.href}>
-                        {g.split && i.section && i.section !== g.items[n - 1]?.section && (
-                          <li className="sb-section">{i.section}</li>
-                        )}
-                        <li>
-                          <Link
-                            href={i.href}
-                            aria-current={i === current ? 'page' : undefined}
-                            onClick={(e) => openFeature(e, i.href, i.label)}
-                          >
-                            {i.label}
-                          </Link>
-                        </li>
-                      </Fragment>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <button
+                key={g.label}
+                type="button"
+                className={
+                  [here?.label === g.label && 'on', drawer === g.label && 'drawn']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
+                aria-expanded={drawer === g.label}
+                aria-controls="sb-drawer"
+                onClick={() => setDrawer((d) => (d === g.label ? null : g.label))}
+              >
+                <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={18} />
+                {g.label}
+                <Icon name="chevron" size={14} />
+              </button>
             ),
           )}
         </nav>
@@ -232,6 +220,47 @@ export function Topbar({
           </button>
         </div>
       </aside>
+      {drawn && (
+        <>
+          <section id="sb-drawer" className="sb-drawer" aria-label={`${drawn.label} pages`}>
+            <div className="sb-drawer-head">
+              <Icon name={GROUP_ICON[drawn.label] ?? 'grid'} size={18} />
+              <strong>{drawn.label}</strong>
+              <button
+                type="button"
+                aria-label={`Close ${drawn.label}`}
+                onClick={() => setDrawer(null)}
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+            <ul>
+              {drawn.items.map((i, n) => (
+                <Fragment key={i.href}>
+                  {drawn.split && i.section && i.section !== drawn.items[n - 1]?.section && (
+                    <li className="sb-section">{i.section}</li>
+                  )}
+                  <li>
+                    <Link
+                      href={i.href}
+                      aria-current={i === current ? 'page' : undefined}
+                      onClick={(e) => openFeature(e, i.href, i.label)}
+                    >
+                      {i.label}
+                    </Link>
+                  </li>
+                </Fragment>
+              ))}
+            </ul>
+          </section>
+          <button
+            type="button"
+            className="sb-drawer-scrim"
+            aria-label={`Close ${drawn.label}`}
+            onClick={() => setDrawer(null)}
+          />
+        </>
+      )}
       {menu && (
         <button
           type="button"
