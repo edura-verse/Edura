@@ -6055,6 +6055,164 @@ mark,
   margin-left: auto;
 }
 
+/* ---------- signed-in app: page banner ----------
+   Every page's title block (PageHead, or a bare .page-head) is a forest-green banner: the menu
+   section above the title, a short description, and the page's actions on the right. Pages with
+   nothing beside the title get a light illustration there instead. Title rows inside cards keep
+   their plain look. */
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  ) {
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  min-height: 150px;
+  padding: 28px 32px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 88% -10%, rgb(255 255 255 / 0.14), transparent 42%),
+    radial-gradient(circle at 62% 130%, rgb(150 200 170 / 0.18), transparent 46%),
+    linear-gradient(135deg, #2f6a54 0%, var(--primary) 45%, #173a2e 100%);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -26px rgb(23 58 46 / 0.75);
+}
+.app .content .page-head-row > .page-head {
+  flex: 1 1 320px;
+  max-width: 720px;
+}
+.app .content .page-head:not(.card .page-head) {
+  align-content: center;
+  gap: 8px;
+}
+/* The menu section ("ACADEMICS") above the title; absent on pages outside the menu. */
+.app .content .page-head:not(.card .page-head)::before {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b9dcc7;
+  content: var(--nav-section);
+}
+.app .content .page-head:not(.card .page-head) h1 {
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.375rem);
+  line-height: 1.15;
+  color: #fff;
+}
+.app .content .page-head:not(.card .page-head) p {
+  max-width: 64ch;
+  color: rgb(255 255 255 / 0.8);
+}
+.app .content .page-head:not(.card .page-head) a:not(.btn) {
+  color: #fff;
+}
+/* The illustration: a little board with rows and a chart. */
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head):not(:has(> :not(.page-head))),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )::after {
+  position: absolute;
+  top: 50%;
+  right: 36px;
+  z-index: -1;
+  width: 190px;
+  height: 120px;
+  content: "";
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 120' fill='none'%3E%3Crect x='14' y='10' width='150' height='96' rx='12' fill='%23ffffff' fill-opacity='.1' stroke='%23ffffff' stroke-opacity='.35' stroke-width='1.5'/%3E%3Crect x='28' y='26' width='52' height='8' rx='4' fill='%23b9dcc7' fill-opacity='.8'/%3E%3Crect x='28' y='44' width='70' height='6' rx='3' fill='%23ffffff' fill-opacity='.35'/%3E%3Crect x='28' y='58' width='60' height='6' rx='3' fill='%23ffffff' fill-opacity='.35'/%3E%3Crect x='28' y='72' width='66' height='6' rx='3' fill='%23ffffff' fill-opacity='.35'/%3E%3Crect x='112' y='62' width='10' height='28' rx='3' fill='%23b9dcc7' fill-opacity='.85'/%3E%3Crect x='128' y='48' width='10' height='42' rx='3' fill='%23ffffff' fill-opacity='.55'/%3E%3Crect x='144' y='34' width='10' height='56' rx='3' fill='%23b9dcc7' fill-opacity='.85'/%3E%3Ccircle cx='170' cy='22' r='12' fill='%23f8f0de' fill-opacity='.9'/%3E%3Cpath d='M165 22l3.5 3.5 6.5-7' stroke='%23285c49' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: translateY(-50%) rotate(-4deg);
+}
+@media (max-width: 760px) {
+  .app
+    .content
+    :is(
+      .page-head-row:has(> .page-head),
+      .page-head:not(.page-head-row > .page-head, .card .page-head)
+    ) {
+    min-height: 0;
+    padding: 22px 20px;
+  }
+  .app
+    .content
+    :is(
+      .page-head-row:has(> .page-head):not(:has(> :not(.page-head))),
+      .page-head:not(.page-head-row > .page-head, .card .page-head)
+    )::after {
+    display: none;
+  }
+}
+/* Actions on the banner: a white main button, outlined light secondary buttons. */
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  .btn:not(.secondary, .ghost, .light) {
+  color: var(--primary);
+  background: #fff;
+  box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.5);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  .btn:not(.secondary, .ghost, .light):hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  :is(.btn.secondary, .btn.ghost) {
+  color: #fff;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.4);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  :is(.btn.secondary, .btn.ghost):hover:not(:disabled) {
+  color: #fff;
+  background: rgb(255 255 255 / 0.18);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  > :not(.page-head)
+  :is(a:not(.btn), small) {
+  color: rgb(255 255 255 / 0.85);
+}
+@media print {
+  .app
+    .content
+    :is(
+      .page-head-row:has(> .page-head),
+      .page-head:not(.page-head-row > .page-head, .card .page-head)
+    ) {
+    color: inherit;
+    background: none;
+    box-shadow: none;
+  }
+}
+
 /* ---------- signed-in app: the Figma workspace shell (sidebar + slim top bar) ---------- */
 .app {
   padding-left: 232px;
@@ -6392,7 +6550,9 @@ mark,
     transition: padding-left 0.28s var(--ease);
   }
   .sidebar {
-    transition: width 0.28s var(--ease), padding 0.28s var(--ease);
+    transition:
+      width 0.28s var(--ease),
+      padding 0.28s var(--ease);
   }
   .app:has(.sb-drawer) {
     padding-left: calc(var(--rail-w) + var(--drawer-w));

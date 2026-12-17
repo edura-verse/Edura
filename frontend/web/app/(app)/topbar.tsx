@@ -171,6 +171,11 @@ export function Topbar({
 
   return (
     <>
+      {here && (
+        // The section this page belongs to, shown above every page's title (.page-head::before).
+        // Rendered on the server so it is there on first paint; labels come from nav-config only.
+        <style>{`:root{--nav-section:${JSON.stringify(here.label).replace(/</g, '\\3c ')}}`}</style>
+      )}
       <aside
         id="sidebar"
         className={['sidebar', menu && 'show', drawn && 'rail'].filter(Boolean).join(' ')}
