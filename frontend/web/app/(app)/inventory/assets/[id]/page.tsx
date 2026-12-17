@@ -275,8 +275,9 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           </Link>
         </div>
       )}
-      <h2>Who has had it</h2>
       <Table
+        title="Who has had it"
+        unit={['assignment', 'assignments']}
         rows={a.assignments}
         id={(r) => r.id}
         empty="Never assigned."
@@ -295,8 +296,9 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           { h: 'Note', r: (r) => r.note ?? '' },
         ]}
       />
-      <h2>Maintenance</h2>
       <Table
+        title="Maintenance"
+        unit={['record', 'records']}
         rows={a.maintenance}
         id={(r) => r.id}
         empty="No maintenance recorded."
@@ -315,8 +317,9 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           },
         ]}
       />
-      <h2>History</h2>
       <Table
+        title="History"
+        unit={['event', 'events']}
         rows={a.events}
         id={(r) => `${r.action}${r.at}`}
         empty="Nothing recorded yet."

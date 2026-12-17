@@ -1,7 +1,7 @@
 import { apiGet, can } from '../../../../lib/session';
 import { ActionButton, DataForm, type Field } from '../../kit';
 import { ModalButton } from '../../modal-button';
-import { Card, PageHead, Pill, Table } from '../../ui';
+import { PageHead, Pill, SideCard, Table } from '../../ui';
 import { payrollPage } from '../shared';
 
 export const metadata = { title: 'Salary Structures' };
@@ -61,79 +61,85 @@ export default async function Structures() {
         title="Salary Structures"
         sub="A structure is a ready-made list of components, such as one for teaching staff and one for support staff. Staff are given a structure on their salary profile."
       />
-      {manage && (
-        <Card title="Add a structure">
-          {comps.length === 0 ? (
-            <p className="empty">Add some salary components first.</p>
-          ) : (
-            <DataForm
-              endpoint="/payroll/structures"
-              submit="Add structure"
-              fields={fields()}
-              done="Structure added."
-            />
-          )}
-        </Card>
-      )}
-      <Table
-        rows={rows ?? []}
-        id={(s) => s.id}
-        empty="No structures yet."
-        cols={[
-          { h: 'Name', r: (s) => s.name },
-          {
-            h: 'Components',
-            r: (s) =>
-              s.componentIds.length ? (
-                s.componentIds
-                  .map((id) => name.get(id) ?? '')
-                  .filter(Boolean)
-                  .join(', ')
-              ) : (
-                <span className="muted">None</span>
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Structures"
+          unit={['structure', 'structures']}
+          rows={rows ?? []}
+          id={(s) => s.id}
+          empty="No structures yet."
+          cols={[
+            { h: 'Name', r: (s) => s.name },
+            {
+              h: 'Components',
+              r: (s) =>
+                s.componentIds.length ? (
+                  s.componentIds
+                    .map((id) => name.get(id) ?? '')
+                    .filter(Boolean)
+                    .join(', ')
+                ) : (
+                  <span className="muted">None</span>
+                ),
+            },
+            { h: 'Staff', r: (s) => s.staffCount },
+            {
+              h: 'Status',
+              r: (s) => (
+                <Pill tone={s.active ? 'ok' : undefined}>{s.active ? 'In use' : 'Not in use'}</Pill>
               ),
-          },
-          { h: 'Staff', r: (s) => s.staffCount },
-          {
-            h: 'Status',
-            r: (s) => (
-              <Pill tone={s.active ? 'ok' : undefined}>{s.active ? 'In use' : 'Not in use'}</Pill>
-            ),
-          },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (s: Structure) => (
-                    <div className="row">
-                      <ModalButton
-                        label="Edit"
-                        title={`Edit ${s.name}`}
-                        icon={null}
-                        className="btn small secondary"
-                      >
-                        <DataForm
-                          endpoint={`/payroll/structures/${s.id}`}
+            },
+            ...(manage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (s: Structure) => (
+                      <div className="row">
+                        <ModalButton
+                          label="Edit"
+                          title={`Edit ${s.name}`}
+                          icon={null}
+                          className="btn small secondary"
+                        >
+                          <DataForm
+                            endpoint={`/payroll/structures/${s.id}`}
+                            method="PUT"
+                            submit="Save"
+                            fields={fields(s)}
+                            reset={false}
+                          />
+                        </ModalButton>
+                        <ActionButton
+                          label={s.active ? 'Stop using' : 'Use again'}
                           method="PUT"
-                          submit="Save"
-                          fields={fields(s)}
-                          reset={false}
+                          endpoint={`/payroll/structures/${s.id}`}
+                          body={{ name: s.name, componentIds: s.componentIds, active: !s.active }}
                         />
-                      </ModalButton>
-                      <ActionButton
-                        label={s.active ? 'Stop using' : 'Use again'}
-                        method="PUT"
-                        endpoint={`/payroll/structures/${s.id}`}
-                        body={{ name: s.name, componentIds: s.componentIds, active: !s.active }}
-                      />
-                    </div>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="clipboard" title="Add a structure">
+              {comps.length === 0 ? (
+                <p className="empty">Add some salary components first.</p>
+              ) : (
+                <DataForm
+                  endpoint="/payroll/structures"
+                  submit="+ Add structure"
+                  fields={fields()}
+                  done="Structure added."
+                />
+              )}
+            </SideCard>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -136,8 +136,9 @@ export default async function TemplatesPage() {
         }
       />
       <HubTabs configure={configure} />
-      <h2>Your templates</h2>
       <Table
+        title="Your templates"
+        unit={['template', 'templates']}
         rows={data?.templates ?? []}
         id={(t) => t.id}
         empty="No templates yet. Create one, or use a ready-made text below when you compose."

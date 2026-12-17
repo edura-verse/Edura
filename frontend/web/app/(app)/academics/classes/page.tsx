@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { CLASS_LEVELS, levelOptions } from '../../../../lib/class-levels';
 import { apiGet, requirePermission } from '../../../../lib/session';
+import { Icon } from '../../../icons';
 import { ActionButton, DataForm } from '../../kit';
-import { campusCol, opts, PageHead, Pill, Table, type Year, yearLabel } from '../../ui';
+import { campusCol, opts, PageHead, Pill, SideCard, Table, type Year, yearLabel } from '../../ui';
 import { AssignTeacher } from './assign-teacher';
 
 export const metadata = { title: 'Classes & Year Groups' };
@@ -57,8 +58,9 @@ export default async function ClassesPage({
           a year, so next year can start from a copy.
         </p>
       ) : (
-        <form method="get" className="inline-form form card card-body year-bar">
+        <form method="get" className="card filter-bar">
           <label>
+            <Icon name="calendar" size={18} />
             Academic year
             <select name="year" defaultValue={year?.id}>
               {years.map((y) => (
@@ -77,73 +79,165 @@ export default async function ClassesPage({
               Viewing {year.name}. Open a class to see who was in it and how they did.
             </span>
           )}
+          <span className="end">
+            <Icon name="building" size={16} />
+            {s.orgLevel ? 'Whole organization' : (s.campus?.name ?? s.institutionName)}
+          </span>
         </form>
       )}
-      <Table
-        rows={classes ?? []}
-        id={(c) => c.id}
-        empty={
-          year
-            ? `No classes in ${year.name} yet. Copy them from another year, or add a section, then a class.`
-            : 'No classes yet. Add a section, then a class.'
-        }
-        cols={[
-          ...campusCol<Cls>(s.campuses),
-          { h: 'Class', r: (c) => <Link href={`/academics/classes/${c.id}`}>{c.name}</Link> },
-          { h: 'Section', r: (c) => c.sectionName },
-          {
-            h: 'Level',
-            r: (c) =>
-              c.level === null ? (
-                <Pill tone="warn">Not set</Pill>
-              ) : (
-                (CLASS_LEVELS[c.level] ?? c.level)
-              ),
-          },
-          {
-            h: 'Class teacher',
-            r: (c) =>
-              manage ? (
-                <AssignTeacher
-                  classId={c.id}
-                  className={c.name}
-                  current={c.classTeacherUserId}
-                  teachers={teachers}
-                />
-              ) : (
-                (c.classTeacherName ?? <span className="muted">Not assigned</span>)
-              ),
-          },
-          {
-            h: 'Students',
-            r: (c) =>
-              c.capacity ? (
-                <Pill tone={c.students >= c.capacity ? 'warn' : undefined}>
-                  {c.students} / {c.capacity}
-                </Pill>
-              ) : (
-                c.students
-              ),
-          },
-          { h: 'Subjects', r: (c) => c.subjects },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  r: (c: Cls) => (
-                    <ActionButton
-                      label="Delete"
-                      tone="danger"
-                      method="DELETE"
-                      endpoint={`/academics/classes/${c.id}`}
-                      confirm={`Delete ${c.name} (${c.sectionName})? Only a class that has never been used can be deleted.`}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Classes"
+          unit={['class', 'classes']}
+          rows={classes ?? []}
+          id={(c) => c.id}
+          empty={
+            year
+              ? `No classes in ${year.name} yet. Copy them from another year, or add a section, then a class.`
+              : 'No classes yet. Add a section, then a class.'
+          }
+          cols={[
+            ...campusCol<Cls>(s.campuses),
+            { h: 'Class', r: (c) => <Link href={`/academics/classes/${c.id}`}>{c.name}</Link> },
+            { h: 'Section', r: (c) => c.sectionName },
+            {
+              h: 'Level',
+              r: (c) =>
+                c.level === null ? (
+                  <Pill tone="warn">Not set</Pill>
+                ) : (
+                  (CLASS_LEVELS[c.level] ?? c.level)
+                ),
+            },
+            {
+              h: 'Class teacher',
+              r: (c) =>
+                manage ? (
+                  <AssignTeacher
+                    classId={c.id}
+                    className={c.name}
+                    current={c.classTeacherUserId}
+                    teachers={teachers}
+                  />
+                ) : (
+                  (c.classTeacherName ?? <span className="muted">Not assigned</span>)
+                ),
+            },
+            {
+              h: 'Students',
+              r: (c) =>
+                c.capacity ? (
+                  <Pill tone={c.students >= c.capacity ? 'warn' : 'ok'}>
+                    {c.students} / {c.capacity}
+                  </Pill>
+                ) : (
+                  c.students
+                ),
+            },
+            { h: 'Subjects', r: (c) => c.subjects },
+            ...(manage
+              ? [
+                  {
+                    h: 'Actions',
+                    r: (c: Cls) => (
+                      <ActionButton
+                        label="Delete"
+                        tone="danger"
+                        method="DELETE"
+                        endpoint={`/academics/classes/${c.id}`}
+                        confirm={`Delete ${c.name} (${c.sectionName})? Only a class that has never been used can be deleted.`}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard
+              icon="students"
+              title="Add a class"
+              sub={year ? `Session ${year.name}` : undefined}
+            >
+              <DataForm
+                endpoint="/academics/classes"
+                campus="one"
+                submit="+ Add class"
+                fields={[
+                  {
+                    name: 'sectionId',
+                    label: 'Section',
+                    type: 'select',
+                    required: true,
+                    options: opts(
+                      sections ?? [],
+                      (x) => x.id,
+                      (x) => x.name,
+                    ),
+                  },
+                  {
+                    name: 'level',
+                    label: 'Level',
+                    type: 'select',
+                    numeric: true,
+                    options: levelOptions,
+                    hint: 'Promotion moves students up one level each year. Leave empty for a class outside the PG to Grade 12 ladder.',
+                  },
+                  {
+                    name: 'name',
+                    label: 'Class name',
+                    placeholder: 'Blank = the level, or e.g. Grade 5 A',
+                    maxLength: 100,
+                  },
+                  { name: 'capacity', label: 'Capacity', type: 'number', min: 1, max: 500 },
+                  {
+                    name: 'classTeacherUserId',
+                    label: 'Class teacher',
+                    type: 'select',
+                    options: opts(
+                      teachers,
+                      (t) => t.userId,
+                      (t) => t.name,
+                    ),
+                  },
+                ]}
+              />
+            </SideCard>
+            <SideCard
+              icon="building"
+              title="Add a section"
+              sub={year ? `Session ${year.name}` : undefined}
+            >
+              <DataForm
+                endpoint="/academics/sections"
+                campus="one"
+                extra={year ? { sessionId: year.id } : undefined}
+                submit="+ Add section"
+                fields={[
+                  {
+                    name: 'name',
+                    label: 'Section name',
+                    required: true,
+                    placeholder: 'e.g. Primary',
+                    maxLength: 100,
+                  },
+                ]}
+              />
+              <p className="side-chips">
+                Existing:
+                {(sections ?? []).length
+                  ? (sections ?? []).map((x) => (
+                      <Pill key={x.id}>
+                        {x.name} · {x.classes}
+                      </Pill>
+                    ))
+                  : ' none'}
+              </p>
+            </SideCard>
+          </div>
+        )}
+      </div>
       {manage && year && others.length > 0 && (
         <section className="card card-body stack-sm">
           <h2>Copy from another year</h2>
@@ -216,78 +310,6 @@ export default async function ClassesPage({
           <strong>Whole organization</strong> from the campus menu at the top, then use "Use this
           class structure in other campuses" on this page.
         </p>
-      )}
-      {manage && (
-        <div className="grid-2">
-          <div className="stack-sm">
-            <h2>Add a section{year ? ` to ${year.name}` : ''}</h2>
-            <DataForm
-              endpoint="/academics/sections"
-              campus="one"
-              extra={year ? { sessionId: year.id } : undefined}
-              submit="Add section"
-              fields={[
-                {
-                  name: 'name',
-                  label: 'Section name',
-                  required: true,
-                  placeholder: 'e.g. Primary',
-                  maxLength: 100,
-                },
-              ]}
-            />
-            <p className="muted">
-              Existing:{' '}
-              {(sections ?? []).map((x) => `${x.name} (${x.classes})`).join(', ') || 'none'}
-            </p>
-          </div>
-          <div className="stack-sm">
-            <h2>Add a class{year ? ` to ${year.name}` : ''}</h2>
-            <DataForm
-              endpoint="/academics/classes"
-              campus="one"
-              submit="Add class"
-              fields={[
-                {
-                  name: 'sectionId',
-                  label: 'Section',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    sections ?? [],
-                    (x) => x.id,
-                    (x) => x.name,
-                  ),
-                },
-                {
-                  name: 'level',
-                  label: 'Level',
-                  type: 'select',
-                  numeric: true,
-                  options: levelOptions,
-                  hint: 'Promotion moves students up one level each year. Leave empty for a class outside the PG to Grade 12 ladder.',
-                },
-                {
-                  name: 'name',
-                  label: 'Class name',
-                  placeholder: 'Blank = the level, or e.g. Grade 5 A',
-                  maxLength: 100,
-                },
-                { name: 'capacity', label: 'Capacity', type: 'number', min: 1, max: 500 },
-                {
-                  name: 'classTeacherUserId',
-                  label: 'Class teacher',
-                  type: 'select',
-                  options: opts(
-                    teachers,
-                    (t) => t.userId,
-                    (t) => t.name,
-                  ),
-                },
-              ]}
-            />
-          </div>
-        </div>
       )}
     </div>
   );

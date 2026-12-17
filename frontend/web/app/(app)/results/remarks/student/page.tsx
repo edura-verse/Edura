@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { DataForm } from '../../../kit';
-import { Card, PageHead, Pill, Table } from '../../../ui';
+import { PageHead, Pill, SideCard, Table } from '../../../ui';
 
 export const metadata = { title: 'Teacher Remarks' };
 
@@ -59,56 +59,58 @@ export default async function StudentRemarks({
       </Link>
       <PageHead title={student?.name ?? 'Teacher Remarks'} sub="Remarks about this student." />
       {studentUserId && cur && (
-        <div className="grid-2">
-          <Card title="New remark">
-            <DataForm
-              endpoint="/results/remarks"
-              submit="Save remark"
-              extra={{
-                studentUserId: studentUserId,
-                sessionId: cur.id,
-                ...(cur.terms.find((t) => t.isCurrent)
-                  ? { termId: cur.terms.find((t) => t.isCurrent)?.id }
-                  : {}),
-              }}
-              fields={[
-                {
-                  name: 'category',
-                  label: 'About',
-                  type: 'select',
-                  required: true,
-                  options: CATS.map((c) => ({ value: c, label: c })),
-                },
-                {
-                  name: 'remark',
-                  label: 'Remark',
-                  type: 'textarea',
-                  required: true,
-                  maxLength: 1000,
-                },
-              ]}
-            />
-            <p className="hint">
-              Comment bank:{' '}
-              {(comments ?? [])
-                .slice(0, 5)
-                .map((c) => `“${c.text}”`)
-                .join(' · ') || 'empty'}
-              . Copy one into the box.
-            </p>
-          </Card>
-          <Card title="Earlier remarks">
-            <Table
-              rows={remarks ?? []}
-              id={(r) => r.id}
-              empty="None yet."
-              cols={[
-                { h: 'About', r: (r) => <Pill>{r.category}</Pill> },
-                { h: 'Remark', r: (r) => r.remark },
-                { h: 'By', r: (r) => r.author },
-              ]}
-            />
-          </Card>
+        <div className="page-split">
+          <Table
+            title="Earlier remarks"
+            unit={['remark', 'remarks']}
+            rows={remarks ?? []}
+            id={(r) => r.id}
+            empty="None yet."
+            cols={[
+              { h: 'About', r: (r) => <Pill>{r.category}</Pill> },
+              { h: 'Remark', r: (r) => r.remark },
+              { h: 'By', r: (r) => r.author },
+            ]}
+          />
+          <div className="side-stack">
+            <SideCard icon="chat" title="New remark">
+              <DataForm
+                endpoint="/results/remarks"
+                submit="Save remark"
+                extra={{
+                  studentUserId: studentUserId,
+                  sessionId: cur.id,
+                  ...(cur.terms.find((t) => t.isCurrent)
+                    ? { termId: cur.terms.find((t) => t.isCurrent)?.id }
+                    : {}),
+                }}
+                fields={[
+                  {
+                    name: 'category',
+                    label: 'About',
+                    type: 'select',
+                    required: true,
+                    options: CATS.map((c) => ({ value: c, label: c })),
+                  },
+                  {
+                    name: 'remark',
+                    label: 'Remark',
+                    type: 'textarea',
+                    required: true,
+                    maxLength: 1000,
+                  },
+                ]}
+              />
+              <p className="hint">
+                Comment bank:{' '}
+                {(comments ?? [])
+                  .slice(0, 5)
+                  .map((c) => `“${c.text}”`)
+                  .join(' · ') || 'empty'}
+                . Copy one into the box.
+              </p>
+            </SideCard>
+          </div>
         </div>
       )}
       {studentUserId && !cur && <p className="notice">Set a current academic session first.</p>}

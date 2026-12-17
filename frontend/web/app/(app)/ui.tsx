@@ -68,6 +68,8 @@ export function Table<T>({
   id,
   server,
   loading,
+  title,
+  unit,
 }: {
   cols: Col<T>[];
   rows: T[];
@@ -75,9 +77,23 @@ export function Table<T>({
   id: (row: T) => string;
   server?: TableServer;
   loading?: boolean;
+  /** A heading in the card's top bar, with the row count beside it. */
+  title?: string;
+  /** What a row is, singular and plural, for the count ("13 classes") and the footer. */
+  unit?: [string, string];
 }) {
   if (loading) return <TableSkeleton cols={cols.length} />;
-  if (!server && !rows.length) return <p className="empty-state card">{empty}</p>;
+  if (!server && !rows.length)
+    return title ? (
+      <section className="card">
+        <div className="toolbar">
+          <TableTitle title={title} count={unit ? `0 ${unit[1]}` : undefined} />
+        </div>
+        <p className="empty-state">{empty}</p>
+      </section>
+    ) : (
+      <p className="empty-state card">{empty}</p>
+    );
   const table = (
     <div className="table-wrap">
       <table className="table">
@@ -119,9 +135,64 @@ export function Table<T>({
       </ServerShell>
     );
   // A handful of rows is easy to scan; past that, add a search box.
+  const count = unit ? `${rows.length} ${rows.length === 1 ? unit[0] : unit[1]}` : undefined;
   return (
     <section className="card">
-      {rows.length > 5 ? <TableSearch total={rows.length}>{table}</TableSearch> : table}
+      {rows.length > 5 ? (
+        <TableSearch total={rows.length} title={title} count={count} unit={unit}>
+          {table}
+        </TableSearch>
+      ) : (
+        <>
+          {title && (
+            <div className="toolbar">
+              <TableTitle title={title} count={count} />
+            </div>
+          )}
+          {table}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** A table card's heading with its count chip ("Classes · 13 classes"). */
+export function TableTitle({ title, count }: { title: string; count?: string }) {
+  return (
+    <h2 className="table-title">
+      {title}
+      {count && <span className="count-chip">{count}</span>}
+    </h2>
+  );
+}
+
+/**
+ * A card in a page's side column (beside its main table): an icon, a title, a line under it,
+ * then its form. Use inside <div className="page-split"> … <div className="side-stack">.
+ */
+export function SideCard({
+  icon,
+  title,
+  sub,
+  children,
+}: {
+  icon: IconName;
+  title: string;
+  sub?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="card card-body side-card">
+      <header>
+        <span className="side-card-icon">
+          <Icon name={icon} size={18} />
+        </span>
+        <div>
+          <h2>{title}</h2>
+          {sub && <small>{sub}</small>}
+        </div>
+      </header>
+      {children}
     </section>
   );
 }

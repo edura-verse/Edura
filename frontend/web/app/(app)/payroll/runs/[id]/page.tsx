@@ -323,6 +323,8 @@ export default async function RunReview({ params }: { params: Promise<{ id: stri
       )}
 
       <Table
+        title="Payslips"
+        unit={['payslip', 'payslips']}
         rows={run.slips}
         id={(s) => s.id}
         empty={

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { levelOptions } from '../../../../../lib/class-levels';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
-import { Card, opts, PageHead, Pill, Table } from '../../../ui';
+import { Card, opts, PageHead, Pill, SideCard, Table } from '../../../ui';
 import { RollNoEdit } from './roll-no-edit';
 
 export const metadata = { title: 'Class' };
@@ -94,171 +94,186 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           with their attendance and average result for the year.
         </p>
       )}
-      <h2>Students</h2>
-      <Table
-        rows={c.students}
-        id={(x) => x.userId}
-        empty="No students in this class for its academic year."
-        cols={[
-          {
-            h: 'Roll no.',
-            r: (x) =>
-              manage && c.isCurrentYear && x.status === 'enrolled' && !x.archived ? (
-                <RollNoEdit classId={c.id} userId={x.userId} value={x.rollNo} name={x.name} />
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Students"
+          unit={['student', 'students']}
+          rows={c.students}
+          id={(x) => x.userId}
+          empty="No students in this class for its academic year."
+          cols={[
+            {
+              h: 'Roll no.',
+              r: (x) =>
+                manage && c.isCurrentYear && x.status === 'enrolled' && !x.archived ? (
+                  <RollNoEdit classId={c.id} userId={x.userId} value={x.rollNo} name={x.name} />
+                ) : (
+                  (x.rollNo ?? '—')
+                ),
+            },
+            { h: 'Name', r: (x) => <Link href={`/students/${x.userId}`}>{x.name}</Link> },
+            { h: 'Username', r: (x) => x.username ?? '—' },
+            {
+              h: 'Status',
+              r: (x) =>
+                x.archived ? (
+                  <Pill tone="warn">Archived</Pill>
+                ) : (
+                  <Pill tone={STATUS[x.status].tone}>{STATUS[x.status].t}</Pill>
+                ),
+            },
+            { h: 'Attendance', r: (x) => pct(x.attendancePercent) },
+            { h: 'Average result', r: (x) => pct(x.averagePercent) },
+            ...(manage && c.isCurrentYear
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (x: Detail['students'][number]) => (
+                      <ActionButton
+                        label="Remove"
+                        tone="danger"
+                        method="DELETE"
+                        endpoint={`/academics/classes/${c.id}/students/${x.userId}`}
+                        confirm={`Remove ${x.name} from ${c.name}?`}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="students" title="Add students" sub="To this class">
+              {(free ?? []).length === 0 ? (
+                <p className="empty">Every active student already has a class this year.</p>
               ) : (
-                (x.rollNo ?? '—')
-              ),
-          },
-          { h: 'Name', r: (x) => <Link href={`/students/${x.userId}`}>{x.name}</Link> },
-          { h: 'Username', r: (x) => x.username ?? '—' },
-          {
-            h: 'Status',
-            r: (x) =>
-              x.archived ? (
-                <Pill tone="warn">Archived</Pill>
-              ) : (
-                <Pill tone={STATUS[x.status].tone}>{STATUS[x.status].t}</Pill>
-              ),
-          },
-          { h: 'Attendance', r: (x) => pct(x.attendancePercent) },
-          { h: 'Average result', r: (x) => pct(x.averagePercent) },
-          ...(manage && c.isCurrentYear
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (x: Detail['students'][number]) => (
-                    <ActionButton
-                      label="Remove"
-                      tone="danger"
-                      method="DELETE"
-                      endpoint={`/academics/classes/${c.id}/students/${x.userId}`}
-                      confirm={`Remove ${x.name} from ${c.name}?`}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      <h2>Subjects and teachers</h2>
-      <Table
-        rows={c.subjects}
-        id={(x) => x.subjectId}
-        empty="No subjects assigned to this class yet."
-        cols={[
-          { h: 'Subject', r: (x) => `${x.name}${x.code ? ` (${x.code})` : ''}` },
-          { h: 'Teacher', r: (x) => x.teacherName ?? <span className="muted">Not assigned</span> },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (x: Detail['subjects'][number]) => (
-                    <ActionButton
-                      label="Remove"
-                      tone="danger"
-                      method="DELETE"
-                      endpoint={`/academics/classes/${c.id}/subjects/${x.subjectId}`}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {manage && (
-        <div className="grid-2">
-          <Card title="Assign a subject">
-            <DataForm
-              inline
-              method="PUT"
-              endpoint={`/academics/classes/${c.id}/subjects/{subjectId}`}
-              submit="Assign"
-              fields={[
-                {
-                  name: 'subjectId',
-                  label: 'Subject',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    subjects ?? [],
-                    (x) => x.id,
-                    (x) => x.name,
-                  ),
-                },
-                {
-                  name: 'teacherUserId',
-                  label: 'Teacher',
-                  type: 'select',
-                  options: opts(
-                    teachers,
-                    (t) => t.userId,
-                    (t) => t.name,
-                  ),
-                },
-              ]}
-            />
-          </Card>
-          <Card title="Class details">
-            <DataForm
-              inline
-              method="PATCH"
-              endpoint={`/academics/classes/${c.id}`}
-              submit="Save"
-              fields={[
-                {
-                  name: 'level',
-                  label: 'Level',
-                  type: 'select',
-                  numeric: true,
-                  options: levelOptions,
-                  defaultValue: c.level === null ? '' : String(c.level),
-                },
-                {
-                  name: 'capacity',
-                  label: 'Capacity',
-                  type: 'number',
-                  min: 1,
-                  defaultValue: c.capacity ?? undefined,
-                },
-                {
-                  name: 'classTeacherUserId',
-                  label: 'Class teacher',
-                  type: 'select',
-                  defaultValue: c.classTeacherUserId ?? '',
-                  options: opts(
-                    teachers,
-                    (t) => t.userId,
-                    (t) => t.name,
-                  ),
-                },
-              ]}
-            />
-          </Card>
-          <Card title="Add students to this class">
-            {(free ?? []).length === 0 ? (
-              <p className="empty">Every active student already has a class this year.</p>
-            ) : (
+                <DataForm
+                  endpoint={`/academics/classes/${c.id}/students`}
+                  submit="Add selected"
+                  fields={[
+                    {
+                      name: 'studentUserIds',
+                      label: 'Students without a class',
+                      type: 'checks',
+                      options: opts(
+                        free ?? [],
+                        (x) => x.userId,
+                        (x) => x.name,
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </SideCard>
+          </div>
+        )}
+      </div>
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Subjects and teachers"
+          unit={['subject', 'subjects']}
+          rows={c.subjects}
+          id={(x) => x.subjectId}
+          empty="No subjects assigned to this class yet."
+          cols={[
+            { h: 'Subject', r: (x) => `${x.name}${x.code ? ` (${x.code})` : ''}` },
+            {
+              h: 'Teacher',
+              r: (x) => x.teacherName ?? <span className="muted">Not assigned</span>,
+            },
+            ...(manage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (x: Detail['subjects'][number]) => (
+                      <ActionButton
+                        label="Remove"
+                        tone="danger"
+                        method="DELETE"
+                        endpoint={`/academics/classes/${c.id}/subjects/${x.subjectId}`}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="book" title="Assign a subject">
               <DataForm
-                endpoint={`/academics/classes/${c.id}/students`}
-                submit="Add selected"
+                inline
+                method="PUT"
+                endpoint={`/academics/classes/${c.id}/subjects/{subjectId}`}
+                submit="Assign"
                 fields={[
                   {
-                    name: 'studentUserIds',
-                    label: 'Students without a class',
-                    type: 'checks',
+                    name: 'subjectId',
+                    label: 'Subject',
+                    type: 'select',
+                    required: true,
                     options: opts(
-                      free ?? [],
-                      (x) => x.userId,
+                      subjects ?? [],
+                      (x) => x.id,
                       (x) => x.name,
+                    ),
+                  },
+                  {
+                    name: 'teacherUserId',
+                    label: 'Teacher',
+                    type: 'select',
+                    options: opts(
+                      teachers,
+                      (t) => t.userId,
+                      (t) => t.name,
                     ),
                   },
                 ]}
               />
-            )}
-          </Card>
-        </div>
+            </SideCard>
+          </div>
+        )}
+      </div>
+      {manage && (
+        <Card title="Class details">
+          <DataForm
+            inline
+            method="PATCH"
+            endpoint={`/academics/classes/${c.id}`}
+            submit="Save"
+            fields={[
+              {
+                name: 'level',
+                label: 'Level',
+                type: 'select',
+                numeric: true,
+                options: levelOptions,
+                defaultValue: c.level === null ? '' : String(c.level),
+              },
+              {
+                name: 'capacity',
+                label: 'Capacity',
+                type: 'number',
+                min: 1,
+                defaultValue: c.capacity ?? undefined,
+              },
+              {
+                name: 'classTeacherUserId',
+                label: 'Class teacher',
+                type: 'select',
+                defaultValue: c.classTeacherUserId ?? '',
+                options: opts(
+                  teachers,
+                  (t) => t.userId,
+                  (t) => t.name,
+                ),
+              },
+            ]}
+          />
+        </Card>
       )}
     </div>
   );

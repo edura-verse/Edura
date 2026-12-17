@@ -2,7 +2,7 @@ import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DateInput } from '../../../date-input';
 import { ActionButton, DataForm } from '../../kit';
-import { PageHead, Pill, Table } from '../../ui';
+import { PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Income & Expenses' };
 
@@ -34,6 +34,7 @@ export default async function Ledger({
   const rows = (await apiGet<L[]>(`/finance/ledger?${q}`)) ?? [];
   const live = rows.filter((r) => !r.voided);
   const inc = live.filter((r) => r.kind === 'income').reduce((n, r) => n + r.amountMinor, 0);
+  const manage = can(s, 'finance:manage');
   const exp = live.filter((r) => r.kind === 'expense').reduce((n, r) => n + r.amountMinor, 0);
   return (
     <div className="stack">
@@ -71,73 +72,84 @@ export default async function Ledger({
         Income <strong>{pkr(inc)}</strong> · Expenses <strong>{pkr(exp)}</strong> · Net{' '}
         <strong>{pkr(inc - exp)}</strong>
       </p>
-      <Table
-        rows={rows}
-        id={(r) => r.id}
-        empty="No entries for this filter."
-        cols={[
-          { h: 'Date', r: (r) => fmtDate(r.onDate) },
-          { h: 'Type', r: (r) => <Pill tone={r.kind === 'income' ? 'ok' : 'warn'}>{r.kind}</Pill> },
-          { h: 'Category', r: (r) => r.category },
-          { h: 'Amount', r: (r) => (r.voided ? <s>{pkr(r.amountMinor)}</s> : pkr(r.amountMinor)) },
-          { h: 'Reference', r: (r) => r.reference ?? '—' },
-          { h: 'Note', r: (r) => (r.voided ? `Voided: ${r.voidReason}` : (r.note ?? '')) },
-          { h: 'By', r: (r) => r.recordedBy },
-          ...(can(s, 'finance:manage')
-            ? [{ h: '', right: true, r: (r: L) => (r.voided ? null : <VoidForm id={r.id} />) }]
-            : []),
-        ]}
-      />
-      {can(s, 'finance:manage') && (
-        <>
-          <h2>Add an entry</h2>
-          <DataForm
-            endpoint="/finance/ledger"
-            campus="shared"
-            submit="Save entry"
-            fields={[
-              {
-                name: 'kind',
-                label: 'Type',
-                type: 'select',
-                required: true,
-                options: [
-                  { value: 'income', label: 'Income' },
-                  { value: 'expense', label: 'Expense' },
-                ],
-              },
-              {
-                name: 'category',
-                label: 'Category',
-                required: true,
-                hint: `e.g. ${[...INCOME, ...EXPENSE].join(', ')}`,
-              },
-              {
-                name: 'amountMinor',
-                label: 'Amount (PKR)',
-                type: 'number',
-                money: true,
-                required: true,
-                min: 1,
-              },
-              {
-                name: 'onDate',
-                label: 'Date',
-                type: 'date',
-                required: true,
-                defaultValue: todayPk(),
-              },
-              { name: 'reference', label: 'Payment reference / voucher no.', maxLength: 100 },
-              {
-                name: 'attachmentRef',
-                label: 'Attachment (link or file reference)',
-                maxLength: 300,
-              },
-              { name: 'note', label: 'Note', type: 'textarea', maxLength: 500 },
-            ]}
-          />
-        </>
-      )}
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Entries"
+          unit={['entry', 'entries']}
+          rows={rows}
+          id={(r) => r.id}
+          empty="No entries for this filter."
+          cols={[
+            { h: 'Date', r: (r) => fmtDate(r.onDate) },
+            {
+              h: 'Type',
+              r: (r) => <Pill tone={r.kind === 'income' ? 'ok' : 'warn'}>{r.kind}</Pill>,
+            },
+            { h: 'Category', r: (r) => r.category },
+            {
+              h: 'Amount',
+              r: (r) => (r.voided ? <s>{pkr(r.amountMinor)}</s> : pkr(r.amountMinor)),
+            },
+            { h: 'Reference', r: (r) => r.reference ?? '—' },
+            { h: 'Note', r: (r) => (r.voided ? `Voided: ${r.voidReason}` : (r.note ?? '')) },
+            { h: 'By', r: (r) => r.recordedBy },
+            ...(manage
+              ? [{ h: '', right: true, r: (r: L) => (r.voided ? null : <VoidForm id={r.id} />) }]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="fees" title="Add an entry" sub="Income or expense">
+              <DataForm
+                endpoint="/finance/ledger"
+                campus="shared"
+                submit="Save entry"
+                fields={[
+                  {
+                    name: 'kind',
+                    label: 'Type',
+                    type: 'select',
+                    required: true,
+                    options: [
+                      { value: 'income', label: 'Income' },
+                      { value: 'expense', label: 'Expense' },
+                    ],
+                  },
+                  {
+                    name: 'category',
+                    label: 'Category',
+                    required: true,
+                    hint: `e.g. ${[...INCOME, ...EXPENSE].join(', ')}`,
+                  },
+                  {
+                    name: 'amountMinor',
+                    label: 'Amount (PKR)',
+                    type: 'number',
+                    money: true,
+                    required: true,
+                    min: 1,
+                  },
+                  {
+                    name: 'onDate',
+                    label: 'Date',
+                    type: 'date',
+                    required: true,
+                    defaultValue: todayPk(),
+                  },
+                  { name: 'reference', label: 'Payment reference / voucher no.', maxLength: 100 },
+                  {
+                    name: 'attachmentRef',
+                    label: 'Attachment (link or file reference)',
+                    maxLength: 300,
+                  },
+                  { name: 'note', label: 'Note', type: 'textarea', maxLength: 500 },
+                ]}
+              />
+            </SideCard>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

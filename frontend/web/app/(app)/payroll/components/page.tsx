@@ -2,7 +2,7 @@ import { pkr } from '../../../../lib/format';
 import { apiGet, can } from '../../../../lib/session';
 import { ActionButton, DataForm, type Field } from '../../kit';
 import { ModalButton } from '../../modal-button';
-import { Card, PageHead, Pill, Table } from '../../ui';
+import { PageHead, Pill, SideCard, Table } from '../../ui';
 import { CALC_LABEL, payrollPage, pctText } from '../shared';
 
 export const metadata = { title: 'Salary Components' };
@@ -111,88 +111,94 @@ export default async function Components() {
         title="Salary Components"
         sub="The building blocks of pay: allowances and deductions. Put them together in a Salary Structure, then give a structure to each staff member."
       />
-      {manage && (
-        <Card title="Add a component">
-          <DataForm
-            endpoint="/payroll/components"
-            submit="Add component"
-            fields={fields()}
-            done="Component added."
-          />
-        </Card>
-      )}
-      <Table
-        rows={rows}
-        id={(c) => c.id}
-        empty="No components yet. Add the allowances and deductions your organization pays, such as House Rent or Provident Fund."
-        cols={[
-          { h: 'Name', r: (c) => c.name },
-          { h: 'Type', r: (c) => (c.kind === 'earning' ? 'Earning' : 'Deduction') },
-          { h: 'Worked out as', r: (c) => CALC_LABEL[c.calc] ?? c.calc },
-          {
-            h: 'Value',
-            r: (c) =>
-              c.bps != null ? (
-                pctText(c.bps)
-              ) : c.amountMinor != null ? (
-                pkr(c.amountMinor)
-              ) : (
-                <span className="muted">
-                  {c.calc.startsWith('per_') ? 'A day’s pay' : 'Worked out'}
-                </span>
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Components"
+          unit={['component', 'components']}
+          rows={rows}
+          id={(c) => c.id}
+          empty="No components yet. Add the allowances and deductions your organization pays, such as House Rent or Provident Fund."
+          cols={[
+            { h: 'Name', r: (c) => c.name },
+            { h: 'Type', r: (c) => (c.kind === 'earning' ? 'Earning' : 'Deduction') },
+            { h: 'Worked out as', r: (c) => CALC_LABEL[c.calc] ?? c.calc },
+            {
+              h: 'Value',
+              r: (c) =>
+                c.bps != null ? (
+                  pctText(c.bps)
+                ) : c.amountMinor != null ? (
+                  pkr(c.amountMinor)
+                ) : (
+                  <span className="muted">
+                    {c.calc.startsWith('per_') ? 'A day’s pay' : 'Worked out'}
+                  </span>
+                ),
+            },
+            { h: 'Taxable', r: (c) => (c.taxable ? 'Yes' : 'No') },
+            {
+              h: 'Status',
+              r: (c) => (
+                <Pill tone={c.active ? 'ok' : undefined}>{c.active ? 'In use' : 'Not in use'}</Pill>
               ),
-          },
-          { h: 'Taxable', r: (c) => (c.taxable ? 'Yes' : 'No') },
-          {
-            h: 'Status',
-            r: (c) => (
-              <Pill tone={c.active ? 'ok' : undefined}>{c.active ? 'In use' : 'Not in use'}</Pill>
-            ),
-          },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (c: Component) => (
-                    <div className="row">
-                      <ModalButton
-                        label="Edit"
-                        title={`Edit ${c.name}`}
-                        icon={null}
-                        className="btn small secondary"
-                      >
-                        <DataForm
-                          endpoint={`/payroll/components/${c.id}`}
+            },
+            ...(manage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (c: Component) => (
+                      <div className="row">
+                        <ModalButton
+                          label="Edit"
+                          title={`Edit ${c.name}`}
+                          icon={null}
+                          className="btn small secondary"
+                        >
+                          <DataForm
+                            endpoint={`/payroll/components/${c.id}`}
+                            method="PUT"
+                            submit="Save"
+                            fields={fields(c)}
+                            reset={false}
+                          />
+                        </ModalButton>
+                        <ActionButton
+                          label={c.active ? 'Stop using' : 'Use again'}
                           method="PUT"
-                          submit="Save"
-                          fields={fields(c)}
-                          reset={false}
+                          endpoint={`/payroll/components/${c.id}`}
+                          body={{
+                            name: c.name,
+                            kind: c.kind,
+                            calc: c.calc,
+                            amountMinor: c.amountMinor,
+                            bps: c.bps,
+                            graceUnits: c.graceUnits,
+                            taxable: c.taxable,
+                            position: c.position,
+                            active: !c.active,
+                          }}
                         />
-                      </ModalButton>
-                      <ActionButton
-                        label={c.active ? 'Stop using' : 'Use again'}
-                        method="PUT"
-                        endpoint={`/payroll/components/${c.id}`}
-                        body={{
-                          name: c.name,
-                          kind: c.kind,
-                          calc: c.calc,
-                          amountMinor: c.amountMinor,
-                          bps: c.bps,
-                          graceUnits: c.graceUnits,
-                          taxable: c.taxable,
-                          position: c.position,
-                          active: !c.active,
-                        }}
-                      />
-                    </div>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="plus" title="Add a component">
+              <DataForm
+                endpoint="/payroll/components"
+                submit="+ Add component"
+                fields={fields()}
+                done="Component added."
+              />
+            </SideCard>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

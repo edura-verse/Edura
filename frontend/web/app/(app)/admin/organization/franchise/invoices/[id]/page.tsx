@@ -78,8 +78,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           )}
         </dl>
       </section>
-      <h2>Payments received</h2>
       <Table
+        title="Payments received"
+        unit={['payment', 'payments']}
         rows={inv.payments}
         id={(r) => r.id}
         empty="No payment yet."
@@ -90,8 +91,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           { h: 'Amount', r: (r) => pkr(r.amountMinor), right: true },
         ]}
       />
-      <h2>Adjustments</h2>
       <Table
+        title="Adjustments"
+        unit={['adjustment', 'adjustments']}
         rows={inv.adjustments}
         id={(r) => r.id}
         empty="No adjustment."

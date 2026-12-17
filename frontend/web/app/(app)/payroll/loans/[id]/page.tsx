@@ -128,6 +128,8 @@ export default async function LoanDetail({ params }: { params: Promise<{ id: str
       )}
       {pending && <p className="notice-ok">A change to this loan is waiting for approval.</p>}
       <Table
+        title="Installments"
+        unit={['installment', 'installments']}
         rows={l.schedule}
         id={(i) => i.id}
         empty="No installments."

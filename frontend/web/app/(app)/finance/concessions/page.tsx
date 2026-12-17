@@ -1,7 +1,7 @@
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, opts, PageHead, Pill, Table } from '../../ui';
+import { Card, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Concessions & Scholarships' };
 
@@ -49,113 +49,123 @@ export default async function Concessions() {
         title="Concessions & Scholarships"
         sub="A reduction that applies on its own to every new voucher of a student, within its dates. Each one is checked and approved before it starts. Vouchers already made are not changed."
       />
-      <Table
-        rows={rows ?? []}
-        id={(r) => r.id}
-        empty="No concessions yet."
-        cols={[
-          { h: 'Student', r: (r) => r.studentName },
-          { h: 'Kind', r: (r) => r.kind },
-          { h: 'Reduction', r: (r) => (r.bps ? `${r.bps / 100}%` : pkr(r.fixedMinor ?? 0)) },
-          { h: 'On', r: (r) => r.headName ?? 'Every charge' },
-          {
-            h: 'From',
-            r: (r) => `${fmtDate(r.fromDate)}${r.toDate ? ` to ${fmtDate(r.toDate)}` : ''}`,
-          },
-          { h: 'Reason', r: (r) => r.reason },
-          {
-            h: 'Status',
-            r: (r) => <Pill tone={STATUS[r.status]?.[1]}>{STATUS[r.status]?.[0] ?? r.status}</Pill>,
-          },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (r: Row) =>
-                    r.status === 'active' || r.status === 'pending' ? (
-                      <ActionButton
-                        label="End"
-                        endpoint={`/fees/concessions/${r.id}/end`}
-                        confirm="End this concession? New vouchers will no longer get it."
-                      />
-                    ) : null,
-                },
-              ]
-            : []),
-        ]}
-      />
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Concessions"
+          unit={['concession', 'concessions']}
+          rows={rows ?? []}
+          id={(r) => r.id}
+          empty="No concessions yet."
+          cols={[
+            { h: 'Student', r: (r) => r.studentName },
+            { h: 'Kind', r: (r) => r.kind },
+            { h: 'Reduction', r: (r) => (r.bps ? `${r.bps / 100}%` : pkr(r.fixedMinor ?? 0)) },
+            { h: 'On', r: (r) => r.headName ?? 'Every charge' },
+            {
+              h: 'From',
+              r: (r) => `${fmtDate(r.fromDate)}${r.toDate ? ` to ${fmtDate(r.toDate)}` : ''}`,
+            },
+            { h: 'Reason', r: (r) => r.reason },
+            {
+              h: 'Status',
+              r: (r) => (
+                <Pill tone={STATUS[r.status]?.[1]}>{STATUS[r.status]?.[0] ?? r.status}</Pill>
+              ),
+            },
+            ...(manage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (r: Row) =>
+                      r.status === 'active' || r.status === 'pending' ? (
+                        <ActionButton
+                          label="End"
+                          endpoint={`/fees/concessions/${r.id}/end`}
+                          confirm="End this concession? New vouchers will no longer get it."
+                        />
+                      ) : null,
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="medal" title="New concession" sub="Starts once it is approved">
+              <DataForm
+                endpoint="/fees/concessions"
+                submit="Request concession"
+                done="Saved. It starts once it is approved."
+                fields={[
+                  {
+                    name: 'studentUserId',
+                    label: 'Student',
+                    type: 'select',
+                    required: true,
+                    options: opts(
+                      students ?? [],
+                      (c) => c.userId,
+                      (c) => c.name,
+                    ),
+                  },
+                  {
+                    name: 'kind',
+                    label: 'Kind',
+                    type: 'select',
+                    required: true,
+                    options: ['scholarship', 'discount', 'concession'].map((x) => ({
+                      value: x,
+                      label: x,
+                    })),
+                  },
+                  {
+                    name: 'feeHeadId',
+                    label: 'Only on this fee head (empty = every charge)',
+                    type: 'select',
+                    options: opts(
+                      activeHeads,
+                      (h) => h.id,
+                      (h) => h.name,
+                    ),
+                  },
+                  {
+                    name: 'bps',
+                    label: 'Percentage off (basis points: 1000 = 10%)',
+                    type: 'number',
+                    min: 1,
+                    max: 10000,
+                  },
+                  {
+                    name: 'fixedMinor',
+                    label: 'or a fixed amount off each voucher (PKR)',
+                    type: 'number',
+                    money: true,
+                    min: 1,
+                  },
+                  {
+                    name: 'fromDate',
+                    label: 'From',
+                    type: 'date',
+                    required: true,
+                    defaultValue: today,
+                  },
+                  { name: 'toDate', label: 'Until (optional)', type: 'date' },
+                  {
+                    name: 'reason',
+                    label: 'Reason',
+                    type: 'textarea',
+                    required: true,
+                    maxLength: 300,
+                  },
+                ]}
+              />
+            </SideCard>
+          </div>
+        )}
+      </div>
       {manage && (
         <div className="grid-2">
-          <Card title="New concession">
-            <DataForm
-              endpoint="/fees/concessions"
-              submit="Request concession"
-              done="Saved. It starts once it is approved."
-              fields={[
-                {
-                  name: 'studentUserId',
-                  label: 'Student',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    students ?? [],
-                    (c) => c.userId,
-                    (c) => c.name,
-                  ),
-                },
-                {
-                  name: 'kind',
-                  label: 'Kind',
-                  type: 'select',
-                  required: true,
-                  options: ['scholarship', 'discount', 'concession'].map((x) => ({
-                    value: x,
-                    label: x,
-                  })),
-                },
-                {
-                  name: 'feeHeadId',
-                  label: 'Only on this fee head (empty = every charge)',
-                  type: 'select',
-                  options: opts(
-                    activeHeads,
-                    (h) => h.id,
-                    (h) => h.name,
-                  ),
-                },
-                {
-                  name: 'bps',
-                  label: 'Percentage off (basis points: 1000 = 10%)',
-                  type: 'number',
-                  min: 1,
-                  max: 10000,
-                },
-                {
-                  name: 'fixedMinor',
-                  label: 'or a fixed amount off each voucher (PKR)',
-                  type: 'number',
-                  money: true,
-                  min: 1,
-                },
-                {
-                  name: 'fromDate',
-                  label: 'From',
-                  type: 'date',
-                  required: true,
-                  defaultValue: today,
-                },
-                { name: 'toDate', label: 'Until (optional)', type: 'date' },
-                {
-                  name: 'reason',
-                  label: 'Reason',
-                  type: 'textarea',
-                  required: true,
-                  maxLength: 300,
-                },
-              ]}
-            />
-          </Card>
           <Card title="Sibling discount">
             <p className="muted">
               Brothers and sisters of one family (sharing a guardian) get a reduction in the order

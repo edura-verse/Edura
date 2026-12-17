@@ -168,6 +168,13 @@ export function Topbar({
   };
   const portal = PORTAL(roles);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0).toUpperCase())
+      .join('') || '?';
 
   return (
     <>
@@ -432,6 +439,9 @@ export function Topbar({
             aria-haspopup="true"
             onClick={() => setOpen(open === 'account' ? null : 'account')}
           >
+            <span className="tb-initials" aria-hidden="true">
+              {initials}
+            </span>
             <span>
               <strong>{name}</strong>
               <small>Account settings</small>

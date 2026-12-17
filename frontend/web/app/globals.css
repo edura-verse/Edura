@@ -6069,8 +6069,8 @@ mark,
   position: relative;
   isolation: isolate;
   align-items: center;
-  min-height: 150px;
-  padding: 28px 32px;
+  min-height: 132px;
+  padding: 24px 32px;
   overflow: hidden;
   color: #fff;
   background:
@@ -6090,13 +6090,21 @@ mark,
 }
 /* The menu section ("ACADEMICS") above the title; absent on pages outside the menu. */
 .app .content .page-head:not(.card .page-head)::before {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px 10px 4px 22px;
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #b9dcc7;
+  color: #d4ecdd;
   content: var(--nav-section);
+  background:
+    radial-gradient(circle at 12px 50%, #b9dcc7 3px, transparent 3.5px), rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 99px;
 }
 .app .content .page-head:not(.card .page-head) h1 {
   font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.375rem);
@@ -6211,6 +6219,229 @@ mark,
     background: none;
     box-shadow: none;
   }
+}
+
+/* ---------- signed-in app: page layout pieces ----------
+   .filter-bar : one slim row of filters under the banner (label, control, button; .end pushed right).
+                 Every filter form drawn as a card (form.inline-form.card) gets the same look.
+   .page-split : the main list on the left, a column of side cards (.side-stack) on the right.
+   .table-title, .count-chip, .table-foot : a table card's heading, its count, its footer line. */
+.app .content :is(.filter-bar, form.inline-form.card) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 16px;
+}
+.app .content :is(.filter-bar, form.inline-form.card) > label {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.app .content :is(.filter-bar, form.inline-form.card) > label > svg {
+  color: var(--primary);
+}
+.app .content :is(.filter-bar, form.inline-form.card) select,
+.app .content :is(.filter-bar, form.inline-form.card) input:not([type="checkbox"], [type="radio"]) {
+  width: auto;
+  min-width: 180px;
+  height: 38px;
+  font-weight: 400;
+}
+.app .content :is(.filter-bar, form.inline-form.card) .btn {
+  height: 38px;
+}
+.app .content :is(.filter-bar, form.inline-form.card) .end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.app .content :is(.filter-bar, form.inline-form.card) .end svg {
+  color: var(--primary);
+}
+.page-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 20px;
+  align-items: start;
+}
+.side-stack {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 1100px) {
+  .page-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.side-card {
+  display: grid;
+  gap: 16px;
+}
+.card.side-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.side-card > header > div {
+  display: grid;
+  gap: 2px;
+}
+.side-card > header h2 {
+  font-size: 1rem;
+}
+.side-card > header small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.side-card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 10px;
+}
+/* A DataForm inside a side card: no second card around it, full-width submit. */
+.side-card .form.card {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.side-card .form {
+  gap: 14px;
+}
+/* A one-row form (inline-form) stacks in the narrow side column. */
+.side-card .form.inline-form {
+  display: grid;
+  align-items: stretch;
+}
+.side-card .form > .row .btn {
+  height: 36px;
+  padding: 0 14px;
+}
+.side-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.table-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.count-chip {
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  background: var(--primary-soft);
+  border-radius: 99px;
+}
+.toolbar .search.end {
+  flex: 0 1 300px;
+  margin-left: auto;
+}
+.table-foot {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+/* Tables: the row's name is a bold green link; Delete is plain red text. */
+.app .content .table td > a:first-child:not(.btn) {
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.app .content .table td > a:first-child:not(.btn):hover {
+  text-decoration: underline;
+}
+.app .content .table td .link-button.danger-text,
+.app .content .table td button.danger-text {
+  font-weight: 500;
+  text-decoration: none;
+}
+.app .content .table td {
+  padding-block: 9px;
+  font-size: 0.875rem;
+}
+.app .content .table th {
+  padding-block: 11px;
+}
+.app .content .table td select {
+  height: 34px;
+  font-size: 0.8125rem;
+}
+/* Form labels: "Optional" sits at the right end of the label line. */
+.app .content .form label:has(> .hint:first-child) {
+  position: relative;
+}
+.app .content .form label > .hint:first-child {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 0;
+}
+.app .content .form label > .hint:first-child::after {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+  content: "Optional";
+}
+/* The free-trial notice: a rounded strip inside the page margins. */
+.app > .trial-band {
+  margin: 16px 32px 0;
+  padding: 10px 16px;
+  border: 1px solid var(--ok-border);
+  border-radius: 12px;
+}
+.app > .trial-band .btn {
+  height: 32px;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.app > .trial-band .btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+@media (max-width: 900px) {
+  .app > .trial-band {
+    margin: 12px 16px 0;
+  }
+}
+/* Initials beside the account name in the top bar. */
+.tb-account .tb-initials {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 50%;
 }
 
 /* ---------- signed-in app: the Figma workspace shell (sidebar + slim top bar) ---------- */
@@ -6850,7 +7081,7 @@ mark,
 .tb-account {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 12px;
   padding: 6px 0 6px 20px;
   font: inherit;
   text-align: left;

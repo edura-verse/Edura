@@ -57,6 +57,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <InventoryTabs current="/inventory/items" />
       {item.kind === 'consumable' && (
         <Table
+          title="Stock by place"
+          unit={['place', 'places']}
           rows={item.levels}
           id={(r) => r.locationId}
           empty="None in stock anywhere."
