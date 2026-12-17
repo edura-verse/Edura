@@ -60,6 +60,8 @@ export function Topbar({
   const [menu, setMenu] = useState(false);
   // The menu section whose pages show in the drawer beside the sidebar.
   const [drawer, setDrawer] = useState<string | null>(null);
+  // Narrows the drawer's list as you type; cleared whenever another section opens.
+  const [find, setFind] = useState('');
   const bar = useRef<HTMLElement>(null);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Note[] | null>(null);
@@ -151,6 +153,19 @@ export function Topbar({
   const here = groups.find((g) => current && g.items.includes(current));
   const page = current?.label ?? 'Workspace';
   const drawn = groups.find((g) => !g.href && g.label === drawer);
+  const needle = find.trim().toLowerCase();
+  const shown = drawn
+    ? drawn.items.filter(
+        (i) =>
+          !needle ||
+          i.label.toLowerCase().includes(needle) ||
+          i.section?.toLowerCase().includes(needle),
+      )
+    : [];
+  const pick = (label: string) => {
+    setFind('');
+    setDrawer((d) => (d === label ? null : label));
+  };
   const portal = PORTAL(roles);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
 
@@ -204,7 +219,7 @@ export function Topbar({
                 aria-expanded={drawer === g.label}
                 aria-controls="sb-drawer"
                 title={drawer ? g.label : undefined}
-                onClick={() => setDrawer((d) => (d === g.label ? null : g.label))}
+                onClick={() => pick(g.label)}
               >
                 <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={18} />
                 <span className="sb-text">{g.label}</span>
@@ -236,8 +251,15 @@ export function Topbar({
         <>
           <section id="sb-drawer" className="sb-drawer" aria-label={`${drawn.label} pages`}>
             <div className="sb-drawer-head">
-              <Icon name={GROUP_ICON[drawn.label] ?? 'grid'} size={18} />
-              <strong>{drawn.label}</strong>
+              <span className="sb-drawer-badge">
+                <Icon name={GROUP_ICON[drawn.label] ?? 'grid'} size={18} />
+              </span>
+              <div>
+                <strong>{drawn.label}</strong>
+                <small>
+                  {drawn.items.length} {drawn.items.length === 1 ? 'page' : 'pages'}
+                </small>
+              </div>
               <button
                 type="button"
                 aria-label={`Close ${drawn.label}`}
@@ -246,10 +268,22 @@ export function Topbar({
                 <Icon name="close" size={18} />
               </button>
             </div>
+            {drawn.items.length > 8 && (
+              <label className="sb-drawer-find">
+                <Icon name="search" size={16} />
+                <span className="sr-only">Find a page in {drawn.label}</span>
+                <input
+                  type="search"
+                  value={find}
+                  placeholder={`Find in ${drawn.label}`}
+                  onChange={(e) => setFind(e.target.value)}
+                />
+              </label>
+            )}
             <ul>
-              {drawn.items.map((i, n) => (
+              {shown.map((i, n) => (
                 <Fragment key={i.href}>
-                  {drawn.split && i.section && i.section !== drawn.items[n - 1]?.section && (
+                  {drawn.split && i.section && i.section !== shown[n - 1]?.section && (
                     <li className="sb-section">{i.section}</li>
                   )}
                   <li>
@@ -258,11 +292,13 @@ export function Topbar({
                       aria-current={i === current ? 'page' : undefined}
                       onClick={(e) => openFeature(e, i.href, i.label)}
                     >
-                      {i.label}
+                      <Icon name={itemIcon(i.label, i.href)} size={16} />
+                      <span>{i.label}</span>
                     </Link>
                   </li>
                 </Fragment>
               ))}
+              {shown.length === 0 && <li className="sb-drawer-empty">No pages match “{find}”.</li>}
             </ul>
           </section>
           <button
@@ -466,13 +502,51 @@ export function Topbar({
 
 const GROUP_ICON: Record<string, IconName> = {
   Academics: 'book',
-  Results: 'chart',
+  Results: 'medal',
+  'AI Teacher': 'teacher',
   People: 'students',
+  HR: 'staff',
+  Admissions: 'cap',
   Communication: 'chat',
   Finance: 'fees',
+  Reports: 'chart',
   Admin: 'settings',
   'My Account': 'user',
 };
+
+/** A page's icon in the drawer, from words in its name or address (first match wins). */
+const ITEM_ICON: [RegExp, IconName][] = [
+  [/attendance|phones/, 'attendance'],
+  [/calendar|timetable|period|leave|schedul/, 'calendar'],
+  [
+    /fee|payment|receipt|voucher|finance|ledger|payroll|refund|concession|defaulter|collect|loan|salar/,
+    'fees',
+  ],
+  [/exam|paper|gradebook|quiz|assessment|aptitude|remark|comment/, 'assessments'],
+  [/certificate|leaderboard|appraisal|result/, 'medal'],
+  [/report|overview|dashboard|comparison|usage/, 'chart'],
+  [/library|course|pathway|subject|revise|learn|lesson|book/, 'book'],
+  [
+    /homework|worksheet|template|enquir|follow|review|requisition|approval|policy|polic|incident|form|field/,
+    'clipboard',
+  ],
+  [/message|discussion|inbox|chat|assistant/, 'chat'],
+  [/compose|campaign|announce|communication|notice/, 'megaphone'],
+  [/meeting|live/, 'volume'],
+  [/play/, 'play'],
+  [/staff|teacher|hr\b|collector/, 'staff'],
+  [/student|class|alumni|famil|people|user|admission|pipeline/, 'students'],
+  [/role|security|password|audit|archived/, 'shield'],
+  [/promotion|move|adjust|reconcil/, 'repeat'],
+  [/inventory|stock|item|asset|supplier|purchase|store|receive|label/, 'building'],
+  [/setting|integration|gateway|provider|background|subscription|campus|organi/, 'settings'],
+  [/account|my\b/, 'user'],
+  [/ai|generat/, 'star'],
+];
+function itemIcon(label: string, href: string): IconName {
+  const text = `${label} ${href}`.toLowerCase();
+  return ITEM_ICON.find(([re]) => re.test(text))?.[1] ?? 'circle';
+}
 
 /** The portal named in the Figma shell, from the person's roles. */
 function PORTAL(roles: string[]): { label: string; home: string } {
