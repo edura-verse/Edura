@@ -23,6 +23,8 @@ export interface AiAsk {
   temperature?: number;
   /** os-s9: skip the cache both ways (a regenerate or a retry must not be handed an old or unchecked answer). */
   fresh?: boolean;
+  /** How long to wait for the model; default AI_TIMEOUT_MS (AI_GENERATION_TIMEOUT_MS for `teacher.*`), never above the latter. */
+  timeoutMs?: number;
   /** os-s9: this call counts against the institute's monthly quota of N generations (kept in the database). */
   monthlyQuota?: number;
 }
@@ -221,9 +223,11 @@ export class AiService {
       return refuse(limited);
     }
     try {
-      const timeoutMs = isGeneration(ask.feature)
-        ? this.env.AI_GENERATION_TIMEOUT_MS
-        : this.env.AI_TIMEOUT_MS;
+      const timeoutMs = Math.min(
+        ask.timeoutMs ??
+          (isGeneration(ask.feature) ? this.env.AI_GENERATION_TIMEOUT_MS : this.env.AI_TIMEOUT_MS),
+        this.env.AI_GENERATION_TIMEOUT_MS,
+      );
       const r = this.chain
         ? await this.chain.complete(
             { system: ask.system, user: ask.user, maxTokens, temperature },

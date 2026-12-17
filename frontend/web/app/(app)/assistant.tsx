@@ -1,20 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
 import s from './rahbar.module.css';
 import { type Mood, RahbarBot } from './rahbar-bot';
 import { ReadAloud } from './read-aloud';
 
+interface CardField {
+  key: string;
+  label: string;
+  type: string;
+  required: boolean;
+  value: string;
+  options?: { value: string; label: string }[];
+}
+interface Card {
+  name: string;
+  title: string;
+  fields: CardField[];
+}
 interface Reply {
-  kind: 'answer' | 'guide' | 'denied' | 'unsure';
+  kind: 'answer' | 'guide' | 'denied' | 'unsure' | 'action';
   lang: 'en' | 'ru' | 'ur';
   title: string;
   lines: string[];
   link?: { href: string; label: string };
   suggestions?: string[];
+  card?: Card;
 }
 type Msg = { id: number } & (
   | { from: 'me'; text: string }
@@ -100,11 +114,13 @@ export function Assistant() {
     const question = q.trim();
     if (!question || busy) return;
     const mine = seq.current++;
+    // Only the person's own earlier questions go back (Rahbar's answers carry real names).
+    const earlier = msgs.flatMap((m) => (m.from === 'me' ? [m.text] : [])).slice(-4);
     setMsgs((m) => [...m, { id: mine, from: 'me', text: question }]);
     setText('');
     setBusy(true);
     setMood('thinking');
-    const res = await send('POST', '/assistant/ask', { text: question });
+    const res = await send('POST', '/assistant/ask', { text: question, earlier });
     setBusy(false);
     setMood(res.ok && (res.data as unknown as Reply).kind !== 'denied' ? 'happy' : 'oops');
     const id = seq.current++;
@@ -114,6 +130,33 @@ export function Assistant() {
         ? { id, from: 'bot', reply: res.data as unknown as Reply }
         : { id, from: 'error', text: messageFor(res.data.code) },
     ]);
+  }
+  /** Confirm on a card: the action runs through its own route as this person. */
+  async function confirm(card: Card, values: Record<string, string>): Promise<boolean> {
+    setBusy(true);
+    setMood('thinking');
+    const res = await send('POST', '/assistant/act', { action: card.name, values });
+    setBusy(false);
+    setMood(res.ok ? 'happy' : 'oops');
+    const id = seq.current++;
+    const done = res.data as unknown as { title: string; lines: string[]; link?: string };
+    setMsgs((m) => [
+      ...m,
+      res.ok
+        ? {
+            id,
+            from: 'bot',
+            reply: {
+              kind: 'answer',
+              lang: 'en',
+              title: done.title,
+              lines: done.lines,
+              ...(done.link ? { link: { href: done.link, label: 'Open in Edura' } } : {}),
+            },
+          }
+        : { id, from: 'error', text: messageFor(res.data.code) },
+    ]);
+    return res.ok;
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -158,7 +201,12 @@ export function Assistant() {
                   lang={m.reply.lang === 'ur' ? 'ur' : 'en'}
                 >
                   <strong>{m.reply.title}</strong>
-                  <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
+                  {!m.reply.card && (
+                    <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
+                  )}
+                  {m.reply.card && (
+                    <ActionCard card={m.reply.card} busy={busy} onConfirm={confirm} />
+                  )}
                   {m.reply.lines.length > 0 && (
                     <ul>
                       {m.reply.lines.map((l, j) => (
@@ -272,5 +320,179 @@ export function Assistant() {
         <RahbarBot mood={mood} size={80} poke={poke} />
       </button>
     </>
+  );
+}
+
+const INPUT: Record<string, string> = {
+  email: 'email',
+  tel: 'tel',
+  date: 'date',
+  number: 'number',
+  money: 'number',
+};
+
+/** Rahbar's proposed change: nothing happens until the person checks the values and confirms. */
+/** Up to this many choices show as option buttons (a multiple-choice question); more stay a list. */
+const BUTTONS = 6;
+/** Lists longer than this get a search box. */
+const SEARCH = 10;
+
+/**
+ * Rahbar's proposed change as one quiz card (owner 2026-12-15): everything still missing is asked
+ * at once, short choices as option buttons, the rest as labelled boxes. Nothing happens until the
+ * person presses Confirm.
+ */
+function ActionCard({
+  card,
+  busy,
+  onConfirm,
+}: {
+  card: Card;
+  busy: boolean;
+  onConfirm: (card: Card, values: Record<string, string>) => Promise<boolean>;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(card.fields.map((f) => [f.key, f.value])),
+  );
+  const [find, setFind] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState<string[]>([]);
+  const [state, setState] = useState<'open' | 'done' | 'cancelled'>('open');
+  const uid = useId();
+  const set = (k: string, v: string) => {
+    setValues((x) => ({ ...x, [k]: v }));
+    setMissing((m) => m.filter((x) => x !== k));
+  };
+  if (state !== 'open')
+    return (
+      <p className="muted">{state === 'done' ? 'Done.' : 'Cancelled. Nothing was changed.'}</p>
+    );
+  const blank = card.fields.filter((f) => f.required && !values[f.key]?.trim()).length;
+  return (
+    <form
+      className={s.card}
+      noValidate
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const empty = card.fields.filter((f) => f.required && !values[f.key]?.trim());
+        if (empty.length) {
+          setMissing(empty.map((f) => f.key));
+          return;
+        }
+        if (await onConfirm(card, values)) setState('done');
+      }}
+    >
+      <p className={s.cardHint}>
+        {blank
+          ? `Fill in the ${blank === 1 ? 'blank' : `${blank} blanks`} marked *, check the rest, then press Confirm.`
+          : 'Check the details, then press Confirm.'}
+      </p>
+      {card.fields.map((f) => {
+        const id = `${uid}-${f.key}`;
+        const bad = missing.includes(f.key);
+        const title = (
+          <span>
+            {f.label}
+            {f.required && ' *'}
+          </span>
+        );
+        if (f.options && f.options.length <= BUTTONS)
+          return (
+            <fieldset key={f.key} className={`${s.choices} ${bad ? s.bad : ''}`}>
+              <legend>{title}</legend>
+              {f.options.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`chip ${s.choice}`}
+                  aria-pressed={values[f.key] === o.value}
+                  onClick={() =>
+                    set(f.key, values[f.key] === o.value && !f.required ? '' : o.value)
+                  }
+                >
+                  {o.label}
+                </button>
+              ))}
+            </fieldset>
+          );
+        if (f.options) {
+          const q = (find[f.key] ?? '').toLowerCase();
+          const shown = f.options.filter(
+            (o) => !q || o.value === values[f.key] || o.label.toLowerCase().includes(q),
+          );
+          return (
+            <label key={f.key} htmlFor={id} className={bad ? s.bad : undefined}>
+              {title}
+              {f.options.length > SEARCH && (
+                <input
+                  type="search"
+                  dir="auto"
+                  placeholder="Search…"
+                  aria-label={`Search ${f.label}`}
+                  value={find[f.key] ?? ''}
+                  onChange={(e) => setFind((x) => ({ ...x, [f.key]: e.target.value }))}
+                />
+              )}
+              <select
+                id={id}
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(f.key, e.target.value)}
+              >
+                <option value="">{shown.length ? 'Choose…' : 'Nothing matches'}</option>
+                {shown.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
+        return (
+          <label key={f.key} htmlFor={id} className={bad ? s.bad : undefined}>
+            {title}
+            {f.type === 'textarea' ? (
+              <textarea
+                id={id}
+                dir="auto"
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(f.key, e.target.value)}
+              />
+            ) : (
+              <input
+                id={id}
+                dir="auto"
+                type={INPUT[f.type] ?? 'text'}
+                step={f.type === 'money' ? '0.01' : undefined}
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(f.key, e.target.value)}
+              />
+            )}
+          </label>
+        );
+      })}
+      {missing.length > 0 && (
+        <p className={s.badNote} role="alert">
+          Still blank:{' '}
+          {card.fields
+            .filter((f) => missing.includes(f.key))
+            .map((f) => f.label)
+            .join(', ')}
+          .
+        </p>
+      )}
+      <div className={s.cardButtons}>
+        <button type="submit" className="btn small" disabled={busy}>
+          Confirm
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          disabled={busy}
+          onClick={() => setState('cancelled')}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

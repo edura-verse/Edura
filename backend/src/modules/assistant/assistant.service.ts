@@ -12,6 +12,7 @@ import { CommunicationsService } from '../communications/application/communicati
 import { CoursesService, type Scope } from '../courses/application/courses.service.js';
 import { FeesService } from '../fees/application/fees.service.js';
 import { PeopleService } from '../people/application/people.service.js';
+import { type Card, RahbarAgent } from './agent.js';
 import { DAYS, pkr, statusWord, translator } from './answers.js';
 import { GUIDES } from './content/guides.js';
 import { INTENTS } from './content/intents.js';
@@ -21,13 +22,15 @@ import { pick, routing } from './router.js';
 import { type Lang, normalize } from './text.js';
 
 export interface Reply {
-  kind: 'answer' | 'guide' | 'denied' | 'unsure';
+  kind: 'answer' | 'guide' | 'denied' | 'unsure' | 'action';
   intent?: string;
   lang: Lang;
   title: string;
   lines: string[];
   link?: { href: string; label: string };
   suggestions?: string[];
+  /** kind 'action': the form the person checks and confirms (POST /assistant/act). */
+  card?: Card;
 }
 
 type T = ReturnType<typeof translator>;
@@ -77,6 +80,7 @@ export class AssistantService extends TenantService {
     @Inject(TimetableService) private readonly timetable: TimetableService,
     @Inject(CommunicationsService) private readonly comms: CommunicationsService,
     @Inject(AiService) private readonly ai: AiService,
+    @Inject(RahbarAgent) private readonly agent: RahbarAgent,
   ) {
     super(db);
     // Fail at boot, not with a 500 later, if a trained intent has no answer.
@@ -85,7 +89,11 @@ export class AssistantService extends TenantService {
       throw new Error(`assistant intents without a handler: ${missing.map((i) => i.id)}`);
   }
 
-  async ask(auth: AuthContext, text: string): Promise<Reply> {
+  async ask(
+    auth: AuthContext,
+    text: string,
+    web?: { token: string; ip: string; earlier: string[] },
+  ): Promise<Reply> {
     const a = actorOf(auth);
     const ctx: Ctx = {
       family: auth.roles.some((r) => r === 'student' || r === 'guardian'),
@@ -95,6 +103,35 @@ export class AssistantService extends TenantService {
       guardian: auth.roles.includes('guardian'),
     };
     let u = understand(text, ctx);
+    // With AI on, Gemini answers first (agent.ts); without an answer from it, the engine below does.
+    const g =
+      this.ai.enabled && web?.token && auth.institutionId
+        ? await this.agent.answer(auth, web.token, web.ip, text, web.earlier)
+        : null;
+    if (g) {
+      const reply: Reply =
+        g.kind === 'action'
+          ? { kind: 'action', lang: u.lang, title: g.card.title, lines: [], card: g.card }
+          : (() => {
+              const [first = '', ...rest] = g.text.split('\n').filter((l) => l.trim());
+              return {
+                kind: 'answer' as const,
+                lang: u.lang,
+                title: first.replace(/^[-*]\s*/, ''),
+                lines: rest.map((l) => l.replace(/^\s*[-*•]\s*/, '')),
+                ...(g.link ? { link: { href: g.link, label: translator(u.lang)('open') } } : {}),
+              };
+            })();
+      await this.tenant(a, (tx) =>
+        this.audit(tx, a, 'assistant.asked', undefined, undefined, {
+          kind: reply.kind,
+          lang: reply.lang,
+          ai: 'agent',
+          ...(g.kind === 'action' ? { action: g.card.name } : {}),
+        }),
+      );
+      return reply;
+    }
     // With AI on, a question the engine is not sure of goes to the model, which only chooses among
     // the answers this caller is allowed (router.ts). No answer from it = the engine's own answer.
     const r = this.ai.enabled ? routing(text, ctx, u) : undefined;

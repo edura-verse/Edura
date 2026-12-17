@@ -182,9 +182,12 @@ describe('Rahbar through the Gemini chain', () => {
     const a = r.json() as { kind: string; link?: { href: string } };
     expect(a.kind).toBe('guide');
     expect(a.link?.href).toBe('/staff/new');
-    expect(calls.map((c) => c.model)).toEqual(['m-a', 'm-b']);
+    // The agent (agent.ts) is asked first; its reply is not the agreed JSON, so the engine's
+    // routing question goes to the model that is not full.
+    expect(calls.map((c) => c.model)).toEqual(['m-a', 'm-b', 'm-b']);
+    expect(calls[1]?.prompt).toMatch(/^Question: hire a teacher$/);
     expect(r.body).not.toContain(KEY);
     // Only the question and the option titles were sent.
-    expect(calls[1]?.prompt).toMatch(/^Asked by the school administrator: hire a teacher\n\n1\. /);
+    expect(calls[2]?.prompt).toMatch(/^Asked by the school administrator: hire a teacher\n\n1\. /);
   });
 });
