@@ -112,7 +112,7 @@ describe('the left menu', () => {
       'Communication/Notifications',
       'Communication/Review Chats',
       'Admin/Requisitions',
-      'Academics/Subject Attendance',
+      'Academics/Course Attendance',
       'My Account/Security',
     ])
       expect(owner).toContain(p);

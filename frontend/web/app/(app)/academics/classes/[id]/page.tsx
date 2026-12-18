@@ -29,7 +29,8 @@ interface Detail {
     attendancePercent: number | null;
     averagePercent: number | null;
   }[];
-  subjects: {
+  courses: {
+    courseId: string | null;
     subjectId: string;
     name: string;
     code: string | null;
@@ -44,9 +45,9 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const manage = s.permissions.includes('academics:manage');
   const c = await apiGet<Detail>(`/academics/classes/${id}`);
   if (!c) notFound();
-  const [subjects, staff, free] = manage
+  const canAddCourse = s.permissions.includes('courses:manage');
+  const [staff, free] = manage
     ? await Promise.all([
-        apiGet<{ id: string; name: string }[]>('/academics/subjects'),
         apiGet<{ userId: string; name: string; role: string; isTeacher: boolean }[]>(
           '/people/staff',
         ),
@@ -54,7 +55,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           `/academics/unassigned-students${c.sessionId ? `?sessionId=${c.sessionId}` : ''}`,
         ),
       ])
-    : [null, null, null];
+    : [null, null];
   const teachers = (staff ?? []).filter((x) => x.isTeacher || x.role === 'owner');
   // Archived students stay listed (a class keeps its history) but do not count as being in it.
   const inClass = c.students.filter((x) => x.status === 'enrolled' && !x.archived).length;
@@ -141,65 +142,31 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
             : []),
         ]}
       />
-      <h2>Subjects and teachers</h2>
+      <div className="row">
+        <h2>Courses and teachers</h2>
+        {canAddCourse && c.isCurrentYear && (
+          <Link className="btn secondary small" href={`/courses/new?classId=${c.id}`}>
+            New course
+          </Link>
+        )}
+      </div>
       <Table
-        rows={c.subjects}
+        rows={c.courses}
         id={(x) => x.subjectId}
-        empty="No subjects assigned to this class yet."
+        empty="No courses for this class yet."
         cols={[
-          { h: 'Subject', r: (x) => `${x.name}${x.code ? ` (${x.code})` : ''}` },
+          {
+            h: 'Course',
+            r: (x) => {
+              const label = `${x.name}${x.code ? ` (${x.code})` : ''}`;
+              return x.courseId ? <Link href={`/courses/${x.courseId}`}>{label}</Link> : label;
+            },
+          },
           { h: 'Teacher', r: (x) => x.teacherName ?? <span className="muted">Not assigned</span> },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (x: Detail['subjects'][number]) => (
-                    <ActionButton
-                      label="Remove"
-                      tone="danger"
-                      method="DELETE"
-                      endpoint={`/academics/classes/${c.id}/subjects/${x.subjectId}`}
-                    />
-                  ),
-                },
-              ]
-            : []),
         ]}
       />
       {manage && (
         <div className="grid-2">
-          <Card title="Assign a subject">
-            <DataForm
-              inline
-              method="PUT"
-              endpoint={`/academics/classes/${c.id}/subjects/{subjectId}`}
-              submit="Assign"
-              fields={[
-                {
-                  name: 'subjectId',
-                  label: 'Subject',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    subjects ?? [],
-                    (x) => x.id,
-                    (x) => x.name,
-                  ),
-                },
-                {
-                  name: 'teacherUserId',
-                  label: 'Teacher',
-                  type: 'select',
-                  options: opts(
-                    teachers,
-                    (t) => t.userId,
-                    (t) => t.name,
-                  ),
-                },
-              ]}
-            />
-          </Card>
           <Card title="Class details">
             <DataForm
               inline

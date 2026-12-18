@@ -17,7 +17,7 @@ interface Cls {
   classTeacherUserId: string | null;
   classTeacherName: string | null;
   students: number;
-  subjects: number;
+  courses: number;
 }
 interface Staff {
   userId: string;
@@ -125,7 +125,7 @@ export default async function ClassesPage({
                 c.students
               ),
           },
-          { h: 'Subjects', r: (c) => c.subjects },
+          { h: 'Courses', r: (c) => c.courses },
           ...(manage
             ? [
                 {
@@ -148,7 +148,7 @@ export default async function ClassesPage({
         <section className="card card-body stack-sm">
           <h2>Copy from another year</h2>
           <p className="muted">
-            Brings that year's sections, class names, capacity and each class's subjects into{' '}
+            Brings that year's sections, class names, capacity and each class's courses into{' '}
             {year.name}. Students are never copied: move them with{' '}
             <Link href="/academics/promotions">Promotions</Link>. Classes already in {year.name} are
             left as they are.
@@ -156,7 +156,7 @@ export default async function ClassesPage({
           <DataForm
             endpoint={`/academics/sessions/${year.id}/copy-structure`}
             submit={`Copy into ${year.name}`}
-            done="Copied. The classes and subjects are ready for this year."
+            done="Copied. The classes and courses are ready for this year."
             fields={[
               {
                 name: 'fromSessionId',
@@ -171,7 +171,7 @@ export default async function ClassesPage({
               },
               {
                 name: 'includeTeachers',
-                label: 'Also copy class teachers and subject teachers',
+                label: 'Also copy class teachers and course teachers',
                 type: 'checkbox',
               },
             ]}
@@ -182,7 +182,7 @@ export default async function ClassesPage({
         <section className="card card-body stack-sm">
           <h2>Use this class structure in other campuses</h2>
           <p className="muted">
-            Copies one campus's sections, classes, capacity and each class's shared subjects (from{' '}
+            Copies one campus's sections, classes, capacity and each class's courses (from{' '}
             {year.name}) into the campuses you tick, in their current year. A campus without a
             current year gets one with the same name and dates. Students and teachers are never
             copied, and classes a campus already has are left as they are.

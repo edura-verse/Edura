@@ -18,8 +18,8 @@ export interface PlanView {
 // ponytail: copy lives here; move it to the plans table if the owner wants to edit it without a release.
 const BASIC = [
   'Students, guardians, staff and alumni',
-  'Classes, subjects, timetables and the calendar',
-  'Daily and subject attendance, and homework',
+  'Classes, courses, timetables and the calendar',
+  'Daily and course attendance, and homework',
   'Courses, assignments and quizzes with marks',
   'Exam results, class leaderboard and certificates in your own designs',
   "Bank-challan fee vouchers, Collect Fee and each student's fee record",

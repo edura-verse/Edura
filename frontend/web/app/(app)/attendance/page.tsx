@@ -68,7 +68,7 @@ export default async function AttendancePage({
     <div className="stack">
       <div className="page-head-row">
         <div className="page-head">
-          <h1>Subject attendance</h1>
+          <h1>Course attendance</h1>
           <p>Choose a course, then the class, to take its attendance or see how it is going.</p>
         </div>
         <nav className="seg" aria-label="View">

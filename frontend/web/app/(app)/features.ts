@@ -331,14 +331,6 @@ export const FEATURES: Feature[] = [
       'Adds students to a class with roll numbers, moves them between classes, or removes them.',
   },
   {
-    title: 'Subjects',
-    path: 'Academics → Subjects',
-    href: '/academics/subjects',
-    perm: 'academics:manage',
-    about:
-      'The list of subjects your organization teaches, assigned to the classes that study them.',
-  },
-  {
     title: 'Timetables',
     path: 'Academics → Timetables',
     href: '/academics/timetable',
@@ -649,12 +641,12 @@ export const FEATURES: Feature[] = [
     about: 'Marks each student present, late or absent for the day.',
   },
   {
-    title: 'Subject (course) attendance',
-    path: 'Academics → Subject Attendance, or Academics → Courses → open a course → Attendance',
+    title: 'Course attendance',
+    path: 'Academics → Course Attendance, or Academics → Courses → open a course → Attendance',
     href: '/attendance',
     perm: 'attendance:read',
     about:
-      'Attendance for one subject period, useful in colleges and academies where students change rooms.',
+      'Attendance for one lesson of a course, useful in colleges and academies where students change rooms.',
   },
   {
     title: 'Your timetable',
@@ -668,8 +660,7 @@ export const FEATURES: Feature[] = [
     path: 'Academics → Courses',
     href: '/courses',
     perm: 'courses:read',
-    about:
-      'A course is a subject taught to one or more classes (for example "Mathematics, Class 6").',
+    about: 'A course is what a class studies (for example "Mathematics, Class 6").',
   },
   {
     title: 'Build course content: chapters and lessons',

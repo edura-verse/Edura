@@ -4,7 +4,7 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { subjects, timetableEntries, timetablePeriods } from '../infrastructure/schema.js';
+import { timetableEntries, timetablePeriods } from '../infrastructure/schema.js';
 import {
   assertRoomFits,
   assertWorkingDay,
@@ -99,7 +99,7 @@ export class TimetableService extends TenantService {
   ) {
     try {
       return await this.tenant(a, async (tx) => {
-        const input = await this.resolveLesson(tx, a.institutionId, raw);
+        const input = await this.resolveLesson(tx, raw);
         const [p] = await tx
           .select({ isBreak: timetablePeriods.isBreak, campusId: timetablePeriods.campusId })
           .from(timetablePeriods)
@@ -154,14 +154,13 @@ export class TimetableService extends TenantService {
   }
 
   /**
-   * Works out the lesson's class, subject, teacher and campus. With a course: its class, a subject
-   * of the same name (made in the course's campus if the school has none yet) and its teacher
-   * unless another is chosen. The campus always comes from the class, so a lesson saved at
+   * Works out the lesson's class, subject, teacher and campus. With a course: its class, its
+   * subject (kept by the database from the course's name) and its teacher unless another is
+   * chosen. The campus always comes from the class, so a lesson saved at
    * organization level still lands in the right campus.
    */
   private async resolveLesson(
     tx: Tx,
-    institutionId: string,
     input: {
       courseId?: string;
       classId?: string;
@@ -176,13 +175,11 @@ export class TimetableService extends TenantService {
     if (input.courseId) {
       const [c] = (
         await tx.execute<{
-          name: string;
-          code: string | null;
           class_id: string | null;
-          campus_id: string;
+          subject_id: string | null;
           teacher_user_id: string | null;
         }>(
-          sql`select name, code, class_id, campus_id, teacher_user_id from courses where id = ${input.courseId}`,
+          sql`select class_id, subject_id, teacher_user_id from courses where id = ${input.courseId}`,
         )
       ).rows;
       if (!c) throw new AppError('RESOURCE_NOT_FOUND');
@@ -191,26 +188,8 @@ export class TimetableService extends TenantService {
           { path: 'courseId', message: 'give this course a class first' },
         ]);
       classId = c.class_id;
+      subjectId = c.subject_id ?? undefined;
       if (teacherUserId === undefined) teacherUserId = c.teacher_user_id;
-      const [found] = (
-        await tx.execute<{ id: string }>(sql`
-          select id from subjects where lower(name) = lower(${c.name})
-            and (campus_id = ${c.campus_id} or campus_id is null)
-          order by campus_id nulls last limit 1`)
-      ).rows;
-      subjectId =
-        found?.id ??
-        (
-          await tx
-            .insert(subjects)
-            .values({
-              institutionId,
-              campusId: c.campus_id,
-              name: c.name,
-              code: c.code,
-            })
-            .returning({ id: subjects.id })
-        )[0]?.id;
     }
     if (!classId || !subjectId) throw new AppError('VALIDATION_FAILED');
     const [cls] = (
