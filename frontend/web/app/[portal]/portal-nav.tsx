@@ -18,11 +18,14 @@ export function PortalNav({ base }: { base: string }) {
   const path = usePathname();
   return (
     <nav className="sb-nav">
-      {ITEMS.map((i) => {
+      {ITEMS.map((i, n) => {
         const href = `${base}/${i.path}`;
         const on = path === href || path.startsWith(`${href}/`);
         return (
           <Link key={i.path} href={href} aria-current={on ? 'page' : undefined}>
+            <span className="sb-num" aria-hidden="true">
+              {String(n + 1).padStart(2, '0')}
+            </span>
             <Icon name={i.icon} size={20} />
             {i.label}
           </Link>
@@ -35,6 +38,9 @@ export function PortalNav({ base }: { base: string }) {
 /** The page name for the top bar's breadcrumb. */
 export function PortalCrumb({ base }: { base: string }) {
   const path = usePathname();
-  const item = ITEMS.find((i) => path.startsWith(`${base}/${i.path}`));
+  const item = ITEMS.find((i) => {
+    const href = `${base}/${i.path}`;
+    return path === href || path.startsWith(`${href}/`);
+  });
   return <span>{item?.label ?? 'Workspace'}</span>;
 }

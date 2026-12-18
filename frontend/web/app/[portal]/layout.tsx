@@ -4,8 +4,10 @@ import type { ReactNode } from 'react';
 import { PORTAL_ON, PORTAL_PATH } from '../../lib/portal';
 import { Icon, Logo } from '../icons';
 import { PageMotion } from '../motion-bits';
+import { rgFonts } from '../register-fonts';
 import { PortalCrumb, PortalNav } from './portal-nav';
 import { SignOut } from './sign-out';
+import '../(app)/portal.css';
 
 export const metadata = {
   title: 'Edura internal',
@@ -24,23 +26,24 @@ export default async function PortalLayout({
   if (!PORTAL_ON || portal !== PORTAL_PATH) notFound();
   const base = `/${PORTAL_PATH}`;
   return (
-    <div className="app portal">
+    // The portal's "Register" look (portal.css), in its internal colours: `ops` (Figma 33:562).
+    <div className={`app portal rgp ops ${rgFonts}`}>
       <PageMotion />
       <aside className="sidebar" aria-label="Portal">
         <div className="sb-brand">
           <Link href={`${base}/quotes`} aria-label="Edura internal home">
             <Logo />
           </Link>
-          <small>Platform workspace</small>
         </div>
         <div className="sb-school">
           <Icon name="home" size={22} />
           <div>
-            <strong>Edura platform</strong>
-            <small>Organization network</small>
+            <small className="sb-kicker">Edura · internal</small>
+            <strong>Edura head office</strong>
+            <small>Internal console</small>
           </div>
         </div>
-        <p className="sb-label">Super admin portal</p>
+        <p className="sb-label">Staff only</p>
         <PortalNav base={base} />
         <div className="sb-user">
           <div>
@@ -52,9 +55,9 @@ export default async function PortalLayout({
       </aside>
       <header className="topbar">
         <p className="tb-crumbs">
-          <span>Edura</span> / <PortalCrumb base={base} />
+          <span>Internal</span> / <PortalCrumb base={base} />
         </p>
-        <span className="tb-portal">Super admin portal</span>
+        <span className="tb-portal">Staff only</span>
       </header>
       <main className="content">{children}</main>
     </div>

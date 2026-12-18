@@ -201,6 +201,7 @@ export function Topbar({
             <Icon name="home" size={22} />
           )}
           <div>
+            <small className="sb-kicker">Name of school</small>
             <strong title={institution}>{institution}</strong>
             <CampusSwitch campus={campus} campuses={campuses} canOrgLevel={canOrgLevel} />
           </div>
@@ -208,7 +209,7 @@ export function Topbar({
         <InstituteSwitch current={institutionId} institutes={institutes} />
         <p className="sb-label">{portal.label} portal</p>
         <nav className="sb-nav">
-          {groups.map((g) =>
+          {groups.map((g, n) =>
             g.href ? (
               <Link
                 key={g.label}
@@ -216,6 +217,9 @@ export function Topbar({
                 title={drawer ? portal.home : undefined}
                 aria-current={active(g.href) ? 'page' : undefined}
               >
+                <span className="sb-num" aria-hidden="true">
+                  {num(n)}
+                </span>
                 <Icon name="grid" size={18} />
                 <span className="sb-text">{portal.home}</span>
               </Link>
@@ -233,6 +237,9 @@ export function Topbar({
                 title={drawer ? g.label : undefined}
                 onClick={() => pick(g.label)}
               >
+                <span className="sb-num" aria-hidden="true">
+                  {num(n)}
+                </span>
                 <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={18} />
                 <span className="sb-text">{g.label}</span>
                 <Icon name="chevron" size={14} />
@@ -241,12 +248,12 @@ export function Topbar({
           )}
         </nav>
         <div className="sb-help">
-          <strong>
-            <Icon name="help" size={20} /> A little help?
-          </strong>
-          <small>We’re here for your organization.</small>
+          <button type="button" onClick={() => window.dispatchEvent(new Event('rahbar:open'))}>
+            stuck? ask Rahbar —<br />
+            it knows the whole guide
+          </button>
           <a href="/how-it-works#guide" target="_blank" rel="noreferrer">
-            Visit help center <Icon name="external" size={14} />
+            Read the guide <Icon name="external" size={14} />
           </a>
         </div>
         <div className="sb-user">
@@ -267,6 +274,9 @@ export function Topbar({
                 <Icon name={GROUP_ICON[drawn.label] ?? 'grid'} size={18} />
               </span>
               <div>
+                <span className="sb-num" aria-hidden="true">
+                  {num(groups.indexOf(drawn))}
+                </span>
                 <strong>{drawn.label}</strong>
                 <small>
                   {drawn.items.length} {drawn.items.length === 1 ? 'page' : 'pages'}
@@ -444,7 +454,7 @@ export function Topbar({
             </span>
             <span>
               <strong>{name}</strong>
-              <small>Account settings</small>
+              <small>{roles[0] ? roleLabel(roles[0]) : 'Account settings'}</small>
             </span>
             <Icon name="chevron" size={18} />
           </button>
@@ -562,6 +572,9 @@ function itemIcon(label: string, href: string): IconName {
   const text = `${label} ${href}`.toLowerCase();
   return ITEM_ICON.find(([re]) => re.test(text))?.[1] ?? 'circle';
 }
+
+/** A menu section's number in the Register sidebar: 01, 02, … */
+const num = (n: number) => String(n + 1).padStart(2, '0');
 
 /** The portal named in the Figma shell, from the person's roles. */
 function PORTAL(roles: string[]): { label: string; home: string } {

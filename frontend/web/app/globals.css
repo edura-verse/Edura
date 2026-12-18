@@ -4443,65 +4443,6 @@ textarea {
 }
 
 /* ---------- error pages (error-screen.tsx: 404, 403, 401, 500, 429 in proxy.ts) ---------- */
-.error-page {
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: 24px 16px;
-}
-.error-card {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  width: min(100%, 520px);
-  padding: 36px 28px 28px;
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) * 2);
-  box-shadow: 0 16px 40px rgb(16 24 40 / 0.08);
-}
-.error-logo {
-  margin-bottom: 8px;
-  color: inherit;
-  text-decoration: none;
-}
-.error-icon {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  color: var(--primary);
-  background: var(--surface-2);
-  border-radius: 999px;
-}
-.error-code {
-  margin: 4px 0 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--primary);
-}
-.error-card h1 {
-  margin: 0;
-  font-size: clamp(1.5rem, 4vw, 1.875rem);
-  letter-spacing: -0.02em;
-}
-.error-text p {
-  margin: 0;
-  color: var(--muted);
-}
-.error-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-.error-ref {
-  margin: 8px 0 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
 /* Whose timetable is on screen: the timetable card's title bar (academics/timetable/grid.tsx). */
 .card > header.tt-head {
   display: block;
@@ -5400,10 +5341,6 @@ button.tile {
   gap: 16px;
   align-items: stretch;
 }
-.dash-row.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-}
 .dash .card-body > .btn {
   justify-self: start;
 }
@@ -5510,7 +5447,7 @@ button.tile {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .dash-row,
-  .dash-row.three {
+  .dash-row.halves {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -7318,47 +7255,66 @@ mark,
   color: var(--primary);
   text-decoration: none;
 }
-/* First row: both columns end level; the last card on the left takes the spare height. */
-.dash-row.fill {
-  align-items: stretch;
-}
-.dash-row.fill > .panel {
-  align-self: stretch;
-}
-.dash-row.fill > .stack {
-  grid-template-rows: auto 1fr;
-}
-.dash-row.fill > .stack > .panel,
-.dash-row.three > .panel,
 .dash-row.halves > .panel {
   align-self: stretch;
 }
-.donut {
+/* "Vouchers at a glance": the share paid, one bar split by status, and its colour key. */
+.share {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.share figcaption {
   display: flex;
-  align-items: center;
-  gap: 24px;
-  margin: 0 0 4px;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--muted);
 }
-.donut svg {
-  width: 108px;
-  height: 108px;
-  transform: rotate(-90deg);
-}
-.donut circle {
-  fill: none;
-  stroke-width: 12;
-}
-.donut-track {
-  stroke: var(--primary-soft);
-}
-.donut-part {
-  stroke: var(--primary);
-}
-.donut figcaption {
-  max-width: 8ch;
-  font-size: 1.125rem;
+.share figcaption strong {
+  font-size: 2.5rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1;
+  color: var(--text);
+}
+.share-bar.progress {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+  background: none;
+}
+.share-bar .seg {
+  transform-origin: left;
+}
+.share-bar .paid,
+.dash-list.key .paid::before {
+  background: var(--ok);
+}
+.share-bar .partial,
+.dash-list.key .partial::before {
+  background: var(--warn);
+}
+.share-bar .unpaid,
+.dash-list.key .unpaid::before {
+  background: var(--c-blue, #9fb4cb);
+}
+.share-bar .overdue,
+.dash-list.key .overdue::before {
+  background: var(--danger);
+}
+.dash-list.key li::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: -2px;
+  content: "";
+}
+.dash-list.key li > span:first-child {
+  flex: 1;
+}
+.chart .val {
+  font-size: 12px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 /* Figma line chart: a quiet line; the dots only appear under the pointer. */
 .chart .dot {

@@ -96,6 +96,10 @@ const niceMax = (v: number) => {
   return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * p >= v) ?? 10) * p;
 };
 
+/** A bar's label: "9.8 lakh" from a lakh (100,000 rupees) up, else the rupees. */
+const short = (minor: number) =>
+  minor >= 10_000_000 ? `${(minor / 10_000_000).toFixed(1)} lakh` : pkr(minor);
+
 export function FeesByMonth({ months }: { months: { month: string; collectedMinor: number }[] }) {
   const top = niceMax(Math.max(...months.map((m) => m.collectedMinor)));
   const slot = plotW / months.length;
@@ -124,6 +128,11 @@ export function FeesByMonth({ months }: { months: { month: string; collectedMino
               <title>{`${monthLabel(m.month)}: ${pkr(m.collectedMinor)}`}</title>
               <rect className="hit" x={cx - slot / 2} y={PAD.t} width={slot} height={plotH} />
               {d && <path className={i === cur ? 'bar cur' : 'bar'} d={d} />}
+              {h > 0 && (
+                <text className="val" x={cx} y={y(0) - h - 8} textAnchor="middle">
+                  {short(m.collectedMinor)}
+                </text>
+              )}
               <text
                 className={i === cur ? 'tick cur' : 'tick'}
                 x={cx}
@@ -151,23 +160,31 @@ export function FeesByMonth({ months }: { months: { month: string; collectedMino
   );
 }
 
-/** One share of a whole as a ring (Figma "Vouchers at a glance"), with the total beside it. */
-export function Donut({ part, total, label }: { part: number; total: number; label: string }) {
-  const r = 42;
+/** How this month's vouchers stand (Figma "Vouchers at a glance"): the share paid in large type,
+ * then one bar split by status. The list under it, in the same colours, is the key. */
+export function ShareBar({
+  parts,
+  caption,
+}: {
+  parts: { key: string; label: string; n: number }[];
+  caption: string;
+}) {
+  const total = parts.reduce((n, p) => n + p.n, 0);
+  const paid = parts[0]?.n ?? 0;
   return (
-    <figure className="donut">
-      <svg viewBox="0 0 100 100" role="img" aria-label={`${part} of ${total} paid`}>
-        <circle className="donut-track" cx="50" cy="50" r={r} />
-        <circle
-          className="donut-part"
-          cx="50"
-          cy="50"
-          r={r}
-          pathLength={1}
-          strokeDasharray={`${total ? part / total : 0} 1`}
-        />
-      </svg>
-      <figcaption>{label}</figcaption>
+    <figure className="share">
+      <figcaption>
+        <strong>{total ? Math.round((100 * paid) / total) : 0}%</strong> {caption}
+      </figcaption>
+      <span
+        className="progress share-bar"
+        role="img"
+        aria-label={parts.map((p) => `${p.label}: ${p.n}`).join(', ')}
+      >
+        {parts.map((p) =>
+          p.n ? <span key={p.key} className={`seg ${p.key}`} style={{ flexGrow: p.n }} /> : null,
+        )}
+      </span>
     </figure>
   );
 }

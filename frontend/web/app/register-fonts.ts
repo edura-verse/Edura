@@ -7,8 +7,8 @@ import {
 } from 'next/font/google';
 
 // The "Register" look of the public pages (Figma "edura", Dec 2026). Downloaded at build time and
-// self-hosted like Inter: the browser never contacts Google. Only the public pages and the sign-in
-// pages load them (register.css reads the variables under `.rg`); the signed-in app keeps Inter.
+// self-hosted like Inter: the browser never contacts Google. The public and sign-in pages read the
+// variables under `.rg` (register.css), the signed-in portal under `.app.rgp` ((app)/portal.css).
 const serif = Newsreader({
   subsets: ['latin'],
   style: ['normal', 'italic'],
