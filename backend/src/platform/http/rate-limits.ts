@@ -28,6 +28,8 @@ export class RateLimits {
   readonly signupIp = new RateLimiter(5, 4 * QUARTER_HOUR);
   /** Sign-up email codes sent from one address (each email is also capped by OTP_LIMITS). */
   readonly signupCodeIp = new RateLimiter(10, 4 * QUARTER_HOUR);
+  /** One sign-up code per email address every 30 seconds (the resend button waits the same). */
+  readonly signupCodeEmail = new RateLimiter(1, 30_000);
   /** Live meeting changes per person (whiteboard, chat, video signalling); reads are still `user`. */
   readonly liveWrites = new RateLimiter(240, MINUTE);
   /** Chat file and voice-message uploads per person. */

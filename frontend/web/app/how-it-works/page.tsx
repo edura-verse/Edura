@@ -1,52 +1,45 @@
 import Link from 'next/link';
-import { PILLARS } from '../features';
-import { Icon, type IconName } from '../icons';
+import { Arrow, SectionLabel, Strike } from '../register-bits';
 import { SiteShell } from '../site-shell';
 
 export const metadata = {
   title: 'How it works',
   description:
-    'What Edura is, how an organization gets started, what it carries and why it beats registers, spreadsheets and old-style software.',
+    'What Edura is, how an organization gets started, what it replaces and how it compares with registers, spreadsheets and old-style software.',
 };
 
-const PROBLEMS: { icon: IconName; hue: string; title: string; text: string }[] = [
+// Figma "edura", frame "How it works · Register direction".
+
+/** What Edura replaces: the old way (crossed out in red pen) and what happens instead. */
+const REPLACES = [
   {
-    icon: 'clipboard',
-    hue: 'red',
-    title: 'Registers that live in one cupboard',
-    text: 'Attendance is marked on paper, then copied into a sheet, then asked about again. In Edura the teacher marks it once and it is already in the report.',
+    old: 'Registers that live in one cupboard',
+    now: 'The teacher marks attendance once and it is already in the report.',
   },
   {
-    icon: 'chart',
-    hue: 'orange',
-    title: 'Results that take weeks to reach home',
-    text: 'Marks sit in a notebook until the result card is typed. Teachers enter marks in Edura, check them, and publish; students and guardians see them the same minute.',
+    old: 'Results that take weeks to reach home',
+    now: 'Marks are entered, checked and published; families see them the same minute.',
   },
   {
-    icon: 'fees',
-    hue: 'yellow',
-    title: 'Fee chasing by phone',
-    text: 'Who has paid, who is late, and how much is owed is a question the office answers all day. Edura issues vouchers, records every payment and shows the balance to the family too.',
+    old: 'Fee chasing by phone',
+    now: 'Vouchers are issued, every payment recorded, and the family sees the balance too.',
   },
   {
-    icon: 'megaphone',
-    hue: 'blue',
-    title: 'WhatsApp groups as the office',
-    text: 'Notices, homework and complaints all land in the same chat. Each person signs in to Edura and sees only what concerns them: their classes, their children, their organization.',
+    old: 'WhatsApp groups as the office',
+    now: 'Each person signs in and sees only what concerns them.',
   },
   {
-    icon: 'settings',
-    hue: 'teal',
-    title: 'Software that needs an IT person',
-    text: 'Old-style ERPs come with a server, a consultant and a yearly licence. Edura runs in the browser; registering takes about two minutes and nothing is installed.',
+    old: 'Software that needs an IT person',
+    now: 'It runs in the browser. Registering takes about two minutes.',
   },
   {
-    icon: 'shield',
-    hue: 'green',
-    title: 'Shared passwords and open files',
-    text: 'A spreadsheet on a shared laptop is everyone’s to read. Edura gives every person their own sign-in, with two-step verification and a record of who did what.',
+    old: 'Shared passwords and open files',
+    now: 'Everyone has their own sign-in, two-step verification and a record of who did what.',
   },
 ];
+
+/** A handwritten note in the margin of some steps (same order as STEPS). */
+const STEP_NOTES = ['about 2 minutes', 'import a spreadsheet or PDF', '', '', ''];
 
 const STEPS = [
   {
@@ -71,40 +64,12 @@ const STEPS = [
   },
 ];
 
-const EXTRAS: { name: string; icon: IconName; hue: string; blurb: string }[] = [
-  {
-    name: 'Four doors, one truth',
-    icon: 'key',
-    hue: 'blue',
-    blurb:
-      'Separate sign-in for administrators, teachers, students and guardians. Access is decided on the server, never by which door you pick.',
-  },
-  {
-    name: 'Security built in',
-    icon: 'shield',
-    hue: 'green',
-    blurb:
-      'Two-step verification, rate limits on every request, an audit trail, and each organization’s data walled off inside the database.',
-  },
-  {
-    name: 'Rahbar',
-    icon: 'search',
-    hue: 'orange',
-    blurb:
-      'Rahbar (“guide”) is an in-app helper that answers in English, Roman Urdu or Urdu, without sending your organization’s data to any outside service.',
-  },
-];
-
 const GUIDES: {
   who: string;
-  icon: IconName;
-  hue: string;
   items: { task: string; steps: string[] }[];
 }[] = [
   {
     who: 'Administrators',
-    icon: 'building',
-    hue: 'red',
     items: [
       {
         task: 'Start a new academic year',
@@ -152,8 +117,6 @@ const GUIDES: {
   },
   {
     who: 'Teachers',
-    icon: 'teacher',
-    hue: 'blue',
     items: [
       {
         task: 'Mark attendance',
@@ -182,8 +145,6 @@ const GUIDES: {
   },
   {
     who: 'Students and guardians',
-    icon: 'students',
-    hue: 'orange',
     items: [
       {
         task: 'Sign in',
@@ -204,8 +165,6 @@ const GUIDES: {
   },
   {
     who: 'Everyone',
-    icon: 'user',
-    hue: 'green',
     items: [
       {
         task: 'Manage your account',
@@ -288,115 +247,84 @@ const COMPARE: { row: string; paper: string; erp: string; lms: string; edura: st
 export default function HowItWorks() {
   return (
     <SiteShell>
-      <section className="container home-hero">
-        <p className="eyebrow">How Edura works</p>
-        <h1>
-          One calm system for the <mark>whole organization</mark>.
-        </h1>
-        <p className="lead">
-          Edura is a management system for schools, academies and colleges in Pakistan. Students,
-          staff, courses, attendance, assessments and fees live in one place, and every
-          administrator, teacher, student and guardian signs in to see their own part of it.
-        </p>
-        <div className="row center-row">
-          <Link className="btn" href="/signup">
-            Register your organization
-          </Link>
-          <Link className="btn secondary" href="/home#features">
-            See the features
-          </Link>
+      <section className="rg-section" style={{ paddingTop: 88, paddingBottom: 72 }}>
+        <div className="rg-wrap">
+          <SectionLabel n="§ Guide">How Edura works</SectionLabel>
+          <div className="rg-intro">
+            <h1 className="rg-display-l">
+              One place for the register,
+              <br />
+              the fee book and the result card.
+            </h1>
+            <p className="rg-body-m">
+              Edura replaces the cupboard of registers, the shared spreadsheet and the WhatsApp
+              group with one place where every person signs in and sees their part.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="container section" aria-labelledby="problems-title">
-        <div className="section-head center">
-          <h2 id="problems-title">The problems it solves</h2>
-          <p>Every one of these is a real afternoon lost somewhere in an office.</p>
-        </div>
-        <ul className="tiles three">
-          {PROBLEMS.map((p) => (
-            <li key={p.title} className="tile">
-              <span className={`stat-icon ${p.hue}`}>
-                <Icon name={p.icon} />
-              </span>
-              <div>
-                <h3>{p.title}</h3>
-                <p>{p.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="container section" aria-labelledby="steps-title">
-        <div className="section-head center">
-          <h2 id="steps-title">From sign-up to a running organization</h2>
-          <p>Five steps, no installation, no training day.</p>
-        </div>
-        <ol className="how steps">
-          {STEPS.map((s, i) => (
-            <li key={s.title}>
-              <span className="num">{i + 1}</span>
-              <div>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="container section" aria-labelledby="pillars-title">
-        <div className="section-head center">
-          <h2 id="pillars-title">Built to run a whole organization</h2>
-          <p>The four things that let Edura grow from one classroom to many campuses.</p>
-        </div>
-        <div className="pillar-detail">
-          {PILLARS.map((p) => (
-            <article key={p.id} id={p.id} className="pillar-row">
-              <div>
-                <span className={`stat-icon ${p.hue}`}>
-                  <Icon name={p.icon} />
-                </span>
-                <h3>{p.name}</h3>
-                <p>{p.blurb}</p>
-                <ul className="ticks">
-                  {p.points.map((x) => (
-                    <li key={x}>
-                      <Icon name="check" size={14} />
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="pillar-steps">
-                <h4>How to use it</h4>
-                <ol>
-                  {p.steps.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ol>
-              </div>
-            </article>
-          ))}
+      <section
+        className="rg-section sheet"
+        style={{ paddingTop: 80, paddingBottom: 96 }}
+        aria-labelledby="replaces-title"
+      >
+        <div className="rg-wrap">
+          <div className="rg-head-row" style={{ alignItems: 'flex-end' }}>
+            <h2 id="replaces-title" className="rg-display-m">
+              What it replaces
+            </h2>
+            <span className="rg-hand" style={{ fontSize: 20, transform: 'rotate(-3deg)' }}>
+              cross these out
+            </span>
+          </div>
+          <ol className="rg-struck">
+            {REPLACES.map((r, i) => (
+              <li key={r.old}>
+                <span className="rg-mono rg-faint">{String(i + 1).padStart(2, '0')}</span>
+                <s>
+                  {r.old}
+                  <Strike />
+                </s>
+                <span aria-hidden="true">→</span>
+                <p>{r.now}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      <section id="guide" className="container section" aria-labelledby="guide-title">
-        <div className="section-head center">
-          <h2 id="guide-title">How to use each feature</h2>
-          <p>Short walk-throughs for the jobs people do most. Open one to see the steps.</p>
+      <section className="rg-section" aria-labelledby="steps-title">
+        <div className="rg-wrap">
+          <SectionLabel n="§ 01">Getting started</SectionLabel>
+          <h2 id="steps-title" className="rg-display-l" style={{ maxWidth: 1100 }}>
+            Five steps, the way a new term begins.
+          </h2>
+          <ol className="rg-lesson">
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <b aria-hidden="true">{i + 1}</b>
+                <div>
+                  <h3>{s.title}</h3>
+                  <p className="rg-body-m">{s.text}</p>
+                </div>
+                <span className="rg-hand">{STEP_NOTES[i]}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-        <div className="guide-groups">
-          {GUIDES.map((g) => (
-            <section key={g.who} className="guide-group">
-              <h3>
-                <span className={`stat-icon ${g.hue}`}>
-                  <Icon name={g.icon} />
-                </span>
-                {g.who}
-              </h3>
-              <div className="faq">
+      </section>
+
+      <section id="guide" className="rg-section sheet" aria-labelledby="guide-title">
+        <div className="rg-wrap">
+          <SectionLabel n="§ 02">How to use each feature</SectionLabel>
+          <h2 id="guide-title" className="rg-display-l" style={{ maxWidth: 900 }}>
+            Short walk-throughs for the jobs people do most.
+          </h2>
+          <div className="rg-guides">
+            {GUIDES.map((g) => (
+              <section key={g.who} aria-label={g.who}>
+                <h3>{g.who}</h3>
                 {g.items.map((i) => (
                   <details key={i.task}>
                     <summary>{i.task}</summary>
@@ -407,79 +335,80 @@ export default function HowItWorks() {
                     </ol>
                   </details>
                 ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      </section>
-
-      <section className="container section" aria-labelledby="carries-title">
-        <div className="section-head center">
-          <h2 id="carries-title">Underneath it all</h2>
-          <p>The foundations every module stands on.</p>
-        </div>
-        <ul className="tiles three">
-          {EXTRAS.map((m) => (
-            <li key={m.name} className="tile">
-              <span className={`stat-icon ${m.hue}`}>
-                <Icon name={m.icon} />
-              </span>
-              <div>
-                <h3>{m.name}</h3>
-                <p>{m.blurb}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="container section" aria-labelledby="compare-title">
-        <div className="section-head center">
-          <h2 id="compare-title">Edura against the old ways</h2>
-          <p>Paper and spreadsheets, the classic ERP, and classroom-only apps.</p>
-        </div>
-        <div className="compare-wrap">
-          <table className="compare">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="sr-only">Question</span>
-                </th>
-                <th scope="col">Paper and spreadsheets</th>
-                <th scope="col">Old-style ERP</th>
-                <th scope="col">Classroom-only app</th>
-                <th scope="col" className="us">
-                  Edura
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPARE.map((c) => (
-                <tr key={c.row}>
-                  <th scope="row">{c.row}</th>
-                  <td>{c.paper}</td>
-                  <td>{c.erp}</td>
-                  <td>{c.lms}</td>
-                  <td className="us">
-                    <Icon name="check" size={16} />
-                    {c.edura}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="cta">
-        <div className="container">
-          <div>
-            <h2>See it with your own organization</h2>
-            <p>Register today, add your first class tomorrow.</p>
+              </section>
+            ))}
           </div>
-          <Link className="btn yellow" href="/signup">
-            Register your organization
-          </Link>
+        </div>
+      </section>
+
+      <section className="rg-section deep" aria-labelledby="compare-title">
+        <div className="rg-wrap">
+          <SectionLabel n="§ 03">How it compares</SectionLabel>
+          <h2 id="compare-title" className="rg-display-l" style={{ maxWidth: 900 }}>
+            Registers, old software, course apps — and Edura.
+          </h2>
+          <div className="rg-scroll">
+            <table className="rg-compare">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="sr-only">Question</span>
+                  </th>
+                  <th scope="col">Paper registers</th>
+                  <th scope="col">Old-style ERP</th>
+                  <th scope="col">Course apps</th>
+                  <th scope="col" className="us">
+                    Edura
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE.map((c) => (
+                  <tr key={c.row}>
+                    <th scope="row">{c.row}</th>
+                    <td>{c.paper}</td>
+                    <td>{c.erp}</td>
+                    <td>{c.lms}</td>
+                    <td className="us">{c.edura}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="rg-section rg-board"
+        style={{ paddingTop: 96 }}
+        aria-labelledby="rahbar-title"
+      >
+        <div className="rg-wrap rg-rahbar">
+          <div>
+            <p className="rg-urdu" lang="ur" dir="rtl" style={{ textAlign: 'left', margin: 0 }}>
+              رہبر
+            </p>
+            <h2 id="rahbar-title" className="rg-display-l" style={{ maxWidth: 620 }}>
+              Rahbar, your guide inside Edura.
+            </h2>
+            <p className="rg-body-l">
+              Ask in English, Roman Urdu or Urdu: how to promote a class, where a fee record is,
+              what a screen does. Your organization’s data never goes to an outside service.
+            </p>
+            <div className="rg-cta-actions">
+              <Link className="rg-btn secondary on-board" href="/signup">
+                Register your organization
+                <Arrow />
+              </Link>
+            </div>
+          </div>
+          <figure className="rg-chat" aria-label="Example question to Rahbar">
+            <p lang="ur-Latn">Naye saal ke liye classes kaise copy karun?</p>
+            <p>
+              Academics → Classes &amp; Year Groups → “Copy from another year”. Sections, classes
+              and subjects come across; students never do.
+            </p>
+          </figure>
         </div>
       </section>
     </SiteShell>

@@ -55,10 +55,13 @@ describe('size ranges', () => {
   });
 });
 
+/** The step the tracker marks as current. */
+const currentStep = () => document.querySelector('[aria-current="step"]')?.textContent;
+
 describe('registration', () => {
   it('asks for details first, then shows every plan with the fitting one recommended', async () => {
     const { container } = render(<SignupForm plans={plans} />);
-    expect(screen.getByText('Organization details')).toBeTruthy();
+    expect(currentStep()).toContain('Organization details');
     expect(container.querySelector('.plan-cards')).toBeNull();
 
     const set = (name: string, value: string) =>
@@ -82,7 +85,7 @@ describe('registration', () => {
     expect(screen.getByText('How many campuses (branches) do you have?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^1 campus$/ }));
 
-    expect(screen.getByText('Choose a plan')).toBeTruthy();
+    expect(currentStep()).toContain('Choose a plan');
     expect(container.querySelectorAll('.plan-card')).toHaveLength(3);
     expect(container.querySelector('.plan-badge')?.closest('.plan-card')?.textContent).toContain(
       'Standard',
@@ -95,7 +98,7 @@ describe('registration', () => {
       ).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Claim free trial of Standard' }));
-    expect(screen.getByText('Create your login')).toBeTruthy();
+    expect(currentStep()).toContain('Create your login');
 
     // Owner 2026-12-16: a code goes to the email; the organization is made only after it is entered.
     const calls: { url: string; body: Record<string, unknown> }[] = [];
@@ -117,6 +120,10 @@ describe('registration', () => {
     );
     expect(calls.map((c) => c.url)).toEqual(['/api/signup/email-code']);
     expect(calls[0]?.body).toEqual({ email: 'owner@alpha.edu.pk' });
+    // A new code can be asked for, but not straight away (the API enforces the same wait).
+    const resend = screen.getByRole('button', { name: /Send a new code/ }) as HTMLButtonElement;
+    expect(resend.disabled).toBe(true);
+    expect(resend.textContent).toMatch(/\(\d+s\)/);
 
     set('emailCode', '123456');
     fireEvent.submit(container.querySelector('form') as HTMLFormElement);

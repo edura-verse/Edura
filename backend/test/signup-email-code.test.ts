@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { EMAIL } from '../src/platform/config/tokens.js';
 import type { EmailPort } from '../src/platform/email/email.js';
+import { RateLimits } from '../src/platform/http/rate-limits.js';
 import { harness, uniq } from './harness.js';
 
 // Owner 2026-12-16: the owner's email is confirmed with a code before the organization is made.
@@ -73,4 +74,25 @@ it('creates the organization only after a code sent to the email is entered', as
   expect((await signup(email, emailProof)).statusCode).toBe(201);
   // A used code does not verify twice.
   expect((await post('/signup/email-code/verify', { email, code })).statusCode).toBe(400);
+});
+
+it('sends a new code on resend, after a 30-second wait per email, and only the newest works', async () => {
+  const email = `resend-${uniq()}@example.test`;
+  expect((await post('/signup/email-code', { email })).statusCode).toBe(200);
+  const first = codeFor(email);
+
+  const soon = await post('/signup/email-code', { email });
+  expect([soon.statusCode, soon.json().code]).toEqual([429, 'RATE_LIMITED']);
+  expect(Number(soon.headers['retry-after'])).toBeGreaterThan(0);
+  expect(Number(soon.headers['retry-after'])).toBeLessThanOrEqual(30);
+
+  // Past the wait (the limiter is in-process, so clear its window instead of sleeping).
+  (h.app.get(RateLimits).signupCodeEmail as unknown as { hits: Map<string, unknown> }).hits.clear();
+  expect((await post('/signup/email-code', { email })).statusCode).toBe(200);
+  const second = codeFor(email);
+  expect(sent.filter((m) => m.to === email)).toHaveLength(2);
+
+  if (first !== second)
+    expect((await post('/signup/email-code/verify', { email, code: first })).statusCode).toBe(400);
+  expect((await post('/signup/email-code/verify', { email, code: second })).statusCode).toBe(200);
 });
