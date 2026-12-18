@@ -20,7 +20,13 @@ type Log = {
 
 /** Writes audit rows straight to the table, in one transaction (so they share one timestamp). */
 const writeRows = (
-  rows: { actorUserId: string; action: string; entityType?: string; entityId?: string }[],
+  rows: {
+    actorUserId: string;
+    action: string;
+    entityType?: string;
+    entityId?: string;
+    meta?: Record<string, unknown>;
+  }[],
 ) =>
   h.db.withTenant(
     {
@@ -233,17 +239,19 @@ describe('audit log API', () => {
       h.call('POST', '/academics/classes', c, { sectionId: sec.id, name: 'Reading 7' }),
       201,
     );
-    const maths = await h.ok<{ id: string }>(
-      h.call('POST', '/academics/subjects', c, { name: 'Reading Maths' }),
-      201,
-    );
+    const maths = await h.course(c, klass.id, 'Reading Maths');
     const teacher = await h.teacher(c);
-    await h.ok(
-      h.call('PUT', `/academics/classes/${klass.id}/subjects/${maths.id}`, c, {
-        teacherUserId: teacher.userId,
-      }),
-      204,
-    );
+    // Subjects are no longer assigned to classes by hand (courses carry them), but entries
+    // written before that still read as a sentence.
+    await writeRows([
+      {
+        actorUserId: h.A.ownerUserId,
+        action: 'class.subject_assigned',
+        entityType: 'class',
+        entityId: klass.id,
+        meta: { subjectId: maths.subjectId, teacherUserId: teacher.userId },
+      },
+    ]);
     // An entry whose entity id is not a uuid must not break the page.
     await writeRows([
       {

@@ -77,23 +77,17 @@ async function setupSchool(cookie: string): Promise<Ids> {
     { sectionId: section, name: '7-B', capacity: 25 },
     cookie,
   );
-  ids.maths = await post('/academics/subjects', { name: `Maths ${uniq()}` }, cookie);
-  ids.english = await post('/academics/subjects', { name: `English ${uniq()}` }, cookie);
-  ids.science = await post('/academics/subjects', { name: `Science ${uniq()}` }, cookie);
   ids.t1 = (await h.teacher(cookie)).userId;
   ids.t2 = (await h.teacher(cookie)).userId;
   ids.t3 = (await h.teacher(cookie)).userId;
-  for (const c of [ids.c1, ids.c2] as string[]) {
-    for (const [sid, t] of [
-      [ids.maths, ids.t1],
-      [ids.english, ids.t2],
-      [ids.science, ids.t3],
-    ] as const)
-      await h.ok(
-        h.call('PUT', `/academics/classes/${c}/subjects/${sid}`, cookie, { teacherUserId: t }),
-        204,
-      );
-  }
+  // Each class gets a course per subject; the two classes' same-named courses share one subject.
+  for (const [key, name, t] of [
+    ['maths', `Maths ${uniq()}`, ids.t1],
+    ['english', `English ${uniq()}`, ids.t2],
+    ['science', `Science ${uniq()}`, ids.t3],
+  ] as const)
+    for (const c of [ids.c1, ids.c2] as string[])
+      ids[key] = (await h.course(cookie, c, name, t)).subjectId;
   await post('/academics/rooms', { name: `R1 ${uniq()}`, capacity: 30 }, cookie);
   await post('/academics/rooms', { name: `R2 ${uniq()}`, capacity: 30 }, cookie);
   ids.lab = await post(

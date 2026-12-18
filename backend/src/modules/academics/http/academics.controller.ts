@@ -64,19 +64,6 @@ const klassPatch = z.object({
   capacity: z.number().int().min(1).max(500).nullable().optional(),
   classTeacherUserId: uuid.nullable().optional(),
 });
-const subject = z.object({
-  name,
-  code: text(20).optional(),
-  category: text(50).optional(),
-  description: text().optional(),
-});
-const subjectPatch = z.object({
-  name: name.optional(),
-  code: text(20).nullable().optional(),
-  category: text(50).nullable().optional(),
-  description: text().nullable().optional(),
-  active: z.boolean().optional(),
-});
 const roomType = z.enum(['classroom', 'lab', 'computer', 'hall']);
 const room = z.object({
   name,
@@ -302,32 +289,6 @@ export class AcademicsController {
   }
 
   @RequirePermission('academics:manage')
-  @Put('academics/classes/:id/subjects/:subjectId')
-  @HttpCode(204)
-  async assignSubject(
-    @Auth() a: AuthContext,
-    @Param('id') id: string,
-    @Param('subjectId') sid: string,
-    @Body() raw: unknown,
-  ) {
-    const { teacherUserId } = z
-      .object({ teacherUserId: uuid.nullable().optional() })
-      .parse(raw ?? {});
-    await this.svc.assignSubject(actorOf(a), uuid.parse(id), uuid.parse(sid), teacherUserId);
-  }
-
-  @RequirePermission('academics:manage')
-  @Delete('academics/classes/:id/subjects/:subjectId')
-  @HttpCode(204)
-  async unassignSubject(
-    @Auth() a: AuthContext,
-    @Param('id') id: string,
-    @Param('subjectId') sid: string,
-  ) {
-    await this.svc.unassignSubject(actorOf(a), uuid.parse(id), uuid.parse(sid));
-  }
-
-  @RequirePermission('academics:manage')
   @Post('academics/classes/:id/students')
   @HttpCode(200)
   enrol(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
@@ -363,25 +324,11 @@ export class AcademicsController {
     await this.svc.removeFromClass(actorOf(a), uuid.parse(id), uuid.parse(uid));
   }
 
-  // Subjects
+  // Subjects: read-only. A subject is made from a course's name (database trigger, 0071).
   @RequirePermission('academics:read')
   @Get('academics/subjects')
   subjects(@Auth() a: AuthContext) {
     return this.svc.listSubjects(actorOf(a));
-  }
-
-  @RequirePermission('academics:manage')
-  @Post('academics/subjects')
-  @HttpCode(201)
-  createSubject(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.svc.createSubject(actorOf(a), subject.parse(raw));
-  }
-
-  @RequirePermission('academics:manage')
-  @Patch('academics/subjects/:id')
-  @HttpCode(204)
-  async updateSubject(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
-    await this.svc.updateSubject(actorOf(a), uuid.parse(id), subjectPatch.parse(raw));
   }
 
   // Rooms

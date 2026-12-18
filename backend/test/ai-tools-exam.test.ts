@@ -46,8 +46,8 @@ beforeAll(async () => {
   const classId = id(
     await h.ok(h.call('POST', '/academics/classes', c, { sectionId: sec, name: 'Grade 8' }), 201),
   );
-  subjectId = id(await h.ok(h.call('POST', '/academics/subjects', c, { name: 'Biology' }), 201));
-  otherSubject = id(await h.ok(h.call('POST', '/academics/subjects', c, { name: 'History' }), 201));
+  subjectId = (await h.course(c, classId, 'Biology')).subjectId;
+  otherSubject = (await h.course(c, classId, 'History')).subjectId;
   examId = id(
     await h.ok(
       h.call('POST', '/results/exams', c, {

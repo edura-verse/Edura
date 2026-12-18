@@ -39,12 +39,7 @@ async function exam(c: string, label: string, publish: boolean) {
   );
   const subjects = [];
   for (const n of ['Maths', 'English'])
-    subjects.push(
-      await h.ok<{ id: string }>(
-        h.call('POST', '/academics/subjects', c, { name: `${label} ${n} ${uniq()}` }),
-        201,
-      ),
-    );
+    subjects.push({ id: (await h.course(c, klass.id, `${label} ${n} ${uniq()}`)).subjectId });
   const kids = [await h.student(c), await h.student(c)];
   await h.ok(
     h.call('POST', `/academics/classes/${klass.id}/students`, c, {

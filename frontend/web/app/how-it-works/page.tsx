@@ -52,7 +52,7 @@ const STEPS = [
   },
   {
     title: 'Set up the academic year',
-    text: 'Create the year and its terms, then its sections, classes and subjects, or copy them from last year in one step. Timetables come next.',
+    text: 'Create the year and its terms, then its sections, classes and courses, or copy them from last year in one step. Timetables come next.',
   },
   {
     title: 'Run the working day',
@@ -76,7 +76,7 @@ const GUIDES: {
         steps: [
           'Academics → Academic Periods: add the new year and its terms, then mark it current.',
           'Academics → Classes & Year Groups: choose the new year at the top.',
-          'Press "Copy from another year" and pick last year. Sections, classes, capacity and each class’s subjects are copied; tick the box if teachers should come too. Students are never copied.',
+          'Press "Copy from another year" and pick last year. Sections, classes, capacity and each class’s courses are copied; tick the box if teachers should come too. Students are never copied.',
           'Add or rename anything that changed this year.',
         ],
       },
@@ -103,7 +103,7 @@ const GUIDES: {
         steps: [
           'People → Staff → Add teacher. Teachers and staff are free and active at once.',
           'Give the temporary password to the teacher; they choose their own at first sign-in.',
-          'Assign them as a class teacher or subject teacher from Classes & Year Groups.',
+          'Make them a class teacher from Classes & Year Groups, or a course’s teacher in the timetable.',
         ],
       },
       {
@@ -406,7 +406,7 @@ export default function HowItWorks() {
             <p lang="ur-Latn">Naye saal ke liye classes kaise copy karun?</p>
             <p>
               Academics → Classes &amp; Year Groups → “Copy from another year”. Sections, classes
-              and subjects come across; students never do.
+              and courses come across; students never do.
             </p>
           </figure>
         </div>

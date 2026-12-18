@@ -10,11 +10,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { campusCol, campusFk } from '../../../platform/db/columns.js';
-import { classes } from '../../academics/infrastructure/schema.js';
+import { classes, subjects } from '../../academics/infrastructure/schema.js';
 import { students } from '../../people/infrastructure/schema.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 
-/** A class or subject taught to a group of students. Tenant table (RLS in the migration). */
+/** A subject taught to one class: the one record people manage (subjects follow from it). Tenant table (RLS in the migration). */
 export const courses = pgTable(
   'courses',
   {
@@ -28,6 +28,9 @@ export const courses = pgTable(
     teacherUserId: uuid('teacher_user_id'),
     // The class the course is taught to. Required for new courses (API); older ones may have none.
     classId: uuid('class_id'),
+    // The subject this course teaches: what exams, marks and report cards are kept under. Set by
+    // the database from the course's name (found or made in the course's campus), never by hand.
+    subjectId: uuid('subject_id'),
     // Other teachers in the campus may browse this course's lessons and copy them (course library).
     libraryShared: boolean('library_shared').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -43,6 +46,10 @@ export const courses = pgTable(
     foreignKey({
       columns: [t.institutionId, t.classId],
       foreignColumns: [classes.institutionId, classes.id],
+    }),
+    foreignKey({
+      columns: [t.institutionId, t.subjectId],
+      foreignColumns: [subjects.institutionId, subjects.id],
     }),
   ],
 );

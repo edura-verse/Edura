@@ -104,7 +104,7 @@ export const FEATURE_GROUPS: {
     hue: 'blue',
     items: [
       { name: 'Classes & year groups', text: 'Sections and classes for each academic year' },
-      { name: 'Subjects', text: 'Subjects per class and who teaches them' },
+      { name: 'Courses', text: 'What each class studies and who teaches it' },
       { name: 'Timetables', text: 'Periods, rooms and a weekly grid per class' },
       { name: 'Calendar', text: 'Holidays, exams and events for everyone' },
       { name: 'Homework', text: 'Set, submit and check homework' },

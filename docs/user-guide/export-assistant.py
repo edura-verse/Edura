@@ -62,13 +62,12 @@ GATE = {
  "7.1": P("academics:read"),  # Academic periods (sessions and terms)
  "7.2": P("academics:read"),  # Sections, classes and rooms
  "7.3": P("academics:read"),  # Put students into classes
- "7.4": P("academics:manage"),  # Subjects
- "7.6": P("academics:manage"),  # Scheduling setup (for the Timetable Generator)
- "7.7": P("academics:manage"),  # Make a timetable automatically
- "7.8": P("academics:manage"),  # Check, approve and publish a timetable version
- "7.10": P("academics:manage"),  # Promotions
- "7.11": P("library:read"),  # Library
- "7.13": P("attendance:mark"),  # Phones on campus
+ "7.5": P("academics:manage"),  # Scheduling setup (for the Timetable Generator)
+ "7.6": P("academics:manage"),  # Make a timetable automatically
+ "7.7": P("academics:manage"),  # Check, approve and publish a timetable version
+ "7.9": P("academics:manage"),  # Promotions
+ "7.10": P("library:read"),  # Library
+ "7.12": P("attendance:mark"),  # Phones on campus
  # 8. Finance and fees
  "8.1": P("finance:read"),  # Fee structures
  "8.2": P("fees:manage"),  # Generate fee vouchers
@@ -107,7 +106,7 @@ GATE = {
  "9.12": P("results:read"),  # Class leaderboard
  # 10. Teacher portal
  "10.1": P("attendance:read"),  # Mark class attendance
- "10.2": P("attendance:read"),  # Subject (course) attendance
+ "10.2": P("attendance:read"),  # Course attendance
  "10.3": P("academics:read"),  # Your timetable
  "10.4": P("courses:read"),  # Courses and enrolment
  "10.5": P("courses:read"),  # Build course content: chapters and lessons

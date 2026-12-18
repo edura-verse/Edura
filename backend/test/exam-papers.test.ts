@@ -29,9 +29,7 @@ beforeAll(async () => {
   const classId = id(
     await h.ok(h.call('POST', '/academics/classes', c, { sectionId: sec, name: 'Grade 8' }), 201),
   );
-  const subjectId = id(
-    await h.ok(h.call('POST', '/academics/subjects', c, { name: 'Science' }), 201),
-  );
+  const { subjectId } = await h.course(c, classId, 'Science');
   const exam = id(
     await h.ok(
       h.call('POST', '/results/exams', c, {

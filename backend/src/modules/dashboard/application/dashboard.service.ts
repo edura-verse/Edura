@@ -28,11 +28,11 @@ const STEPS = [
     href: '/academics/classes',
   },
   {
-    key: 'subjects',
-    label: 'Create subjects',
-    hint: 'Add the subjects your organization teaches.',
+    key: 'courses',
+    label: 'Create courses',
+    hint: 'Add what each class studies, such as Mathematics for Class 6.',
     icon: 'book',
-    href: '/academics/subjects',
+    href: '/courses/new',
   },
   {
     key: 'session',
@@ -85,7 +85,7 @@ export class DashboardService extends TenantService {
         profile: boolean;
         sections: number;
         classes: number;
-        subjects: number;
+        courses: number;
         session: boolean;
         term: boolean;
         staff: number;
@@ -99,7 +99,7 @@ export class DashboardService extends TenantService {
         select
           exists (select 1 from institution_settings where address is not null and phone is not null) as profile,
           (select count(*)::int from sections) as sections, (select count(*)::int from classes where ${inCurrent('session_id')}) as classes,
-          (select count(*)::int from subjects where active) as subjects,
+          (select count(*)::int from courses) as courses,
           exists (select 1 from academic_sessions) as session, exists (select 1 from terms) as term,
           (select count(distinct m.user_id)::int from memberships m
              join membership_roles mr on mr.membership_id = m.id join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
@@ -117,7 +117,7 @@ export class DashboardService extends TenantService {
         profile: counts.profile,
         sections: counts.sections > 0,
         classes: counts.classes > 0,
-        subjects: counts.subjects > 0,
+        courses: counts.courses > 0,
         session: counts.session && counts.term,
         staff: counts.staff > 1,
         students: counts.students + counts.pending > 0,
