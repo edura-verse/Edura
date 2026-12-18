@@ -75,15 +75,6 @@ const SHOWN: Keyframe = { opacity: 1, transform: 'none' };
 
 function partsOf(box: Element): Part[] {
   const all = (sel: string) => [...box.querySelectorAll(sel)];
-  if (box.matches('.donut')) {
-    return all('.donut-part').map((el) => ({
-      el,
-      from: { strokeDasharray: '0 1' },
-      to: { strokeDasharray: el.getAttribute('stroke-dasharray') ?? '0 1' },
-      delay: 100,
-      ms: 1200,
-    }));
-  }
   if (!box.matches('.chart')) {
     return [...box.children].map((el, i) => ({
       el,
@@ -144,7 +135,7 @@ function drawIn(boxes: Element[]): (() => void)[] {
   });
 }
 
-const DRAWN = '.chart, .donut, .progress';
+const DRAWN = '.chart, .progress';
 const drawnIn = (roots: HTMLElement[]) =>
   roots.flatMap((r) => [...(r.matches(DRAWN) ? [r] : []), ...r.querySelectorAll(DRAWN)]);
 

@@ -74,8 +74,14 @@ export function Assistant() {
       if (p) setPos(onScreen(p));
     } catch {}
     const fit = () => setPos((p) => p && onScreen(p));
+    // The sidebar's "stuck? ask Rahbar" note (topbar.tsx) opens the panel.
+    const show = () => setOpen(true);
     window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
+    window.addEventListener('rahbar:open', show);
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('rahbar:open', show);
+    };
   }, []);
 
   // Say hello once per visit, a moment after the page loads.

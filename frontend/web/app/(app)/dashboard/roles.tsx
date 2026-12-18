@@ -62,12 +62,12 @@ function Head({
 }) {
   return (
     <>
-      <nav className="crumbs" aria-label="You are here">
-        <Icon name="book" size={16} />
+      {/* The red kicker over the title (Figma "Register" dashboards): today, then where you are. */}
+      <p className="dash-kicker">
+        <span>{longDate({ year: 'numeric' })}</span>
         <span>{school}</span>
-        <span aria-hidden="true">/</span>
-        <span>{place}</span>
-      </nav>
+        <span className="sr-only">{place}</span>
+      </p>
       <section className="welcome">
         <div>
           <h1>{title}</h1>
@@ -195,7 +195,7 @@ export async function TeacherDashboard({ session }: { session: Session }) {
         school={session.institutionName ?? 'Your organization'}
         place="Teacher"
         title={`${greeting()}, ${firstName(session.displayName)}`}
-        sub={`${longDate()} · A little planning. More room for teaching.`}
+        sub="A little planning. More room for teaching."
         action={
           session.permissions.includes('homework:manage')
             ? {
@@ -370,7 +370,7 @@ export async function StudentDashboard({ session }: { session: Session }) {
         school={session.institutionName ?? 'Your organization'}
         place="Student"
         title={`A good day to learn, ${firstName(session.displayName)}`}
-        sub={[cls, longDate({ year: 'numeric' })].filter(Boolean).join(' · ')}
+        sub={cls ?? 'Here’s what’s on today.'}
         action={
           me
             ? {
@@ -584,18 +584,6 @@ export async function GuardianDashboard({
 
   return (
     <div className="stack dash">
-      <Head
-        school={session.institutionName ?? 'Your organization'}
-        place="Guardian"
-        title={`${name}’s day`}
-        sub="Stay close to the little things that matter."
-        action={{
-          href: '/messages',
-          label: 'Message a teacher',
-          icon: 'chat',
-          hint: 'dashboard.message_teacher',
-        }}
-      />
       {kids.length > 1 && (
         <nav className="child-tabs" aria-label="Your children">
           {kids.map((k) => (
@@ -609,6 +597,18 @@ export async function GuardianDashboard({
           ))}
         </nav>
       )}
+      <Head
+        school={session.institutionName ?? 'Your organization'}
+        place="Guardian"
+        title={`${name}’s day`}
+        sub="Stay close to the little things that matter."
+        action={{
+          href: '/messages',
+          label: 'Message a teacher',
+          icon: 'chat',
+          hint: 'dashboard.message_teacher',
+        }}
+      />
       <Kpis
         items={[
           {

@@ -1,0 +1,1971 @@
+/*
+ * The "Register" look of the signed-in portal (Figma "edura", Dec 2026: pages "03 · Portal (new)",
+ * "04 · Portal kit", "05 · Portal templates", "06 · Portal overlays & states"). The same exercise-
+ * book language as the public site (register.css): paper, a chalkboard-green sidebar, ruled tables
+ * with a red margin, Newsreader titles, IBM Plex Mono labels, Kalam notes in pen blue.
+ *
+ * How it works: every portal screen sits under `.app.rgp` (layout.tsx). First the shared design
+ * tokens of globals.css are pointed at the Register colours and fonts, so every module page that
+ * uses them follows along; then the shared building blocks (shell, page title, buttons, fields,
+ * tables, pills, cards, menus, dialogs) are restyled. Selectors start with `.app.rgp` so they
+ * outrank the `.app .content …` rules in globals.css whatever order the sheets load in.
+ * Values match the Figma variables (collection "Register") one to one.
+ */
+.app.rgp {
+  /* Register palette (Figma variables) */
+  --paper: #f3eee3;
+  --paper-deep: #e8e0cc;
+  --sheet: #fbf8f1;
+  --ink: #1c2420;
+  --ink-soft: #4b5650;
+  --ink-faint: #69716b;
+  --chalkboard: #1f4d3d;
+  --chalkboard-deep: #143628;
+  --chalk: #edebe0;
+  --margin-red: #b23a27;
+  --rule-blue: #9fb4cb;
+  --rule-blue-soft: #d9e2ea;
+  --highlighter: #f2d64b;
+  --stamp-violet: #5a3e8e;
+  --ochre: #9a5f0e;
+  --line: #cfc5af;
+  --pen-blue: #23458f;
+  --hl-soft: #f8edb4;
+  --red-soft: #f5e2db;
+  --board-soft: #dce7e0;
+  --violet-soft: #e8e2f1;
+  --ochre-soft: #f2e5cf;
+  --pen-soft: #dfe5f2;
+  --serif: var(--rg-serif), Georgia, "Times New Roman", serif;
+  --sans: var(--rg-sans), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --rmono: var(--rg-mono), ui-monospace, Menlo, Consolas, monospace;
+  --hand: var(--rg-hand), "Comic Sans MS", cursive;
+  --urdu: var(--rg-urdu), "Noto Nastaliq Urdu", serif;
+  --press: 0 3px 0 var(--chalkboard-deep);
+  --lift: 6px 8px 0 rgb(28 36 32 / 0.14);
+
+  /* The shared tokens every module page reads (globals.css :root) */
+  --bg: var(--paper);
+  --surface: var(--sheet);
+  --surface-2: #efe8d8;
+  --border: var(--line);
+  --border-strong: #b5aa92;
+  --text: var(--ink);
+  --muted: var(--ink-soft);
+  --primary: var(--chalkboard);
+  --primary-hover: var(--chalkboard-deep);
+  --primary-soft: var(--board-soft);
+  --primary-ink: var(--chalkboard);
+  --navy: var(--ink);
+  --yellow: var(--hl-soft);
+  --yellow-soft: #fbf4d6;
+  --danger: var(--margin-red);
+  --danger-bg: var(--red-soft);
+  --danger-border: #e3b7a9;
+  --warn: var(--ochre);
+  --warn-bg: var(--ochre-soft);
+  --warn-border: #dfc69c;
+  --ok: var(--chalkboard);
+  --ok-bg: var(--board-soft);
+  --ok-border: #b4cbbd;
+  --info: var(--pen-blue);
+  --info-bg: var(--pen-soft);
+  --shadow: none;
+  --shadow-lift: var(--lift);
+  --radius: 2px;
+  --radius-lg: 2px;
+  --font: var(--sans);
+  --mono: var(--rmono);
+  --c-blue: var(--pen-blue);
+  --c-blue-bg: var(--pen-soft);
+  --c-green: var(--chalkboard);
+  --c-green-bg: var(--board-soft);
+  --c-orange: var(--ochre);
+  --c-orange-bg: var(--ochre-soft);
+  --c-yellow: #6e4f00;
+  --c-yellow-bg: var(--hl-soft);
+  --c-red: var(--margin-red);
+  --c-red-bg: var(--red-soft);
+  --c-teal: var(--chalkboard);
+  --c-teal-bg: var(--board-soft);
+
+  min-height: 100vh;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+html:has(.app.rgp) body {
+  background: var(--paper, #f3eee3);
+}
+.app.rgp :focus-visible {
+  outline: 2px solid var(--pen-blue);
+  outline-offset: 2px;
+}
+.app.rgp .edu-backdrop {
+  display: none;
+}
+
+/* ---------- shared type helpers ---------- */
+.app.rgp :is(.rg-kicker, .mono-label) {
+  font: 500 0.6875rem / 1.3 var(--rmono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.app.rgp .hand-note {
+  font: 400 1rem / 1.35 var(--hand);
+  color: var(--pen-blue);
+}
+.app.rgp h1,
+.app.rgp h2,
+.app.rgp h3 {
+  color: var(--ink);
+}
+.app.rgp .content h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+.app.rgp .content h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+}
+.app.rgp .content a:not(.btn) {
+  color: var(--chalkboard);
+}
+
+/* ---------- sidebar: the green register cover ---------- */
+.app.rgp {
+  padding-left: 248px;
+}
+.app.rgp .sidebar {
+  width: 248px;
+  padding: 26px 0 0;
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border-right: 8px solid var(--chalkboard-deep);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(237 235 224 / 0.25) transparent;
+}
+.app.rgp .sb-brand {
+  padding: 0 22px;
+}
+.app.rgp .sb-brand .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: italic 400 1.875rem / 1 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--chalk);
+}
+.app.rgp .sb-brand .logo::before {
+  width: 3px;
+  height: 28px;
+  content: "";
+  background: var(--margin-red);
+}
+.app.rgp .sb-brand small {
+  display: none;
+}
+/* The school: a name label stuck on the cover, a little crooked. */
+.app.rgp .sb-school {
+  margin: 26px 16px 0 18px;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: var(--sheet);
+  border-radius: 0;
+  box-shadow: 3px 4px 0 var(--chalkboard-deep);
+  transform: rotate(-0.8deg);
+}
+.app.rgp .sb-school > svg {
+  display: none;
+}
+.app.rgp .sb-kicker {
+  font: 500 0.5625rem / 1.2 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+.app.rgp .sb-school strong {
+  font: 400 1.25rem / 1.25 var(--serif);
+  color: var(--ink);
+}
+.app.rgp
+  :is(.sb-school small:not(.sb-kicker), .sb-school .campus-name, .sb-school .campus-switch select) {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.app.rgp .sidebar > .campus-switch select {
+  color: var(--chalk);
+  background: var(--chalkboard-deep);
+  border-color: transparent;
+}
+.app.rgp .sb-label {
+  margin: 30px 22px 10px;
+  font: 500 0.625rem / 1 var(--rmono);
+  letter-spacing: 0.14em;
+  color: var(--chalk);
+  opacity: 0.85;
+}
+.app.rgp .sb-nav {
+  gap: 0;
+  margin-bottom: 24px;
+}
+.app.rgp .sb-nav > a,
+.app.rgp .sb-nav > button {
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 16px 0 18px;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--chalk);
+  border-left: 3px solid transparent;
+  border-radius: 0;
+}
+.app.rgp .sb-nav > :is(a, button) > svg:not(:last-child) {
+  display: none;
+}
+.app.rgp .sb-num {
+  min-width: 20px;
+  font: 500 0.6875rem / 1 var(--rmono);
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+.app.rgp .sb-nav > button > svg:last-child {
+  opacity: 0.6;
+}
+.app.rgp .sb-nav > a:hover,
+.app.rgp .sb-nav > button:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 0.06);
+}
+/* The page you are on (or the section whose drawer is open): a strip of paper with a red margin. */
+.app.rgp .sb-nav > a[aria-current="page"],
+.app.rgp .sb-nav > button.drawn,
+.app.rgp .sb-nav > button.on {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border-left-color: var(--margin-red);
+  box-shadow: none;
+}
+.app.rgp .sb-nav > :is(a[aria-current="page"], button.drawn, button.on) .sb-num {
+  color: var(--margin-red);
+  opacity: 1;
+}
+/* Rahbar's note: handwritten in highlighter yellow at the foot of the cover. */
+.app.rgp .sb-help {
+  gap: 6px;
+  margin: auto 0 0;
+  padding: 18px 22px;
+  background: none;
+  border-radius: 0;
+}
+.app.rgp .sb-help button {
+  padding: 0;
+  font: 400 1rem / 1.35 var(--hand);
+  color: var(--highlighter);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.app.rgp .sb-help button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.app.rgp .sb-help a {
+  font: 500 0.625rem / 1 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--chalk);
+  opacity: 0.8;
+}
+.app.rgp .sb-user {
+  margin-top: 0;
+  padding: 16px 16px 18px 22px;
+  border-top: 1px solid rgb(237 235 224 / 0.25);
+}
+.app.rgp .sb-user strong {
+  font-weight: 500;
+  color: var(--chalk);
+}
+.app.rgp .sb-user small {
+  color: var(--chalk);
+  opacity: 0.75;
+}
+.app.rgp .sb-user button {
+  color: var(--chalk);
+}
+.app.rgp .sb-user button:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* ---------- the section drawer: a sheet of paper beside the cover ---------- */
+.app.rgp .sb-drawer {
+  inset: 0 auto 0 248px;
+  width: 280px;
+  background: var(--sheet);
+  border-right: 1.5px solid var(--ink);
+  box-shadow: none;
+}
+.app.rgp .sb-drawer-head {
+  align-items: flex-start;
+  padding: 22px 16px 14px 24px;
+}
+.app.rgp .sb-drawer-badge {
+  display: none;
+}
+.app.rgp .sb-drawer-head > div {
+  gap: 0;
+}
+.app.rgp .sb-drawer-head .sb-num {
+  font-size: 0.6875rem;
+  color: var(--margin-red);
+  opacity: 1;
+}
+.app.rgp .sb-drawer-head strong {
+  font: 400 2rem / 1.15 var(--serif);
+  letter-spacing: -0.02em;
+}
+.app.rgp .sb-drawer-head small {
+  font: 500 0.625rem / 1.6 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.app.rgp .sb-drawer-head button {
+  border-radius: 0;
+}
+.app.rgp .sb-drawer-find {
+  margin: 0 16px 8px 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+}
+.app.rgp .sb-drawer-find:focus-within {
+  background: none;
+  border-color: var(--pen-blue);
+}
+.app.rgp .sb-drawer ul {
+  gap: 0;
+  padding: 4px 0 24px;
+  border-top: 0;
+}
+.app.rgp .sb-drawer li.sb-section {
+  padding: 18px 24px 6px;
+  font: 500 0.625rem / 1 var(--rmono);
+  letter-spacing: 0.12em;
+  color: var(--ink-faint);
+  background: var(--sheet);
+}
+.app.rgp .sb-drawer li a {
+  gap: 10px;
+  padding: 7px 16px 7px 24px;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  border-left: 3px solid transparent;
+  border-radius: 0;
+}
+.app.rgp .sb-drawer li a > svg {
+  display: none;
+}
+.app.rgp .sb-drawer li a:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+.app.rgp .sb-drawer li a[aria-current="page"] {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--hl-soft);
+  border-left-color: var(--margin-red);
+}
+.app.rgp .sb-drawer li a[aria-current="page"]::before {
+  display: none;
+}
+.app.rgp .sb-drawer-scrim {
+  background: rgb(28 36 32 / 0.3);
+}
+@media (min-width: 901px) {
+  .app.rgp {
+    --rail-w: 76px;
+    --drawer-w: 280px;
+  }
+  .app.rgp .sb-drawer {
+    left: var(--rail-w);
+    width: var(--drawer-w);
+  }
+  /* The open drawer docks: the page moves over to make room for it. */
+  .app.rgp:has(.sb-drawer) {
+    padding-left: calc(var(--rail-w) + var(--drawer-w));
+  }
+  /* The rail (narrower desktops): numbers stand in for the names. */
+  .app.rgp .sidebar.rail {
+    width: var(--rail-w);
+    padding-inline: 0;
+    border-right-width: 0;
+  }
+  .app.rgp .sidebar.rail .sb-nav > :is(a, button) {
+    justify-content: center;
+    padding: 0;
+  }
+  .app.rgp .sidebar.rail .sb-num {
+    min-width: 0;
+    font-size: 0.8125rem;
+  }
+  .app.rgp .sidebar.rail .sb-nav > button.drawn {
+    box-shadow: none;
+  }
+  .app.rgp .sidebar.rail .sb-brand .logo {
+    font-size: 1.125rem;
+  }
+  .app.rgp .sidebar.rail .sb-brand .logo::before {
+    height: 18px;
+  }
+  .app.rgp .sidebar.rail .sb-school {
+    margin-inline: 10px;
+    transform: none;
+  }
+  .app.rgp .sidebar.rail .sb-label {
+    margin-inline: 12px;
+    border-color: rgb(237 235 224 / 0.25);
+  }
+}
+/* The narrow rail has room for numbers only: no school card or portal label. */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .app.rgp .sidebar.rail :is(.sb-school, .sb-label) {
+    display: none;
+  }
+}
+/* Wide screens: the whole cover stays open beside the drawer (Figma O01). */
+@media (min-width: 1280px) {
+  .app.rgp {
+    --rail-w: 248px;
+  }
+  .app.rgp .sidebar.rail {
+    width: 248px;
+    padding: 26px 0 0;
+    border-right-width: 8px;
+  }
+  .app.rgp .sidebar.rail :is(.sb-school > div, .sb-help, .sb-user > div, .sb-text) {
+    display: revert;
+  }
+  .app.rgp .sidebar.rail .sb-school > div {
+    display: grid;
+  }
+  .app.rgp .sidebar.rail .sb-help {
+    display: grid;
+  }
+  .app.rgp .sidebar.rail .sb-nav > button > svg:last-child {
+    display: block;
+  }
+  .app.rgp .sidebar.rail .sb-nav > :is(a, button) {
+    justify-content: flex-start;
+    padding: 0 16px 0 18px;
+  }
+  .app.rgp .sidebar.rail .sb-num {
+    min-width: 20px;
+    font-size: 0.6875rem;
+  }
+  .app.rgp .sidebar.rail .sb-brand {
+    justify-items: start;
+    padding: 0 22px;
+  }
+  .app.rgp .sidebar.rail .sb-brand .logo {
+    font-size: 1.875rem;
+  }
+  .app.rgp .sidebar.rail .sb-brand .logo::before {
+    height: 28px;
+  }
+  .app.rgp .sidebar.rail .sb-school {
+    justify-content: flex-start;
+    margin: 26px 16px 0 18px;
+    padding: 12px 14px;
+    transform: rotate(-0.8deg);
+  }
+  .app.rgp .sidebar.rail .sb-label {
+    margin: 30px 22px 10px;
+    font-size: 0.625rem;
+    border-top: 0;
+  }
+  .app.rgp .sidebar.rail .sb-user {
+    justify-content: space-between;
+    padding: 16px 16px 18px 22px;
+  }
+}
+@media (max-width: 900px) {
+  .app.rgp {
+    padding-left: 0;
+  }
+  .app.rgp .sb-drawer {
+    left: 0;
+    width: min(320px, 100vw);
+  }
+}
+
+/* ---------- top bar ---------- */
+.app.rgp .topbar {
+  gap: 22px;
+  min-height: 68px;
+  padding: 0 32px 0 40px;
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .tb-crumbs {
+  font: 500 0.6875rem / 1 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  word-spacing: 0.5em;
+}
+.app.rgp .topbar .search-trigger {
+  width: min(300px, 26vw);
+  height: 38px;
+  padding: 0 2px;
+  font-size: 0.9375rem;
+  color: var(--ink-faint);
+  background: none;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+}
+.app.rgp .topbar .search-trigger:hover {
+  color: var(--ink);
+  background: none;
+}
+.app.rgp .topbar .search-trigger kbd {
+  display: inline-block;
+  margin-left: auto;
+  padding: 0 6px;
+  font: 500 0.6875rem / 18px var(--rmono);
+  color: var(--ink-soft);
+  background: var(--paper-deep);
+  border-radius: 0;
+}
+/* The portal's rubber stamp. */
+.app.rgp .tb-portal {
+  min-width: 0;
+  padding: 7px 14px;
+  font: 600 0.75rem / 1 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--stamp-violet);
+  background: none;
+  border: 2px solid var(--stamp-violet);
+  border-radius: 2px;
+}
+.app.rgp .bell-btn,
+.app.rgp .topbar .inbox-btn {
+  border-radius: 0;
+}
+.app.rgp .bell-btn:hover,
+.app.rgp .topbar .inbox-btn:hover {
+  background: var(--paper-deep);
+}
+.app.rgp .bell-dot {
+  background: var(--margin-red);
+  border-color: var(--paper);
+}
+.app.rgp .inbox-count {
+  background: var(--margin-red);
+  border-color: var(--paper);
+}
+.app.rgp .tb-account {
+  border-left: 0;
+  padding-left: 4px;
+}
+.app.rgp .tb-account .tb-initials {
+  width: 36px;
+  height: 36px;
+  font: 600 0.75rem / 1 var(--rmono);
+  color: var(--chalk);
+  background: var(--chalkboard);
+}
+.app.rgp .tb-account strong {
+  font-size: 0.875rem;
+}
+.app.rgp .topbar-burger {
+  border-color: var(--ink);
+  border-radius: 0;
+}
+.app.rgp .topbar-logo .logo {
+  font: italic 400 1.5rem / 1 var(--serif);
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  .app.rgp .topbar {
+    padding: 0 16px;
+    color: var(--chalk);
+    background: var(--chalkboard);
+    border-bottom: 6px solid var(--chalkboard-deep);
+  }
+  .app.rgp .topbar-burger,
+  .app.rgp .topbar .search-trigger,
+  .app.rgp .bell-btn,
+  .app.rgp .topbar .inbox-btn {
+    color: var(--chalk);
+    border-color: rgb(237 235 224 / 0.4);
+  }
+  .app.rgp .topbar .search-trigger {
+    border-bottom: 0;
+  }
+  .app.rgp .topbar-logo .logo {
+    color: var(--chalk);
+  }
+  .app.rgp .topbar .search-trigger kbd {
+    display: none;
+  }
+  .app.rgp .tb-initials {
+    box-shadow: 0 0 0 1.5px var(--chalk);
+  }
+  .app.rgp .sidebar:not(.show) {
+    box-shadow: none;
+  }
+}
+
+/* ---------- the page ---------- */
+.app.rgp .content {
+  max-width: 1440px;
+  padding: 40px 48px 72px;
+  container: page / inline-size;
+}
+/* A table and its side forms sit side by side only while the page itself is wide enough, so a
+   docked drawer drops the forms under the table instead of squeezing it. */
+@container page (max-width: 960px) {
+  .app.rgp .page-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .app.rgp .content {
+    padding: 24px 18px 56px;
+  }
+}
+/* Page title: no banner. A mono kicker with the menu section, a big Newsreader title. */
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  ) {
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--ink);
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head):not(:has(> :not(.page-head))),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )::after {
+  display: none;
+}
+.app.rgp .content .page-head:not(.card .page-head)::before {
+  padding: 0;
+  font: 500 0.6875rem / 1 var(--rmono);
+  letter-spacing: 0.1em;
+  color: var(--margin-red);
+  content: "§  " var(--nav-section);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.app.rgp .content .page-head:not(.card .page-head) h1 {
+  font: 400 clamp(2.25rem, 1.5rem + 2.2vw, 3.25rem) / 1.08 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.app.rgp .content .page-head:not(.card .page-head) p {
+  max-width: 70ch;
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+.app.rgp .content .page-head:not(.card .page-head) a:not(.btn) {
+  color: var(--chalkboard);
+}
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  > :not(.page-head)
+  :is(a:not(.btn), small) {
+  color: var(--ink-soft);
+}
+/* Buttons on the title row look like every other button. */
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  .btn:not(.secondary, .ghost, .light) {
+  color: var(--chalk);
+  background: var(--chalkboard);
+  box-shadow: var(--press);
+}
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  .btn:not(.secondary, .ghost, .light):hover:not(:disabled) {
+  background: var(--chalkboard-deep);
+}
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  :is(.btn.secondary, .btn.ghost) {
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+}
+.app.rgp
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  :is(.btn.secondary, .btn.ghost):hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--paper-deep);
+}
+
+/* ---------- buttons ---------- */
+.app.rgp .btn {
+  height: 42px;
+  padding: 0 20px;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border-radius: 0;
+  box-shadow: var(--press);
+}
+.app.rgp .btn:hover:not(:disabled) {
+  background: var(--chalkboard-deep);
+}
+.app.rgp .btn:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--chalkboard-deep);
+  transform: translateY(2px);
+}
+.app.rgp .btn.secondary,
+.app.rgp .btn.light {
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  box-shadow: none;
+}
+.app.rgp .btn.secondary:hover:not(:disabled),
+.app.rgp .btn.light:hover:not(:disabled) {
+  background: var(--paper-deep);
+}
+.app.rgp .btn.ghost {
+  padding: 0 4px;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+}
+.app.rgp .btn.ghost:hover:not(:disabled) {
+  color: var(--margin-red);
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--margin-red);
+  text-underline-offset: 5px;
+}
+.app.rgp .btn:is(.danger, .red) {
+  color: #fff;
+  background: var(--margin-red);
+  box-shadow: 0 3px 0 #7d2416;
+}
+.app.rgp .btn.yellow {
+  color: var(--ink);
+  background: var(--highlighter);
+  box-shadow: 0 3px 0 #b59a1c;
+}
+.app.rgp .btn.small {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+.app.rgp :is(.link-button, button.link) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--margin-red);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+.app.rgp :is(.danger-text, .link-button.danger-text) {
+  color: var(--margin-red);
+}
+
+/* ---------- fields: written on a ruled line ---------- */
+.app.rgp label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.app.rgp .form label,
+.app.rgp .modal label,
+.app.rgp .side-card label {
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.app.rgp .form label :is(input, select, textarea, span, small, a, button),
+.app.rgp .modal label :is(input, select, textarea, span, small, a, button),
+.app.rgp .side-card label :is(input, select, textarea, span, small, a, button) {
+  font-family: var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app.rgp
+  :is(input, select):not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="color"],
+    [type="file"]
+  ),
+.app.rgp textarea {
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+}
+.app.rgp textarea {
+  padding: 10px 12px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp :is(input, select):not([type="checkbox"], [type="radio"]):hover,
+.app.rgp textarea:hover {
+  border-color: var(--ink);
+  background-color: rgb(251 248 241 / 0.6);
+}
+.app.rgp :is(input, select, textarea):focus-visible {
+  border-color: var(--pen-blue);
+  box-shadow: 0 1.5px 0 var(--pen-blue);
+  outline: 0;
+}
+.app.rgp input::placeholder,
+.app.rgp textarea::placeholder {
+  color: var(--ink-faint);
+}
+.app.rgp input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--chalkboard);
+}
+.app.rgp :is(input, select, textarea):user-invalid {
+  border-color: var(--margin-red);
+  background: var(--red-soft);
+}
+.app.rgp .hint {
+  font-family: var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-faint);
+}
+/* Fields inside table cells stay boxed, so a row of them reads as a grid (registers, marks). */
+.app.rgp .table td :is(input, select):not([type="checkbox"], [type="radio"]) {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+}
+.app.rgp .search input {
+  padding-left: 30px;
+}
+.app.rgp .search svg {
+  left: 4px;
+  color: var(--ink-soft);
+}
+
+/* ---------- cards, panels and sheets ---------- */
+.app.rgp :is(.card, .tile, .kpi, .stat, .hero) {
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+.app.rgp .card > header,
+.app.rgp .card > header.card-head {
+  padding: 18px 22px 12px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .card-head h2,
+.app.rgp .card > header h2 {
+  font: 400 1.5rem / 1.2 var(--serif);
+}
+.app.rgp .card-body {
+  padding: 18px 22px 22px;
+}
+.app.rgp .tile:hover {
+  background: #fffdf7;
+}
+.app.rgp .tile p {
+  color: var(--ink-soft);
+}
+.app.rgp .badge {
+  font: 500 0.625rem / 1.6 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--paper-deep);
+  border-radius: 0;
+}
+/* Side cards (beside a table): ruled title, no icon tile. */
+.app.rgp .card.side-card > header {
+  padding: 0 0 12px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .side-card-icon {
+  display: none;
+}
+.app.rgp .side-card > header h2 {
+  font: 400 1.5rem / 1.2 var(--serif);
+}
+.app.rgp .side-card > header small {
+  font: 500 0.625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+/* Figures: a mono label, a big Newsreader number. */
+/* One ruled sheet: every figure draws its right and bottom rule, and the frame clips the ones on
+   the outer edge, so the rules stay right however the row wraps. */
+.app.rgp .stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  background: var(--sheet);
+}
+.app.rgp .stats > .stat {
+  margin: 0 -1px -1px 0;
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.app.rgp .stat {
+  padding: 18px 20px;
+}
+.app.rgp .stat .stat-icon {
+  display: none;
+}
+.app.rgp .stat {
+  grid-template-columns: 1fr;
+}
+.app.rgp :is(.stat dt, .kpi dt) {
+  font: 500 0.625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.app.rgp :is(.stat dd, .kpi dd) {
+  font: 400 2rem / 1.15 var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.app.rgp .kpi p {
+  color: var(--ink-soft);
+}
+.app.rgp .kpi.attention dd {
+  background: linear-gradient(
+    transparent 58%,
+    var(--highlighter) 58%,
+    var(--highlighter) 92%,
+    transparent 92%
+  );
+}
+
+/* ---------- tables: a register page ---------- */
+.app.rgp .card:has(> .table-wrap, > .toolbar + .table-wrap) {
+  border-color: var(--ink);
+}
+.app.rgp .toolbar {
+  padding: 14px 18px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .table-title {
+  font: 400 1.375rem / 1.2 var(--serif);
+}
+.app.rgp .count-chip {
+  padding: 2px 8px;
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.06em;
+  color: var(--chalkboard);
+  background: var(--board-soft);
+  border-radius: 0;
+}
+.app.rgp .table {
+  background: var(--sheet);
+}
+.app.rgp .table th,
+.app.rgp .content .table th {
+  padding: 11px 14px;
+  font: 500 0.625rem / 1.3 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  background: transparent;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .table td,
+.app.rgp .content .table td {
+  padding: 11px 14px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule-blue-soft);
+}
+.app.rgp .table td:first-child,
+.app.rgp .table th:first-child {
+  padding-left: 18px;
+}
+/* The register's red margin after the first column, on tables with room for one. */
+.app.rgp .table:has(thead th:nth-child(4)) :is(td, th):first-child {
+  box-shadow: inset -1.5px 0 0 var(--margin-red);
+  padding-right: 14px;
+}
+.app.rgp .table tbody tr:hover {
+  background: var(--hl-soft);
+}
+.app.rgp .content .table td > a:first-child:not(.btn) {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.app.rgp .content .table td > a:first-child:not(.btn):hover {
+  color: var(--chalkboard);
+  text-decoration: underline;
+  text-decoration-color: var(--margin-red);
+}
+.app.rgp .table-foot {
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  border-top: 1.5px solid var(--ink);
+}
+.app.rgp .empty-state {
+  padding: 36px 16px;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+.app.rgp p.empty-state.card {
+  border: 1.2px dashed var(--line);
+  background: transparent;
+}
+/* Bars (marks, attendance): flat, ruled. */
+.app.rgp .bar {
+  background: var(--paper-deep);
+  border-radius: 0;
+}
+.app.rgp .bar-fill {
+  background: var(--chalkboard);
+  border-radius: 0;
+}
+.app.rgp .bar-fill.mid {
+  background: var(--ochre);
+}
+.app.rgp .bar-fill.low {
+  background: var(--margin-red);
+}
+
+/* ---------- filters, segmented choices, tabs ---------- */
+.app.rgp .content :is(.filter-bar, form.inline-form.card) {
+  padding: 0 0 4px;
+  background: none;
+  border: 0;
+  gap: 14px 24px;
+}
+.app.rgp .content :is(.filter-bar, form.inline-form.card) > label {
+  font: 500 0.6875rem / 1 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.app.rgp .content :is(.filter-bar, form.inline-form.card) > label > svg,
+.app.rgp .content :is(.filter-bar, form.inline-form.card) .end svg {
+  color: var(--ink-soft);
+}
+.app.rgp .content :is(.filter-bar, form.inline-form.card) .end {
+  font: 400 1rem / 1.3 var(--hand);
+  color: var(--pen-blue);
+}
+.app.rgp .seg {
+  padding: 0;
+  gap: 22px;
+  background: none;
+  border-radius: 0;
+}
+.app.rgp .seg button {
+  height: 36px;
+  padding: 0 2px;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+.app.rgp .seg button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--ink);
+  background: none;
+  border-bottom-color: var(--margin-red);
+  box-shadow: none;
+}
+.app.rgp :is(.tabs, [role="tablist"]) {
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.app.rgp :is(.tabs a, .tabs button, [role="tab"]) {
+  padding: 8px 2px;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+.app.rgp :is(.tabs a[aria-current="page"], .tabs .on, [role="tab"][aria-selected="true"]) {
+  font-weight: 600;
+  color: var(--ink);
+  border-bottom-color: var(--margin-red);
+}
+
+/* ---------- status: tags that look stamped ---------- */
+.app.rgp :is(.pill, .status) {
+  padding: 3px 7px;
+  font: 600 0.625rem / 1.4 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chalkboard);
+  background: var(--board-soft);
+  border: 1px solid currentColor;
+  border-radius: 0;
+}
+.app.rgp :is(.pill.warn, .status.warn) {
+  color: var(--ochre);
+  background: var(--ochre-soft);
+}
+.app.rgp :is(.pill.info) {
+  color: var(--pen-blue);
+  background: var(--pen-soft);
+}
+.app.rgp :is(.pill.danger, .status.danger, .status.bad) {
+  color: var(--margin-red);
+  background: var(--red-soft);
+}
+.app.rgp :is(.pill.plain, .status:not(.ok, .warn, .danger, .bad)) {
+  color: var(--ink-soft);
+  background: var(--paper-deep);
+}
+.app.rgp .status.ok {
+  color: var(--chalkboard);
+  background: var(--board-soft);
+}
+
+/* ---------- notices: a margin note ---------- */
+.app.rgp :is(.notice, .alert) {
+  color: var(--ink);
+  background: var(--pen-soft);
+  border: 0;
+  border-left: 3px solid var(--pen-blue);
+  border-radius: 0;
+}
+.app.rgp :is(.alert.error, .alert.danger, .notice.danger, .notice.error) {
+  background: var(--red-soft);
+  border-left-color: var(--margin-red);
+}
+.app.rgp :is(.alert.warn, .notice.warn) {
+  background: var(--ochre-soft);
+  border-left-color: var(--ochre);
+}
+.app.rgp :is(.alert.ok, .alert.success, .notice.ok) {
+  background: var(--board-soft);
+  border-left-color: var(--chalkboard);
+}
+.app > .trial-band,
+.app.rgp > .trial-band {
+  margin: 0;
+  padding: 9px 40px;
+  color: var(--ink);
+  background: var(--highlighter);
+  border: 0;
+  border-radius: 0;
+}
+.app.rgp > .trial-band .btn {
+  height: 30px;
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  box-shadow: none;
+}
+
+/* ---------- menus, pop-ups and dialogs: paper with an offset shadow ---------- */
+.app.rgp .dd-menu {
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  box-shadow: var(--lift);
+}
+.app.rgp .bell-head {
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .bell-head strong {
+  font: 400 1.375rem / 1.2 var(--serif);
+}
+.app.rgp .bell-item.unread {
+  background: var(--paper);
+  box-shadow: inset 3px 0 0 var(--margin-red);
+}
+.app.rgp .bell-item small {
+  font: 500 0.625rem / 1.6 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.app.rgp .account-menu .account-roles li {
+  font: 500 0.625rem / 1.6 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 0;
+}
+.app.rgp .modal {
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  box-shadow: var(--lift);
+}
+.app.rgp .modal::backdrop {
+  background: rgb(28 36 32 / 0.42);
+}
+.app.rgp .modal :is(h2, .modal-head h2) {
+  font: 400 1.75rem / 1.2 var(--serif);
+}
+.app.rgp .modal-head {
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .modal.search-palette {
+  padding: 0;
+}
+.app.rgp .search-palette :is(.search-hint, .empty-state) {
+  padding: 12px 18px 16px;
+  color: var(--ink-soft);
+}
+.app.rgp .search-palette .search-results {
+  padding: 0 8px 10px;
+}
+.app.rgp .search-palette .search-group {
+  padding: 14px 10px 6px;
+  font: 500 0.625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+.app.rgp .search-palette .search-results button {
+  border-radius: 0;
+}
+.app.rgp .search-palette .search-results button.on {
+  background: var(--hl-soft);
+  box-shadow: inset 3px 0 0 var(--margin-red);
+}
+
+/* ---------- dashboards (Figma T01: admin overview, my day, a child's day) ---------- */
+/* Every dashboard section is numbered: the figures strip is § 01, the panels follow. */
+.app.rgp .dash {
+  gap: 36px;
+  counter-reset: dash-panel 1;
+}
+.app.rgp .dash-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0 0 -28px;
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+.app.rgp .dash-kicker > span:not(.sr-only) + span:not(.sr-only)::before {
+  margin-right: 14px;
+  content: "·";
+}
+.app.rgp .dash .welcome {
+  align-items: flex-end;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--rule-blue);
+}
+.app.rgp .dash .welcome h1 {
+  font: 400 clamp(2.5rem, 1.6rem + 2.8vw, 4rem) / 1.02 var(--serif);
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+/* The one word in the title written over in marker, as on the Figma frame. */
+.app.rgp .dash .welcome h1 mark {
+  padding: 0 0.08em;
+  font-family: var(--hand);
+  font-size: 0.92em;
+  color: var(--chalkboard);
+  background: linear-gradient(transparent 74%, var(--ink) 74%, var(--ink) 84%, transparent 84%);
+}
+.app.rgp .dash .welcome p {
+  margin-top: 10px;
+  font-size: 1.0625rem;
+  color: var(--ink-soft);
+}
+.app.rgp .dash .welcome p a {
+  color: var(--chalkboard);
+}
+.app.rgp .dash > .notice {
+  align-items: center;
+}
+
+/* The figures: one ruled sheet, like .stats. */
+.app.rgp .dash-stats {
+  gap: 0;
+  overflow: hidden;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .dash-stats.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.app.rgp .dash-stats > .kpi {
+  margin: 0 -1px -1px 0;
+  padding: 22px 22px 24px;
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.app.rgp .dash-stats .kpi dd {
+  margin: 6px 0 8px;
+}
+.app.rgp .dash-stats .kpi p {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.app.rgp .kpi.attention dd {
+  margin-left: 0;
+  padding: 0 4px 0 0;
+  background: linear-gradient(
+    transparent 58%,
+    var(--highlighter) 58%,
+    var(--highlighter) 88%,
+    transparent 88%
+  );
+}
+.app.rgp .kpi.attention p::after {
+  display: block;
+  margin-top: 6px;
+  font: 400 0.9375rem / 1.3 var(--hand);
+  color: var(--margin-red);
+  content: "needs a look today";
+}
+
+/* Panels are open sections, not boxes: a red number, a serif title, an ink rule. */
+.app.rgp .dash .panel {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 0;
+  background: none;
+  border: 0;
+  counter-increment: dash-panel;
+}
+.app.rgp .dash .panel > :is(.panel-head, h2) {
+  position: relative;
+  padding: 22px 0 12px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .dash .panel > :is(.panel-head, h2)::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.08em;
+  color: var(--margin-red);
+  content: "§ " counter(dash-panel, decimal-leading-zero);
+}
+.app.rgp .dash .panel > h2,
+.app.rgp .dash .panel-head h2 {
+  font: 400 1.625rem / 1.2 var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.app.rgp .dash .panel-head {
+  align-items: flex-end;
+}
+.app.rgp .dash .panel-head .card-more {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--chalkboard);
+  white-space: nowrap;
+}
+.app.rgp .dash .panel-head .card-more::after {
+  content: " →";
+}
+.app.rgp .dash .panel-sub {
+  margin: -4px 0 0;
+  font: 500 0.625rem / 1.5 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.app.rgp .dash .panel .empty {
+  margin: 0;
+  font: 400 1rem / 1.4 var(--hand);
+  color: var(--ink-soft);
+}
+.app.rgp .dash .panel .empty a {
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.app.rgp .dash .panel > .btn {
+  justify-self: start;
+}
+.app.rgp .dash-row {
+  gap: 48px;
+}
+.app.rgp .dash-row > .stack {
+  gap: 36px;
+}
+
+/* Lists: ruled rows; amounts in mono, statuses written in by hand. */
+.app.rgp .dash .dash-list li {
+  min-height: 52px;
+  padding: 10px 0;
+  font-size: 0.9375rem;
+  border-top: 0;
+  border-bottom: 1px solid var(--rule-blue-soft);
+}
+.app.rgp .dash .dash-list li:first-child {
+  padding-top: 10px;
+}
+.app.rgp .dash .dash-list li > span:first-child {
+  gap: 2px;
+  color: var(--ink);
+}
+.app.rgp .dash .dash-list small {
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+}
+.app.rgp .dash .dash-list .pill:is(:not([class*=" "]), .plain) {
+  padding: 0;
+  font: 500 0.8125rem / 1.3 var(--rmono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink);
+  background: none;
+  border: 0;
+}
+.app.rgp .dash .dash-list .pill:is(.ok, .warn, .danger, .info) {
+  padding: 0;
+  font: 400 1rem / 1.3 var(--hand);
+  letter-spacing: 0;
+  text-transform: lowercase;
+  background: none;
+  border: 0;
+}
+.app.rgp .dash .dash-list .pill.ok {
+  color: var(--chalkboard);
+}
+.app.rgp .dash .dash-list .pill.warn {
+  color: var(--ochre);
+}
+.app.rgp .dash .dash-list .pill.danger {
+  color: var(--margin-red);
+}
+.app.rgp .dash .dash-list .pill.info {
+  color: var(--pen-blue);
+}
+
+/* Setup steps: done ones ticked in red and struck through; the next one gets a note. */
+.app.rgp .dash .dash-list li.done > a {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-faint);
+}
+.app.rgp .dash .dash-list li:is(.done, .next, :not([class])) > a::before {
+  display: inline-block;
+  width: 1.5em;
+  font: 400 1.0625rem / 1 var(--hand);
+  color: var(--margin-red);
+  content: "✓";
+}
+.app.rgp .dash .dash-list li:is(.next, :not([class])) > a::before {
+  content: "○";
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  color: var(--ink-faint);
+}
+.app.rgp .dash .dash-list li.done .pill {
+  display: none;
+}
+.app.rgp .dash .dash-list li.next > a {
+  font-weight: 500;
+  color: var(--ink);
+}
+.app.rgp .dash .dash-list li.next .pill {
+  padding: 0;
+  font: 400 1rem / 1 var(--hand);
+  text-transform: lowercase;
+  color: var(--pen-blue);
+  background: none;
+  border: 0;
+}
+.app.rgp .dash .dash-list li.next .pill::after {
+  content: " →";
+}
+
+/* Vouchers at a glance: a big serif share, a flat split bar, and a key in mono. */
+.app.rgp .share figcaption {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+.app.rgp .share figcaption strong {
+  font: 400 3.5rem / 1 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.app.rgp .share-bar.progress {
+  gap: 0;
+  height: 22px;
+  border-radius: 0;
+}
+.app.rgp .share-bar .seg {
+  border-radius: 0;
+}
+.app.rgp .share-bar .paid,
+.app.rgp .dash-list.key .paid::before {
+  background: var(--chalkboard);
+}
+.app.rgp .share-bar .partial,
+.app.rgp .dash-list.key .partial::before {
+  background: var(--ochre);
+}
+.app.rgp .share-bar .unpaid,
+.app.rgp .dash-list.key .unpaid::before {
+  background: var(--rule-blue);
+}
+.app.rgp .share-bar .overdue,
+.app.rgp .dash-list.key .overdue::before {
+  background: var(--margin-red);
+}
+.app.rgp .dash .dash-list.key li {
+  min-height: 40px;
+}
+.app.rgp .dash .dash-list.key .pill {
+  font: 500 0.75rem / 1.3 var(--rmono);
+  text-transform: none;
+  color: var(--ink-soft);
+}
+.app.rgp .dash .dash-list.key .overdue .pill {
+  color: var(--margin-red);
+}
+.app.rgp .chart .val {
+  font-family: var(--rmono);
+  font-size: 11px;
+  fill: var(--ink-soft);
+}
+
+/* Still to mark: an empty register box, then a plain "Take attendance →" link. */
+.app.rgp .to-mark li {
+  padding: 14px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--rule-blue-soft);
+}
+.app.rgp .to-mark li:first-child {
+  padding-top: 14px;
+}
+.app.rgp .to-mark li > span {
+  position: relative;
+  padding-left: 30px;
+}
+.app.rgp .to-mark li > span::before {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  content: "";
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .to-mark strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+.app.rgp .to-mark small {
+  color: var(--ink-faint);
+}
+.app.rgp .to-mark .btn {
+  height: auto;
+  padding: 0;
+  font-size: 0.8125rem;
+  color: var(--chalkboard);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.app.rgp .to-mark .btn::after {
+  content: " →";
+}
+.app.rgp .to-mark-more a {
+  font: 400 1rem / 1.3 var(--hand);
+  color: var(--margin-red);
+}
+
+/* Charts: pen-blue line on ruled paper, chalkboard bars, the current month dashed. */
+.app.rgp .chart .grid {
+  stroke: var(--rule-blue-soft);
+}
+.app.rgp .chart .tick {
+  font-family: var(--rmono);
+  font-size: 11px;
+  fill: var(--ink-faint);
+}
+.app.rgp .chart .tick.cur,
+.app.rgp .chart .end {
+  font-family: var(--rmono);
+  fill: var(--ink);
+}
+.app.rgp .chart .line {
+  stroke: var(--pen-blue);
+  stroke-width: 1.75;
+}
+.app.rgp .chart .dot {
+  fill: var(--sheet);
+  stroke: var(--pen-blue);
+  stroke-width: 1.75;
+}
+.app.rgp .chart .bar {
+  fill: var(--chalkboard);
+}
+.app.rgp .chart .bar.cur {
+  fill: var(--paper-deep);
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.app.rgp .chart .pt:hover .bar:not(.cur) {
+  fill: var(--chalkboard-deep);
+}
+
+/* Teacher's day: time-ruled rows; the next lesson highlighted. */
+.app.rgp .lessons {
+  gap: 0;
+}
+.app.rgp .lessons li {
+  grid-template-columns: auto 1fr;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--rule-blue-soft);
+  border-radius: 0;
+}
+.app.rgp .lessons li > .pill {
+  grid-row: 1 / 3;
+  grid-column: 1;
+  padding: 0;
+  font: 500 0.8125rem / 1.4 var(--rmono);
+  text-transform: none;
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+}
+.app.rgp .lessons li > :is(strong, small) {
+  grid-column: 2;
+}
+.app.rgp .lessons strong {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.app.rgp .lessons small {
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+}
+.app.rgp .lessons li.next {
+  background: var(--hl-soft);
+  box-shadow: inset 3px 0 0 var(--margin-red);
+}
+
+/* A student's next step: a sheet with a ruled progress line. */
+.app.rgp .next-step {
+  padding: 26px 28px 28px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .next-step > .pill {
+  padding: 0;
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--chalkboard);
+  background: none;
+  border: 0;
+}
+.app.rgp .next-step h3 {
+  font: 400 clamp(1.75rem, 1.2rem + 1.4vw, 2.25rem) / 1.15 var(--serif);
+  color: var(--ink);
+}
+.app.rgp .next-step .progress {
+  height: 8px;
+  background:
+    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 8.33%) bottom / 100% 8px
+    no-repeat;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+}
+.app.rgp .next-step .progress > span {
+  background: var(--highlighter);
+  border-radius: 0;
+}
+
+/* A guardian's children: index tabs on the page's top rule. */
+.app.rgp .child-tabs {
+  gap: 6px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .child-tabs a {
+  margin-bottom: -1.5px;
+  padding: 10px 20px 8px;
+  font: 400 1.375rem / 1.2 var(--serif);
+  color: var(--ink-soft);
+  background: var(--paper-deep);
+  border: 1.5px solid var(--line);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.app.rgp .child-tabs a[aria-current="page"],
+.app.rgp .child-tabs a:hover {
+  color: var(--ink);
+  background: var(--sheet);
+  border-color: var(--ink);
+}
+
+@media (max-width: 1000px) {
+  .app.rgp .dash-stats,
+  .app.rgp .dash-stats.three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app.rgp .dash-row {
+    gap: 36px;
+  }
+}
+@media (max-width: 600px) {
+  .app.rgp .dash-kicker {
+    margin-bottom: -24px;
+  }
+  .app.rgp .dash .welcome {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .app.rgp .dash-stats > .kpi {
+    padding: 16px 18px 18px;
+  }
+  .app.rgp .dash-stats .kpi dd {
+    margin: 4px 0 4px;
+  }
+  .app.rgp .dash-stats,
+  .app.rgp .dash-stats.three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- shapes the tokens can't reach: square every remaining pill ---------- */
+.app.rgp
+  :is(
+    .pill-link,
+    .count-badge,
+    .account-roles li,
+    .filter-count,
+    .plan-badge,
+    .preview-pill,
+    .progress,
+    .progress > span,
+    .preview-meter
+  ) {
+  border-radius: 0;
+}
+.app.rgp .pill-link {
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: none;
+  border: 1px solid var(--line);
+}
+.app.rgp .pill-link[aria-current="true"],
+.app.rgp .content a.pill-link[aria-current="true"] {
+  color: var(--chalk);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+/* ---------- month calendar (Figma T08) ---------- */
+.app.rgp .cat-holiday {
+  --cat: var(--margin-red);
+}
+.app.rgp :is(.cat-exam, .cat-deadline) {
+  --cat: var(--pen-blue);
+}
+.app.rgp .cat-event {
+  --cat: var(--chalkboard);
+}
+.app.rgp .cat-meeting {
+  --cat: var(--stamp-violet);
+}
+.app.rgp .cat-other {
+  --cat: var(--ochre);
+}
+.app.rgp .cal {
+  border-width: 1.5px;
+}
+.app.rgp .cal-bar {
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .cal-nav .icon-btn {
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+}
+.app.rgp .cal-cats i {
+  border-radius: 0;
+}
+.app.rgp .cal-wd {
+  font: 500 0.625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: none;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .cal-wd:nth-child(7) {
+  color: var(--margin-red);
+}
+.app.rgp .cal-day {
+  min-height: 96px;
+  padding: 8px 8px 6px;
+  background: var(--sheet);
+  border-color: var(--line);
+}
+.app.rgp .cal-day.out {
+  background: var(--sheet);
+}
+.app.rgp .cal-num {
+  display: block;
+  width: auto;
+  height: auto;
+  font: 400 1.25rem / 1.1 var(--serif);
+  border-radius: 0;
+}
+.app.rgp .cal-day:nth-child(7n) .cal-num {
+  color: var(--margin-red);
+}
+.app.rgp .cal-day.out .cal-num {
+  color: var(--line);
+  opacity: 1;
+}
+.app.rgp .cal-day.today {
+  background: var(--hl-soft);
+}
+.app.rgp .cal-day.today .cal-num {
+  color: var(--ink);
+  background: none;
+}
+.app.rgp .cal-day.today .cal-num::after {
+  display: block;
+  font: 400 0.875rem / 1.2 var(--hand);
+  color: var(--margin-red);
+  content: "today";
+}
+.app.rgp .cal-chip {
+  padding: 2px 6px;
+  font-size: 0.6875rem;
+  color: var(--ink);
+  background: var(--paper-deep);
+  border-radius: 0;
+}
+.app.rgp .cal-more {
+  font: 400 0.875rem / 1.2 var(--hand);
+  color: var(--ink-soft);
+}
+
+/* ---------- the internal console (Figma 33:562): ink, not chalkboard; a red edge ---------- */
+.app.rgp.ops .sidebar {
+  background: var(--ink);
+  border-right-color: var(--margin-red);
+}
+.app.rgp.ops .sb-nav > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.app.rgp.ops .sb-nav > a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: inset 4px 0 0 var(--margin-red);
+}
+.app.rgp.ops .sb-nav > a[aria-current="page"] .sb-num {
+  color: var(--margin-red);
+}
+.app.rgp.ops :is(.sb-school, .sb-nav > a) > svg {
+  display: none;
+}
+.app.rgp.ops .sb-user {
+  margin-top: auto;
+}
+.app.rgp.ops .table td:first-child {
+  font: 500 0.8125rem / 1.4 var(--rmono);
+  white-space: nowrap;
+}
+.app.rgp.ops .tb-portal {
+  color: var(--margin-red);
+  border-color: var(--margin-red);
+}
+.app.rgp.ops .content .page-head:not(.card .page-head)::before {
+  content: "§  Internal console";
+}
+
+/* ---------- the footer under the page ---------- */
+.app.rgp .site-footer.compact {
+  margin-left: 0;
+  padding: 18px 48px;
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  background: none;
+  border-top: 1px solid var(--line);
+}
+.app.rgp .site-footer.compact a {
+  color: var(--ink-soft);
+}
+
+/* ---------- print: plain ink on white ---------- */
+@media print {
+  .app.rgp {
+    padding-left: 0;
+    background: #fff;
+  }
+  .app.rgp .content .page-head:not(.card .page-head)::before {
+    display: none;
+  }
+}

@@ -6,10 +6,18 @@ import { apiGet, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { CountUp } from '../../motion-bits';
 import { NAV, visible } from '../nav-config';
-import { AttendanceTrend, Donut, FeesByMonth } from './charts';
+import { AttendanceTrend, FeesByMonth, ShareBar } from './charts';
 import { GuardianDashboard, StudentDashboard, TeacherDashboard } from './roles';
 
 export const metadata = { title: 'Dashboard' };
+
+/** Voucher states in the order of the split bar and its key. */
+const VOUCHER_STATES = [
+  ['paid', 'Paid', 'ok'],
+  ['partial', 'Part paid', 'warn'],
+  ['unpaid', 'Not yet due', 'info'],
+  ['overdue', 'Overdue', 'danger'],
+] as const;
 
 const monthName = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
@@ -171,17 +179,18 @@ export default async function Dashboard({
   const next = d.onboarding.steps.find((st) => !st.done);
   return (
     <div className="stack dash">
-      <nav className="crumbs" aria-label="You are here">
-        <Icon name="book" size={16} />
-        <span>{d.institution.name}</span>
-        <span aria-hidden="true">/</span>
-        <span>Office</span>
-      </nav>
+      {/* The red kicker over the title (Figma "Register" dashboards): today, then the period. */}
+      <p className="dash-kicker">
+        <span>{today}</span>
+        {period && <span>{period}</span>}
+      </p>
       <section className="welcome">
         <div>
-          <h1>A calmer day</h1>
+          <h1>
+            A <mark>calmer</mark> day
+          </h1>
           <p>
-            {today} · Here’s how your organization is doing today.
+            Here’s how {d.institution.name} is doing today.
             {!period && (
               <>
                 {' '}
@@ -263,37 +272,16 @@ export default async function Dashboard({
         </div>
       </dl>
 
-      <div className="dash-row fill">
-        <div className="stack">
-          <Panel title="Attendance over time" sub="Last 14 class days · Present students">
-            {d.attendanceTrend.length === 0 ? (
-              <p className="empty">
-                No attendance taken yet. <Link href="/academics/attendance">Take attendance</Link>
-              </p>
-            ) : (
-              <AttendanceTrend days={d.attendanceTrend} />
-            )}
-          </Panel>
-          <Panel title="Recent payments" more={may('fees:read', '/fees')}>
-            {d.recentPayments.length === 0 ? (
-              <p className="empty">No payments recorded yet</p>
-            ) : (
-              <ul className="dash-list">
-                {d.recentPayments.map((p) => (
-                  <li key={p.id}>
-                    <span>
-                      {p.student}
-                      <small>
-                        {fmtDate(p.receivedOn)} · {p.method}
-                      </small>
-                    </span>
-                    <span className="pill">{pkr(p.amountMinor)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
+      <div className="dash-row">
+        <Panel title="Attendance over time" sub="Last 14 class days · Present students">
+          {d.attendanceTrend.length === 0 ? (
+            <p className="empty">
+              No attendance taken yet. <Link href="/academics/attendance">Take attendance</Link>
+            </p>
+          ) : (
+            <AttendanceTrend days={d.attendanceTrend} />
+          )}
+        </Panel>
         <Panel
           title="Still to mark today"
           sub={
@@ -337,7 +325,7 @@ export default async function Dashboard({
         </Panel>
       </div>
 
-      <div className="dash-row three">
+      <div className="dash-row">
         <Panel title="Fees collected" sub="PKR · Last 6 months" more={may('fees:read', '/fees')}>
           {anyPayments ? (
             <FeesByMonth months={d.feesByMonth} />
@@ -345,68 +333,54 @@ export default async function Dashboard({
             <p className="empty">No payments recorded in the last six months</p>
           )}
         </Panel>
-        <Panel title="Vouchers at a glance" sub={monthName(d.today.slice(0, 7))}>
+        <Panel title="Vouchers at a glance">
           {vouchers === 0 ? (
             <p className="empty">No fee vouchers issued yet</p>
           ) : (
             <>
-              <Donut
-                part={status('paid')?.vouchers ?? 0}
-                total={vouchers}
-                label={`${vouchers} vouchers`}
+              <ShareBar
+                caption={`of ${monthName(d.today.slice(0, 7))}’s vouchers paid`}
+                parts={VOUCHER_STATES.map(([k, label]) => ({
+                  key: k,
+                  label,
+                  n: status(k)?.vouchers ?? 0,
+                }))}
               />
-              <ul className="dash-list">
-                {(
-                  [
-                    ['paid', 'Paid', 'ok'],
-                    ['partial', 'Part paid', 'warn'],
-                    ['unpaid', 'Not yet due', 'info'],
-                    ['overdue', 'Overdue', 'danger'],
-                  ] as const
-                ).map(([k, label, tone]) => (
-                  <li key={k}>
+              <ul className="dash-list key">
+                {VOUCHER_STATES.map(([k, label, tone]) => (
+                  <li key={k} className={k}>
                     <span>{label}</span>
-                    <span className={`pill ${tone}`}>{status(k)?.vouchers ?? 0}</span>
+                    <span className={`pill ${tone}`}>
+                      {plural(status(k)?.vouchers ?? 0, 'voucher')}
+                    </span>
                   </li>
                 ))}
               </ul>
             </>
           )}
         </Panel>
-        <Panel
-          title="Our students"
-          sub={`${s.activeStudents.toLocaleString('en-PK')} active ${s.activeStudents === 1 ? 'student' : 'students'}`}
-          more={may('academics:read', '/academics/classes')}
-        >
-          {d.studentsByClass.length === 0 ? (
-            <p className="empty">
-              No classes yet. <Link href="/academics/classes">Create the first class</Link>
-            </p>
+      </div>
+
+      <div className="dash-row">
+        <Panel title="Recent payments" more={may('fees:read', '/fees')}>
+          {d.recentPayments.length === 0 ? (
+            <p className="empty">No payments recorded yet</p>
           ) : (
             <ul className="dash-list">
-              {d.gender
-                .filter((g) => g.gender === 'female' || g.gender === 'male')
-                .map((g) => (
-                  <li key={g.gender}>
-                    <span>{g.gender === 'female' ? 'Girls' : 'Boys'}</span>
-                    <span className="pill">{g.count}</span>
-                  </li>
-                ))}
-              {[...d.studentsByClass]
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 6)
-                .map((c) => (
-                  <li key={c.id}>
-                    <span>{c.name}</span>
-                    <span className="pill">{c.count}</span>
-                  </li>
-                ))}
+              {d.recentPayments.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    {p.student}
+                    <small>
+                      {fmtDate(p.receivedOn)} · {p.method}
+                    </small>
+                  </span>
+                  <span className="pill">{pkr(p.amountMinor)}</span>
+                </li>
+              ))}
             </ul>
           )}
         </Panel>
-      </div>
-
-      <div className="dash-row halves">
         {next ? (
           <Panel
             title="A good start, step by step"
@@ -414,7 +388,7 @@ export default async function Dashboard({
           >
             <ul className="dash-list">
               {d.onboarding.steps.map((st) => (
-                <li key={st.key}>
+                <li key={st.key} className={st.done ? 'done' : st === next ? 'next' : undefined}>
                   <Link href={st.href}>{st.label}</Link>
                   {st.done ? (
                     <span className="pill">Done</span>
@@ -453,6 +427,40 @@ export default async function Dashboard({
             )}
           </Panel>
         )}
+      </div>
+
+      <div className="dash-row halves">
+        <Panel
+          title="Our students"
+          sub={`${s.activeStudents.toLocaleString('en-PK')} active ${s.activeStudents === 1 ? 'student' : 'students'}`}
+          more={may('academics:read', '/academics/classes')}
+        >
+          {d.studentsByClass.length === 0 ? (
+            <p className="empty">
+              No classes yet. <Link href="/academics/classes">Create the first class</Link>
+            </p>
+          ) : (
+            <ul className="dash-list">
+              {d.gender
+                .filter((g) => g.gender === 'female' || g.gender === 'male')
+                .map((g) => (
+                  <li key={g.gender}>
+                    <span>{g.gender === 'female' ? 'Girls' : 'Boys'}</span>
+                    <span className="pill">{g.count}</span>
+                  </li>
+                ))}
+              {[...d.studentsByClass]
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 6)
+                .map((c) => (
+                  <li key={c.id}>
+                    <span>{c.name}</span>
+                    <span className="pill">{c.count}</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </Panel>
         {session.permissions.includes('audit:read') && (
           <Panel title="Recent activity" sub="Every change has a record." more="/admin/audit">
             {activity.length === 0 ? (
