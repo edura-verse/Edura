@@ -1,0 +1,135 @@
+/*
+ * The error screens (404, 403, 401, 500) in the "Register" look (Figma "edura" O09-O11): a sheet
+ * on paper, a Newsreader title, and a mark per code: a big faded 404, a violet rubber stamp for
+ * 403 and 401, a red handwritten note for the rest. `.in-app` is the same screen drawn inside the
+ * portal's page area. The colours are the Register values (register.css, (app)/portal.css).
+ */
+.error-page {
+  --paper: #f3eee3;
+  --sheet: #fbf8f1;
+  --ink: #1c2420;
+  --ink-soft: #4b5650;
+  --line: #cfc5af;
+  --chalkboard: #1f4d3d;
+  --chalkboard-deep: #143628;
+  --chalk: #edebe0;
+  --margin-red: #b23a27;
+  --stamp-violet: #5a3e8e;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  font-family: var(--rg-sans), system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+.error-page.in-app {
+  min-height: min(62vh, 560px);
+  padding: 24px 0;
+  background: none;
+}
+.error-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 560px);
+  padding: 36px 32px 32px;
+  text-align: center;
+}
+.error-page:not(.in-app) .error-card,
+.error-card.code-500 {
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.error-page:not(.in-app) .error-card {
+  box-shadow: 6px 8px 0 rgb(28 36 32 / 0.14);
+}
+.error-logo {
+  margin-bottom: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.error-big {
+  margin: 0 0 -6px;
+  font:
+    400 clamp(5rem, 3rem + 7vw, 8.5rem) / 1 var(--rg-serif),
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  color: var(--line);
+}
+.error-stamp {
+  margin: 0 0 6px;
+  padding: 6px 12px 5px;
+  font:
+    600 0.75rem / 1 var(--rg-mono),
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--stamp-violet);
+  border: 2px solid var(--stamp-violet);
+  transform: rotate(-3deg);
+}
+.error-note {
+  margin: 0;
+  font:
+    400 1.25rem / 1.3 var(--rg-hand),
+    cursive;
+  color: var(--margin-red);
+}
+/* The code itself, for screen readers and support; the mark above says it for the eye. */
+.error-code {
+  margin: 0;
+  font:
+    500 0.6875rem / 1.4 var(--rg-mono),
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+.error-card h1 {
+  margin: 0;
+  font:
+    400 clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem) / 1.15 var(--rg-serif),
+    Georgia,
+    serif;
+  letter-spacing: -0.015em;
+}
+.error-text p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--ink-soft);
+}
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.error-page:not(.in-app) .error-actions .btn {
+  border-radius: 0;
+}
+.error-page:not(.in-app) .error-actions .btn:not(.secondary) {
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border-color: var(--chalkboard);
+  box-shadow: 0 3px 0 var(--chalkboard-deep);
+}
+.error-page:not(.in-app) .error-actions .btn.secondary {
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+}
+.error-ref {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.error-ref code {
+  padding: 2px 6px;
+  font-family: var(--rg-mono), ui-monospace, monospace;
+  border: 1px solid var(--line);
+}

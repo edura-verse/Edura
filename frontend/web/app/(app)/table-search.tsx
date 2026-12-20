@@ -16,7 +16,22 @@ function rowText(tr: HTMLElement) {
  * A search box for a server-rendered table: it hides the rows that do not contain every word typed,
  * so any column (name, roll no., code, status...) is searchable without each page wiring it up.
  */
-export function TableSearch({ total, children }: { total: number; children: ReactNode }) {
+export function TableSearch({
+  total,
+  title,
+  count,
+  unit,
+  children,
+}: {
+  total: number;
+  /** The card's heading, shown left of the search box. */
+  title?: string;
+  /** The count chip beside the heading, e.g. "13 classes". */
+  count?: string;
+  /** Singular and plural row name: adds a "Showing all 13 classes" footer. */
+  unit?: [string, string];
+  children: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState('');
   const [shown, setShown] = useState(total);
@@ -36,7 +51,13 @@ export function TableSearch({ total, children }: { total: number; children: Reac
   return (
     <>
       <div className="toolbar">
-        <label className="search">
+        {title && (
+          <h2 className="table-title">
+            {title}
+            {count && <span className="count-chip">{count}</span>}
+          </h2>
+        )}
+        <label className={title ? 'search end' : 'search'}>
           <Icon name="search" size={18} />
           <input
             type="search"
@@ -54,6 +75,12 @@ export function TableSearch({ total, children }: { total: number; children: Reac
       </div>
       <div ref={box}>{children}</div>
       {shown === 0 && <p className="empty-state">Nothing matches “{q.trim()}”.</p>}
+      {unit && shown > 0 && (
+        <p className="table-foot">
+          Showing {shown === total ? `all ${total}` : `${shown} of ${total}`}{' '}
+          {total === 1 ? unit[0] : unit[1]}
+        </p>
+      )}
     </>
   );
 }

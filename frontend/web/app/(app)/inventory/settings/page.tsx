@@ -1,6 +1,6 @@
 import { apiGet, can } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { PageHead, Pill, Table } from '../../ui';
+import { PageHead, Pill, SideCard, Table } from '../../ui';
 import { places } from '../data';
 import { inventoryPage } from '../guard';
 import { InventoryTabs } from '../tabs';
@@ -100,102 +100,116 @@ export default async function Settings() {
           Settings could not be loaded.
         </p>
       )}
-      <h2>Places</h2>
-      <Table
-        rows={locs}
-        id={(l) => l.id}
-        empty="No places yet. Add the first store room below."
-        cols={[
-          { h: 'Place', r: (l) => l.name },
-          { h: 'Kind', r: (l) => l.kind },
-          { h: 'Stock lines', r: (l) => l.items },
-          { h: 'Assets', r: (l) => l.assets },
-          ...(s.canManage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (l: (typeof locs)[number]) => (
-                    <ActionButton
-                      label="Archive"
-                      endpoint={`/inventory/locations/${l.id}`}
-                      method="PATCH"
-                      body={{ archived: true }}
-                      confirm="Archive this place? It must be empty."
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {s.canManage && (
-        <DataForm
-          endpoint="/inventory/locations"
-          campus="one"
-          submit="Add place"
-          fields={[
-            {
-              name: 'name',
-              label: 'Name',
-              required: true,
-              maxLength: 80,
-              placeholder: 'Main store, Science lab…',
-            },
-            {
-              name: 'kind',
-              label: 'Kind',
-              type: 'select',
-              required: true,
-              defaultValue: 'store',
-              options: [
-                { value: 'store', label: 'Store' },
-                { value: 'lab', label: 'Lab' },
-                { value: 'office', label: 'Office' },
-                { value: 'classroom', label: 'Classroom' },
-                { value: 'other', label: 'Other' },
-              ],
-            },
+      <div className={s.canManage ? 'page-split' : undefined}>
+        <Table
+          title="Places"
+          unit={['place', 'places']}
+          rows={locs}
+          id={(l) => l.id}
+          empty="No places yet. Add the first store room below."
+          cols={[
+            { h: 'Place', r: (l) => l.name },
+            { h: 'Kind', r: (l) => l.kind },
+            { h: 'Stock lines', r: (l) => l.items },
+            { h: 'Assets', r: (l) => l.assets },
+            ...(s.canManage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (l: (typeof locs)[number]) => (
+                      <ActionButton
+                        label="Archive"
+                        endpoint={`/inventory/locations/${l.id}`}
+                        method="PATCH"
+                        body={{ archived: true }}
+                        confirm="Archive this place? It must be empty."
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
-      )}
-      <h2>Categories</h2>
-      <Table
-        rows={cats ?? []}
-        id={(c) => c.id}
-        empty="No categories yet."
-        cols={[
-          { h: 'Category', r: (c) => c.name },
-          { h: 'Items', r: (c) => c.items },
-          {
-            h: 'Status',
-            r: (c) => (c.archived ? <Pill>Archived</Pill> : <Pill tone="ok">Active</Pill>),
-          },
-          ...(s.canManage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (c: { id: string; archived: boolean }) => (
-                    <ActionButton
-                      label={c.archived ? 'Restore' : 'Archive'}
-                      endpoint={`/inventory/categories/${c.id}`}
-                      method="PATCH"
-                      body={{ archived: !c.archived }}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {s.canManage && (
-        <DataForm
-          endpoint="/inventory/categories"
-          submit="Add category"
-          fields={[{ name: 'name', label: 'Name', required: true, maxLength: 80 }]}
+        {s.canManage && (
+          <div className="side-stack">
+            <SideCard icon="building" title="Add a place">
+              <DataForm
+                endpoint="/inventory/locations"
+                campus="one"
+                submit="+ Add place"
+                fields={[
+                  {
+                    name: 'name',
+                    label: 'Name',
+                    required: true,
+                    maxLength: 80,
+                    placeholder: 'Main store, Science lab…',
+                  },
+                  {
+                    name: 'kind',
+                    label: 'Kind',
+                    type: 'select',
+                    required: true,
+                    defaultValue: 'store',
+                    options: [
+                      { value: 'store', label: 'Store' },
+                      { value: 'lab', label: 'Lab' },
+                      { value: 'office', label: 'Office' },
+                      { value: 'classroom', label: 'Classroom' },
+                      { value: 'other', label: 'Other' },
+                    ],
+                  },
+                ]}
+              />
+            </SideCard>
+          </div>
+        )}
+      </div>
+      <div className={s.canManage ? 'page-split' : undefined}>
+        <Table
+          title="Categories"
+          unit={['category', 'categories']}
+          rows={cats ?? []}
+          id={(c) => c.id}
+          empty="No categories yet."
+          cols={[
+            { h: 'Category', r: (c) => c.name },
+            { h: 'Items', r: (c) => c.items },
+            {
+              h: 'Status',
+              r: (c) => (c.archived ? <Pill>Archived</Pill> : <Pill tone="ok">Active</Pill>),
+            },
+            ...(s.canManage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (c: { id: string; archived: boolean }) => (
+                      <ActionButton
+                        label={c.archived ? 'Restore' : 'Archive'}
+                        endpoint={`/inventory/categories/${c.id}`}
+                        method="PATCH"
+                        body={{ archived: !c.archived }}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
         />
-      )}
+        {s.canManage && (
+          <div className="side-stack">
+            <SideCard icon="grid" title="Add a category">
+              <DataForm
+                endpoint="/inventory/categories"
+                submit="+ Add category"
+                fields={[{ name: 'name', label: 'Name', required: true, maxLength: 80 }]}
+              />
+            </SideCard>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

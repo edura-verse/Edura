@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { PasswordInput } from '../password-input';
 import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
 
@@ -19,6 +19,8 @@ const PLAN_STEP = 5;
 const LOGIN_STEP = 6;
 /** Owner 2026-12-16: a code goes to the owner's email before the organization is made. */
 const VERIFY_STEP = 7;
+/** Seconds to wait before another sign-up code can be asked for. */
+const RESEND_WAIT_S = 30;
 
 type SizeKey = 'students' | 'teachers' | 'campuses';
 /** Steps 2-4: one question per page, answered with range cards cut at the plans' limits. */
@@ -63,7 +65,7 @@ const MESSAGES: Record<string, [string, Step]> = {
   ],
   RATE_LIMITED: ['Too many attempts. Please wait a while and try again.', LOGIN_STEP],
   AUTH_EMAIL_CODE_INCORRECT: [
-    'That code is wrong or has expired. Check the email, or go Back and press Create organization for a new code.',
+    'That code is wrong or has expired. Check the email, or press Send a new code.',
     VERIFY_STEP,
   ],
   AUTH_EMAIL_VERIFICATION_REQUIRED: [
@@ -143,6 +145,14 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
   // sign-up that fails for another reason can be retried without a new code).
   const [sentTo, setSentTo] = useState('');
   const [proof, setProof] = useState<{ email: string; value: string } | null>(null);
+  // Seconds before another code can be asked for, and the note shown after a new one is sent.
+  const [resendIn, setResendIn] = useState(0);
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
   const details = useRef<HTMLFieldSetElement>(null);
   const chosen = plans.find((p) => p.key === planKey);
   const recommended = recommendPlan(plans, need);
@@ -208,6 +218,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         // required: false = this server cannot send email, so no code is asked.
         if (((await r.json()) as { required: boolean }).required) {
           setSentTo(email);
+          setResent(false);
+          setResendIn(RESEND_WAIT_S);
           return go(VERIFY_STEP);
         }
       }
@@ -247,6 +259,35 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     }
   }
 
+  /** Sends a fresh code to the same address; the old one stops working. Stays on this step. */
+  async function resend() {
+    setBusy(true);
+    setError(null);
+    setResent(false);
+    try {
+      const r = await post('/api/signup/email-code', { email: sentTo });
+      if (r.ok) {
+        setResent(true);
+        setResendIn(RESEND_WAIT_S);
+        return;
+      }
+      const body = (await r.json().catch(() => ({}))) as { code?: string };
+      if (body.code === 'RATE_LIMITED') {
+        const wait = Number(r.headers.get('retry-after')) || RESEND_WAIT_S;
+        setResendIn(wait);
+        setError(
+          `Too many codes asked for. You can ask for another in ${wait < 120 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`}.`,
+        );
+      } else {
+        setError((MESSAGES[body.code ?? ''] ?? MESSAGES.EMAIL_NOT_SENT)[0]);
+      }
+    } catch {
+      setError('Could not reach the server. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const alert = error ? (
     <p role="alert" className="alert">
       {error}
@@ -255,9 +296,22 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
 
   return (
     <>
-      <p className="center muted" aria-live="polite">
-        Step {step} of {STEPS.length}: <strong>{STEPS[step - 1]}</strong>
+      <p className="sr-only" aria-live="polite">
+        Step {step} of {STEPS.length}: {STEPS[step - 1]}
       </p>
+      {/* The steps as register columns (Figma "Sign up · Register direction"). */}
+      <ol className="rg-steps" aria-label="Registration steps">
+        {STEPS.map((name, i) => (
+          <li
+            key={name}
+            aria-current={step === i + 1 ? 'step' : undefined}
+            className={i + 1 < step ? 'done' : undefined}
+          >
+            <span className="rg-mono">Step {i + 1}</span>
+            <span>{name}</span>
+          </li>
+        ))}
+      </ol>
 
       {SIZE.map(
         (q) =>
@@ -349,7 +403,9 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         hidden={step !== 1 && step !== LOGIN_STEP && step !== VERIFY_STEP}
       >
         <fieldset ref={details} hidden={step !== 1}>
-          <h2>Your organization</h2>
+          <h2 data-form="FORM A-1 · REGISTRATION OF AN ORGANIZATION" data-no="0001">
+            Your organization
+          </h2>
           <label>
             Organization name
             <input
@@ -383,16 +439,21 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               Your students and staff will use this to sign in. Letters, numbers and hyphens only.
             </span>
           </label>
-          <label>
-            Type
-            <select name="type" defaultValue="school" required>
-              {TYPES.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <fieldset className="rg-ticks">
+            <legend>TYPE (TICK ONE)</legend>
+            {TYPES.map(([value, label]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="type"
+                  value={value}
+                  defaultChecked={value === 'school'}
+                  required
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
           <label>
             Address
             <textarea
@@ -452,7 +513,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         </fieldset>
 
         <fieldset hidden={step !== LOGIN_STEP}>
-          <h2>Your login</h2>
+          <h2 data-form="FORM A-2 · THE OWNER’S LOGIN">Your login</h2>
           <p className="muted">
             You will be the organization’s Owner (Super Admin) and can add everyone else.
           </p>
@@ -508,10 +569,11 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         {/* Rendered only on its step, so its required code never blocks the step-6 submit. */}
         {step === VERIFY_STEP && (
           <fieldset>
-            <h2>Confirm your email</h2>
+            <h2 data-form="FORM A-3 · EMAIL CONFIRMATION">Confirm your email</h2>
             <p className="muted">
               We sent a 6-digit code to <strong>{sentTo}</strong>. Enter it to create your
-              organization. It works for 10 minutes; if it does not arrive, check your spam folder.
+              organization. It works for 10 minutes; if it does not arrive, check your spam folder
+              or send a new code.
             </p>
             <label>
               Code
@@ -525,6 +587,21 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               />
             </label>
             {alert}
+            <p className="muted" aria-live="polite">
+              {resent && (
+                <>
+                  A new code is on its way to <strong>{sentTo}</strong>. Only the newest code works.{' '}
+                </>
+              )}
+              <button
+                type="button"
+                className="link-button"
+                onClick={resend}
+                disabled={busy || resendIn > 0}
+              >
+                {resendIn > 0 ? `Send a new code (${resendIn}s)` : 'Send a new code'}
+              </button>
+            </p>
             <div className="signup-nav">
               <button type="button" className="btn secondary" onClick={() => go(LOGIN_STEP)}>
                 Back

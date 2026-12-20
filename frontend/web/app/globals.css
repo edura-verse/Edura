@@ -200,6 +200,11 @@ mark {
   text-decoration: underline;
   cursor: pointer;
 }
+.link-button:disabled {
+  text-decoration: none;
+  cursor: default;
+  opacity: 0.7;
+}
 label {
   display: grid;
   gap: 6px;
@@ -4438,65 +4443,6 @@ textarea {
 }
 
 /* ---------- error pages (error-screen.tsx: 404, 403, 401, 500, 429 in proxy.ts) ---------- */
-.error-page {
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: 24px 16px;
-}
-.error-card {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  width: min(100%, 520px);
-  padding: 36px 28px 28px;
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) * 2);
-  box-shadow: 0 16px 40px rgb(16 24 40 / 0.08);
-}
-.error-logo {
-  margin-bottom: 8px;
-  color: inherit;
-  text-decoration: none;
-}
-.error-icon {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  color: var(--primary);
-  background: var(--surface-2);
-  border-radius: 999px;
-}
-.error-code {
-  margin: 4px 0 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--primary);
-}
-.error-card h1 {
-  margin: 0;
-  font-size: clamp(1.5rem, 4vw, 1.875rem);
-  letter-spacing: -0.02em;
-}
-.error-text p {
-  margin: 0;
-  color: var(--muted);
-}
-.error-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-.error-ref {
-  margin: 8px 0 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
 /* Whose timetable is on screen: the timetable card's title bar (academics/timetable/grid.tsx). */
 .card > header.tt-head {
   display: block;
@@ -5395,10 +5341,6 @@ button.tile {
   gap: 16px;
   align-items: stretch;
 }
-.dash-row.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-}
 .dash .card-body > .btn {
   justify-self: start;
 }
@@ -5505,7 +5447,7 @@ button.tile {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .dash-row,
-  .dash-row.three {
+  .dash-row.halves {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -6055,6 +5997,395 @@ mark,
   margin-left: auto;
 }
 
+/* ---------- signed-in app: page banner ----------
+   Every page's title block (PageHead, or a bare .page-head) is a forest-green banner: the menu
+   section above the title, a short description, and the page's actions on the right. Pages with
+   nothing beside the title get a light illustration there instead. Title rows inside cards keep
+   their plain look. */
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  ) {
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  min-height: 132px;
+  padding: 24px 32px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 88% -10%, rgb(255 255 255 / 0.14), transparent 42%),
+    radial-gradient(circle at 62% 130%, rgb(150 200 170 / 0.18), transparent 46%),
+    linear-gradient(135deg, #2f6a54 0%, var(--primary) 45%, #173a2e 100%);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -26px rgb(23 58 46 / 0.75);
+}
+.app .content .page-head-row > .page-head {
+  flex: 1 1 320px;
+  max-width: 720px;
+}
+.app .content .page-head:not(.card .page-head) {
+  align-content: center;
+  gap: 8px;
+}
+/* The menu section ("ACADEMICS") above the title; absent on pages outside the menu. */
+.app .content .page-head:not(.card .page-head)::before {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px 10px 4px 22px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d4ecdd;
+  content: var(--nav-section);
+  background:
+    radial-gradient(circle at 12px 50%, #b9dcc7 3px, transparent 3.5px), rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 99px;
+}
+.app .content .page-head:not(.card .page-head) h1 {
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.375rem);
+  line-height: 1.15;
+  color: #fff;
+}
+.app .content .page-head:not(.card .page-head) p {
+  max-width: 64ch;
+  color: rgb(255 255 255 / 0.8);
+}
+.app .content .page-head:not(.card .page-head) a:not(.btn) {
+  color: #fff;
+}
+/* The illustration: a little board with rows and a chart. */
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head):not(:has(> :not(.page-head))),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )::after {
+  position: absolute;
+  top: 50%;
+  right: 36px;
+  z-index: -1;
+  width: 190px;
+  height: 120px;
+  content: "";
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 120' fill='none'%3E%3Crect x='14' y='10' width='150' height='96' rx='12' fill='%23ffffff' fill-opacity='.1' stroke='%23ffffff' stroke-opacity='.35' stroke-width='1.5'/%3E%3Crect x='28' y='26' width='52' height='8' rx='4' fill='%23b9dcc7' fill-opacity='.8'/%3E%3Crect x='28' y='44' width='70' height='6' rx='3' fill='%23ffffff' fill-opacity='.35'/%3E%3Crect x='28' y='58' width='60' height='6' rx='3' fill='%23ffffff' fill-opacity='.35'/%3E%3Crect x='28' y='72' width='66' height='6' rx='3' fill='%23ffffff' fill-opacity='.35'/%3E%3Crect x='112' y='62' width='10' height='28' rx='3' fill='%23b9dcc7' fill-opacity='.85'/%3E%3Crect x='128' y='48' width='10' height='42' rx='3' fill='%23ffffff' fill-opacity='.55'/%3E%3Crect x='144' y='34' width='10' height='56' rx='3' fill='%23b9dcc7' fill-opacity='.85'/%3E%3Ccircle cx='170' cy='22' r='12' fill='%23f8f0de' fill-opacity='.9'/%3E%3Cpath d='M165 22l3.5 3.5 6.5-7' stroke='%23285c49' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: translateY(-50%) rotate(-4deg);
+}
+@media (max-width: 760px) {
+  .app
+    .content
+    :is(
+      .page-head-row:has(> .page-head),
+      .page-head:not(.page-head-row > .page-head, .card .page-head)
+    ) {
+    min-height: 0;
+    padding: 22px 20px;
+  }
+  .app
+    .content
+    :is(
+      .page-head-row:has(> .page-head):not(:has(> :not(.page-head))),
+      .page-head:not(.page-head-row > .page-head, .card .page-head)
+    )::after {
+    display: none;
+  }
+}
+/* Actions on the banner: a white main button, outlined light secondary buttons. */
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  .btn:not(.secondary, .ghost, .light) {
+  color: var(--primary);
+  background: #fff;
+  box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.5);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  .btn:not(.secondary, .ghost, .light):hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  :is(.btn.secondary, .btn.ghost) {
+  color: #fff;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.4);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  :is(.btn.secondary, .btn.ghost):hover:not(:disabled) {
+  color: #fff;
+  background: rgb(255 255 255 / 0.18);
+}
+.app
+  .content
+  :is(
+    .page-head-row:has(> .page-head),
+    .page-head:not(.page-head-row > .page-head, .card .page-head)
+  )
+  > :not(.page-head)
+  :is(a:not(.btn), small) {
+  color: rgb(255 255 255 / 0.85);
+}
+@media print {
+  .app
+    .content
+    :is(
+      .page-head-row:has(> .page-head),
+      .page-head:not(.page-head-row > .page-head, .card .page-head)
+    ) {
+    color: inherit;
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* ---------- signed-in app: page layout pieces ----------
+   .filter-bar : one slim row of filters under the banner (label, control, button; .end pushed right).
+                 Every filter form drawn as a card (form.inline-form.card) gets the same look.
+   .page-split : the main list on the left, a column of side cards (.side-stack) on the right.
+   .table-title, .count-chip, .table-foot : a table card's heading, its count, its footer line. */
+.app .content :is(.filter-bar, form.inline-form.card) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 16px;
+}
+.app .content :is(.filter-bar, form.inline-form.card) > label {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.app .content :is(.filter-bar, form.inline-form.card) > label > svg {
+  color: var(--primary);
+}
+.app .content :is(.filter-bar, form.inline-form.card) select,
+.app .content :is(.filter-bar, form.inline-form.card) input:not([type="checkbox"], [type="radio"]) {
+  width: auto;
+  min-width: 180px;
+  height: 38px;
+  font-weight: 400;
+}
+.app .content :is(.filter-bar, form.inline-form.card) .btn {
+  height: 38px;
+}
+.app .content :is(.filter-bar, form.inline-form.card) .end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.app .content :is(.filter-bar, form.inline-form.card) .end svg {
+  color: var(--primary);
+}
+.page-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 20px;
+  align-items: start;
+}
+.side-stack {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 1100px) {
+  .page-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.side-card {
+  display: grid;
+  gap: 16px;
+}
+.card.side-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.side-card > header > div {
+  display: grid;
+  gap: 2px;
+}
+.side-card > header h2 {
+  font-size: 1rem;
+}
+.side-card > header small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.side-card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 10px;
+}
+/* A DataForm inside a side card: no second card around it, full-width submit. */
+.side-card .form.card {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.side-card .form {
+  gap: 14px;
+}
+/* A one-row form (inline-form) stacks in the narrow side column. */
+.side-card .form.inline-form {
+  display: grid;
+  align-items: stretch;
+}
+.side-card .form > .row .btn {
+  height: 36px;
+  padding: 0 14px;
+}
+.side-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.table-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.count-chip {
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  background: var(--primary-soft);
+  border-radius: 99px;
+}
+.toolbar .search.end {
+  flex: 0 1 300px;
+  margin-left: auto;
+}
+.table-foot {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+/* Tables: the row's name is a bold green link; Delete is plain red text. */
+.app .content .table td > a:first-child:not(.btn) {
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.app .content .table td > a:first-child:not(.btn):hover {
+  text-decoration: underline;
+}
+.app .content .table td .link-button.danger-text,
+.app .content .table td button.danger-text {
+  font-weight: 500;
+  text-decoration: none;
+}
+.app .content .table td {
+  padding-block: 9px;
+  font-size: 0.875rem;
+}
+.app .content .table th {
+  padding-block: 11px;
+}
+.app .content .table td select {
+  height: 34px;
+  font-size: 0.8125rem;
+}
+/* Form labels: "Optional" sits at the right end of the label line. */
+.app .content .form label:has(> .hint:first-child) {
+  position: relative;
+}
+.app .content .form label > .hint:first-child {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 0;
+}
+.app .content .form label > .hint:first-child::after {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+  content: "Optional";
+}
+/* The free-trial notice: a rounded strip inside the page margins. */
+.app > .trial-band {
+  margin: 16px 32px 0;
+  padding: 10px 16px;
+  border: 1px solid var(--ok-border);
+  border-radius: 12px;
+}
+.app > .trial-band .btn {
+  height: 32px;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.app > .trial-band .btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+@media (max-width: 900px) {
+  .app > .trial-band {
+    margin: 12px 16px 0;
+  }
+}
+/* Initials beside the account name in the top bar. */
+.tb-account .tb-initials {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 50%;
+}
+
 /* ---------- signed-in app: the Figma workspace shell (sidebar + slim top bar) ---------- */
 .app {
   padding-left: 232px;
@@ -6202,16 +6533,32 @@ mark,
 .sb-drawer-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 24px 16px 14px 20px;
-  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  padding: 22px 14px 16px 18px;
 }
-.sb-drawer-head > svg {
+.sb-drawer-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
   color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 10px;
+}
+.sb-drawer-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 .sb-drawer-head strong {
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.2;
+}
+.sb-drawer-head small {
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 .sb-drawer-head button {
   display: grid;
@@ -6222,49 +6569,125 @@ mark,
   color: var(--muted);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease);
 }
 .sb-drawer-head button:hover {
   color: var(--text);
   background: rgb(40 92 73 / 0.08);
+}
+.sb-drawer-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 6px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition:
+    border-color 0.2s var(--ease),
+    background-color 0.2s var(--ease);
+}
+.sb-drawer-find:focus-within {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+.sb-drawer-find input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--text);
+  background: none;
+  border: 0;
+  outline: 0;
 }
 .sb-drawer ul {
   display: grid;
   align-content: start;
   gap: 2px;
   margin: 0;
-  padding: 12px;
+  padding: 6px 10px 20px;
   overflow-y: auto;
   list-style: none;
+  border-top: 1px solid var(--border);
   scrollbar-width: thin;
 }
 .sb-drawer li.sb-section {
-  padding: 14px 10px 4px;
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  padding: 14px 12px 6px;
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+  background: var(--surface);
 }
 .sb-drawer li.sb-section:first-child {
-  padding-top: 4px;
+  padding-top: 8px;
 }
 .sb-drawer li a {
-  display: block;
-  padding: 8px 10px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
   font-size: 0.8125rem;
   color: var(--text);
   text-decoration: none;
-  border-radius: 6px;
+  border-radius: 8px;
+  transition:
+    background-color 0.18s var(--ease),
+    color 0.18s var(--ease);
+}
+.sb-drawer li a > svg {
+  flex: none;
+  color: var(--muted);
+  transition:
+    color 0.18s var(--ease),
+    transform 0.18s var(--ease);
 }
 .sb-drawer li a:hover {
   background: rgb(40 92 73 / 0.06);
 }
+.sb-drawer li a:hover > svg {
+  color: var(--primary);
+  transform: scale(1.08);
+}
+.sb-drawer li a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
 .sb-drawer li a[aria-current="page"] {
   font-weight: 600;
-  color: #fff;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.sb-drawer li a[aria-current="page"] > svg {
+  color: var(--primary);
+}
+.sb-drawer li a[aria-current="page"]::before {
+  position: absolute;
+  inset: 8px auto 8px -10px;
+  width: 3px;
+  content: "";
   background: var(--primary);
+  border-radius: 0 3px 3px 0;
+}
+.sb-drawer-empty {
+  padding: 24px 12px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-align: center;
 }
 .sb-drawer-scrim {
   position: fixed;
@@ -6288,6 +6711,102 @@ mark,
   .sb-drawer,
   .sb-drawer-scrim {
     animation: none;
+  }
+}
+/* Wide screens: the open drawer docks beside the page instead of covering it. The sidebar
+   shrinks to an icon rail, the drawer sits next to it, and the page narrows to fit, so the
+   page stays fully usable while the drawer is open. */
+@media (min-width: 901px) {
+  .app {
+    --rail-w: 76px;
+    --drawer-w: 272px;
+    transition: padding-left 0.28s var(--ease);
+  }
+  .sidebar {
+    transition:
+      width 0.28s var(--ease),
+      padding 0.28s var(--ease);
+  }
+  .app:has(.sb-drawer) {
+    padding-left: calc(var(--rail-w) + var(--drawer-w));
+  }
+  .sidebar.rail {
+    width: var(--rail-w);
+    padding-inline: 12px;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    border-right: 1px solid var(--border);
+  }
+  .sidebar.rail::-webkit-scrollbar {
+    display: none;
+  }
+  .sidebar.rail .sb-nav {
+    gap: 4px;
+  }
+  .sidebar.rail .sb-nav > a,
+  .sidebar.rail .sb-nav > button {
+    min-height: 42px;
+    border-radius: 10px;
+  }
+  .sidebar.rail .sb-nav > button.drawn {
+    color: #fff;
+    background: var(--primary);
+    box-shadow: 0 6px 16px -8px rgb(40 92 73 / 0.6);
+  }
+  .sidebar.rail .sb-nav > a[aria-current="page"]:not(:hover) {
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .sidebar.rail .sb-brand small,
+  .sidebar.rail .sb-school > div,
+  .sidebar.rail > .campus-switch,
+  .sidebar.rail .sb-help,
+  .sidebar.rail .sb-user > div,
+  .sidebar.rail .sb-text,
+  .sidebar.rail .sb-nav > button > svg:last-child {
+    display: none;
+  }
+  .sidebar.rail .sb-brand {
+    padding: 0;
+    justify-items: center;
+  }
+  .sidebar.rail .sb-brand .logo {
+    font-size: 1.25rem;
+  }
+  .sidebar.rail .sb-school {
+    justify-content: center;
+    margin-top: 20px;
+    padding: 10px 0;
+  }
+  .sidebar.rail .sb-label {
+    margin-inline: 0;
+    overflow: hidden;
+    font-size: 0;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar.rail .sb-nav > a,
+  .sidebar.rail .sb-nav > button {
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar.rail .sb-user {
+    justify-content: center;
+    margin-top: auto;
+    padding-inline: 0;
+  }
+  .sb-drawer {
+    left: var(--rail-w);
+    width: var(--drawer-w);
+    box-shadow: none;
+  }
+  .sb-drawer-scrim {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  .app,
+  .sidebar {
+    transition: none;
   }
 }
 .sb-help {
@@ -6504,7 +7023,7 @@ mark,
 .tb-account {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 12px;
   padding: 6px 0 6px 20px;
   font: inherit;
   text-align: left;
@@ -6736,47 +7255,66 @@ mark,
   color: var(--primary);
   text-decoration: none;
 }
-/* First row: both columns end level; the last card on the left takes the spare height. */
-.dash-row.fill {
-  align-items: stretch;
-}
-.dash-row.fill > .panel {
-  align-self: stretch;
-}
-.dash-row.fill > .stack {
-  grid-template-rows: auto 1fr;
-}
-.dash-row.fill > .stack > .panel,
-.dash-row.three > .panel,
 .dash-row.halves > .panel {
   align-self: stretch;
 }
-.donut {
+/* "Vouchers at a glance": the share paid, one bar split by status, and its colour key. */
+.share {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.share figcaption {
   display: flex;
-  align-items: center;
-  gap: 24px;
-  margin: 0 0 4px;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--muted);
 }
-.donut svg {
-  width: 108px;
-  height: 108px;
-  transform: rotate(-90deg);
-}
-.donut circle {
-  fill: none;
-  stroke-width: 12;
-}
-.donut-track {
-  stroke: var(--primary-soft);
-}
-.donut-part {
-  stroke: var(--primary);
-}
-.donut figcaption {
-  max-width: 8ch;
-  font-size: 1.125rem;
+.share figcaption strong {
+  font-size: 2.5rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1;
+  color: var(--text);
+}
+.share-bar.progress {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+  background: none;
+}
+.share-bar .seg {
+  transform-origin: left;
+}
+.share-bar .paid,
+.dash-list.key .paid::before {
+  background: var(--ok);
+}
+.share-bar .partial,
+.dash-list.key .partial::before {
+  background: var(--warn);
+}
+.share-bar .unpaid,
+.dash-list.key .unpaid::before {
+  background: var(--c-blue, #9fb4cb);
+}
+.share-bar .overdue,
+.dash-list.key .overdue::before {
+  background: var(--danger);
+}
+.dash-list.key li::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: -2px;
+  content: "";
+}
+.dash-list.key li > span:first-child {
+  flex: 1;
+}
+.chart .val {
+  font-size: 12px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 /* Figma line chart: a quiet line; the dots only appear under the pointer. */
 .chart .dot {

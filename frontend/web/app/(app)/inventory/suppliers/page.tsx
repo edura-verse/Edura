@@ -62,6 +62,8 @@ export default async function Suppliers({
         </a>
       </p>
       <Table
+        title="Suppliers"
+        unit={['supplier', 'suppliers']}
         rows={rows}
         id={(r) => r.id}
         empty="No suppliers yet."

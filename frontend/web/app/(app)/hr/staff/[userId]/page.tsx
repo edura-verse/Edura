@@ -4,7 +4,7 @@ import { fmtDate, fmtDay, todayPk } from '../../../../../lib/format';
 import { apiGet, can } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
 import { type LetterRow, LettersPanel } from '../../../letters-panel';
-import { Card, PageHead, Table } from '../../../ui';
+import { Card, PageHead, SideCard, Table } from '../../../ui';
 import { UploadDocument } from '../../client';
 import {
   CONTRACT_LABEL,
@@ -160,8 +160,10 @@ export default async function StaffHrRecord({
       <Tabs tabs={TABS} current={tab} base={base} />
       {tab === 'employment' && <EmploymentTab p={p} manage={manage} />}
       {tab === 'documents' && (
-        <>
+        <div className={manage ? 'page-split' : undefined}>
           <Table
+            title="Documents"
+            unit={['document', 'documents']}
             rows={p.documents}
             id={(d) => d.id}
             empty="No documents yet."
@@ -189,16 +191,19 @@ export default async function StaffHrRecord({
             ]}
           />
           {manage && (
-            <>
-              <h2>Add a document</h2>
-              <UploadDocument userId={userId} />
-            </>
+            <div className="side-stack">
+              <SideCard icon="clipboard" title="Add a document">
+                <UploadDocument userId={userId} />
+              </SideCard>
+            </div>
           )}
-        </>
+        </div>
       )}
       {tab === 'emergency' && (
-        <>
+        <div className={manage && p.emergencyContacts.length < 5 ? 'page-split' : undefined}>
           <Table
+            title="Emergency contacts"
+            unit={['contact', 'contacts']}
             rows={p.emergencyContacts}
             id={(c) => c.id}
             empty="No emergency contacts yet."
@@ -223,26 +228,27 @@ export default async function StaffHrRecord({
             ]}
           />
           {manage && p.emergencyContacts.length < 5 && (
-            <>
-              <h2>Add a contact</h2>
-              <DataForm
-                endpoint={`${base}/emergency-contacts`}
-                submit="Add contact"
-                fields={[
-                  { name: 'name', label: 'Name', required: true, maxLength: 100 },
-                  { name: 'relationship', label: 'Relationship', required: true, maxLength: 40 },
-                  {
-                    name: 'phone',
-                    label: 'Mobile number',
-                    type: 'tel',
-                    required: true,
-                    placeholder: '0300 1234567',
-                  },
-                ]}
-              />
-            </>
+            <div className="side-stack">
+              <SideCard icon="user" title="Add a contact">
+                <DataForm
+                  endpoint={`${base}/emergency-contacts`}
+                  submit="+ Add contact"
+                  fields={[
+                    { name: 'name', label: 'Name', required: true, maxLength: 100 },
+                    { name: 'relationship', label: 'Relationship', required: true, maxLength: 40 },
+                    {
+                      name: 'phone',
+                      label: 'Mobile number',
+                      type: 'tel',
+                      required: true,
+                      placeholder: '0300 1234567',
+                    },
+                  ]}
+                />
+              </SideCard>
+            </div>
           )}
-        </>
+        </div>
       )}
       {tab === 'leave' && <LeaveTab userId={userId} year={year} manage={manage} />}
       {tab === 'appraisals' && <AppraisalsTab userId={userId} />}
@@ -371,8 +377,9 @@ async function EmploymentTab({ p, manage }: { p: Profile; manage: boolean }) {
           />
         </>
       )}
-      <h2>Designation history</h2>
       <Table
+        title="Designation history"
+        unit={['change', 'changes']}
         rows={p.designationHistory}
         id={(h) => `${h.effectiveFrom}-${h.designation}-${h.department}`}
         empty="No changes recorded yet."
@@ -402,8 +409,9 @@ async function LeaveTab({
   ]);
   return (
     <>
-      <h2>Balance for {year}</h2>
       <Table
+        title={`Balance for ${year}`}
+        unit={['leave type', 'leave types']}
         rows={balances ?? []}
         id={(b) => b.leaveTypeId}
         empty="No leave types are set up yet. Add them under Leave Types."
@@ -447,8 +455,9 @@ async function LeaveTab({
           />
         </>
       )}
-      <h2>Applications</h2>
       <Table
+        title="Applications"
+        unit={['application', 'applications']}
         rows={apps?.items ?? []}
         id={(a) => a.id}
         empty="No leave applications."

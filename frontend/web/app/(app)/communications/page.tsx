@@ -3,7 +3,7 @@ import { fmtDate } from '../../../lib/format';
 import { apiClasses, apiGet, can, hasFeature, requirePermission } from '../../../lib/session';
 import { ActionButton, DataForm } from '../kit';
 import { ReadAloud } from '../read-aloud';
-import { Card, opts, PageHead, Pill, Stat, Table } from '../ui';
+import { Card, opts, PageHead, Pill, SideCard, Stat, Table } from '../ui';
 import { CHANNEL_LABEL, HubTabs, SandboxBanner, StatusPill } from './hub-ui';
 
 export const metadata = { title: 'Communications' };
@@ -119,8 +119,9 @@ export default async function Communications() {
             </p>
           )}
       </Card>
-      <h2>Recent campaigns</h2>
       <Table
+        title="Recent campaigns"
+        unit={['campaign', 'campaigns']}
         rows={recent?.items ?? []}
         id={(c) => c.id}
         empty="Nothing sent yet. Compose your first message."
@@ -150,100 +151,109 @@ async function SimpleMessages() {
         title="Communications"
         sub="Announcements, notices and class messages. Everyone reached gets an in-app notification. Email, SMS and WhatsApp, templates, scheduling and delivery reports come with the Standard plan."
       />
-      <div className="grid-2">
-        <Card title="New message">
-          <DataForm
-            endpoint="/communications"
-            campus="shared"
-            submit="Send"
-            done="Sent."
-            fields={[
-              {
-                name: 'kind',
-                label: 'Type',
-                type: 'select',
-                required: true,
-                defaultValue: 'announcement',
-                options: [
-                  ['announcement', 'Announcement'],
-                  ['notice', 'Notice'],
-                  ['class_message', 'Class message'],
-                  ['event', 'Event'],
-                  ['exam', 'Examination'],
-                ].map(([value, label]) => ({ value: value as string, label: label as string })),
-              },
-              { name: 'title', label: 'Title', required: true, maxLength: 120 },
-              { name: 'body', label: 'Message', type: 'textarea', required: true, maxLength: 2000 },
-              {
-                name: 'audience',
-                label: 'To',
-                type: 'checks',
-                defaultValue: ['students', 'guardians'],
-                options: [
-                  { value: 'staff', label: 'Staff' },
-                  { value: 'students', label: 'Students' },
-                  { value: 'guardians', label: 'Guardians' },
-                ],
-              },
-              {
-                name: 'classId',
-                label: 'Only this class (optional)',
-                type: 'select',
-                options: opts(
-                  classes ?? [],
-                  (c) => c.id,
-                  (c) => c.name,
-                ),
-                hint: 'With a class chosen, only its students and their guardians receive it.',
-              },
-            ]}
-          />
-        </Card>
-        {can(s, 'finance:manage') && hasFeature(s, 'finance') && (
-          <Card title="Fee reminders">
-            <p>
-              Send a reminder to the guardians of every student with an overdue fee (at most one per
-              voucher per day).
-            </p>
-            <ActionButton
-              label="Send fee reminders"
-              endpoint="/communications/fee-reminders"
-              confirm="Send reminders to all guardians with overdue fees?"
+      <div className="page-split">
+        <Table
+          title="Message history"
+          unit={['message', 'messages']}
+          rows={hist ?? []}
+          id={(h) => h.id}
+          empty="Nothing sent yet."
+          cols={[
+            { h: 'Sent', r: (h) => fmtDate(h.at.slice(0, 10)) },
+            {
+              h: 'Message',
+              r: (h) => (
+                <span className="cell-stack">
+                  {h.title}
+                  <small>{h.body}</small>
+                </span>
+              ),
+            },
+            { h: 'Listen', r: (h) => <ReadAloud text={`${h.title}. ${h.body}`} /> },
+            { h: 'To', r: (h) => (h.className ? `${h.className}` : h.audience.join(', ')) },
+            { h: 'Reached', r: (h) => h.recipients },
+            {
+              h: 'Delivery',
+              r: (h) =>
+                h.deliveries.map((d) => (
+                  <Pill key={d.channel + d.status} tone={d.status === 'delivered' ? 'ok' : 'warn'}>
+                    {d.channel.replace('_', ' ')}: {d.status.replace('_', ' ')} ({d.n})
+                  </Pill>
+                )),
+            },
+            { h: 'By', r: (h) => h.sentBy },
+          ]}
+        />
+        <div className="side-stack">
+          <SideCard icon="megaphone" title="New message">
+            <DataForm
+              endpoint="/communications"
+              campus="shared"
+              submit="Send"
+              done="Sent."
+              fields={[
+                {
+                  name: 'kind',
+                  label: 'Type',
+                  type: 'select',
+                  required: true,
+                  defaultValue: 'announcement',
+                  options: [
+                    ['announcement', 'Announcement'],
+                    ['notice', 'Notice'],
+                    ['class_message', 'Class message'],
+                    ['event', 'Event'],
+                    ['exam', 'Examination'],
+                  ].map(([value, label]) => ({ value: value as string, label: label as string })),
+                },
+                { name: 'title', label: 'Title', required: true, maxLength: 120 },
+                {
+                  name: 'body',
+                  label: 'Message',
+                  type: 'textarea',
+                  required: true,
+                  maxLength: 2000,
+                },
+                {
+                  name: 'audience',
+                  label: 'To',
+                  type: 'checks',
+                  defaultValue: ['students', 'guardians'],
+                  options: [
+                    { value: 'staff', label: 'Staff' },
+                    { value: 'students', label: 'Students' },
+                    { value: 'guardians', label: 'Guardians' },
+                  ],
+                },
+                {
+                  name: 'classId',
+                  label: 'Only this class (optional)',
+                  type: 'select',
+                  options: opts(
+                    classes ?? [],
+                    (c) => c.id,
+                    (c) => c.name,
+                  ),
+                  hint: 'With a class chosen, only its students and their guardians receive it.',
+                },
+              ]}
             />
-          </Card>
-        )}
+          </SideCard>
+          {can(s, 'finance:manage') && hasFeature(s, 'finance') && (
+            <SideCard icon="fees" title="Fee reminders">
+              <p>
+                Send a reminder to the guardians of every student with an overdue fee (at most one
+                per voucher per day).
+              </p>
+              <ActionButton
+                label="Send fee reminders"
+                endpoint="/communications/fee-reminders"
+                confirm="Send reminders to all guardians with overdue fees?"
+              />
+            </SideCard>
+          )}
+        </div>
       </div>
-      <h2>Message history</h2>
-      <Table
-        rows={hist ?? []}
-        id={(h) => h.id}
-        empty="Nothing sent yet."
-        cols={[
-          { h: 'Sent', r: (h) => fmtDate(h.at.slice(0, 10)) },
-          {
-            h: 'Message',
-            r: (h) => (
-              <span className="cell-stack">
-                {h.title}
-                <small>{h.body}</small>
-              </span>
-            ),
-          },
-          { h: 'Listen', r: (h) => <ReadAloud text={`${h.title}. ${h.body}`} /> },
-          { h: 'To', r: (h) => (h.className ? `${h.className}` : h.audience.join(', ')) },
-          { h: 'Reached', r: (h) => h.recipients },
-          {
-            h: 'Delivery',
-            r: (h) =>
-              h.deliveries.map((d) => (
-                <Pill key={d.channel + d.status} tone={d.status === 'delivered' ? 'ok' : 'warn'}>
-                  {d.channel.replace('_', ' ')}: {d.status.replace('_', ' ')} ({d.n})
-                </Pill>
-              )),
-          },
-          { h: 'By', r: (h) => h.sentBy },
-        ]}
-      />
     </div>
   );
 }

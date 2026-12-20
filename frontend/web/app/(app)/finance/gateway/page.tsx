@@ -105,8 +105,9 @@ export default async function GatewayPage() {
           </ul>
         </Card>
       </div>
-      <h2>Recent online payments</h2>
       <Table
+        title="Recent online payments"
+        unit={['payment', 'payments']}
         rows={attempts ?? []}
         id={(a) => a.id}
         empty="No online payments have been tried yet."

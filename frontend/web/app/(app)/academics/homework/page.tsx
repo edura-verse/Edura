@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { fmtDate, todayPk } from '../../../../lib/format';
 import { apiClasses, apiGet, can, requireSession } from '../../../../lib/session';
 import { DataForm } from '../../kit';
-import { opts, PageHead, Pill, Table } from '../../ui';
+import { opts, PageHead, Pill, SideCard, Table } from '../../ui';
 import { SubmitForm } from './submit-form';
 
 export const metadata = { title: 'Homework' };
@@ -97,64 +97,73 @@ export default async function HomeworkPage() {
         title="Homework"
         sub="Assign homework to classes, collect submissions, and give feedback and marks."
       />
-      <Table
-        rows={list ?? []}
-        id={(h) => h.id}
-        empty="No homework yet."
-        cols={[
-          { h: 'Title', r: (h) => <Link href={`/academics/homework/${h.id}`}>{h.title}</Link> },
-          { h: 'Class', r: (h) => h.className },
-          { h: 'Subject', r: (h) => h.subject ?? '—' },
-          {
-            h: 'Due',
-            r: (h) => (
-              <Pill tone={h.dueOn < todayPk() ? 'warn' : undefined}>{fmtDate(h.dueOn)}</Pill>
-            ),
-          },
-          { h: 'Handed in', r: (h) => `${h.submitted} / ${h.students}` },
-          { h: 'Graded', r: (h) => h.graded },
-        ]}
-      />
-      <h2>Assign homework</h2>
-      <DataForm
-        endpoint="/homework"
-        campus="one"
-        submit="Assign"
-        goto="/academics/homework/{id}"
-        fields={[
-          {
-            name: 'classId',
-            label: 'Class',
-            type: 'select',
-            required: true,
-            options: opts(
-              (classes ?? []).filter((c) => admin || c.classTeacherUserId === s.userId || true),
-              (c) => c.id,
-              (c) => c.name,
-            ),
-          },
-          {
-            name: 'subjectId',
-            label: 'Subject',
-            type: 'select',
-            options: opts(
-              subjects ?? [],
-              (c) => c.id,
-              (c) => c.name,
-            ),
-          },
-          { name: 'title', label: 'Title', required: true, maxLength: 100 },
-          { name: 'instructions', label: 'Instructions', type: 'textarea', maxLength: 3000 },
-          { name: 'dueOn', label: 'Due date', type: 'date', required: true },
-          { name: 'maxMarks', label: 'Maximum marks', type: 'number', min: 1, max: 1000 },
-          {
-            name: 'attachmentRef',
-            label: 'Attachment link',
-            maxLength: 300,
-            hint: 'A link to a file. Direct file upload is not enabled yet.',
-          },
-        ]}
-      />
+      <div className="page-split">
+        <Table
+          title="Homework"
+          unit={['assignment', 'assignments']}
+          rows={list ?? []}
+          id={(h) => h.id}
+          empty="No homework yet."
+          cols={[
+            { h: 'Title', r: (h) => <Link href={`/academics/homework/${h.id}`}>{h.title}</Link> },
+            { h: 'Class', r: (h) => h.className },
+            { h: 'Subject', r: (h) => h.subject ?? '—' },
+            {
+              h: 'Due',
+              r: (h) => (
+                <Pill tone={h.dueOn < todayPk() ? 'warn' : undefined}>{fmtDate(h.dueOn)}</Pill>
+              ),
+            },
+            { h: 'Handed in', r: (h) => `${h.submitted} / ${h.students}` },
+            { h: 'Graded', r: (h) => h.graded },
+          ]}
+        />
+        <div className="side-stack">
+          <SideCard icon="book" title="Assign homework">
+            <DataForm
+              endpoint="/homework"
+              campus="one"
+              submit="Assign"
+              goto="/academics/homework/{id}"
+              fields={[
+                {
+                  name: 'classId',
+                  label: 'Class',
+                  type: 'select',
+                  required: true,
+                  options: opts(
+                    (classes ?? []).filter(
+                      (c) => admin || c.classTeacherUserId === s.userId || true,
+                    ),
+                    (c) => c.id,
+                    (c) => c.name,
+                  ),
+                },
+                {
+                  name: 'subjectId',
+                  label: 'Subject',
+                  type: 'select',
+                  options: opts(
+                    subjects ?? [],
+                    (c) => c.id,
+                    (c) => c.name,
+                  ),
+                },
+                { name: 'title', label: 'Title', required: true, maxLength: 100 },
+                { name: 'instructions', label: 'Instructions', type: 'textarea', maxLength: 3000 },
+                { name: 'dueOn', label: 'Due date', type: 'date', required: true },
+                { name: 'maxMarks', label: 'Maximum marks', type: 'number', min: 1, max: 1000 },
+                {
+                  name: 'attachmentRef',
+                  label: 'Attachment link',
+                  maxLength: 300,
+                  hint: 'A link to a file. Direct file upload is not enabled yet.',
+                },
+              ]}
+            />
+          </SideCard>
+        </div>
+      </div>
     </div>
   );
 }

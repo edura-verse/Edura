@@ -159,6 +159,7 @@ export default async function Items({
       {list ? (
         <>
           <Table
+            title="Items"
             rows={list.rows}
             id={(r) => r.id}
             empty="No items yet. Add the first one."

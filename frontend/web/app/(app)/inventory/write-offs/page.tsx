@@ -117,6 +117,7 @@ export default async function WriteOffs({
       {list ? (
         <>
           <Table
+            title="Write-offs"
             rows={list.rows}
             id={(r) => r.id}
             empty="No write-offs."

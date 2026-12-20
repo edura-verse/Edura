@@ -70,8 +70,9 @@ export default async function CycleDetail({ params }: { params: Promise<{ cycleI
           </>
         }
       />
-      <h2>Criteria</h2>
       <Table
+        title="Criteria"
+        unit={['criterion', 'criteria']}
         rows={c.criteria}
         id={(x) => x.id}
         empty="No criteria."
@@ -122,8 +123,9 @@ export default async function CycleDetail({ params }: { params: Promise<{ cycleI
       )}
       {c.status !== 'draft' && (
         <>
-          <h2>People</h2>
           <Table
+            title="People"
+            unit={['person', 'people']}
             rows={c.appraisals}
             id={(a) => a.id}
             empty="Nobody is in this cycle."

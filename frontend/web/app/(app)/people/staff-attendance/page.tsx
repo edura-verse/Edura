@@ -3,7 +3,7 @@ import { hint, hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
 import { CheckInButtons, type MyDay } from '../../attendance-prompt';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, opts, PageHead, Pill, Table } from '../../ui';
+import { Card, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Staff Attendance' };
 
@@ -137,21 +137,65 @@ export default async function StaffAttendancePage({
               Show
             </button>
           </form>
-          <Table
-            rows={rows}
-            id={(r) => r.userId}
-            empty="No staff attendance recorded for this month."
-            cols={[
-              { h: 'Staff member', r: (r) => r.name },
-              { h: 'Present', r: (r) => r.present },
-              { h: 'Late', r: (r) => r.late },
-              { h: 'Absent', r: (r) => r.absent },
-              { h: 'Leave', r: (r) => r.leave },
-              { h: 'Hours worked', r: (r) => r.hours },
-              { h: 'Minutes late', r: (r) => r.minutesLate },
-              { h: 'Not checked in', r: (r) => r.notCheckedIn },
-            ]}
-          />
+          <div className="page-split">
+            <Table
+              title="Monthly summary"
+              unit={['staff member', 'staff members']}
+              rows={rows}
+              id={(r) => r.userId}
+              empty="No staff attendance recorded for this month."
+              cols={[
+                { h: 'Staff member', r: (r) => r.name },
+                { h: 'Present', r: (r) => r.present },
+                { h: 'Late', r: (r) => r.late },
+                { h: 'Absent', r: (r) => r.absent },
+                { h: 'Leave', r: (r) => r.leave },
+                { h: 'Hours worked', r: (r) => r.hours },
+                { h: 'Minutes late', r: (r) => r.minutesLate },
+                { h: 'Not checked in', r: (r) => r.notCheckedIn },
+              ]}
+            />
+            <div className="side-stack">
+              <SideCard icon="calendar" title="Record a day">
+                <DataForm
+                  method="PUT"
+                  endpoint="/staff-attendance"
+                  submit="Save"
+                  hint={hint('attendance.staff.record')}
+                  fields={[
+                    {
+                      name: 'userId',
+                      label: 'Staff member',
+                      type: 'select',
+                      required: true,
+                      options: opts(
+                        staff,
+                        (x) => x.userId,
+                        (x) => x.name,
+                      ),
+                    },
+                    {
+                      name: 'date',
+                      label: 'Date',
+                      type: 'date',
+                      required: true,
+                      defaultValue: todayPk(),
+                    },
+                    {
+                      name: 'status',
+                      label: 'Status',
+                      type: 'select',
+                      required: true,
+                      options: ['present', 'absent', 'late', 'leave'].map((x) => ({
+                        value: x,
+                        label: x,
+                      })),
+                    },
+                  ]}
+                />
+              </SideCard>
+            </div>
+          </div>
           <h2>Day detail</h2>
           <form method="get" className="inline-form form card card-body">
             <input type="hidden" name="month" value={month} />
@@ -201,43 +245,6 @@ export default async function StaffAttendancePage({
               />
             </>
           )}
-          <h2>Record a day</h2>
-          <DataForm
-            method="PUT"
-            endpoint="/staff-attendance"
-            submit="Save"
-            hint={hint('attendance.staff.record')}
-            fields={[
-              {
-                name: 'userId',
-                label: 'Staff member',
-                type: 'select',
-                required: true,
-                options: opts(
-                  staff,
-                  (x) => x.userId,
-                  (x) => x.name,
-                ),
-              },
-              {
-                name: 'date',
-                label: 'Date',
-                type: 'date',
-                required: true,
-                defaultValue: todayPk(),
-              },
-              {
-                name: 'status',
-                label: 'Status',
-                type: 'select',
-                required: true,
-                options: ['present', 'absent', 'late', 'leave'].map((x) => ({
-                  value: x,
-                  label: x,
-                })),
-              },
-            ]}
-          />
         </>
       )}
     </div>

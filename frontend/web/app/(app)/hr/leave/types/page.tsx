@@ -84,6 +84,8 @@ export default async function LeaveTypes() {
         }
       />
       <Table
+        title="Leave types"
+        unit={['leave type', 'leave types']}
         rows={rows}
         id={(t) => t.id}
         empty="No leave types yet. Add the usual ones with one click, or create your own."

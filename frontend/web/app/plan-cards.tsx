@@ -66,7 +66,28 @@ const COPY: Record<string, { tagline: string; points: string[] }> = {
   },
 };
 
-const campuses = (max: number | null) =>
+/** The public pricing ledger (pricing/page.tsx): each plan's own additions, so a column reads
+ * "Everything in Basic, plus: …" instead of repeating the plan below it. */
+export const PLAN_LEDGER: Record<
+  string,
+  { tagline: string; lead?: string; points: string[]; ads: string }
+> = {
+  basic: { tagline: COPY.basic.tagline, points: BASIC, ads: 'With ads' },
+  standard: {
+    tagline: COPY.standard.tagline,
+    lead: 'Everything in Basic, plus:',
+    points: STANDARD,
+    ads: '60% fewer ads',
+  },
+  enterprise: {
+    tagline: COPY.enterprise.tagline,
+    lead: 'Everything in Standard, plus:',
+    points: ENTERPRISE,
+    ads: 'No ads for anyone',
+  },
+};
+
+export const campuses = (max: number | null) =>
   max === null
     ? 'Unlimited campuses'
     : max === 1

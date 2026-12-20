@@ -242,8 +242,9 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
       {x.status === 'active' && can(s, 'assessments:manage') && <AwardForm studentId={userId} />}
       {can(s, 'academics:read') && (
         <section className="stack-sm">
-          <h2>Class history</h2>
           <Table
+            title="Class history"
+            unit={['year', 'years']}
             rows={history}
             id={(e) => `${e.sessionId}-${e.classId}`}
             empty="Not in any class yet."

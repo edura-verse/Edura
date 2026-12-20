@@ -1,7 +1,7 @@
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
-import { Card, opts, PageHead, Pill, Table } from '../../ui';
+import { opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Library' };
 
@@ -60,31 +60,100 @@ export default async function Library({
           Search
         </button>
       </form>
-      <Table
-        rows={books ?? []}
-        id={(b) => b.id}
-        empty="No books found."
-        cols={[
-          {
-            h: 'Title',
-            r: (b) => (
-              <span className="cell-stack">
-                {b.title}
-                <small>{[b.author, b.publisher, b.isbn].filter(Boolean).join(' · ')}</small>
-              </span>
-            ),
-          },
-          { h: 'Category', r: (b) => b.category ?? '—' },
-          {
-            h: 'Available',
-            r: (b) => (
-              <Pill tone={b.available > 0 ? 'ok' : 'warn'}>
-                {b.available} of {b.copies}
-              </Pill>
-            ),
-          },
-        ]}
-      />
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Books"
+          unit={['book', 'books']}
+          rows={books ?? []}
+          id={(b) => b.id}
+          empty="No books found."
+          cols={[
+            {
+              h: 'Title',
+              r: (b) => (
+                <span className="cell-stack">
+                  {b.title}
+                  <small>{[b.author, b.publisher, b.isbn].filter(Boolean).join(' · ')}</small>
+                </span>
+              ),
+            },
+            { h: 'Category', r: (b) => b.category ?? '—' },
+            {
+              h: 'Available',
+              r: (b) => (
+                <Pill tone={b.available > 0 ? 'ok' : 'warn'}>
+                  {b.available} of {b.copies}
+                </Pill>
+              ),
+            },
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="book" title="Add a book">
+              <DataForm
+                endpoint="/library/books"
+                campus="one"
+                submit="+ Add book"
+                fields={[
+                  { name: 'title', label: 'Title', required: true },
+                  { name: 'author', label: 'Author' },
+                  { name: 'publisher', label: 'Publisher' },
+                  { name: 'isbn', label: 'ISBN', placeholder: '978-…' },
+                  { name: 'category', label: 'Category' },
+                  {
+                    name: 'copies',
+                    label: 'Copies',
+                    type: 'number',
+                    required: true,
+                    min: 1,
+                    defaultValue: 1,
+                  },
+                ]}
+              />
+            </SideCard>
+            <SideCard icon="repeat" title="Lend a book">
+              <DataForm
+                endpoint="/library/loans"
+                campus="one"
+                submit="Lend"
+                fields={[
+                  {
+                    name: 'bookId',
+                    label: 'Book',
+                    type: 'select',
+                    required: true,
+                    options: opts(
+                      (books ?? []).filter((b) => b.available > 0),
+                      (b) => b.id,
+                      (b) => b.title,
+                    ),
+                  },
+                  {
+                    name: 'borrowerUserId',
+                    label: 'Borrower',
+                    type: 'select',
+                    required: true,
+                    options: opts(
+                      borrowers ?? [],
+                      (b) => b.id,
+                      (b) => `${b.name} (${b.kind})`,
+                    ),
+                  },
+                  {
+                    name: 'dueOn',
+                    label: 'Return by',
+                    type: 'date',
+                    required: true,
+                    min: undefined,
+                    defaultValue: todayPk(),
+                  },
+                ]}
+              />
+            </SideCard>
+          </div>
+        )}
+      </div>
       <h2>
         {view === 'all' ? 'All loans' : 'Books on loan'}{' '}
         <a
@@ -125,71 +194,6 @@ export default async function Library({
             : []),
         ]}
       />
-      {manage && (
-        <div className="grid-2">
-          <Card title="Lend a book">
-            <DataForm
-              endpoint="/library/loans"
-              campus="one"
-              submit="Lend"
-              fields={[
-                {
-                  name: 'bookId',
-                  label: 'Book',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    (books ?? []).filter((b) => b.available > 0),
-                    (b) => b.id,
-                    (b) => b.title,
-                  ),
-                },
-                {
-                  name: 'borrowerUserId',
-                  label: 'Borrower',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    borrowers ?? [],
-                    (b) => b.id,
-                    (b) => `${b.name} (${b.kind})`,
-                  ),
-                },
-                {
-                  name: 'dueOn',
-                  label: 'Return by',
-                  type: 'date',
-                  required: true,
-                  min: undefined,
-                  defaultValue: todayPk(),
-                },
-              ]}
-            />
-          </Card>
-          <Card title="Add a book">
-            <DataForm
-              endpoint="/library/books"
-              campus="one"
-              submit="Add book"
-              fields={[
-                { name: 'title', label: 'Title', required: true },
-                { name: 'author', label: 'Author' },
-                { name: 'publisher', label: 'Publisher' },
-                { name: 'isbn', label: 'ISBN', placeholder: '978-…' },
-                { name: 'category', label: 'Category' },
-                {
-                  name: 'copies',
-                  label: 'Copies',
-                  type: 'number',
-                  required: true,
-                  min: 1,
-                  defaultValue: 1,
-                },
-              ]}
-            />
-          </Card>
-        </div>
-      )}
     </div>
   );
 }

@@ -163,6 +163,8 @@ export class SignupController {
   async sendCode(@Body() raw: unknown, @Req() req: FastifyRequest) {
     const to = z.object({ email }).parse(raw).email;
     if (!this.mail) return { required: false };
+    const wait = this.limits.signupCodeEmail.check(to);
+    if (!wait.allowed) throw new AppError('RATE_LIMITED', undefined, wait.retryAfterS);
     const limit = this.limits.signupCodeIp.check(ipKey(req.ip));
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
     const { code, expiresInS } = await this.otp.issue({ purpose: CODE_PURPOSE, destination: to });

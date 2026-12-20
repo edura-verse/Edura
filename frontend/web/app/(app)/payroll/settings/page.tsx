@@ -2,7 +2,7 @@ import { pkr } from '../../../../lib/format';
 import { apiGet, can } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { ModalButton } from '../../modal-button';
-import { Card, PageHead, Pill, Table } from '../../ui';
+import { Card, PageHead, Pill, SideCard, Table } from '../../ui';
 import { payrollPage, pctText } from '../shared';
 import { type TaxTable, TaxTableForm } from './tax-table-form';
 
@@ -81,61 +81,67 @@ export default async function PayrollSettings() {
           deducted and each payslip is flagged.
         </p>
       </Card>
-      {manage && (
-        <Card title="Add a tax table">
-          <TaxTableForm />
-        </Card>
-      )}
-      <Table
-        rows={tables ?? []}
-        id={(t) => t.id}
-        empty="No tax table yet."
-        cols={[
-          { h: 'Name', r: (t) => t.name },
-          { h: 'Basis', r: (t) => (t.basis === 'annual' ? 'Yearly income' : 'Monthly income') },
-          {
-            h: 'In force',
-            r: (t) => `${t.effectiveFrom}${t.effectiveTo ? ` to ${t.effectiveTo}` : ' onwards'}`,
-          },
-          {
-            h: 'Slabs',
-            r: (t) => (
-              <ul className="plain-list">
-                {t.slabs.map((x) => (
-                  <li key={x.fromMinor}>
-                    from {pkr(x.fromMinor)}: {x.fixedMinor ? `${pkr(x.fixedMinor)} + ` : ''}
-                    {pctText(x.bps)}
-                  </li>
-                ))}
-              </ul>
-            ),
-          },
-          {
-            h: 'Status',
-            r: (t) => (
-              <Pill tone={t.active ? 'ok' : undefined}>{t.active ? 'In use' : 'Not in use'}</Pill>
-            ),
-          },
-          ...(manage
-            ? [
-                {
-                  h: '',
-                  right: true,
-                  r: (t: TaxTable) => (
-                    <ModalButton
-                      label="Edit"
-                      title={`Edit ${t.name}`}
-                      icon={null}
-                      className="btn small secondary"
-                    >
-                      <TaxTableForm table={t} />
-                    </ModalButton>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <div className={manage ? 'page-split' : undefined}>
+        <Table
+          title="Tax tables"
+          unit={['tax table', 'tax tables']}
+          rows={tables ?? []}
+          id={(t) => t.id}
+          empty="No tax table yet."
+          cols={[
+            { h: 'Name', r: (t) => t.name },
+            { h: 'Basis', r: (t) => (t.basis === 'annual' ? 'Yearly income' : 'Monthly income') },
+            {
+              h: 'In force',
+              r: (t) => `${t.effectiveFrom}${t.effectiveTo ? ` to ${t.effectiveTo}` : ' onwards'}`,
+            },
+            {
+              h: 'Slabs',
+              r: (t) => (
+                <ul className="plain-list">
+                  {t.slabs.map((x) => (
+                    <li key={x.fromMinor}>
+                      from {pkr(x.fromMinor)}: {x.fixedMinor ? `${pkr(x.fixedMinor)} + ` : ''}
+                      {pctText(x.bps)}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            },
+            {
+              h: 'Status',
+              r: (t) => (
+                <Pill tone={t.active ? 'ok' : undefined}>{t.active ? 'In use' : 'Not in use'}</Pill>
+              ),
+            },
+            ...(manage
+              ? [
+                  {
+                    h: '',
+                    right: true,
+                    r: (t: TaxTable) => (
+                      <ModalButton
+                        label="Edit"
+                        title={`Edit ${t.name}`}
+                        icon={null}
+                        className="btn small secondary"
+                      >
+                        <TaxTableForm table={t} />
+                      </ModalButton>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {manage && (
+          <div className="side-stack">
+            <SideCard icon="fees" title="Add a tax table">
+              <TaxTableForm />
+            </SideCard>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

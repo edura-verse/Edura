@@ -35,6 +35,9 @@ export function PortalNav({ base }: { base: string }) {
 /** The page name for the top bar's breadcrumb. */
 export function PortalCrumb({ base }: { base: string }) {
   const path = usePathname();
-  const item = ITEMS.find((i) => path.startsWith(`${base}/${i.path}`));
+  const item = ITEMS.find((i) => {
+    const href = `${base}/${i.path}`;
+    return path === href || path.startsWith(`${href}/`);
+  });
   return <span>{item?.label ?? 'Workspace'}</span>;
 }

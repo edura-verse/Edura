@@ -278,13 +278,23 @@ export default async function CalendarPage({
           })}
         </div>
       </section>
-      <h2>Upcoming</h2>
-      <Table rows={upcoming} id={(e) => e.id} empty="No upcoming events." cols={cols()} />
+      <Table
+        title="Upcoming"
+        unit={['event', 'events']}
+        rows={upcoming}
+        id={(e) => e.id}
+        empty="No upcoming events."
+        cols={cols()}
+      />
       {past.length > 0 && (
-        <>
-          <h2>Past</h2>
-          <Table rows={past} id={(e) => e.id} empty="" cols={cols()} />
-        </>
+        <Table
+          title="Past"
+          unit={['event', 'events']}
+          rows={past}
+          id={(e) => e.id}
+          empty=""
+          cols={cols()}
+        />
       )}
     </div>
   );
