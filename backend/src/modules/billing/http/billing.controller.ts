@@ -28,7 +28,7 @@ export class BillingController {
   @RequirePermission('settings:read')
   @Get()
   overview(@Auth() a: AuthContext) {
-    return this.svc.overview(actorOf(a));
+    return this.svc.overview(actorOf(a), a.permissions.has('billing:manage'));
   }
 
   @RequirePermission('billing:manage')

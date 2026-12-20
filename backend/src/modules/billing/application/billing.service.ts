@@ -247,7 +247,11 @@ export class BillingService extends TenantService {
     await event(tx, institutionId, userId, 'plan_requested', { to: planKey, headcount: count });
   }
 
-  async overview(a: Actor) {
+  /**
+   * `canPay`: the caller may manage billing, so while an upgrade waits they also get how to pay Edura
+   * (the QR, number and instructions Edura sets in the portal), as on a quote.
+   */
+  async overview(a: Actor, canPay = false) {
     return this.tenant(a, async (tx) => {
       const plan = await currentPlan(tx, a.institutionId);
       const [s] = (
@@ -272,10 +276,22 @@ export class BillingService extends TenantService {
       const active = u?.active ?? 0;
       const institutes = await instituteCount(tx);
       const [req] = (
-        await tx.execute<{ key: string; headcount: Headcount }>(sql`
-          select p.key, s.requested_headcount as headcount from subscriptions s
-          join plans p on p.id = s.requested_plan_id`)
+        await tx.execute<{ key: string; headcount: Headcount; monthlyMinor: number }>(sql`
+          select p.key, s.requested_headcount as headcount, pr.monthly_fee_minor as "monthlyMinor"
+          from subscriptions s join plans p on p.id = s.requested_plan_id ${PRICE_JOIN}`)
       ).rows;
+      const [pay] =
+        req && canPay
+          ? (
+              await tx.execute<{
+                payment_contact: string | null;
+                payment_instructions: string | null;
+                payment_qr: string | null;
+              }>(
+                sql`select payment_contact, payment_instructions, payment_qr from platform_settings where id = 1`,
+              )
+            ).rows
+          : [];
       return {
         plan,
         status: s?.status,
@@ -290,7 +306,23 @@ export class BillingService extends TenantService {
           estimatedMonthlyMinor: orgActive * plan.monthlyMinor,
         },
         /** An upgrade waiting for Edura's approval. */
-        request: req ? { plan: req.key, headcount: req.headcount } : null,
+        request: req
+          ? {
+              plan: req.key,
+              headcount: req.headcount,
+              /** Every institute's active students on the requested plan's price: a guide, not a bill. */
+              estimatedMonthlyMinor: orgActive * req.monthlyMinor,
+            }
+          : null,
+        /** How to pay Edura for the waiting upgrade: only for those who manage billing. */
+        payment:
+          req && canPay
+            ? {
+                contact: pay?.payment_contact ?? null,
+                instructions: pay?.payment_instructions ?? null,
+                qr: pay?.payment_qr ?? null,
+              }
+            : null,
         availablePlans: await this.plans(),
         events,
       };

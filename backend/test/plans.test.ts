@@ -118,7 +118,7 @@ describe('pricing plans', () => {
     const me = (await h.call('GET', '/auth/me', h.adminA)).json() as { plan: { key: string } };
     expect(me.plan.key).toBe('basic');
     const b = (await h.call('GET', '/billing', h.adminA)).json() as { request: unknown };
-    expect(b.request).toEqual({ plan: 'standard', headcount: few });
+    expect(b.request).toMatchObject({ plan: 'standard', headcount: few });
     const waiting = await portal.planRequests(staff);
     expect(waiting.find((w) => w.institutionId === h.A.institutionId)).toMatchObject({
       from: 'Basic',
@@ -176,11 +176,37 @@ describe('pricing plans', () => {
     const r = await h.call('POST', '/billing/plan', h.adminA, { planKey: 'standard' });
     expect([r.statusCode, r.json()]).toEqual([201, { plan: 'basic', requested: 'standard' }]);
     const b = (await h.call('GET', '/billing', h.adminA)).json() as { request: unknown };
-    expect(b.request).toEqual({
+    expect(b.request).toMatchObject({
       plan: 'standard',
       headcount: { students: own.students, teachers: own.teachers },
     });
     await h.call('DELETE', '/billing/plan/request', h.adminA);
+  });
+
+  it('a waiting upgrade shows the owner how to pay Edura, and nothing when none waits', async () => {
+    await asPlatform((tx) =>
+      tx.execute(sql`
+        insert into platform_settings (id, payment_contact, payment_instructions, payment_qr)
+        values (1, '0300 1234567', 'Use your school name as the reference', 'data:image/png;base64,AAAA')
+        on conflict (id) do update set payment_contact = excluded.payment_contact,
+          payment_instructions = excluded.payment_instructions, payment_qr = excluded.payment_qr`),
+    );
+    type Overview = {
+      payment: { contact: string; instructions: string; qr: string } | null;
+      request: { estimatedMonthlyMinor: number } | null;
+    };
+    const view = async () => (await h.call('GET', '/billing', h.adminA)).json() as Overview;
+    expect((await view()).payment).toBe(null);
+    await h.call('POST', '/billing/plan', h.adminA, { planKey: 'standard' });
+    const waiting = await view();
+    expect(waiting.payment).toEqual({
+      contact: '0300 1234567',
+      instructions: 'Use your school name as the reference',
+      qr: 'data:image/png;base64,AAAA',
+    });
+    expect(waiting.request?.estimatedMonthlyMinor).toBeGreaterThanOrEqual(0);
+    await h.call('DELETE', '/billing/plan/request', h.adminA);
+    expect((await view()).payment).toBe(null);
   });
 
   it('Standard (approved) opens its features and prices new quotes at PKR 20 + 40', async () => {

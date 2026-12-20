@@ -381,7 +381,7 @@ export const MANUAL: Manual[] = [
       '1. Open Finance → Upgrade Plan.',
       '2. Press Ask for ... (a bigger plan) or Switch to ... (a smaller plan) on the one you want.',
       "3. Edura counts your students and teachers itself, so there is nothing to type. A box shows the numbers it found and what happens next; press OK to confirm. If your numbers are over the plan's limits, the plan shows them instead of a button.",
-      '4. A bigger plan is a request: a Waiting for Edura box appears and you stay on your current plan. Pay as Edura asks; once your payment is confirmed you move to the new plan and its features open. You can withdraw the request until then. If Edura declines it, the reason appears in the history.',
+      "4. A bigger plan is a request: a Waiting for Edura box appears and you stay on your current plan. The box shows How to pay: Edura's payment QR code, the number to send a screenshot of your payment to (with your school's name and the plan) and a guide to what your students will cost a month on the new plan. Only the Super Admin sees it. Once Edura confirms your payment you move to the new plan and its features open. You can withdraw the request until then. If Edura declines it, the reason appears in the history.",
       '5. A smaller plan happens straight away: features it does not include lock at once. It is refused while you have more campuses, students or teachers than it allows, so archive the extra ones first.',
       '6. The new per-student price applies from your next bill on the 1st and to new quotes. Free has no price.',
       "Pay only for what your organization uses and move up when you grow. Teachers and staff are free, up to your plan's teacher limit.",

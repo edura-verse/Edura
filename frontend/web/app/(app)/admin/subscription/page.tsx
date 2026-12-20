@@ -2,7 +2,7 @@ import { fmtDate, pkr } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { PlanCards, type PlanView } from '../../../plan-cards';
 import { ActionButton } from '../../kit';
-import { Card, PageHead, Pill, Stat } from '../../ui';
+import { Card, PageHead, Pill, Stat, Tel } from '../../ui';
 
 export const metadata = { title: 'Your plan' };
 
@@ -23,7 +23,13 @@ interface B {
     estimatedMonthlyMinor: number;
   };
   /** An upgrade waiting for Edura's approval. */
-  request: { plan: string; headcount: { students: number; teachers: number } | null } | null;
+  request: {
+    plan: string;
+    headcount: { students: number; teachers: number } | null;
+    estimatedMonthlyMinor: number;
+  } | null;
+  /** How to pay Edura for the waiting upgrade; only for those who manage billing. */
+  payment: { contact: string | null; instructions: string | null; qr: string | null } | null;
   availablePlans: PlanView[];
   events: {
     event: string;
@@ -33,6 +39,7 @@ interface B {
 }
 
 const limit = (n: number | null) => (n === null ? 'unlimited' : n);
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default async function Subscription() {
   const s = await requirePermission('settings:read');
@@ -77,9 +84,48 @@ export default async function Subscription() {
           <p>
             You asked to move to <strong>{name(b.request.plan)}</strong>
             {b.request.headcount &&
-              ` for ${b.request.headcount.students} students and ${b.request.headcount.teachers} teachers`}
+              ` for ${count(b.request.headcount.students, 'student')} and ${count(b.request.headcount.teachers, 'teacher')}`}
             . You stay on {b.plan.name} until Edura confirms your payment.
           </p>
+          {b.payment && (
+            <div className="pay-box">
+              {b.payment.qr ? (
+                // biome-ignore lint/performance/noImgElement: a data URL from Edura's payment settings
+                <img src={b.payment.qr} alt="Edura payment QR code" className="pay-qr" />
+              ) : (
+                <p className="muted">Edura's payment QR code is not available yet.</p>
+              )}
+              <div className="stack-sm">
+                <p>
+                  <strong>How to pay</strong>
+                </p>
+                <ol className="pay-steps">
+                  <li>
+                    Scan the QR code and pay. On {name(b.request.plan)} your students come to about{' '}
+                    <strong>{pkr(b.request.estimatedMonthlyMinor)}</strong> a month; Edura confirms
+                    the exact amount when it receives your proof.
+                  </li>
+                  <li>
+                    Send a screenshot of the payment with your school's name and{' '}
+                    <strong>{name(b.request.plan)}</strong>
+                    {b.payment.contact ? (
+                      <>
+                        {' '}
+                        to{' '}
+                        <strong>
+                          <Tel n={b.payment.contact} />
+                        </strong>{' '}
+                        (WhatsApp or SMS)
+                      </>
+                    ) : null}
+                    .
+                  </li>
+                  <li>Edura confirms it and moves you to {name(b.request.plan)}.</li>
+                </ol>
+                {b.payment.instructions && <p className="muted">{b.payment.instructions}</p>}
+              </div>
+            </div>
+          )}
           {can(s, 'billing:manage') && (
             <ActionButton
               label="Withdraw request"
