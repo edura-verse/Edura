@@ -62,6 +62,8 @@ export function Topbar({
   const [drawer, setDrawer] = useState<string | null>(null);
   // Narrows the drawer's list as you type; cleared whenever another section opens.
   const [find, setFind] = useState('');
+  // The name shown beside a section's icon while the sidebar is shrunk to icons (hover or focus).
+  const [tip, setTip] = useState<{ label: string; y: number } | null>(null);
   const bar = useRef<HTMLElement>(null);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Note[] | null>(null);
@@ -162,7 +164,18 @@ export function Topbar({
           i.section?.toLowerCase().includes(needle),
       )
     : [];
+  const showTip = (e: React.SyntheticEvent<HTMLElement>, label: string) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setTip({ label, y: r.top + r.height / 2 });
+  };
+  const tipOf = (label: string) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => showTip(e, label),
+    onFocus: (e: React.FocusEvent<HTMLElement>) => showTip(e, label),
+    onMouseLeave: () => setTip(null),
+    onBlur: () => setTip(null),
+  });
   const pick = (label: string) => {
+    setTip(null);
     setFind('');
     setDrawer((d) => (d === label ? null : label));
   };
@@ -187,6 +200,7 @@ export function Topbar({
         id="sidebar"
         className={['sidebar', menu && 'show', drawn && 'rail'].filter(Boolean).join(' ')}
         aria-label="Main"
+        onScroll={() => setTip(null)}
       >
         <div className="sb-brand">
           <Link href="/dashboard" aria-label="Edura home">
@@ -214,12 +228,10 @@ export function Topbar({
               <Link
                 key={g.label}
                 href={g.href}
-                title={drawer ? portal.home : undefined}
+                aria-label={drawer ? portal.home : undefined}
                 aria-current={active(g.href) ? 'page' : undefined}
+                {...tipOf(portal.home)}
               >
-                <span className="sb-num" aria-hidden="true">
-                  {num(n)}
-                </span>
                 <Icon name="grid" size={18} />
                 <span className="sb-text">{portal.home}</span>
               </Link>
@@ -234,12 +246,10 @@ export function Topbar({
                 }
                 aria-expanded={drawer === g.label}
                 aria-controls="sb-drawer"
-                title={drawer ? g.label : undefined}
+                aria-label={drawer ? g.label : undefined}
+                {...tipOf(g.label)}
                 onClick={() => pick(g.label)}
               >
-                <span className="sb-num" aria-hidden="true">
-                  {num(n)}
-                </span>
                 <Icon name={GROUP_ICON[g.label] ?? 'grid'} size={18} />
                 <span className="sb-text">{g.label}</span>
                 <Icon name="chevron" size={14} />
@@ -266,6 +276,11 @@ export function Topbar({
           </button>
         </div>
       </aside>
+      {drawn && tip && (
+        <span className="sb-tip" role="tooltip" style={{ top: tip.y }}>
+          {tip.label}
+        </span>
+      )}
       {drawn && (
         <>
           <section id="sb-drawer" className="sb-drawer" aria-label={`${drawn.label} pages`}>
@@ -274,9 +289,6 @@ export function Topbar({
                 <Icon name={GROUP_ICON[drawn.label] ?? 'grid'} size={18} />
               </span>
               <div>
-                <span className="sb-num" aria-hidden="true">
-                  {num(groups.indexOf(drawn))}
-                </span>
                 <strong>{drawn.label}</strong>
                 <small>
                   {drawn.items.length} {drawn.items.length === 1 ? 'page' : 'pages'}
@@ -572,9 +584,6 @@ function itemIcon(label: string, href: string): IconName {
   const text = `${label} ${href}`.toLowerCase();
   return ITEM_ICON.find(([re]) => re.test(text))?.[1] ?? 'circle';
 }
-
-/** A menu section's number in the Register sidebar: 01, 02, … */
-const num = (n: number) => String(n + 1).padStart(2, '0');
 
 /** The portal named in the Figma shell, from the person's roles. */
 function PORTAL(roles: string[]): { label: string; home: string } {

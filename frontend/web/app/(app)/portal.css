@@ -224,14 +224,9 @@ html:has(.app.rgp) body {
   border-left: 3px solid transparent;
   border-radius: 0;
 }
-.app.rgp .sb-nav > :is(a, button) > svg:not(:last-child) {
-  display: none;
-}
-.app.rgp .sb-num {
-  min-width: 20px;
-  font: 500 0.6875rem / 1 var(--rmono);
-  letter-spacing: 0.04em;
-  opacity: 0.75;
+.app.rgp .sb-nav > :is(a, button) > svg:first-child {
+  flex: none;
+  opacity: 0.8;
 }
 .app.rgp .sb-nav > button > svg:last-child {
   opacity: 0.6;
@@ -251,7 +246,7 @@ html:has(.app.rgp) body {
   border-left-color: var(--margin-red);
   box-shadow: none;
 }
-.app.rgp .sb-nav > :is(a[aria-current="page"], button.drawn, button.on) .sb-num {
+.app.rgp .sb-nav > :is(a[aria-current="page"], button.drawn, button.on) > svg:first-child {
   color: var(--margin-red);
   opacity: 1;
 }
@@ -317,15 +312,16 @@ html:has(.app.rgp) body {
   padding: 22px 16px 14px 24px;
 }
 .app.rgp .sb-drawer-badge {
-  display: none;
+  width: 34px;
+  height: 34px;
+  margin-top: 4px;
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--margin-red);
 }
 .app.rgp .sb-drawer-head > div {
   gap: 0;
-}
-.app.rgp .sb-drawer-head .sb-num {
-  font-size: 0.6875rem;
-  color: var(--margin-red);
-  opacity: 1;
 }
 .app.rgp .sb-drawer-head strong {
   font: 400 2rem / 1.15 var(--serif);
@@ -404,7 +400,7 @@ html:has(.app.rgp) body {
   .app.rgp:has(.sb-drawer) {
     padding-left: calc(var(--rail-w) + var(--drawer-w));
   }
-  /* The rail (narrower desktops): numbers stand in for the names. */
+  /* The rail (narrower desktops): the section icons stand in for the names. */
   .app.rgp .sidebar.rail {
     width: var(--rail-w);
     padding-inline: 0;
@@ -414,9 +410,9 @@ html:has(.app.rgp) body {
     justify-content: center;
     padding: 0;
   }
-  .app.rgp .sidebar.rail .sb-num {
-    min-width: 0;
-    font-size: 0.8125rem;
+  .app.rgp .sidebar.rail .sb-nav > :is(a, button) > svg:first-child {
+    width: 20px;
+    height: 20px;
   }
   .app.rgp .sidebar.rail .sb-nav > button.drawn {
     box-shadow: none;
@@ -436,66 +432,32 @@ html:has(.app.rgp) body {
     border-color: rgb(237 235 224 / 0.25);
   }
 }
-/* The narrow rail has room for numbers only: no school card or portal label. */
-@media (min-width: 901px) and (max-width: 1279px) {
+/* The rail has room for icons only: no school card or portal label. */
+@media (min-width: 901px) {
   .app.rgp .sidebar.rail :is(.sb-school, .sb-label) {
     display: none;
   }
 }
-/* Wide screens: the whole cover stays open beside the drawer (Figma O01). */
-@media (min-width: 1280px) {
-  .app.rgp {
-    --rail-w: 248px;
-  }
-  .app.rgp .sidebar.rail {
-    width: 248px;
-    padding: 26px 0 0;
-    border-right-width: 8px;
-  }
-  .app.rgp .sidebar.rail :is(.sb-school > div, .sb-help, .sb-user > div, .sb-text) {
-    display: revert;
-  }
-  .app.rgp .sidebar.rail .sb-school > div {
-    display: grid;
-  }
-  .app.rgp .sidebar.rail .sb-help {
-    display: grid;
-  }
-  .app.rgp .sidebar.rail .sb-nav > button > svg:last-child {
+/* The name of the section under the pointer, beside its icon on the rail. */
+.sb-tip {
+  display: none;
+}
+@media (min-width: 901px) {
+  .app.rgp .sb-tip {
+    position: fixed;
+    left: calc(var(--rail-w) + 8px);
+    z-index: 70;
     display: block;
-  }
-  .app.rgp .sidebar.rail .sb-nav > :is(a, button) {
-    justify-content: flex-start;
-    padding: 0 16px 0 18px;
-  }
-  .app.rgp .sidebar.rail .sb-num {
-    min-width: 20px;
-    font-size: 0.6875rem;
-  }
-  .app.rgp .sidebar.rail .sb-brand {
-    justify-items: start;
-    padding: 0 22px;
-  }
-  .app.rgp .sidebar.rail .sb-brand .logo {
-    font-size: 1.875rem;
-  }
-  .app.rgp .sidebar.rail .sb-brand .logo::before {
-    height: 28px;
-  }
-  .app.rgp .sidebar.rail .sb-school {
-    justify-content: flex-start;
-    margin: 26px 16px 0 18px;
-    padding: 12px 14px;
-    transform: rotate(-0.8deg);
-  }
-  .app.rgp .sidebar.rail .sb-label {
-    margin: 30px 22px 10px;
-    font-size: 0.625rem;
-    border-top: 0;
-  }
-  .app.rgp .sidebar.rail .sb-user {
-    justify-content: space-between;
-    padding: 16px 16px 18px 22px;
+    padding: 7px 11px;
+    font: 500 0.75rem / 1 var(--rmono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--chalk);
+    pointer-events: none;
+    background: var(--ink);
+    border-left: 3px solid var(--margin-red);
+    transform: translateY(-50%);
   }
 }
 @media (max-width: 900px) {
@@ -1429,10 +1391,39 @@ html:has(.app.rgp) body {
   text-transform: uppercase;
   color: var(--ink-faint);
 }
+/* Nothing to show yet: a blank, ruled page that says so and fills the panel, rather than
+   one small line over an empty space. */
+.app.rgp .dash .panel:has(> .empty) {
+  display: flex;
+  flex-direction: column;
+}
 .app.rgp .dash .panel .empty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 150px;
   margin: 0;
+  padding: 24px 20px;
   font: 400 1rem / 1.4 var(--hand);
   color: var(--ink-soft);
+  text-align: center;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 27px,
+      color-mix(in srgb, var(--rule-blue) 22%, transparent) 27px 28px
+    ),
+    var(--sheet);
+  border: 1px dashed var(--line);
+}
+.app.rgp .dash .panel .empty::before {
+  content: "No data yet";
+  font: 500 0.6875rem / 1 var(--rmono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--margin-red);
 }
 .app.rgp .dash .panel .empty a {
   font-family: var(--sans);
@@ -1924,10 +1915,10 @@ html:has(.app.rgp) body {
   background: var(--paper);
   box-shadow: inset 4px 0 0 var(--margin-red);
 }
-.app.rgp.ops .sb-nav > a[aria-current="page"] .sb-num {
+.app.rgp.ops .sb-nav > a[aria-current="page"] > svg {
   color: var(--margin-red);
 }
-.app.rgp.ops :is(.sb-school, .sb-nav > a) > svg {
+.app.rgp.ops .sb-school > svg {
   display: none;
 }
 .app.rgp.ops .sb-user {

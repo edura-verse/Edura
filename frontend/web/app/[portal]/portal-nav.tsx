@@ -18,14 +18,11 @@ export function PortalNav({ base }: { base: string }) {
   const path = usePathname();
   return (
     <nav className="sb-nav">
-      {ITEMS.map((i, n) => {
+      {ITEMS.map((i) => {
         const href = `${base}/${i.path}`;
         const on = path === href || path.startsWith(`${href}/`);
         return (
           <Link key={i.path} href={href} aria-current={on ? 'page' : undefined}>
-            <span className="sb-num" aria-hidden="true">
-              {String(n + 1).padStart(2, '0')}
-            </span>
             <Icon name={i.icon} size={20} />
             {i.label}
           </Link>
