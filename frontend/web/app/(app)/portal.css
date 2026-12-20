@@ -2417,7 +2417,7 @@ html:has(.app.rgp) body {
 }
 .app.rgp .sx-pair {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 16px;
 }
 .app.rgp .sx-opt {
@@ -2463,12 +2463,25 @@ html:has(.app.rgp) body {
 }
 .app.rgp .sx-mini {
   display: grid;
-  grid-template-columns: 34px repeat(auto-fit, minmax(0, 1fr));
+  grid-template-columns: 30px repeat(var(--n, 3), minmax(0, 1fr));
   gap: 6px;
   align-items: center;
   padding: 8px 10px;
   background: var(--sheet);
   border: 1px solid var(--line);
+}
+/* The little preview inside an option card: one column per section, short labels, chips that cut off. */
+.app.rgp .sx-mini .sx-label {
+  overflow: hidden;
+  font-size: 0.5625rem;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.rgp .sx-mini .sx-chip {
+  min-width: 0;
+  padding: 3px 4px;
+  text-align: center;
 }
 .app.rgp .sx-chip {
   display: inline-block;
@@ -2520,6 +2533,40 @@ html:has(.app.rgp) body {
 }
 .app.rgp .sx-toolbar .sx-label {
   margin-left: auto;
+}
+/* The date sheet scrolls sideways when there are many classes: a column is never narrower than a
+   subject name, and the date column and the class headings stay in view. */
+.app.rgp .sx-scroll {
+  max-height: 72vh;
+  overflow: auto;
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+}
+.app.rgp .sx-scroll .sx-grid {
+  min-width: calc(112px + var(--cols, 6) * 118px);
+  border: 0;
+}
+.app.rgp .sx-scroll .sx-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper-deep);
+  white-space: nowrap;
+}
+.app.rgp .sx-scroll .sx-grid thead th:first-child,
+.app.rgp .sx-scroll .sx-grid .sx-date {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--sheet);
+  box-shadow: 1px 0 0 var(--ink);
+}
+.app.rgp .sx-scroll .sx-grid thead th:first-child {
+  z-index: 3;
+  background: var(--paper-deep);
+}
+.app.rgp .sx-scroll .sx-paper {
+  overflow-wrap: anywhere;
 }
 .app.rgp .sx-grid {
   width: 100%;
@@ -2824,6 +2871,98 @@ html:has(.app.rgp) body {
   border-top: 1px solid var(--line);
   border-bottom: 0;
 }
+/* Looking at the date sheet: all classes or one, a grade at a time, full width, and PDF downloads. */
+.app.rgp .sx-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.app.rgp .sx-views .sx-dl {
+  margin-left: auto;
+}
+.app.rgp .sx-seg {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+}
+.app.rgp .sx-seg button {
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 0;
+  cursor: pointer;
+}
+.app.rgp .sx-seg button + button {
+  border-left: 1px solid var(--ink);
+}
+.app.rgp .sx-seg button.on {
+  background: var(--chalkboard);
+  color: #fff;
+}
+.app.rgp .sx-gradepick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.app.rgp .sx-gradepick button.sx-chip {
+  cursor: pointer;
+  border: 1px solid var(--rule, #c9c2b3);
+  background: var(--sheet);
+  color: var(--ink);
+}
+.app.rgp .sx-gradepick button.sx-chip.on {
+  background: var(--chalkboard);
+  border-color: var(--chalkboard);
+  color: #fff;
+}
+.app.rgp .sx-onepick {
+  display: grid;
+  gap: 14px;
+}
+.app.rgp .sx-one {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+}
+.app.rgp .sx-one th,
+.app.rgp .sx-one td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--rule, #e3ddcf);
+}
+.app.rgp .sx-one thead th {
+  background: var(--board-soft);
+}
+.app.rgp .sx-one .sx-date {
+  width: 120px;
+}
+.app.rgp .sx-one .sx-date span {
+  display: block;
+}
+.app.rgp .sx-dlcol {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.6875rem;
+  color: var(--chalkboard);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Full width: the date sheet takes the whole row and the side panel drops below it. */
+.app.rgp .sx-body.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app.rgp .sx-body.wide .sx-slip {
+  max-width: 520px;
+}
+
 @media (max-width: 1100px) {
   .app.rgp :is(.sx-body, .sx-options, .sx-pair, .sx-row, .sx-row.three) {
     grid-template-columns: minmax(0, 1fr);
@@ -2860,4 +2999,77 @@ html:has(.app.rgp) body {
   .app.rgp .content .page-head:not(.card .page-head)::before {
     display: none;
   }
+}
+
+/* ---------- Courses: the Class cell is a dropdown of ticks, so one course goes to many classes ---------- */
+.app.rgp .class-pick {
+  min-width: 220px;
+}
+.app.rgp .class-pick > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  list-style: none;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .class-pick > summary::-webkit-details-marker {
+  display: none;
+}
+.app.rgp .class-pick > summary::after {
+  content: "▾";
+  font-size: 0.75rem;
+}
+.app.rgp .class-pick[open] > summary::after {
+  content: "▴";
+}
+/* In the flow of the row (not a floating pop-up): the table's scroll wrapper would clip one. */
+.app.rgp .class-pick-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 12px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .class-pick-list {
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+.app.rgp .class-pick-list .check {
+  padding: 5px 4px;
+  font-size: 0.875rem;
+}
+.app.rgp .class-pick-list .check:has(input:disabled) {
+  opacity: 0.55;
+}
+
+/* Select all / Clear above a checklist take the whole first row of its grid. */
+.app.rgp .choice > .row {
+  grid-column: 1 / -1;
+}
+
+/* A finished step in the steps row is a way back to it. */
+.app.rgp .store-steps li > .step-back {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.app.rgp .store-steps li > .step-back:hover strong {
+  text-decoration: underline;
 }

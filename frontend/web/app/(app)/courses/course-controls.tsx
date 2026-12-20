@@ -1,69 +1,121 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
 
 type Opt = { id: string; name: string };
 
-/** A dropdown in a course row that saves straight away (teacher or class). */
-export function CourseSelect({
+/**
+ * The Class cell of a course row: a dropdown of checkboxes, so one course can be given to several
+ * classes at once. A course with no class yet takes the first class ticked for this row and a copy
+ * of the course (same name and code) goes to each of the others; a course that has a class keeps
+ * it and gets a copy per newly ticked class. Classes already taught this course are shown ticked
+ * and cannot be ticked again. Moving a row to another class is Edit.
+ */
+export function ClassPicker({
   courseId,
-  field,
-  value,
+  current,
   options,
-  none,
+  taken,
   label,
 }: {
   courseId: string;
-  field: 'teacherUserId' | 'classId';
-  value: string | null;
+  /** This row's own class, if it has one. */
+  current: { id: string; name: string } | null;
   options: Opt[];
-  /** Label of the empty choice; without it a value is required. */
-  none?: string;
+  /** Ids of the classes that already have this course (this row's included). */
+  taken: string[];
   label: string;
 }) {
   const router = useRouter();
+  const box = useRef<HTMLDetailsElement>(null);
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const have = new Set(taken);
+  const free = options.filter((o) => !have.has(o.id));
+
+  async function apply() {
+    if (!picked.length) return;
+    setBusy(true);
+    setError(null);
+    let rest = picked;
+    if (!current) {
+      const r = await send('PATCH', `/courses/${courseId}`, { classId: picked[0] });
+      if (!r.ok) {
+        setBusy(false);
+        return setError(messageFor(r.data.code));
+      }
+      rest = picked.slice(1);
+    }
+    if (rest.length) {
+      const r = await send('POST', `/courses/${courseId}/classes`, { classIds: rest });
+      if (!r.ok) {
+        setBusy(false);
+        router.refresh();
+        return setError(messageFor(r.data.code));
+      }
+    }
+    setBusy(false);
+    setPicked([]);
+    box.current?.removeAttribute('open');
+    router.refresh();
+  }
+
   return (
-    <span className="cell-select">
-      <select
-        aria-label={label}
-        value={value ?? ''}
-        disabled={busy}
-        onChange={async (e) => {
-          setBusy(true);
-          setError(null);
-          const r = await send('PATCH', `/courses/${courseId}`, {
-            [field]: e.target.value || null,
-          });
-          setBusy(false);
-          if (r.ok) router.refresh();
-          else setError(messageFor(r.data.code));
-        }}
-      >
-        {none !== undefined ? (
-          <option value="">{none}</option>
-        ) : (
-          !value && (
-            <option value="" disabled>
-              Choose…
-            </option>
-          )
+    <details className="class-pick" ref={box}>
+      <summary aria-label={label}>
+        {(current && (options.find((o) => o.id === current.id)?.name ?? current.name)) ||
+          'Choose classes…'}
+      </summary>
+      <div className="class-pick-panel">
+        <div className="row">
+          <button
+            type="button"
+            className="btn secondary small"
+            onClick={() => setPicked(free.map((o) => o.id))}
+          >
+            Select all
+          </button>
+          <button type="button" className="btn secondary small" onClick={() => setPicked([])}>
+            Clear
+          </button>
+        </div>
+        <div className="class-pick-list">
+          {options.map((o) => (
+            <label key={o.id} className="check">
+              <input
+                type="checkbox"
+                checked={have.has(o.id) || picked.includes(o.id)}
+                disabled={have.has(o.id)}
+                onChange={(e) =>
+                  setPicked((p) => (e.target.checked ? [...p, o.id] : p.filter((x) => x !== o.id)))
+                }
+              />
+              <span>{o.name}</span>
+            </label>
+          ))}
+        </div>
+        {error && (
+          <small role="alert" className="field-error">
+            {error}
+          </small>
         )}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
-      {error && (
-        <small role="alert" className="field-error">
-          {error}
-        </small>
-      )}
-    </span>
+        <button
+          type="button"
+          className="btn small"
+          disabled={busy || !picked.length}
+          onClick={apply}
+        >
+          {busy
+            ? 'Saving…'
+            : picked.length
+              ? `Add to ${picked.length} class${picked.length === 1 ? '' : 'es'}`
+              : 'Tick classes to add'}
+        </button>
+      </div>
+    </details>
   );
 }
 

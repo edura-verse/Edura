@@ -5,7 +5,7 @@ import { Icon } from '../../icons';
 import { DataForm } from '../kit';
 import { ModalButton } from '../modal-button';
 import { campusLabel, Table } from '../ui';
-import { CopyCourses, CourseSelect } from './course-controls';
+import { ClassPicker, CopyCourses } from './course-controls';
 
 export const metadata = { title: 'Courses' };
 
@@ -186,12 +186,12 @@ export default async function CoursesPage() {
                       h: 'Class',
                       r: (c) =>
                         canManage ? (
-                          <CourseSelect
+                          <ClassPicker
                             courseId={c.id}
-                            field="classId"
-                            label={`Class of ${c.name}`}
-                            value={c.classId}
+                            label={`Classes of ${c.name}`}
+                            current={c.classId ? { id: c.classId, name: c.className ?? '' } : null}
                             options={classesFor(c.campusId)}
+                            taken={[...(taught.get(c.name.toLowerCase()) ?? [])]}
                           />
                         ) : (
                           (c.className ?? 'No class')

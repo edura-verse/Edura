@@ -47,9 +47,20 @@ function StoreSteps({ current }: { current: 1 | 2 | 3 }) {
             className={n === current ? 'on' : n < current ? 'done' : undefined}
             aria-current={n === current ? 'step' : undefined}
           >
-            <span className="mono-label">Step {n}</span>
-            <strong>{title}</strong>
-            <small>{note}</small>
+            {n === 1 && current === 2 ? (
+              // While the forms are open, "How many" is the way back (nothing is posted yet).
+              <Link className="step-back" href="/store" aria-label="Back to step 1: How many">
+                <span className="mono-label">Step {n}</span>
+                <strong>{title}</strong>
+                <small>{note}</small>
+              </Link>
+            ) : (
+              <>
+                <span className="mono-label">Step {n}</span>
+                <strong>{title}</strong>
+                <small>{note}</small>
+              </>
+            )}
           </li>
         );
       })}
