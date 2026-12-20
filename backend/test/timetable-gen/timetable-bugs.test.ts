@@ -43,7 +43,7 @@ describe('bug 1: working days', () => {
 
   it('refuses a lesson on a day the institute does not work, and follows a change of days', async () => {
     const c = await klass('WD-1');
-    const subject = await post('/academics/subjects', { name: `Maths ${uniq()}` });
+    const { subjectId: subject } = await h.course(h.adminA, c, `Maths ${uniq()}`);
     const period = await post('/timetable/periods', {
       periodNo: 21,
       name: 'WD',
@@ -78,7 +78,7 @@ describe('bug 1: working days', () => {
 describe('bug 2: room capacity', () => {
   it('refuses a room that is too small, never one without a capacity', async () => {
     const c = await klass('RC-1', 30);
-    const subject = await post('/academics/subjects', { name: `Sci ${uniq()}` });
+    const { subjectId: subject } = await h.course(h.adminA, c, `Sci ${uniq()}`);
     const period = await post('/timetable/periods', {
       periodNo: 22,
       name: 'RC',
@@ -134,7 +134,9 @@ describe('bug 3: a teacher in two campuses is compared by clock time', () => {
     // can add records to any campus, which is how a teacher ends up in two campuses.
     const org = await addMember(h.db, h.A, 'tt-org', ['academics:read', 'academics:manage']);
     const orgCookie = (await h.login({ email: org.email, password: PASSWORD })).cookie;
-    const subject = await post('/academics/subjects', { name: `Eng ${uniq()}` });
+    // The subject comes from a course in the owner's own campus, as before.
+    const home = await klass('EngHome');
+    const { subjectId: subject } = await h.course(h.adminA, home, `Eng ${uniq()}`);
     // Each campus runs its own day plan: different period ids, clock times that may overlap.
     const period = (campusId: string, name: string, startsAt: string, endsAt: string) =>
       post('/timetable/periods', { periodNo: 1, name, startsAt, endsAt, campusId }, orgCookie);

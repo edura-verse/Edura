@@ -116,19 +116,6 @@ const SOURCES = [
     id: string;
     name: string;
     code: string | null;
-    category: string | null;
-    campusId: string | null;
-  }>('academics:manage', '/academics/subjects', (s, campus) => ({
-    group: 'Subjects',
-    label: s.name,
-    sub: join(s.code, s.category, campus(s.campusId)),
-    href: '/academics/subjects',
-    keys: [s.name, s.code, s.category, campus(s.campusId), 'subject'],
-  })),
-  source<{
-    id: string;
-    name: string;
-    code: string | null;
     teacherName: string | null;
     className: string | null;
     campusId: string;

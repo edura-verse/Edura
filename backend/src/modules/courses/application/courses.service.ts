@@ -221,11 +221,12 @@ export class CoursesService {
       const [full] = (
         await tx.execute<{
           code: string | null;
+          subject_id: string | null;
           teacher_name: string | null;
           class_id: string | null;
           class_name: string | null;
         }>(sql`
-          select c.code, tu.display_name as teacher_name, c.class_id, cl.name as class_name
+          select c.code, c.subject_id, tu.display_name as teacher_name, c.class_id, cl.name as class_name
           from courses c left join users tu on tu.id = c.teacher_user_id
           left join classes cl on cl.id = c.class_id where c.id = ${id}`)
       ).rows;
@@ -239,6 +240,7 @@ export class CoursesService {
         id: c.id,
         name: c.name,
         code: full?.code ?? null,
+        subjectId: full?.subject_id ?? null,
         teacherUserId: c.teacher,
         teacherName: full?.teacher_name ?? null,
         classId: full?.class_id ?? null,

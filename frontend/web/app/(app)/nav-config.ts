@@ -33,8 +33,6 @@ export const NAV: NavGroup[] = [
     label: 'Academics',
     items: [
       { label: 'Classes & Year Groups', href: '/academics/classes', perm: 'academics:read' },
-      // Managers only: for a teacher it is a read-only list they have no use for.
-      { label: 'Subjects', href: '/academics/subjects', perm: 'academics:manage' },
       { label: 'Academic Periods', href: '/academics/periods', perm: 'academics:read' },
       { label: 'Calendar', href: '/academics/calendar', everyone: true },
       { label: 'Timetables', href: '/academics/timetable', perm: 'academics:read', family: true },
@@ -47,7 +45,7 @@ export const NAV: NavGroup[] = [
       },
       { label: 'Promotions', href: '/academics/promotions', perm: 'academics:manage' },
       { label: 'Attendance', href: '/academics/attendance', perm: 'attendance:read', family: true },
-      { label: 'Subject Attendance', href: '/attendance', perm: 'attendance:read' },
+      { label: 'Course Attendance', href: '/attendance', perm: 'attendance:read' },
       // Administrators see the school, class teachers their own class.
       {
         label: 'Phones on Campus',

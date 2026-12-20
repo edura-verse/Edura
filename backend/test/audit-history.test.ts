@@ -173,10 +173,7 @@ describe('history of money, marks and profiles', () => {
       h.call('POST', '/academics/classes', c, { sectionId: sec.id, name: 'Audit class' }),
       201,
     );
-    const maths = await h.ok<{ id: string }>(
-      h.call('POST', '/academics/subjects', c, { name: 'Audit Maths' }),
-      201,
-    );
+    const maths = { id: (await h.course(c, klass.id, 'Audit Maths')).subjectId };
     const a = await h.student(c);
     const b = await h.student(c);
     await h.ok(

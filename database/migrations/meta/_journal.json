@@ -502,15 +502,22 @@
     {
       "idx": 71,
       "version": "7",
-      "when": 1798400000000,
-      "tag": "0071_quote_plan_upgrade",
+      "when": 1798350000000,
+      "tag": "0071_course_subjects",
       "breakpoints": true
     },
     {
       "idx": 72,
       "version": "7",
+      "when": 1798400000000,
+      "tag": "0072_quote_plan_upgrade",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
       "when": 1798500000000,
-      "tag": "0072_exam_schedule",
+      "tag": "0073_exam_schedule",
       "breakpoints": true
     }
   ]

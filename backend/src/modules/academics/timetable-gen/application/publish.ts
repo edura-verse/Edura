@@ -145,11 +145,11 @@ export async function publishVersion(
   // Teachers hold their courses through the timetable (as in the manual editor): keep that link.
   await tx.execute(sql`
     update courses c set teacher_user_id = x.teacher_user_id
-    from (select distinct on (e.class_id, lower(s.name)) e.class_id, lower(s.name) as sname, e.teacher_user_id
-          from timetable_version_entries e join subjects s on s.id = e.subject_id
+    from (select distinct on (e.class_id, e.subject_id) e.class_id, e.subject_id, e.teacher_user_id
+          from timetable_version_entries e
           where e.version_id = ${v.id} and e.teacher_user_id is not null
-          order by e.class_id, lower(s.name), e.day, e.period_id) x
-    where c.class_id = x.class_id and lower(c.name) = x.sname and c.teacher_user_id is distinct from x.teacher_user_id`);
+          order by e.class_id, e.subject_id, e.day, e.period_id) x
+    where c.class_id = x.class_id and c.subject_id = x.subject_id and c.teacher_user_id is distinct from x.teacher_user_id`);
   await tx.execute(
     sql`update timetable_versions set status = 'archived'
         where campus_id = ${v.campus_id} and status = 'published' and id <> ${v.id}`,

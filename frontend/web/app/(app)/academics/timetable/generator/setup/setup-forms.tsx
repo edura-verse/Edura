@@ -132,9 +132,7 @@ export function RequirementsForm({
           </header>
           <div className="card-body table-wrap">
             {c.subjects.length === 0 ? (
-              <p className="muted">
-                This class has no subjects yet. Add them under Classes &amp; Year Groups.
-              </p>
+              <p className="muted">This class has no courses yet. Add them under Courses.</p>
             ) : (
               <table className="table">
                 <thead>
