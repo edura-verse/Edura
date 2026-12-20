@@ -642,6 +642,14 @@ export const FEATURES: Feature[] = [
       'Ranks the students of a class on their whole record: exam marks, test marks, quiz marks, attendance, homework handed in and behaviour.',
   },
   {
+    title: 'Schedule exams for many classes at once',
+    path: 'Results → Schedule Exams',
+    href: '/results/exams/schedule',
+    perm: 'results:manage',
+    about:
+      'Draws up one date sheet for every grade and section that sits an exam, so you do not schedule class by class.',
+  },
+  {
     title: 'Mark class attendance',
     path: 'Academics → Attendance',
     href: '/academics/attendance',
@@ -845,6 +853,14 @@ export const FEATURES: Feature[] = [
       'If your teacher recorded an online class you were invited to, you can watch it, or download it, for 72 hours after the class ends.',
   },
   {
+    title: 'My exam dates',
+    path: 'Results → Exam Dates',
+    href: '/results/dates',
+    role: 'student',
+    about:
+      "The date sheet your institute announced: each paper's day, time, length and format, and any holiday between papers.",
+  },
+  {
     title: "My children's progress",
     path: 'Results → Child Progress',
     href: '/family',
@@ -893,6 +909,14 @@ export const FEATURES: Feature[] = [
     href: '/results/my-certificates',
     role: 'guardian',
     about: 'Certificates the institute has given your child, and their place in their class.',
+  },
+  {
+    title: "Your child's exam dates",
+    path: 'Results → Exam Dates',
+    href: '/results/dates',
+    role: 'guardian',
+    about:
+      "The date sheet the institute announced for each of your children: every paper's day, time, length and format.",
   },
   {
     title: 'Notifications',

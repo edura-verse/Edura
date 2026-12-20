@@ -881,7 +881,7 @@ chapter("Exams and results", "From marks entry to published report cards.", [
       "Every report card uses the same grading rules."),
     F("Create an exam and enter marks", "Results &rarr; Results", "Administrators create; teachers enter marks",
       "An exam belongs to a class, session and term. Each subject gets its own marks sheet.",
-      ["Open <b>Results &rarr; Results</b>, choose the class under <b>Schedule an exam</b> and press <b>Continue</b>. On the next page, name the exam (for example \"Mid-term, Class 7\"), pick the subjects and save.",
+      ["Open <b>Results &rarr; Results</b>, choose the class under <b>Single class</b> and press <b>Continue</b> (to schedule many classes together, see 9.13). On the next page, name the exam (for example \"Mid-term, Class 7\"), pick the subjects and save.",
        "Teachers open the marks sheet for their subject and enter a mark, or <b>absent</b>, for every student.",
        "When every student has a mark, choose <b>Submit for review</b>."],
       "Teachers enter marks once, and Edura does the totals, percentages and grades.",
@@ -954,6 +954,15 @@ chapter("Exams and results", "From marks entry to published report cards.", [
        "Administrators set how much each part counts under <b>Weights</b> (for example exams 30, tests 20, quizzes 15, attendance 15, homework 10, behaviour 10)."],
       "Rewards steady effort, not only exam day, and makes prize-giving quick and fair.",
       "Behaviour uses the term's aptitude ratings (not rated counts as full marks), less 5 points for each resolved incident. A part with no data for the whole class is left out and the other parts count for more."),
+    F("Schedule exams for many classes at once", "Results &rarr; Schedule Exams", "Administrators and exam coordinator (results management)",
+      "Draws up one date sheet for every grade and section that sits an exam, so you do not schedule class by class. Edura can make the sheet at random from each class's own subjects, you can edit it, and every student is told when you announce it.",
+      ["Open <b>Results &rarr; Schedule Exams</b> (or, on <b>Results &rarr; Results</b>, choose <b>Schedule for several classes</b> under <b>Many classes at once</b>).",
+       "<b>Step 1, Classes:</b> give the exam a name, a type and a session, then tick every grade and section that sits it (or <b>Select all classes</b>). A class with no subjects yet cannot be scheduled: assign its subjects on the class page first.",
+       "<b>Step 2, Date sheet:</b> choose the day of the <b>First paper</b> and whether to skip Saturdays and Sundays and the school holidays on the calendar. Choose <b>Random date sheet</b> (Edura shuffles each class's subjects into a fair order) or <b>I will enter the dates</b>. For every grade with more than one section, pick a card: <b>Same paper, same day</b> (for example English for Sections A, B and C on the same day) or <b>Different papers, same day</b> (A sits English, B Urdu, C Pakistan Studies). Press <b>Generate date sheet</b>.",
+       "<b>Step 3, Review and edit:</b> the sheet shows one column per class. Choose a paper to change its date, start time, length, format (written, oral, practical or MCQ) and marks, or to swap days with another paper. Choose <b>Add a holiday</b> to put a gap between papers: later papers move down a day, or you can keep every other date as it is. <b>Shuffle again</b> makes a new random order. Beside the sheet, Edura checks that no class has two papers on one day and every subject is sat once.",
+       "<b>Step 4, Times and announce:</b> set the time every paper starts and how long it runs, then adjust the time, marks, pass marks and format of any paper, class by class. Choose who is told: students, guardians, class and subject teachers, and optionally an SMS. Choose <b>Announce exam dates</b> and confirm. Or choose <b>Save as draft</b> to announce later."],
+      "One date sheet for the whole organization, made in minutes instead of class by class, and everyone hears about it at the same time.",
+      "Saving creates one exam for every class you ticked, with its subjects, so teachers can enter marks as usual. A saved draft shows on the <b>Results</b> page with an <b>Announce</b> button. Students see the dates only after you announce them. This needs the <i>Manage results</i> permission."),
 ])
 
 chapter("Teacher portal", "Everything a teacher does in Edura. Teachers only see their own classes and courses.", [
@@ -1164,6 +1173,13 @@ chapter("Student portal", "What students do in Edura. Students only see their ow
        "<b>Download video</b> saves the video; <b>Download subtitles</b> saves an .srt file that VLC, phones and YouTube can open; <b>Download with subtitles</b> makes a copy with the subtitles in the picture, on your own computer, in Chrome or Edge (about 2 to 6 minutes for a 45-minute class; keep the tab open)."],
       "Catch up on a missed class or revise at your own pace.",
       "After 72 hours the recording is deleted and can't be watched or downloaded from Edura any more."),
+    F("My exam dates", "Results &rarr; Exam Dates", "Students",
+      "The date sheet your institute announced: each paper's day, time, length and format, and any holiday between papers.",
+      ["When the dates are announced you get a notification, <i>Your exam dates have been announced</i>. Open it, or open <b>Results &rarr; Exam Dates</b>.",
+       "Each paper shows its day, time and format (written, oral, practical or MCQ) and the marks it is out of. A holiday between papers is marked on the sheet.",
+       "The box beside the sheet counts the days left to your first paper."],
+      "You know every paper and time ahead of the exam, and nothing is passed on by word of mouth.",
+      "Only announced dates appear."),
 ])
 
 chapter("Guardian portal", "What parents and guardians see. Guardians only see their own children.", [
@@ -1209,6 +1225,11 @@ chapter("Guardian portal", "What parents and guardians see. Guardians only see t
       ["Open <b>My Certificates</b>, choose your child and <b>Download PDF</b>.",
        "Open <b>My Class Rank</b> to see the top 10 of your child's class and your child's own place, by term or for the whole year."],
       "Celebrate your child's achievements and see their progress at a glance."),
+    F("Your child's exam dates", "Results &rarr; Exam Dates", "Guardians",
+      "The date sheet the institute announced for each of your children: every paper's day, time, length and format.",
+      ["When the dates are announced you get a notification. Open it, or open <b>Results &rarr; Exam Dates</b>.",
+       "Each child has a sheet of their own, with holidays between papers marked."],
+      "Plan the weeks before the exams, and know when your child must be at school."),
 ])
 
 chapter("Communication and daily operations", "Notifications, messages, announcements, incidents and supply requests.", [
@@ -2108,6 +2129,9 @@ LINKS = {
     "My payslips": "/payroll/my",
     "Report settings and grading scale": "/results/settings",
     "Create an exam and enter marks": "/results/exams",
+    "Schedule exams for many classes at once": "/results/exams/schedule",
+    "My exam dates": "/results/dates",
+    "Your child's exam dates": "/results/dates",
     "Write an exam paper": "/results/papers",
     "Assign and review exam papers": "/results/papers",
     "Review, approve and publish": "/results/exams",

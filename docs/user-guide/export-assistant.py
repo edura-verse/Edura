@@ -105,6 +105,7 @@ GATE = {
  "9.10": P("results:read"),  # Certificates
  "9.11": P("results:manage"),  # Certificate designs
  "9.12": P("results:read"),  # Class leaderboard
+ "9.13": P("results:manage"),  # Schedule exams for many classes at once
  # 10. Teacher portal
  "10.1": P("attendance:read"),  # Mark class attendance
  "10.2": P("attendance:read"),  # Subject (course) attendance
@@ -137,6 +138,7 @@ GATE = {
  "11.13": R("student"),  # My place in my class
  "11.14": R("student"),  # Join a live class
  "11.15": R("student"),  # Watch a class recording
+ "11.16": R("student"),  # My exam dates
  # 12. Guardian portal
  "12.1": R("guardian"),  # Sign in as a guardian
  "12.2": R("guardian"),  # My children's progress
@@ -146,6 +148,7 @@ GATE = {
  "12.6": R("guardian"),  # Homework, timetable and courses
  "12.7": R("guardian"),  # Message your child's teachers
  "12.8": R("guardian"),  # Your child's certificates and class place
+ "12.9": R("guardian"),  # Your child's exam dates
  # 13. Communication and daily operations
  "13.3": P("comms:send"),  # Announcements
  "13.4": P("incidents:report"),  # Incidents

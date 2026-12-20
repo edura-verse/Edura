@@ -17,6 +17,7 @@ import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
 import { RemarksService } from '../application/remarks.service.js';
 import { ResultsService } from '../application/results.service.js';
+import { ExamScheduleService } from '../application/schedule.service.js';
 
 const scope = (a: AuthContext) => ({
   ...actorOf(a),
@@ -45,6 +46,59 @@ const exam = z.object({
     )
     .min(1)
     .max(40),
+});
+const holiday = z.object({ date: isoDate, name: name });
+const notifyWho = z.object({
+  students: z.boolean(),
+  guardians: z.boolean(),
+  teachers: z.boolean(),
+  sms: z.boolean().default(false),
+});
+const generate = z.object({
+  classIds: z.array(uuid).min(1).max(60),
+  startDate: isoDate,
+  skipWeekends: z.boolean().default(true),
+  skipCalendarHolidays: z.boolean().default(true),
+  holidays: z.array(holiday).max(40).default([]),
+  papersPerDay: z.number().int().min(1).max(3).default(1),
+  // Per grade name: do the sections sit the same paper on a day, or different papers?
+  modes: z.record(z.string().max(100), z.enum(['same', 'rotate'])).default({}),
+  seed: z.number().int().min(0).max(2_147_483_647),
+  random: z.boolean().default(true),
+});
+const batch = z.object({
+  name,
+  type: z.enum(['monthly', 'midterm', 'final', 'annual', 'custom']),
+  sessionId: uuid,
+  termId: uuid.optional(),
+  holidays: z.array(holiday).max(40).default([]),
+  classes: z
+    .array(
+      z.object({
+        classId: uuid,
+        papers: z
+          .array(
+            z
+              .object({
+                subjectId: uuid,
+                maxMarks: z.number().int().min(1).max(1000),
+                passMarks: z.number().int().min(0).max(1000),
+                examDate: isoDate,
+                startTime: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+                durationMin: z.number().int().min(5).max(600),
+                format: z.enum(['written', 'oral', 'practical', 'mcq']),
+              })
+              .refine((p) => p.passMarks <= p.maxMarks, 'pass marks cannot exceed maximum marks'),
+          )
+          .min(1)
+          .max(40),
+      }),
+    )
+    .min(1)
+    .max(60)
+    .refine((c) => new Set(c.map((x) => x.classId)).size === c.length, 'a class is listed twice'),
+  // null = save the dates as a draft; nothing is announced yet.
+  announce: notifyWho.nullable().default(null),
 });
 const marks = z.object({
   subjectId: uuid,
@@ -111,6 +165,7 @@ export class ResultsController {
   constructor(
     @Inject(ResultsService) private readonly svc: ResultsService,
     @Inject(RemarksService) private readonly remarks: RemarksService,
+    @Inject(ExamScheduleService) private readonly schedule: ExamScheduleService,
   ) {}
 
   @RequirePermission('results:read')
@@ -124,6 +179,40 @@ export class ResultsController {
   @HttpCode(201)
   create(@Auth() a: AuthContext, @Body() raw: unknown) {
     return this.svc.create(actorOf(a), exam.parse(raw));
+  }
+
+  /** "Schedule exams": the classes to pick from, a random date sheet, and one exam per class. */
+  @RequirePermission('results:manage')
+  @Get('schedule/classes')
+  scheduleClasses(@Auth() a: AuthContext) {
+    return this.schedule.classes(actorOf(a));
+  }
+
+  @RequirePermission('results:manage')
+  @Post('schedule/generate')
+  @HttpCode(200)
+  generateSheet(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.schedule.generate(actorOf(a), generate.parse(raw));
+  }
+
+  @RequirePermission('results:manage')
+  @Get('schedule/pending')
+  pendingBatches(@Auth() a: AuthContext) {
+    return this.schedule.pendingBatches(actorOf(a));
+  }
+
+  @RequirePermission('results:manage')
+  @Post('exams/batch')
+  @HttpCode(201)
+  createBatch(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.schedule.createBatch(actorOf(a), batch.parse(raw));
+  }
+
+  @RequirePermission('results:manage')
+  @Post('exams/batch/:batchId/announce')
+  @HttpCode(200)
+  announceBatch(@Auth() a: AuthContext, @Param('batchId') batchId: string, @Body() raw: unknown) {
+    return this.schedule.announce(actorOf(a), uuid.parse(batchId), notifyWho.parse(raw));
   }
 
   @RequirePermission('results:read')

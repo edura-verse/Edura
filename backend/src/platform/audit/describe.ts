@@ -735,6 +735,9 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'results.bands_saved': () => 'changed the grading bands',
   'results.exam_approved': examStep('approved'),
   'results.exam_created': (m) => `created the exam ${s(m, 'exam')}`,
+  'results.exam_dates_announced': (m) => `announced the dates of ${s(m, 'exam') || 'an exam'}`,
+  'results.exams_batch_created': (m) =>
+    `scheduled the exam ${s(m, 'exam')} for ${typeof m.classes === 'number' ? m.classes : 'several'} classes`,
   'results.exam_draft': examStep('returned'), // older rows
   'results.exam_published': examStep('published'),
   'results.exam_returned': (m) => `returned ${s(m, 'exam') || 'an exam'} to draft`,

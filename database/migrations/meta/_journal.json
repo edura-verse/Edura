@@ -505,6 +505,13 @@
       "when": 1798400000000,
       "tag": "0071_quote_plan_upgrade",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0072_exam_schedule",
+      "breakpoints": true
     }
   ]
 }
