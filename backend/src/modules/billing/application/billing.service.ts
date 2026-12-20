@@ -302,10 +302,12 @@ export class BillingService extends TenantService {
    * only a request (approved in the internal portal once payment is verified); the plan does not
    * change until then. A move down is immediate (features lock, data is kept) but is refused while
    * the school has more campuses, students or teachers than the smaller plan allows.
-   * Either way the school says how many students and teachers it has, and that must fit the plan.
+   * Either way the school's students and teachers must fit the plan. The school need not type them:
+   * unless the caller sends its own counts, they are read from the organization's records.
    */
-  changePlan(a: Actor, planKey: string, count: Headcount) {
+  changePlan(a: Actor, planKey: string, given?: Headcount) {
     return this.tenant(a, async (tx) => {
+      const count = given ?? (await headcount(tx));
       const from = await currentPlan(tx, a.institutionId);
       // Cheapest first, so a higher index is a bigger plan.
       const all = await this.plans();

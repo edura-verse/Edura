@@ -159,9 +159,27 @@ describe('pricing plans', () => {
       'PLAN_TEACHER_LIMIT',
     );
     expect((await plan('standard', { students: 1, teachers: 1 } as never)).statusCode).toBe(201);
+    // Only one of the two counts is not enough.
     expect(
-      (await h.call('POST', '/billing/plan', h.adminA, { planKey: 'standard' })).statusCode,
+      (await h.call('POST', '/billing/plan', h.adminA, { planKey: 'standard', students: 5 }))
+        .statusCode,
     ).toBe(400);
+    await h.call('DELETE', '/billing/plan/request', h.adminA);
+  });
+
+  it("with no counts given, Edura reads the school's own and files the request", async () => {
+    const own = (
+      (await h.call('GET', '/billing', h.adminA)).json() as {
+        usage: { students: number; teachers: number };
+      }
+    ).usage;
+    const r = await h.call('POST', '/billing/plan', h.adminA, { planKey: 'standard' });
+    expect([r.statusCode, r.json()]).toEqual([201, { plan: 'basic', requested: 'standard' }]);
+    const b = (await h.call('GET', '/billing', h.adminA)).json() as { request: unknown };
+    expect(b.request).toEqual({
+      plan: 'standard',
+      headcount: { students: own.students, teachers: own.teachers },
+    });
     await h.call('DELETE', '/billing/plan/request', h.adminA);
   });
 
