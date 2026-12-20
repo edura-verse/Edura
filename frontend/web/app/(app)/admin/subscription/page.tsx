@@ -101,7 +101,10 @@ export default async function Subscription() {
                 </p>
                 <ol className="pay-steps">
                   <li>
-                    Scan the QR code and pay. On {name(b.request.plan)} your students come to about{' '}
+                    {b.payment.qr
+                      ? 'Scan the QR code and pay.'
+                      : 'Pay Edura as the details below say, or ask Edura how to pay.'}{' '}
+                    On {name(b.request.plan)} your students come to about{' '}
                     <strong>{pkr(b.request.estimatedMonthlyMinor)}</strong> a month; Edura confirms
                     the exact amount when it receives your proof.
                   </li>

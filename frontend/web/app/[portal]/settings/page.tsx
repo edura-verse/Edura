@@ -17,8 +17,8 @@ export default async function PortalSettings() {
       <div className="page-head">
         <h1>Payment settings</h1>
         <p>
-          Shown to an organization's super admin on their quote once it is with you: the QR code to
-          pay, your number, and what to send.
+          Shown to an organization's super admin on their quote once it is with you, and on a plan
+          upgrade they have asked for: the QR code to pay, your number, and what to send.
         </p>
       </div>
       <SettingsForm slug={PORTAL_PATH} initial={s} />
