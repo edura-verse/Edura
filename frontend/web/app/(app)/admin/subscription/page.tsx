@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { fmtDate, pkr } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { PlanCards, type PlanView } from '../../../plan-cards';
@@ -27,6 +28,8 @@ interface B {
     plan: string;
     headcount: { students: number; teachers: number } | null;
     estimatedMonthlyMinor: number;
+    /** The request's code (Q-number) in People → Quotes. */
+    quote: { id: string; label: string } | null;
   } | null;
   /** How to pay Edura for the waiting upgrade; only for those who manage billing. */
   payment: { contact: string | null; instructions: string | null; qr: string | null } | null;
@@ -87,6 +90,19 @@ export default async function Subscription() {
               ` for ${count(b.request.headcount.students, 'student')} and ${count(b.request.headcount.teachers, 'teacher')}`}
             . You stay on {b.plan.name} until Edura confirms your payment.
           </p>
+          {b.request.quote && (
+            <p>
+              Your code for this upgrade is{' '}
+              {b.payment ? (
+                <Link href={`/quotes/${b.request.quote.id}`}>
+                  <strong>{b.request.quote.label}</strong>
+                </Link>
+              ) : (
+                <strong>{b.request.quote.label}</strong>
+              )}
+              . Quote it when you pay: it is also listed in People → Quotes.
+            </p>
+          )}
           {b.payment && (
             <div className="pay-box">
               {b.payment.qr ? (
@@ -109,8 +125,8 @@ export default async function Subscription() {
                     the exact amount when it receives your proof.
                   </li>
                   <li>
-                    Send a screenshot of the payment with your school's name and{' '}
-                    <strong>{name(b.request.plan)}</strong>
+                    Send a screenshot of the payment with your code{' '}
+                    <strong>{b.request.quote?.label ?? name(b.request.plan)}</strong>
                     {b.payment.contact ? (
                       <>
                         {' '}

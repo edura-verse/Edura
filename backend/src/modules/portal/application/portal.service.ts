@@ -36,11 +36,13 @@ const maskEmail = (e: string) =>
 export const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
 
 // Quotes that have reached Edura: sent on by the super admin, approved, or returned by Edura.
-const AT_EDURA = sql`(q.status in ('submitted', 'approved') or (q.status = 'returned' and q.returned_by = 'edura'))`;
+// Plan upgrades are decided on the Plans page (they have no students to activate), not here.
+const AT_EDURA = sql`(q.kind = 'students' and (q.status in ('submitted', 'approved') or (q.status = 'returned' and q.returned_by = 'edura')))`;
 const PORTAL_SELECT = sql`
   select q.id, q.number, q.status, q.campus_id, c.name as campus, q.enrollment_minor, q.monthly_minor,
     q.priced_on::text, q.created_at::text, u.display_name as created_by_name, q.returned_reason,
     q.returned_by, q.payment_reference, q.decided_at::text, q.institution_id,
+    q.kind, q.estimate_minor, q.headcount, null::text as plan_name, null::text as from_plan_name,
     i.legal_name as institution, i.slug as school_code,
     (select count(*)::int from quote_lines l where l.quote_id = q.id) as students
   from quotes q
@@ -476,11 +478,17 @@ export class PortalService {
             toKey: string;
             headcount: { students: number; teachers: number } | null;
             requestedAt: string | null;
+            quote: string | null;
+            estimateMinor: number | null;
           }>(sql`
           select s.institution_id as "institutionId", i.legal_name as institution, i.slug as "schoolCode",
             f.name as from, t.name as to, t.key as "toKey", s.requested_headcount as headcount,
             (select max(e.at)::text from subscription_events e
-              where e.institution_id = s.institution_id and e.event = 'plan_requested') as "requestedAt"
+              where e.institution_id = s.institution_id and e.event = 'plan_requested') as "requestedAt",
+            (select 'Q-' || q.number from quotes q where q.institution_id = s.institution_id
+              and q.kind = 'plan_upgrade' and q.status = 'submitted') as quote,
+            (select q.estimate_minor from quotes q where q.institution_id = s.institution_id
+              and q.kind = 'plan_upgrade' and q.status = 'submitted') as "estimateMinor"
           from subscriptions s
           join institutions i on i.id = s.institution_id
           join plans f on f.id = s.plan_id
@@ -515,6 +523,11 @@ export class PortalService {
                       (select key from plans where id = s.plan_id) as to`)
         ).rows;
         if (!r) throw new AppError('RESOURCE_NOT_FOUND');
+        // The request's code is paid: approved, with the payment reference, like a student quote.
+        await tx.execute(sql`
+          update quotes set status = 'approved', decided_at = now(), decided_by = ${staff.email},
+            payment_reference = ${input.paymentReference}, payment_note = ${input.note ?? null}, updated_at = now()
+          where institution_id = ${institutionId} and kind = 'plan_upgrade' and status = 'submitted'`);
         await planEvent(tx, institutionId, staff.email, 'plan_changed', { ...r, ...input });
         return r;
       },
@@ -536,6 +549,10 @@ export class PortalService {
             returning p.key as to`)
         ).rows;
         if (!r) throw new AppError('RESOURCE_NOT_FOUND');
+        // The code stays in the school's Quotes as Returned, with Edura's reason.
+        await tx.execute(sql`
+          update quotes set status = 'returned', returned_by = 'edura', returned_reason = ${reason}, updated_at = now()
+          where institution_id = ${institutionId} and kind = 'plan_upgrade' and status = 'submitted'`);
         await planEvent(tx, institutionId, staff.email, 'plan_request_declined', { ...r, reason });
       },
       institutionId,

@@ -498,6 +498,13 @@
       "when": 1798300000000,
       "tag": "0070_username_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0071_quote_plan_upgrade",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { fmtDate } from '../../../lib/format';
+import { fmtDate, pkr } from '../../../lib/format';
 import { PORTAL_PATH, portalGet } from '../../../lib/portal';
 import { PlanRequestActions } from './plan-actions';
 
@@ -14,6 +14,9 @@ interface PlanRequest {
   toKey: string;
   headcount: { students: number; teachers: number } | null;
   requestedAt: string | null;
+  /** The upgrade's code, e.g. Q-10004: what the school quotes when it pays. */
+  quote: string | null;
+  estimateMinor: number | null;
 }
 
 /** Schools asking for a bigger plan. Nothing changes for them until it is approved here. */
@@ -36,7 +39,9 @@ export default async function PortalPlans() {
             {r.institution} <small className="muted">({r.schoolCode})</small>
           </h2>
           <p>
+            {r.quote && <strong>{r.quote} · </strong>}
             {r.from} → <strong>{r.to}</strong> · asked {fmtDate(r.requestedAt)}
+            {r.estimateMinor !== null && ` · about ${pkr(r.estimateMinor)} a month`}
             {r.headcount &&
               ` · says ${r.headcount.students} students and ${r.headcount.teachers} teachers`}
           </p>

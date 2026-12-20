@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
-import { Stepper } from '@/components/watermelon/stepper';
 import { pkr } from '../../../lib/format';
 import { customFormFields, type Def } from '../custom-values';
 import { CampusChoice, FieldInput } from '../kit';
@@ -30,9 +29,50 @@ const FIELD_ERRORS: Record<string, string> = {
   classId: 'class',
 };
 
+const STEPS = [
+  ['How many', 'Choose a number of students'],
+  ['Fill in the forms', 'One short form per student'],
+  ['Post the quote', 'Edura approves the payment'],
+] as const;
+
+/** Where the school is in buying student places. Not shown when adding to an existing quote. */
+function StoreSteps({ current }: { current: 1 | 2 | 3 }) {
+  return (
+    <ol className="store-steps" aria-label="Steps">
+      {STEPS.map(([title, note], i) => {
+        const n = i + 1;
+        return (
+          <li
+            key={title}
+            className={n === current ? 'on' : n < current ? 'done' : undefined}
+            aria-current={n === current ? 'step' : undefined}
+          >
+            <span className="mono-label">Step {n}</span>
+            <strong>{title}</strong>
+            <small>{note}</small>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A quote of this school that is not approved yet: new students can be merged into it. */
+export interface OpenQuote {
+  id: string;
+  label: string;
+  campusId: string;
+  campus: string;
+  students: number;
+  totalMinor: number;
+  status: 'awaiting_owner' | 'submitted';
+}
+
 interface Created {
   label: string;
   id: string;
+  /** Set when the students were merged into an earlier quote: how big that one bill now is. */
+  merged?: { students: number; totalMinor: number | null };
   students: {
     name: string;
     username: string;
@@ -49,12 +89,14 @@ export function StoreForm({
   quote,
   waiting,
   forms,
+  open,
 }: {
   schoolCode: string;
   price: {
     perStudentMinor: number;
     enrollmentMinor: number;
     monthShareMinor: number;
+    monthlyMinor: number;
     daysLeft: number;
     month: string;
   };
@@ -67,6 +109,8 @@ export function StoreForm({
   waiting: { userId: string; name: string; detail: string }[];
   /** On /store/forms: open with this many blank enrolment forms (the "how many" step is done). */
   forms?: number;
+  /** Quotes not approved yet. Posting a new quote asks whether to merge into one of these. */
+  open: OpenQuote[];
 }) {
   const { perStudentMinor } = price;
   const breakdown = `${pkr(price.enrollmentMinor)} enrolment + ${pkr(price.monthShareMinor)} for the ${price.daysLeft} day${price.daysLeft === 1 ? '' : 's'} left in ${price.month}`;
@@ -84,6 +128,11 @@ export function StoreForm({
   );
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
+  // The earlier unpaid quotes of the chosen campus, asked about before a new quote is posted.
+  const [ask, setAsk] = useState<OpenQuote[]>([]);
+  const [pick, setPick] = useState(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const draft = useRef<{ students: unknown[]; campusId?: string } | null>(null);
 
   const make = (n: number) => Array.from({ length: n }, () => next.current++);
   const add = (n = 1) => setKeys((k) => [...k, ...make(Math.min(n, MAX - k.length))]);
@@ -93,7 +142,6 @@ export function StoreForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
     const f = new FormData(e.currentTarget);
     const v = (k: number, field: string) => String(f.get(`${k}.${field}`) ?? '').trim();
@@ -118,12 +166,32 @@ export function StoreForm({
       };
     });
     const campusId = String(f.get('campusId') ?? '') || undefined;
+    draft.current = { students, campusId };
+    // A new quote while an earlier one is not approved yet: ask whether it was paid before posting.
+    const earlier = quote ? [] : open.filter((q) => !campusId || q.campusId === campusId);
+    if (earlier.length) {
+      setAsk(earlier);
+      setPick(0);
+      dialog.current?.showModal();
+      return;
+    }
+    await post(null);
+  }
+
+  /** Posts the draft: as a new quote, or merged into `target` (or the quote being added to). */
+  async function post(target: OpenQuote | null) {
+    const d = draft.current;
+    if (!d) return;
+    dialog.current?.close();
+    setBusy(true);
+    setError(null);
+    const into = quote ?? target;
     try {
-      const res = await fetch(quote ? `/api/quotes/${quote.id}/students` : '/api/quotes', {
+      const res = await fetch(into ? `/api/quotes/${into.id}/students` : '/api/quotes', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ students, existing: picked, campusId }),
+        body: JSON.stringify({ students: d.students, existing: picked, campusId: d.campusId }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
@@ -133,10 +201,22 @@ export function StoreForm({
         students?: Created['students'];
       };
       if (res.ok) {
+        let merged: Created['merged'];
+        if (target) {
+          // The quote as it now stands: its students and re-priced total.
+          const now = (await fetch(`/api/quotes/${target.id}`, { credentials: 'same-origin' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)) as { students?: number; totalMinor?: number } | null;
+          merged = {
+            students: now?.students ?? target.students + total,
+            totalMinor: now?.totalMinor ?? null,
+          };
+        }
         setCreated({
-          id: body.id ?? quote?.id ?? '',
-          label: body.label ?? quote?.label ?? '',
+          id: body.id ?? into?.id ?? '',
+          label: body.label ?? into?.label ?? '',
           students: body.students ?? [],
+          merged,
         });
         window.scrollTo({ top: 0 });
         return;
@@ -167,7 +247,9 @@ export function StoreForm({
             body.code === 'CAMPUS_NOT_SELECTED'
               ? 'Choose the campus these students belong to.'
               : body.code === 'QUOTE_LOCKED'
-                ? 'This quote is already approved; start a new quote for more students.'
+                ? target
+                  ? `${target.label} was approved in the meantime. Post these students as a new quote.`
+                  : 'This quote is already approved; start a new quote for more students.'
                 : 'Could not post the quote. Please check the forms and try again.',
         });
       }
@@ -178,13 +260,30 @@ export function StoreForm({
     }
   }
 
+  const steps = quote ? null : <StoreSteps current={created ? 3 : started ? 2 : 1} />;
+
   if (created) {
     return (
       <section className="stack">
+        {steps}
         <div className="card card-body stack-sm">
           <p className="status warn fit">
-            {quote ? `Added to ${created.label}` : `Quote ${created.label} posted`}: pending payment
+            {quote || created.merged
+              ? `Added to ${created.label}`
+              : `Quote ${created.label} posted`}
+            : pending payment
           </p>
+          {created.merged && (
+            <p>
+              <strong>{created.label}</strong> now covers {created.merged.students} students
+              {created.merged.totalMinor !== null && (
+                <>
+                  : <strong>{pkr(created.merged.totalMinor)}</strong> in total
+                </>
+              )}
+              . One bill to pay, no need to pay the earlier students separately.
+            </p>
+          )}
           <p>
             These students can sign in once Edura approves the payment for{' '}
             <strong>{created.label}</strong>.
@@ -222,206 +321,344 @@ export function StoreForm({
   }
 
   if (!started) {
+    const min = waiting.length ? 0 : 1;
+    const enrolment = count * price.enrollmentMinor;
+    const monthShare = count * price.monthShareMinor;
+    const days = `${price.daysLeft} day${price.daysLeft === 1 ? '' : 's'}`;
     return (
-      <form
-        className="form card card-body narrow-page"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add(count);
-          setStarted(true);
-        }}
-      >
-        <label>
-          How many students do you want to enrol?
-          <div className="row">
-            <Stepper value={count} min={waiting.length ? 0 : 1} max={MAX} onChange={setCount} />
-            <span className="hint">or type a number:</span>
-          </div>
-          <input
-            type="number"
-            min={waiting.length ? 0 : 1}
-            max={MAX}
-            value={count}
-            onChange={(e) =>
-              setCount(Math.max(waiting.length ? 0 : 1, Math.min(MAX, Number(e.target.value) || 0)))
-            }
-            required
-          />
-          <span className="hint">
-            {pkr(perStudentMinor)} per student today: {breakdown} (PKR 30 a month, charged by the
-            day). You can add or remove students before posting.
-          </span>
-        </label>
-        <p>
-          Estimated total: <strong>{pkr(count * perStudentMinor)}</strong>
-        </p>
-        {waiting.length > 0 && (
-          <p className="hint">
-            {waiting.length} student{waiting.length === 1 ? ' was' : 's were'} added before and{' '}
-            {waiting.length === 1 ? 'is' : 'are'} on no quote yet: you can tick{' '}
-            {waiting.length === 1 ? 'them' : 'them'} on the next step without filling anything in.
-          </p>
-        )}
-        <button type="submit" className="btn">
-          {count
-            ? `Fill in ${count} enrolment form${count === 1 ? '' : 's'}`
-            : 'Continue with students already added'}
-        </button>
-      </form>
+      <>
+        {steps}
+        <div className="store-start">
+          <form
+            className="form card card-body store-count"
+            onSubmit={(e) => {
+              e.preventDefault();
+              add(count);
+              setStarted(true);
+            }}
+          >
+            <div className="store-count-q">How many students do you want to enrol?</div>
+            <div className="store-counter">
+              <button
+                type="button"
+                aria-label="One fewer"
+                onClick={() => setCount((c) => Math.max(min, c - 1))}
+                disabled={count <= min}
+              >
+                −
+              </button>
+              <output className="store-num" htmlFor="store-count" aria-live="polite">
+                {count}
+              </output>
+              <button
+                type="button"
+                className="plus"
+                aria-label="One more"
+                onClick={() => setCount((c) => Math.min(MAX, c + 1))}
+                disabled={count >= MAX}
+              >
+                +
+              </button>
+            </div>
+            <div className="store-type">
+              <label>
+                Or type a number
+                <input
+                  id="store-count"
+                  type="number"
+                  min={min}
+                  max={MAX}
+                  value={count}
+                  onChange={(e) =>
+                    setCount(Math.max(min, Math.min(MAX, Number(e.target.value) || 0)))
+                  }
+                  required
+                />
+              </label>
+              <p className="hand-note">you can add or remove students before posting</p>
+            </div>
+            {waiting.length > 0 && (
+              <p className="hint">
+                {waiting.length} student{waiting.length === 1 ? ' was' : 's were'} added before and{' '}
+                {waiting.length === 1 ? 'is' : 'are'} on no quote yet: you can tick{' '}
+                {waiting.length === 1 ? 'them' : 'them'} on the next step without filling anything
+                in.
+              </p>
+            )}
+            <div className="store-go">
+              <button type="submit" className="btn">
+                {count
+                  ? `Fill in ${count} enrolment form${count === 1 ? '' : 's'}`
+                  : 'Continue with students already added'}
+              </button>
+            </div>
+          </form>
+          <aside className="store-slip" aria-label="Your quote today">
+            <p className="mono-label store-slip-kicker">Your quote, today</p>
+            <p className="store-slip-per">
+              {pkr(perStudentMinor)} <small>per student today</small>
+            </p>
+            <hr />
+            <div className="store-line">
+              <span>
+                Enrolment
+                <small>
+                  {count} × {pkr(price.enrollmentMinor)}
+                </small>
+              </span>
+              <b>{pkr(enrolment)}</b>
+            </div>
+            <div className="store-line">
+              <span>
+                Rest of {price.month}
+                <small>
+                  {count} × {pkr(price.monthShareMinor)} · {days}
+                </small>
+              </span>
+              <b>{pkr(monthShare)}</b>
+            </div>
+            <p className="hint">{pkr(price.monthlyMinor)} a month, charged by the day.</p>
+            <p className="store-sum">
+              <span className="mono-label">Estimated total</span>
+              <strong>{pkr(count * perStudentMinor)}</strong>
+            </p>
+          </aside>
+        </div>
+      </>
     );
   }
 
+  const earlier = ask[pick] ?? ask[0];
   return (
-    <form onSubmit={onSubmit} className="stack">
-      {!quote && (
-        <div className="card card-body">
-          <CampusChoice kind="one" />
-        </div>
-      )}
-      {waiting.length > 0 && (
-        <fieldset className="card card-body choice">
-          <legend className="store-legend">
-            Students already added (no need to fill in again)
-          </legend>
-          {waiting.map((w, i) => (
-            <label key={w.userId} className="check">
-              <input
-                type="checkbox"
-                checked={picked.includes(w.userId)}
-                onChange={(e) =>
-                  setPicked((p) =>
-                    e.target.checked ? [...p, w.userId] : p.filter((x) => x !== w.userId),
-                  )
-                }
-              />
-              <span>
-                {w.name}
-                {w.detail && <small className="muted"> · {w.detail}</small>}
-              </span>
-              {error?.existing === i && (
-                <span role="alert" className="alert">
-                  {error.text}
-                </span>
-              )}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {keys.map((k, i) => (
-        <fieldset
-          key={k}
-          id={`student-${k}`}
-          className={`card card-body form store-card${error?.row === i ? ' has-error' : ''}`}
-        >
-          <legend className="store-legend">
-            Student {i + 1}
-            {total > 1 && (
-              <button
-                type="button"
-                className="btn small secondary"
-                onClick={() => {
-                  setKeys((ks) => ks.filter((x) => x !== k));
-                  setError(null);
-                }}
-              >
-                Remove
-              </button>
-            )}
-          </legend>
-          <div className="grid-2">
-            <label>
-              Full name
-              <input name={`${k}.name`} required minLength={2} maxLength={100} autoComplete="off" />
-            </label>
-            <label>
-              Username
-              <input
-                name={`${k}.username`}
-                required
-                pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,29}"
-                maxLength={30}
-                autoComplete="off"
-                placeholder="e.g. ali.raza"
-              />
-            </label>
-            <label>
-              Class <span className="hint">(optional)</span>
-              <select name={`${k}.classId`} defaultValue="">
-                <option value="">— choose later —</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Roll no. <span className="hint">(with a class)</span>
-              <input name={`${k}.rollNo`} maxLength={20} />
-            </label>
-            <label>
-              Guardian's name
-              <input
-                name={`${k}.gname`}
-                required
-                minLength={2}
-                maxLength={100}
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Guardian's email (optional)
-              <input name={`${k}.gemail`} type="email" autoComplete="off" />
-              <span className="hint">
-                Without an email, Edura makes the guardian a username. They add and confirm an email
-                when they first sign in.
-              </span>
-            </label>
-            <label>
-              Guardian's phone
-              <input name={`${k}.gphone`} type="tel" required placeholder="0300 1234567" />
-            </label>
-            {customFormFields(customFields).map((fd) => (
-              <FieldInput key={fd.name} fd={{ ...fd, name: `${k}.${fd.name}` }} />
-            ))}
+    <>
+      <form onSubmit={onSubmit} className="stack">
+        {steps}
+        {!quote && (
+          <div className="card card-body">
+            <CampusChoice kind="one" />
           </div>
-          {error?.row === i && (
+        )}
+        {waiting.length > 0 && (
+          <fieldset className="card card-body choice">
+            <legend className="store-legend">
+              Students already added (no need to fill in again)
+            </legend>
+            {waiting.map((w, i) => (
+              <label key={w.userId} className="check">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(w.userId)}
+                  onChange={(e) =>
+                    setPicked((p) =>
+                      e.target.checked ? [...p, w.userId] : p.filter((x) => x !== w.userId),
+                    )
+                  }
+                />
+                <span>
+                  {w.name}
+                  {w.detail && <small className="muted"> · {w.detail}</small>}
+                </span>
+                {error?.existing === i && (
+                  <span role="alert" className="alert">
+                    {error.text}
+                  </span>
+                )}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {keys.map((k, i) => (
+          <fieldset
+            key={k}
+            id={`student-${k}`}
+            className={`card card-body form store-card${error?.row === i ? ' has-error' : ''}`}
+          >
+            <legend className="store-legend">
+              Student {i + 1}
+              {total > 1 && (
+                <button
+                  type="button"
+                  className="btn small secondary"
+                  onClick={() => {
+                    setKeys((ks) => ks.filter((x) => x !== k));
+                    setError(null);
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </legend>
+            <div className="grid-2">
+              <label>
+                Full name
+                <input
+                  name={`${k}.name`}
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                Username
+                <input
+                  name={`${k}.username`}
+                  required
+                  pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,29}"
+                  maxLength={30}
+                  autoComplete="off"
+                  placeholder="e.g. ali.raza"
+                />
+              </label>
+              <label>
+                Class <span className="hint">(optional)</span>
+                <select name={`${k}.classId`} defaultValue="">
+                  <option value="">— choose later —</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Roll no. <span className="hint">(with a class)</span>
+                <input name={`${k}.rollNo`} maxLength={20} />
+              </label>
+              <label>
+                Guardian's name
+                <input
+                  name={`${k}.gname`}
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                Guardian's email (optional)
+                <input name={`${k}.gemail`} type="email" autoComplete="off" />
+                <span className="hint">
+                  Without an email, Edura makes the guardian a username. They add and confirm an
+                  email when they first sign in.
+                </span>
+              </label>
+              <label>
+                Guardian's phone
+                <input name={`${k}.gphone`} type="tel" required placeholder="0300 1234567" />
+              </label>
+              {customFormFields(customFields).map((fd) => (
+                <FieldInput key={fd.name} fd={{ ...fd, name: `${k}.${fd.name}` }} />
+              ))}
+            </div>
+            {error?.row === i && (
+              <p role="alert" className="alert">
+                {error.text}
+              </p>
+            )}
+          </fieldset>
+        ))}
+        <div className="card card-body store-total">
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => add()}
+            disabled={keys.length >= MAX}
+          >
+            + Add a new student
+          </button>
+          <p>
+            {total} student{total === 1 ? '' : 's'} × {pkr(perStudentMinor)} ={' '}
+            <strong>{pkr(total * perStudentMinor)}</strong>
+            <span className="hint" title={breakdown}>
+              {' '}
+              ({breakdown}; final price is worked out when you post)
+            </span>
+          </p>
+          {error && error.row === undefined && (
             <p role="alert" className="alert">
               {error.text}
             </p>
           )}
-        </fieldset>
-      ))}
-      <div className="card card-body store-total">
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => add()}
-          disabled={keys.length >= MAX}
-        >
-          + Add a new student
-        </button>
-        <p>
-          {total} student{total === 1 ? '' : 's'} × {pkr(perStudentMinor)} ={' '}
-          <strong>{pkr(total * perStudentMinor)}</strong>
-          <span className="hint" title={breakdown}>
-            {' '}
-            ({breakdown}; final price is worked out when you post)
-          </span>
-        </p>
-        {error && error.row === undefined && (
-          <p role="alert" className="alert">
-            {error.text}
-          </p>
+          <button type="submit" className="btn" disabled={busy || total === 0}>
+            {busy
+              ? 'Posting…'
+              : quote
+                ? `Add ${total} to ${quote.label}`
+                : `Post quote for ${total} student${total === 1 ? '' : 's'}`}
+          </button>
+        </div>
+      </form>
+      <dialog ref={dialog} className="modal store-merge" aria-labelledby="store-merge-title">
+        <div className="modal-head">
+          <h2 id="store-merge-title">Have you paid your earlier quote?</h2>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+          >
+            ×
+          </button>
+        </div>
+        {earlier && (
+          <div className="stack-sm">
+            {ask.length > 1 ? (
+              <fieldset className="choice">
+                <legend>
+                  {ask.length} quotes are still waiting for payment. Which one is this about?
+                </legend>
+                {ask.map((q, i) => (
+                  <label key={q.id} className="check">
+                    <input
+                      type="radio"
+                      name="store-merge-quote"
+                      checked={i === pick}
+                      onChange={() => setPick(i)}
+                    />
+                    <span>
+                      {q.label} · {q.students} student{q.students === 1 ? '' : 's'} ·{' '}
+                      {pkr(q.totalMinor)}
+                      {q.campus && <small className="muted"> · {q.campus}</small>}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <p>
+                <strong>{earlier.label}</strong> ({earlier.students} student
+                {earlier.students === 1 ? '' : 's'}, {pkr(earlier.totalMinor)}) is not approved yet.
+              </p>
+            )}
+            <p className="hint">
+              If it is not paid yet, add these {total} student{total === 1 ? '' : 's'} to it: you
+              get one quote for {earlier.students + total} students (about{' '}
+              {pkr((earlier.students + total) * perStudentMinor)}, priced today) and pay Edura once.
+            </p>
+            <div className="stack-sm">
+              <button type="button" className="btn" disabled={busy} onClick={() => post(earlier)}>
+                No, not paid yet: add them to {earlier.label}
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => post(null)}
+              >
+                Yes, it is paid: post a new quote for these {total}
+              </button>
+              <button
+                type="button"
+                className="btn ghost small"
+                disabled={busy}
+                onClick={() => post(null)}
+              >
+                Keep them as a separate quote anyway
+              </button>
+            </div>
+          </div>
         )}
-        <button type="submit" className="btn" disabled={busy || total === 0}>
-          {busy
-            ? 'Posting…'
-            : quote
-              ? `Add ${total} to ${quote.label}`
-              : `Post quote for ${total} student${total === 1 ? '' : 's'}`}
-        </button>
-      </div>
-    </form>
+      </dialog>
+    </>
   );
 }
