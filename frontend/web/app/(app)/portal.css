@@ -1179,6 +1179,11 @@ html:has(.app.rgp) body {
   border: 1.5px solid var(--ink);
   box-shadow: none;
 }
+/* Without this the generic button hover paints it dark green under dark text. */
+.app.rgp > .trial-band .btn:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--sheet);
+}
 
 /* ---------- menus, pop-ups and dialogs: paper with an offset shadow ---------- */
 .app.rgp .dd-menu {

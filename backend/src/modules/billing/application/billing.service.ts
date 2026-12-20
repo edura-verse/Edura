@@ -247,7 +247,11 @@ export class BillingService extends TenantService {
     await event(tx, institutionId, userId, 'plan_requested', { to: planKey, headcount: count });
   }
 
-  async overview(a: Actor) {
+  /**
+   * `canPay`: the caller may manage billing, so while an upgrade waits they also get how to pay Edura
+   * (the QR, number and instructions Edura sets in the portal), as on a quote.
+   */
+  async overview(a: Actor, canPay = false) {
     return this.tenant(a, async (tx) => {
       const plan = await currentPlan(tx, a.institutionId);
       const [s] = (
@@ -272,10 +276,22 @@ export class BillingService extends TenantService {
       const active = u?.active ?? 0;
       const institutes = await instituteCount(tx);
       const [req] = (
-        await tx.execute<{ key: string; headcount: Headcount }>(sql`
-          select p.key, s.requested_headcount as headcount from subscriptions s
-          join plans p on p.id = s.requested_plan_id`)
+        await tx.execute<{ key: string; headcount: Headcount; monthlyMinor: number }>(sql`
+          select p.key, s.requested_headcount as headcount, pr.monthly_fee_minor as "monthlyMinor"
+          from subscriptions s join plans p on p.id = s.requested_plan_id ${PRICE_JOIN}`)
       ).rows;
+      const [pay] =
+        req && canPay
+          ? (
+              await tx.execute<{
+                payment_contact: string | null;
+                payment_instructions: string | null;
+                payment_qr: string | null;
+              }>(
+                sql`select payment_contact, payment_instructions, payment_qr from platform_settings where id = 1`,
+              )
+            ).rows
+          : [];
       return {
         plan,
         status: s?.status,
@@ -290,7 +306,23 @@ export class BillingService extends TenantService {
           estimatedMonthlyMinor: orgActive * plan.monthlyMinor,
         },
         /** An upgrade waiting for Edura's approval. */
-        request: req ? { plan: req.key, headcount: req.headcount } : null,
+        request: req
+          ? {
+              plan: req.key,
+              headcount: req.headcount,
+              /** Every institute's active students on the requested plan's price: a guide, not a bill. */
+              estimatedMonthlyMinor: orgActive * req.monthlyMinor,
+            }
+          : null,
+        /** How to pay Edura for the waiting upgrade: only for those who manage billing. */
+        payment:
+          req && canPay
+            ? {
+                contact: pay?.payment_contact ?? null,
+                instructions: pay?.payment_instructions ?? null,
+                qr: pay?.payment_qr ?? null,
+              }
+            : null,
         availablePlans: await this.plans(),
         events,
       };
@@ -302,10 +334,12 @@ export class BillingService extends TenantService {
    * only a request (approved in the internal portal once payment is verified); the plan does not
    * change until then. A move down is immediate (features lock, data is kept) but is refused while
    * the school has more campuses, students or teachers than the smaller plan allows.
-   * Either way the school says how many students and teachers it has, and that must fit the plan.
+   * Either way the school's students and teachers must fit the plan. The school need not type them:
+   * unless the caller sends its own counts, they are read from the organization's records.
    */
-  changePlan(a: Actor, planKey: string, count: Headcount) {
+  changePlan(a: Actor, planKey: string, given?: Headcount) {
     return this.tenant(a, async (tx) => {
+      const count = given ?? (await headcount(tx));
       const from = await currentPlan(tx, a.institutionId);
       // Cheapest first, so a higher index is a bigger plan.
       const all = await this.plans();

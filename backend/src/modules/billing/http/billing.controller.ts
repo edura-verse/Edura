@@ -7,7 +7,7 @@ import {
   RequirePermission,
 } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
-import { BillingService } from '../application/billing.service.js';
+import { BillingService, type Headcount } from '../application/billing.service.js';
 
 export const planKey = z.string().regex(/^[a-z_]{2,30}$/);
 /** How many students and teachers the school has, asked whenever a plan is picked. */
@@ -28,14 +28,19 @@ export class BillingController {
   @RequirePermission('settings:read')
   @Get()
   overview(@Auth() a: AuthContext) {
-    return this.svc.overview(actorOf(a));
+    return this.svc.overview(actorOf(a), a.permissions.has('billing:manage'));
   }
 
   @RequirePermission('billing:manage')
   @Post('plan')
   change(@Auth() a: AuthContext, @Body() raw: unknown) {
-    const { planKey: key, ...count } = z.object({ planKey, ...headcount.shape }).parse(raw);
-    return this.svc.changePlan(actorOf(a), key, count);
+    // Counts are optional, but both or neither: left out, Edura reads the organization's own.
+    const { planKey: key, ...count } = z
+      .object({ planKey, students: n.optional(), teachers: n.optional() })
+      .refine((v) => (v.students === undefined) === (v.teachers === undefined))
+      .parse(raw);
+    const given = count.students === undefined ? undefined : (count as Headcount);
+    return this.svc.changePlan(actorOf(a), key, given);
   }
 
   /** Withdraw an upgrade request still waiting for Edura. */
