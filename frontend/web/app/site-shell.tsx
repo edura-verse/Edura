@@ -37,7 +37,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         <div className="rg-bar">
           <div className="rg-wrap">
             <Link href="/home" className="rg-logo" aria-label="Edura home">
-              edura
+              <Logo />
             </Link>
             <nav aria-label="Site">
               {links.map((l) => (
@@ -73,7 +73,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       <footer className="rg-footer">
         <div className="rg-wrap">
           <Link href="/home" className="rg-logo on-dark" aria-label="Edura home">
-            edura
+            <Logo />
           </Link>
           <nav aria-label="Footer">
             <Link href="/how-it-works">How it works</Link>

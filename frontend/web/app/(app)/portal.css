@@ -152,19 +152,15 @@ html:has(.app.rgp) body {
 .app.rgp .sb-brand {
   padding: 0 22px;
 }
+/* The logo is an SVG (<Logo />): chalk letters, and a pale red ring so it reads on the chalkboard. */
 .app.rgp .sb-brand .logo {
+  --logo-ring: var(--margin-red-soft, #f5e2db);
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font: italic 400 1.875rem / 1 var(--serif);
-  letter-spacing: -0.02em;
   color: var(--chalk);
 }
-.app.rgp .sb-brand .logo::before {
-  width: 3px;
-  height: 28px;
-  content: "";
-  background: var(--margin-red);
+.app.rgp .sb-brand .logo-art {
+  height: 3rem;
 }
 .app.rgp .sb-brand small {
   display: none;
@@ -419,11 +415,8 @@ html:has(.app.rgp) body {
   .app.rgp .sidebar.rail .sb-nav > button.drawn {
     box-shadow: none;
   }
-  .app.rgp .sidebar.rail .sb-brand .logo {
-    font-size: 1.125rem;
-  }
-  .app.rgp .sidebar.rail .sb-brand .logo::before {
-    height: 18px;
+  .app.rgp .sidebar.rail .sb-brand .logo-mark-art {
+    height: 2.5rem;
   }
   .app.rgp .sidebar.rail .sb-school {
     margin-inline: 10px;
@@ -557,8 +550,11 @@ html:has(.app.rgp) body {
   border-radius: 0;
 }
 .app.rgp .topbar-logo .logo {
-  font: italic 400 1.5rem / 1 var(--serif);
-  color: var(--ink);
+  --logo-ring: var(--margin-red);
+  color: var(--chalkboard);
+}
+.app.rgp .topbar-logo .logo-art {
+  height: 2.5rem;
 }
 @media (max-width: 900px) {
   .app.rgp .topbar {
@@ -578,6 +574,7 @@ html:has(.app.rgp) body {
     border-bottom: 0;
   }
   .app.rgp .topbar-logo .logo {
+    --logo-ring: var(--margin-red-soft, #f5e2db);
     color: var(--chalk);
   }
   .app.rgp .topbar .search-trigger kbd {

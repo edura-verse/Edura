@@ -258,24 +258,27 @@
   background: var(--highlighter);
 }
 
-/* Logo: red margin rule + "edura" in Newsreader Medium Italic */
+/* Logo: "Circled e" (Figma "edura", page 08 · Logo). <Logo /> draws the lockup as an inline SVG:
+   letters take the text colour, the red-pen ring takes --logo-ring. */
 .rg-logo {
+  --logo-ring: var(--margin-red);
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font: italic 500 1.75rem / 1 var(--serif);
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--chalkboard);
   text-decoration: none;
 }
-.rg-logo::before {
-  content: "";
-  width: 3px;
-  height: 26px;
-  background: var(--margin-red);
+.rg-logo .logo {
+  color: inherit;
+}
+.rg-logo .logo-art {
+  height: 44px;
 }
 .rg-logo.on-dark {
+  --logo-ring: var(--margin-red-soft, #f5e2db);
   color: var(--chalk);
+}
+.rg-auth-side .rg-logo .logo-art {
+  height: 56px;
 }
 
 /* ---------- Site Header ---------- */

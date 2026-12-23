@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { schoolForSignIn } from '../../../lib/school-brand';
 import { getSession } from '../../../lib/session';
+import { Logo } from '../../icons';
 import { MarginNote } from '../../register-bits';
 import { rgFonts } from '../../register-fonts';
 import { LoginForm } from '../login-form';
@@ -34,7 +35,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
     <div className={`rg ${rgFonts} rg-auth`}>
       <aside className="rg-auth-side">
         <Link href="/home" className="rg-logo on-dark" aria-label="Edura home">
-          edura
+          <Logo />
         </Link>
         <div>
           <p className="rg-mono">For students, teachers and organizations</p>
