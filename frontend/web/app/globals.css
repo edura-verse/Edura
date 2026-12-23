@@ -379,6 +379,42 @@ select:focus-visible {
   background: var(--primary);
   border-radius: 9px;
 }
+/* The logo is an inline SVG (<Logo />, app/icons.tsx): letters follow `color`, the ring follows
+   --logo-ring. The bare mark only shows where the menu is collapsed to a rail. */
+.logo {
+  line-height: 0;
+}
+.logo-art {
+  display: block;
+  width: auto;
+  height: 2.5rem;
+  overflow: visible;
+}
+.logo-mark-art {
+  display: none;
+  width: auto;
+  height: 2.5rem;
+  overflow: visible;
+}
+.logo-ring {
+  stroke: var(--logo-ring, #b23a27);
+}
+.site-footer .logo-art {
+  height: 2rem;
+}
+.sb-brand .logo-art {
+  height: 2.75rem;
+}
+.topbar-logo .logo-art {
+  height: 2.25rem;
+}
+.sidebar.rail .sb-brand .logo-art {
+  display: none;
+}
+.sidebar.rail .sb-brand .logo-mark-art {
+  display: block;
+  height: 2.5rem;
+}
 
 /* ---------- sign-in ---------- */
 .auth {
