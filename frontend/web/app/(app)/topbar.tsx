@@ -240,7 +240,7 @@ export function Topbar({
                 key={g.label}
                 type="button"
                 className={
-                  [here?.label === g.label && 'on', drawer === g.label && 'drawn']
+                  [here?.label === g.label && !drawn && 'on', drawer === g.label && 'drawn']
                     .filter(Boolean)
                     .join(' ') || undefined
                 }

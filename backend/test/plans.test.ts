@@ -209,8 +209,61 @@ describe('pricing plans', () => {
     expect((await view()).payment).toBe(null);
   });
 
+  it("an upgrade request has its own Q-number in Quotes, follows Edura's decision and goes when withdrawn", async () => {
+    type Q = {
+      id: string;
+      label: string;
+      kind: string;
+      status: string;
+      totalMinor: number;
+      plan: { to: string } | null;
+    };
+    const quotes = async () => (await h.call('GET', '/quotes', h.adminA)).json() as Q[];
+    const before = new Set((await quotes()).map((x) => x.id));
+    const upgrades = async () =>
+      (await quotes()).filter((q) => q.kind === 'plan_upgrade' && !before.has(q.id));
+    expect(await upgrades()).toEqual([]);
+    await plan('standard');
+    const [q] = await upgrades();
+    expect(q).toMatchObject({
+      kind: 'plan_upgrade',
+      status: 'submitted',
+      plan: { to: 'Standard' },
+    });
+    expect(q?.label).toMatch(/^Q-\d+$/);
+    // The Billing page names the same code, and asking for another plan keeps it.
+    const b = (await h.call('GET', '/billing', h.adminA)).json() as {
+      request: { quote: { label: string } | null };
+    };
+    expect(b.request.quote?.label).toBe(q?.label);
+    await plan('enterprise');
+    expect(await upgrades()).toHaveLength(1);
+    expect((await upgrades())[0]).toMatchObject({ label: q?.label, plan: { to: 'Enterprise' } });
+    // It is not a student quote: nothing can be added to or removed from it as one.
+    expect((await h.call('DELETE', `/quotes/${q?.id}`, h.adminA)).statusCode).toBe(404);
+    expect(
+      (await h.call('POST', `/quotes/${q?.id}/return`, h.adminA, { reason: 'no' })).statusCode,
+    ).toBe(404);
+    // Withdrawn: the code goes with the request.
+    await h.call('DELETE', '/billing/plan/request', h.adminA);
+    expect(await upgrades()).toEqual([]);
+    // Declined by Edura: the code stays, Returned with the reason.
+    await plan('standard');
+    await portal.declinePlan(staff, h.A.institutionId, 'Payment not received');
+    expect(await upgrades()).toMatchObject([{ status: 'returned' }]);
+  });
+
   it('Standard (approved) opens its features and prices new quotes at PKR 20 + 40', async () => {
     await upgrade('standard');
+    // Edura approving the upgrade also approves its code, with the payment reference.
+    const codes = (await h.call('GET', '/quotes', h.adminA)).json() as {
+      kind: string;
+      status: string;
+      paymentReference: string | null;
+    }[];
+    expect(
+      codes.filter((x) => x.kind === 'plan_upgrade' && x.paymentReference === 'TEST-REF'),
+    ).toMatchObject([{ status: 'approved' }]);
     expect((await h.call('GET', '/library/books', h.adminA)).statusCode).toBe(200);
     const u = `kid.${uniq()}`;
     const q = await h.call('POST', '/quotes', h.adminA, {

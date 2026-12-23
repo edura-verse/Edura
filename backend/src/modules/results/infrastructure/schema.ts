@@ -47,11 +47,18 @@ export const exams = pgTable(
     approvedBy: uuid('approved_by'),
     publishedBy: uuid('published_by'),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    // Exams made together for several classes ("Schedule exams") share a batch id.
+    batchId: uuid('batch_id'),
+    // Set when the date sheet is announced: students then see it and have been notified.
+    announcedAt: timestamp('announced_at', { withTimezone: true }),
+    // Days with no papers inside the exam period: [{ date: 'YYYY-MM-DD', name: 'Staff training day' }].
+    holidays: jsonb('holidays').notNull().default(sql`'[]'::jsonb`),
     createdAt: createdAt(),
   },
   (t) => [
     campusFk(t),
     primaryKey({ columns: [t.id] }),
+    index('exams_batch_idx').on(t.batchId),
     unique('exams_tenant_id_key').on(t.institutionId, t.id),
     unique('exams_class_name_session_key').on(t.classId, t.sessionId, t.name),
     tenantFk(t, t.sessionId, academicSessions),
@@ -72,6 +79,10 @@ export const examPapers = pgTable(
     maxMarks: integer('max_marks').notNull(),
     passMarks: integer('pass_marks').notNull(),
     examDate: date('exam_date'),
+    // When the paper starts ('HH:MM'), how long it runs, and its format (written, oral, ...).
+    startTime: text('start_time'),
+    durationMin: integer('duration_min'),
+    format: text('format'),
     // The paper itself, written in Edura by the teacher an administrator assigned (papers.service.ts).
     setterUserId: uuid('setter_user_id'),
     paperStatus: text('paper_status'),
@@ -91,6 +102,18 @@ export const examPapers = pgTable(
     tenantFk(t, t.examId, exams),
     tenantFk(t, t.subjectId, subjects),
     check('exam_papers_max', sql`${t.maxMarks} > 0`),
+    check(
+      'exam_papers_start_time',
+      sql`${t.startTime} is null or ${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check(
+      'exam_papers_duration',
+      sql`${t.durationMin} is null or ${t.durationMin} between 5 and 600`,
+    ),
+    check(
+      'exam_papers_format',
+      sql`${t.format} is null or ${t.format} in ('written', 'oral', 'practical', 'mcq')`,
+    ),
     check('exam_papers_pass', sql`${t.passMarks} >= 0 and ${t.passMarks} <= ${t.maxMarks}`),
   ],
 );

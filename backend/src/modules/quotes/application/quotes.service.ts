@@ -28,6 +28,11 @@ type QuoteRow = {
   payment_reference: string | null;
   decided_at: string | null;
   students: number;
+  kind: 'students' | 'plan_upgrade';
+  plan_name: string | null;
+  from_plan_name: string | null;
+  estimate_minor: number | null;
+  headcount: { students: number; teachers: number } | null;
 };
 
 /** Q-10001: the number schools quote when they pay, unique across Edura. */
@@ -35,8 +40,12 @@ export const quoteLabel = (n: number) => `Q-${n}`;
 
 /** What every quote screen shows: count, price per student and total, from the snapshot. */
 export function shapeQuote(x: QuoteRow) {
-  const perStudent = perStudentMinor(x.enrollment_minor, x.monthly_minor, x.priced_on);
+  const upgrade = x.kind === 'plan_upgrade';
+  const perStudent = upgrade ? x.monthly_minor : perStudentMinor(x.enrollment_minor, x.monthly_minor, x.priced_on);
   return {
+    kind: x.kind,
+    /** Plan upgrades: the plan asked for and the one the school was on; the total is a month on the new plan. */
+    plan: upgrade ? { to: x.plan_name, from: x.from_plan_name, headcount: x.headcount } : null,
     id: x.id,
     number: x.number,
     label: quoteLabel(x.number),
@@ -48,7 +57,7 @@ export function shapeQuote(x: QuoteRow) {
     pricedOn: x.priced_on,
     students: x.students,
     perStudentMinor: perStudent,
-    totalMinor: perStudent * x.students,
+    totalMinor: upgrade ? (x.estimate_minor ?? 0) : perStudent * x.students,
     returnedReason: x.returned_reason,
     returnedBy: x.returned_by,
     paymentReference: x.payment_reference,
@@ -59,11 +68,19 @@ export function shapeQuote(x: QuoteRow) {
 export const QUOTE_SELECT = sql`
   select q.id, q.number, q.status, q.campus_id, c.name as campus, q.enrollment_minor, q.monthly_minor,
     q.priced_on::text, q.created_at::text, u.display_name as created_by_name, q.returned_reason,
-    q.returned_by, q.payment_reference, q.decided_at::text,
+    q.returned_by, q.payment_reference, q.decided_at::text, q.kind, q.estimate_minor, q.headcount,
+    (select name from plans where id = q.plan_id) as plan_name,
+    (select name from plans where id = q.from_plan_id) as from_plan_name,
     (select count(*)::int from quote_lines l where l.quote_id = q.id) as students
   from quotes q
   join campuses c on c.institution_id = q.institution_id and c.id = q.campus_id
   join users u on u.id = q.created_by`;
+
+/**
+ * Plan upgrades are the bill for a billing decision: only people who manage billing see them.
+ * Everything that works on students refuses them.
+ */
+const VISIBLE = (canBill: boolean) => (canBill ? sql`true` : sql`q.kind = 'students'`);
 
 /**
  * The Student Store (spec 2026-11-09): a campus orders student places by filling one enrolment form
@@ -79,11 +96,13 @@ export class QuotesService extends TenantService {
     super(db);
   }
 
-  list(a: Actor) {
+  list(a: Actor, canBill = false) {
     return this.tenant(a, async (tx) =>
-      (await tx.execute<QuoteRow>(sql`${QUOTE_SELECT} order by q.created_at desc`)).rows.map(
-        shapeQuote,
-      ),
+      (
+        await tx.execute<QuoteRow>(
+          sql`${QUOTE_SELECT} where ${VISIBLE(canBill)} order by q.created_at desc`,
+        )
+      ).rows.map(shapeQuote),
     );
   }
 
@@ -137,11 +156,14 @@ export class QuotesService extends TenantService {
    * How to pay (QR, number, instructions) is shown to the super admin only, once the quote is with
    * Edura: they created it or forwarded it. Campus administrators wait for the super admin.
    */
-  get(a: Actor, isOwner: boolean, id: string) {
+  get(a: Actor, isOwner: boolean, id: string, canBill = false) {
     return this.tenant(a, async (tx) => {
-      const [q] = (await tx.execute<QuoteRow>(sql`${QUOTE_SELECT} where q.id = ${id}`)).rows;
+      const [q] = (
+        await tx.execute<QuoteRow>(sql`${QUOTE_SELECT} where q.id = ${id} and ${VISIBLE(canBill)}`)
+      ).rows;
       if (!q) throw new AppError('RESOURCE_NOT_FOUND');
-      const showPayment = isOwner && q.status === 'submitted';
+      // A plan upgrade's payment box is for whoever manages billing; a student quote's, the owner.
+      const showPayment = (q.kind === 'plan_upgrade' ? canBill : isOwner) && q.status === 'submitted';
       const [pay] = (
         await tx.execute<{
           payment_contact: string | null;
@@ -255,7 +277,7 @@ export class QuotesService extends TenantService {
       const r = await tx.execute(sql`
         update quotes set status = 'submitted', forwarded_by = ${a.userId}, forwarded_at = now(),
           returned_reason = null, returned_by = null, updated_at = now()
-        where id = ${id} and status in ('awaiting_owner', 'returned') returning id`);
+        where id = ${id} and kind = 'students' and status in ('awaiting_owner', 'returned') returning id`);
       if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'quote.forwarded', 'quote', id);
     });
@@ -266,7 +288,7 @@ export class QuotesService extends TenantService {
     return this.tenant(a, async (tx) => {
       const r = await tx.execute(sql`
         update quotes set status = 'returned', returned_reason = ${reason}, returned_by = 'owner', updated_at = now()
-        where id = ${id} and status in ('awaiting_owner', 'submitted') returning id`);
+        where id = ${id} and kind = 'students' and status in ('awaiting_owner', 'submitted') returning id`);
       if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'quote.returned', 'quote', id, { reason });
     });
@@ -276,7 +298,9 @@ export class QuotesService extends TenantService {
   private async inQuoteCampus(a: Actor, id: string): Promise<Actor> {
     const campusId = await this.tenant(a, async (tx) => {
       const [q] = (
-        await tx.execute<{ campus_id: string }>(sql`select campus_id from quotes where id = ${id}`)
+        await tx.execute<{ campus_id: string }>(
+          sql`select campus_id from quotes where id = ${id} and kind = 'students'`,
+        )
       ).rows;
       if (!q) throw new AppError('RESOURCE_NOT_FOUND');
       return q.campus_id;
@@ -287,11 +311,12 @@ export class QuotesService extends TenantService {
   /** Locks the quote row; refuses approved quotes. Returns how many students it has. */
   private async editable(tx: Tx, id: string): Promise<number> {
     const [q] = (
-      await tx.execute<{ status: QuoteStatus; students: number }>(sql`
-        select status, (select count(*)::int from quote_lines l where l.quote_id = q.id) as students
+      await tx.execute<{ status: QuoteStatus; students: number; kind: string }>(sql`
+        select status, kind, (select count(*)::int from quote_lines l where l.quote_id = q.id) as students
         from quotes q where id = ${id} for update`)
     ).rows;
-    if (!q) throw new AppError('RESOURCE_NOT_FOUND');
+    // A plan upgrade is changed or withdrawn on the Billing page, never here.
+    if (!q || q.kind !== 'students') throw new AppError('RESOURCE_NOT_FOUND');
     if (q.status === 'approved') throw new AppError('QUOTE_LOCKED');
     return q.students;
   }

@@ -16,7 +16,7 @@ export default async function QuotesPage() {
     <div className="stack">
       <PageHead
         title="Quotes"
-        sub="Student places ordered from the Student Store, and where each order is."
+        sub="Everything you buy from Edura, student places and plan upgrades, each with its code, and where each one is."
         actions={
           <Link className="btn" href="/store">
             <Icon name="plus" size={18} /> Student Store
@@ -36,8 +36,18 @@ export default async function QuotesPage() {
         cols={[
           { h: 'Quote', r: (q) => <Link href={`/quotes/${q.id}`}>{q.label}</Link> },
           { h: 'Campus', r: (q) => q.campus },
-          { h: 'Students', r: (q) => q.students },
-          { h: 'Total', r: (q) => pkr(q.totalMinor) },
+          {
+            h: 'For',
+            r: (q) =>
+              q.kind === 'plan_upgrade'
+                ? `Plan upgrade: ${q.plan?.from ?? ''} → ${q.plan?.to ?? ''}`
+                : `${q.students} student${q.students === 1 ? '' : 's'}`,
+          },
+          {
+            h: 'Total',
+            r: (q) =>
+              q.kind === 'plan_upgrade' ? `about ${pkr(q.totalMinor)} a month` : pkr(q.totalMinor),
+          },
           {
             h: 'Status',
             r: (q) => (

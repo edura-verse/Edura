@@ -184,6 +184,7 @@ import { LeaderboardService } from './modules/results/application/leaderboard.se
 import { PapersService } from './modules/results/application/papers.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
 import { ResultsService } from './modules/results/application/results.service.js';
+import { ExamScheduleService } from './modules/results/application/schedule.service.js';
 import { LeaderboardController } from './modules/results/http/leaderboard.controller.js';
 import { PapersController } from './modules/results/http/papers.controller.js';
 import { ResultsController } from './modules/results/http/results.controller.js';
@@ -410,6 +411,7 @@ export class AppModule {
         DashboardService,
         FinanceService,
         ResultsService,
+        ExamScheduleService,
         PapersService,
         AiSettingsService, // os-s9
         AiGenerationService, // os-s9

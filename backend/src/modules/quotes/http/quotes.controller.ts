@@ -35,7 +35,7 @@ export class QuotesController {
   @RequirePermission('people:manage')
   @Get()
   list(@Auth() a: AuthContext) {
-    return this.svc.list(actorOf(a));
+    return this.svc.list(actorOf(a), a.permissions.has('billing:manage'));
   }
 
   /**
@@ -61,7 +61,7 @@ export class QuotesController {
   @RequirePermission('people:manage')
   @Get(':id')
   get(@Auth() a: AuthContext, @Param('id') id: string) {
-    return this.svc.get(actorOf(a), isOwner(a), uid.parse(id));
+    return this.svc.get(actorOf(a), isOwner(a), uid.parse(id), a.permissions.has('billing:manage'));
   }
 
   @RequirePermission('people:manage')

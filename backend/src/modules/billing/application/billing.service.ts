@@ -4,6 +4,8 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { ALL_CAMPUSES, Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { todayPk } from '../../quotes/application/pricing.js';
+import { quotes } from '../../quotes/infrastructure/schema.js';
 
 const TRIAL_DAYS = 14;
 const DEFAULT_PLAN = 'basic';
@@ -234,17 +236,57 @@ export class BillingService extends TenantService {
     if (!p) throw new AppError('VALIDATION_FAILED', [{ path: 'planKey', message: 'unknown plan' }]);
   }
 
-  private async request(
-    tx: Tx,
-    institutionId: string,
-    userId: string,
-    planKey: string,
-    count: Headcount,
-  ) {
+  /**
+   * Records the upgrade request and its bill: the request's own Q-number (owner 2026-12-20: whatever
+   * a school buys from Edura is a code). Asking again for another plan re-prices the same code.
+   * The estimate is what the Billing page has always shown: every active student on the new price.
+   */
+  private async request(tx: Tx, a: Actor, planKey: string, count: Headcount) {
+    const [to] = (
+      await tx.execute<{ id: string; enrollmentMinor: number; monthlyMinor: number }>(sql`
+        select p.id, pr.enrollment_fee_minor as "enrollmentMinor", pr.monthly_fee_minor as "monthlyMinor"
+        from plans p ${PRICE_JOIN} where p.key = ${planKey}`)
+    ).rows;
+    if (!to) throw new AppError('RESOURCE_NOT_FOUND');
+    const active = (await instituteCounts(tx)).reduce((n, r) => n + r.activeStudents, 0);
+    const estimate = active * to.monthlyMinor;
     await tx.execute(sql`
-      update subscriptions set requested_plan_id = (select id from plans where key = ${planKey}),
-        requested_headcount = ${JSON.stringify(count)}::jsonb`);
-    await event(tx, institutionId, userId, 'plan_requested', { to: planKey, headcount: count });
+      update subscriptions set requested_plan_id = ${to.id}, requested_headcount = ${JSON.stringify(count)}::jsonb`);
+    const re = await tx.execute(sql`
+      update quotes set plan_id = ${to.id}, headcount = ${JSON.stringify(count)}::jsonb,
+        enrollment_minor = ${to.enrollmentMinor}, monthly_minor = ${to.monthlyMinor},
+        estimate_minor = ${estimate}, priced_on = ${todayPk()}::date, updated_at = now()
+      where institution_id = ${a.institutionId} and kind = 'plan_upgrade' and status = 'submitted'
+      returning id`);
+    if (!re.rows.length) {
+      // Every quote belongs to a campus: the caller's own, or the institute's first at organization level.
+      const [first] = (
+        await tx.execute<{ id: string }>(
+          sql`select id from campuses where institution_id = ${a.institutionId} order by created_at limit 1`,
+        )
+      ).rows;
+      const campusId = 'campusId' in a.campus ? a.campus.campusId : first?.id;
+      if (!campusId) throw new AppError('CAMPUS_NOT_SELECTED');
+      const [from] = (await tx.execute<{ plan_id: string }>(sql`select plan_id from subscriptions`))
+        .rows;
+      await tx.insert(quotes).values({
+        institutionId: a.institutionId,
+        campusId,
+        status: 'submitted',
+        kind: 'plan_upgrade',
+        planId: to.id,
+        fromPlanId: from?.plan_id,
+        headcount: count,
+        estimateMinor: estimate,
+        enrollmentMinor: to.enrollmentMinor,
+        monthlyMinor: to.monthlyMinor,
+        pricedOn: todayPk(),
+        createdBy: a.userId,
+        forwardedBy: a.userId,
+        forwardedAt: new Date(),
+      });
+    }
+    await event(tx, a.institutionId, a.userId, 'plan_requested', { to: planKey, headcount: count });
   }
 
   /**
@@ -276,9 +318,18 @@ export class BillingService extends TenantService {
       const active = u?.active ?? 0;
       const institutes = await instituteCount(tx);
       const [req] = (
-        await tx.execute<{ key: string; headcount: Headcount; monthlyMinor: number }>(sql`
-          select p.key, s.requested_headcount as headcount, pr.monthly_fee_minor as "monthlyMinor"
-          from subscriptions s join plans p on p.id = s.requested_plan_id ${PRICE_JOIN}`)
+        await tx.execute<{
+          key: string;
+          headcount: Headcount;
+          monthlyMinor: number;
+          quoteId: string | null;
+          quoteNumber: number | null;
+        }>(sql`
+          select p.key, s.requested_headcount as headcount, pr.monthly_fee_minor as "monthlyMinor",
+            q.id as "quoteId", q.number as "quoteNumber"
+          from subscriptions s join plans p on p.id = s.requested_plan_id ${PRICE_JOIN}
+          left join quotes q on q.kind = 'plan_upgrade' and q.status = 'submitted'
+            and q.institution_id = ${a.institutionId}`)
       ).rows;
       const [pay] =
         req && canPay
@@ -310,6 +361,11 @@ export class BillingService extends TenantService {
           ? {
               plan: req.key,
               headcount: req.headcount,
+              /** The request's code, as on People → Quotes (only people who manage billing can open it). */
+              quote:
+                req.quoteId && req.quoteNumber !== null
+                  ? { id: req.quoteId, label: `Q-${req.quoteNumber}` }
+                  : null,
               /** Every institute's active students on the requested plan's price: a guide, not a bill. */
               estimatedMonthlyMinor: orgActive * req.monthlyMinor,
             }
@@ -352,7 +408,7 @@ export class BillingService extends TenantService {
         return { plan: planKey, requested: null };
       }
       if (rank(planKey) > rank(from.key)) {
-        await this.request(tx, a.institutionId, a.userId, planKey, count);
+        await this.request(tx, a, planKey, count);
         await this.audit(tx, a, 'billing.plan_requested', 'subscription', a.institutionId, {
           from: from.key,
           to: planKey,
@@ -370,6 +426,8 @@ export class BillingService extends TenantService {
       await tx.execute(
         sql`update subscriptions set plan_id = (select id from plans where key = ${planKey}), requested_plan_id = null, requested_headcount = null`,
       );
+      // Moving down settles any upgrade that was waiting: its code goes with it.
+      await withdrawUpgradeQuote(tx);
       const detail = { from: from.key, to: planKey, headcount: count };
       await event(tx, a.institutionId, a.userId, 'plan_changed', detail);
       await this.audit(tx, a, 'billing.plan_changed', 'subscription', a.institutionId, detail);
@@ -386,9 +444,14 @@ export class BillingService extends TenantService {
     const r = await tx.execute(sql`
       update subscriptions set requested_plan_id = null, requested_headcount = null
       where requested_plan_id is not null returning 1`);
+    await withdrawUpgradeQuote(tx);
     if (r.rows.length) await event(tx, a.institutionId, a.userId, 'plan_request_cancelled', {});
   }
 }
+
+/** The school withdrew its request (or moved down): the waiting upgrade code is deleted. */
+const withdrawUpgradeQuote = (tx: Tx) =>
+  tx.execute(sql`delete from quotes where kind = 'plan_upgrade' and status = 'submitted'`);
 
 const event = (tx: Tx, institutionId: string, actor: string, name: string, detail: unknown) =>
   tx.execute(

@@ -4,19 +4,27 @@ import {
   date,
   foreignKey,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { campusCol, campusFk, memberFk, tenantCol } from '../../../platform/db/columns.js';
+import { plans } from '../../billing/infrastructure/schema.js';
 import { students } from '../../people/infrastructure/schema.js';
 
 /**
  * A school's order for student places (spec 2026-11-09). Campus-owned: a campus posts it for its
  * own new students. The price is worked out from the number of lines and `pricedOn`.
+ *
+ * Everything a school buys from Edura has a Q-number (owner 2026-12-20): a `plan_upgrade` quote is
+ * the bill for a request to move to a bigger plan. It has no lines, its amount is `estimateMinor`
+ * (a month on the new plan), it belongs to one campus only because every quote must, and it is
+ * decided on Edura's Plans page; `subscriptions.requested_plan_id` stays the state of the request.
  */
 export const quotes = pgTable(
   'quotes',
@@ -44,6 +52,13 @@ export const quotes = pgTable(
     decidedBy: text('decided_by'),
     paymentReference: text('payment_reference'),
     paymentNote: text('payment_note'),
+    kind: text('kind').notNull().default('students'),
+    /** Plan upgrades: the plan asked for, the plan the school was on, and the headcount it was told. */
+    planId: uuid('plan_id').references(() => plans.id),
+    fromPlanId: uuid('from_plan_id').references(() => plans.id),
+    headcount: jsonb('headcount'),
+    /** Plan upgrades: about a month on the new plan, in paisa. A guide, not a bill (as on the Billing page). */
+    estimateMinor: integer('estimate_minor'),
   },
   (t) => [
     campusFk(t),
@@ -55,6 +70,15 @@ export const quotes = pgTable(
       'quotes_status',
       sql`${t.status} in ('awaiting_owner', 'submitted', 'returned', 'approved')`,
     ),
+    check('quotes_kind', sql`${t.kind} in ('students', 'plan_upgrade')`),
+    check(
+      'quotes_kind_plan',
+      sql`(${t.kind} = 'students' and ${t.planId} is null) or (${t.kind} = 'plan_upgrade' and ${t.planId} is not null)`,
+    ),
+    // One upgrade waiting for Edura per institute; decided ones stay as history.
+    uniqueIndex('quotes_one_open_upgrade')
+      .on(t.institutionId)
+      .where(sql`${t.kind} = 'plan_upgrade' and ${t.status} = 'submitted'`),
     check(
       'quotes_returned_by',
       sql`${t.returnedBy} is null or ${t.returnedBy} in ('owner', 'edura')`,

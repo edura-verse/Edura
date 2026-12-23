@@ -16,6 +16,7 @@ import { ReceiptsService } from '../../fees/application/receipts.service.js'; //
 import { sendPdf } from '../../fees/http/fees.controller.js';
 import { PeopleService } from '../../people/application/people.service.js';
 import { ResultsService } from '../../results/application/results.service.js';
+import { ExamScheduleService } from '../../results/application/schedule.service.js';
 
 /**
  * What a student, or a guardian for their children, may see. Scope comes from the verified session
@@ -31,6 +32,7 @@ export class MeController {
     @Inject(FeesService) private readonly fees: FeesService,
     @Inject(TimetableService) private readonly timetable: TimetableService,
     @Inject(ResultsService) private readonly exams: ResultsService,
+    @Inject(ExamScheduleService) private readonly examDates: ExamScheduleService,
     @Inject(DailyAttendanceService) private readonly daily: DailyAttendanceService,
     @Inject(PromotionsService) private readonly promotions: PromotionsService,
     @Inject(ReceiptsService) private readonly receipts: ReceiptsService, // os-s2
@@ -189,6 +191,14 @@ export class MeController {
         entries: await this.timetable.view(s.actor, { studentUserId: st.userId }),
       })),
     );
+  }
+
+  /** Announced exam date sheets of the caller's own or linked students' classes. */
+  @SessionOnly()
+  @Get('exam-dates')
+  async myExamDates(@Auth() a: AuthContext) {
+    const s = await this.scope(a);
+    return this.examDates.datesForStudents(s.actor, s.ids);
   }
 
   /** Published exam results and report cards only. */

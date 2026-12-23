@@ -86,8 +86,10 @@ export const NAV: NavGroup[] = [
     label: 'Results',
     items: [
       { label: 'Results', href: '/results/exams', perm: 'results:read' },
+      { label: 'Schedule Exams', href: '/results/exams/schedule', perm: 'results:manage' },
       { label: 'Exam Papers', href: '/results/papers', perm: 'results:read' },
       { label: 'My Results', href: '/results/my', family: true },
+      { label: 'Exam Dates', href: '/results/dates', family: true },
       { label: 'My Certificates', href: '/results/my-certificates', family: true },
       { label: 'My Class Rank', href: '/results/my-class', family: true },
       { label: 'Class Leaderboard', href: '/results/leaderboard', perm: 'results:read' },
