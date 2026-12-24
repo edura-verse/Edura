@@ -227,7 +227,12 @@ export function FieldInput({ fd }: { fd: Field }) {
   if (t === 'checkbox')
     return (
       <label className="check">
-        <input type="checkbox" name={fd.name} defaultChecked={Boolean(fd.defaultValue)} />
+        <input
+          className="switch"
+          type="checkbox"
+          name={fd.name}
+          defaultChecked={Boolean(fd.defaultValue)}
+        />
         <span>{fd.label}</span>
         {hint}
       </label>

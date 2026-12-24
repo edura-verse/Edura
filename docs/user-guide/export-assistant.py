@@ -21,7 +21,7 @@ R = lambda r: {"role": r}
 GATE = {
  # 5. Owner and administrator: running the organization
  "5.2": P("settings:read"),  # Organization settings
- "5.3": P("settings:read"),  # Your organization's web address
+ "5.3": P("settings:read"),  # Branding and your organization's web address
  "5.4": P("campuses:manage"),  # Campuses and campus administrators
  "5.5": P("settings:read"),  # Upgrade or change your plan
  "5.6": P("people:manage"),  # Enrol students and pay: Student Store and quotes

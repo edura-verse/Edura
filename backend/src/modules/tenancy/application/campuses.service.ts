@@ -127,7 +127,7 @@ export class CampusesService {
         return c;
       });
       // The new campus must appear in everyone's switcher on their next request.
-      this.accessCache.forgetInstitution(a.institutionId);
+      await this.accessCache.forgetInstitution(a.institutionId);
       return row;
     } catch (e) {
       if (pgConstraint(e) === 'campuses_tenant_code_key') throw new AppError('CAMPUS_CODE_TAKEN');
@@ -145,7 +145,7 @@ export class CampusesService {
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'campus.updated', id, input);
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /**
@@ -176,7 +176,7 @@ export class CampusesService {
         .where(eq(campuses.id, id));
       await this.audit(tx, a, archived ? 'campus.archived' : 'campus.restored', id);
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /** Every campus with its location, networks and hours (settings:manage). */
@@ -273,7 +273,7 @@ export class CampusesService {
         .onConflictDoNothing();
       await this.audit(tx, a, 'campus.admin_appointed', campusId, { userId });
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /** Removes the vice administrator role in this campus only; their other roles stay. */
@@ -298,7 +298,7 @@ export class CampusesService {
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
       await this.audit(tx, a, 'campus.admin_removed', campusId, { userId });
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /** Active staff (not owners, students or guardians) who could be appointed. */

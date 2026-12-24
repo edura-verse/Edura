@@ -58,6 +58,9 @@ function routes(): Route[] {
 //  - sign-in, sign-up, plans, branding, health: before there is a session.
 //  - /public/*: the public API; each handler checks an API key itself.
 //  - /mcp: the AI-app endpoint; it checks its own bearer key.
+//  - /host-lookup/:domain (own domains, 2026-12-24): the web server asks, before any sign-in, which
+//    organization verified a domain. It answers an organization code and nothing else, and only for
+//    domains whose owner proved control with a DNS record (rate limited like every public route).
 //  - /enquire/:code (os-s5): the public admission form (rate limited, honeypot, never makes an account).
 //  - /webhooks/comms/... (os-s6) and /payments/webhooks/... (os-s2): provider callbacks whose
 //    signature is checked over the raw body before anything is read.
@@ -74,6 +77,7 @@ const OPEN_ON_PURPOSE = new Set<string>([
   'GET /branding/:code/logo',
   'GET /enquire/:code',
   'GET /healthz',
+  'GET /host-lookup/:domain',
   'GET /mcp',
   'GET /public/attendance',
   'GET /public/classes',

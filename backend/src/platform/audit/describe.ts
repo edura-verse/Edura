@@ -758,6 +758,13 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'section.deleted': (m) => `deleted ${the('section', m)}`,
   'session.created': (m) => `created ${the('academic year', m)}`,
   'session.set_current': (m) => `made ${nm(m) || 'an academic year'} the current academic year`,
+  'settings.branding_saved': () => 'saved the organization’s branding (name, logo and colour)',
+  'settings.domain_added': (m) =>
+    `added the domain ${typeof m.domain === 'string' ? m.domain : ''} to the organization (not yet verified)`,
+  'settings.domain_verified': (m) =>
+    `verified the domain ${typeof m.domain === 'string' ? m.domain : ''}; people can sign in at its edura address`,
+  'settings.domain_removed': (m) =>
+    `removed the domain ${typeof m.domain === 'string' ? m.domain : ''} from the organization`,
   'settings.updated': (m) =>
     `changed the organization settings${
       Array.isArray(m.fields) && m.fields.length

@@ -1,3 +1,5 @@
+import { LOGO_LOCKUP, LOGO_MARK } from './logo-art';
+
 // Inline stroke icons (24px grid). No icon library: a handful of paths is all the app needs.
 const PATHS = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -99,6 +101,40 @@ export function Stars({ n, of = 3 }: { n: number; of?: number }) {
   );
 }
 
+// The Edura logo ("Circled e", Figma "edura" page 08 · Logo): "edura" with a red-pen ring round the e.
+// The letters follow the text colour and the ring follows --logo-ring, so one component serves light
+// and dark surfaces. The bare mark (ring + e) replaces the lockup in the collapsed menu (.logo-mark-art).
 export function Logo() {
-  return <span className="logo">edura</span>;
+  return (
+    <span className="logo" role="img" aria-label="Edura">
+      <svg className="logo-art" viewBox={LOGO_LOCKUP.viewBox} aria-hidden="true" focusable="false">
+        <path d={LOGO_LOCKUP.e} fill="currentColor" />
+        <path d={LOGO_LOCKUP.dura} fill="currentColor" />
+        <path
+          className="logo-ring"
+          d={LOGO_LOCKUP.ring}
+          fill="none"
+          strokeWidth={LOGO_LOCKUP.ringWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <svg
+        className="logo-mark-art"
+        viewBox={LOGO_MARK.viewBox}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d={LOGO_MARK.e} fill="currentColor" />
+        <path
+          className="logo-ring"
+          d={LOGO_MARK.ring}
+          fill="none"
+          strokeWidth={LOGO_MARK.ringWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
 }

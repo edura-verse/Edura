@@ -25,6 +25,7 @@ import type { Op } from '../../../lib/board';
 import { messageFor, send } from '../../../lib/client';
 import { pickMime } from '../../../lib/recording';
 import { LANGS, LiveCaptions, savedLang, saveLang, speechSupported } from './captions';
+import { deviceProblem } from './media-errors';
 import { MeetingRecorder } from './recorder';
 import { type MediaKind, MeetingRtc, rtcErrorCode } from './rtc';
 import { type OpsListener, Whiteboard } from './whiteboard';
@@ -48,7 +49,8 @@ interface Person {
   tracks: Partial<Record<MediaKind, string>>;
 }
 interface RoomView {
-  you: { userId: string; host: boolean; admitted: boolean };
+  /** `media`: the server holds this person's media session (false after it was forgotten). */
+  you: { userId: string; host: boolean; admitted: boolean; media?: boolean };
   settings: {
     locked: boolean;
     waitingRoom: boolean;
@@ -92,6 +94,8 @@ const OWN: Record<string, string> = {
     'Video is not set up for Edura yet. The whiteboard and chat still work.',
   MEETING_NOT_IN_ROOM: 'You are not in the meeting. Join again.',
 };
+const GIVE_UP =
+  'Your audio and video keep failing to connect. Check your internet, then leave and join the meeting again.';
 const hhmmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   const p = (n: number) => String(n).padStart(2, '0');
@@ -161,6 +165,14 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
   const [mediaErr, setMediaErr] = useState<string | null>(null);
   const [rtcReady, setRtcReady] = useState(false);
   const es = useRef<EventSource | null>(null);
+  const reopen = useRef<(retry: number) => void>(() => undefined);
+  const everIn = useRef(false);
+  /** The connection a restart is running for (a new connection after Join again must not be blocked by an old one's backoff). */
+  const restarting = useRef<MeetingRtc | null>(null);
+  const hadMedia = useRef(false);
+  const stateRestarts = useRef(0);
+  const syncFails = useRef(0);
+  const [syncTry, setSyncTry] = useState(0);
   const rtc = useRef<MeetingRtc | null>(null);
   const local = useRef<MediaStream | null>(null);
   const listeners = useRef(new Set<OpsListener>());
@@ -203,31 +215,36 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
     local.current = null;
   }, []);
 
+  /** Closes everything this page holds open. The recording keeps what was made (stop() uploads the rest). */
+  const shutDown = useCallback(() => {
+    const r = recorder.current;
+    recorder.current = null;
+    void r?.stop();
+    es.current?.close();
+    es.current = null;
+    stopLocal();
+  }, [stopLocal]);
+
   const leaveRoom = useCallback(
     (next: Phase) => {
-      // Leaving, ending or being cut off: the recording keeps what was made (stop() uploads the rest).
-      const r = recorder.current;
-      recorder.current = null;
-      void r?.stop();
-      es.current?.close();
-      es.current = null;
-      stopLocal();
+      shutDown();
       setPhase(next);
     },
-    [stopLocal],
+    [shutDown],
   );
 
   const media = useCallback(async (kind: MediaKind, on: boolean) => {
     const r = rtc.current;
     if (!r) return;
     setMediaErr(null);
+    let stream: MediaStream | undefined;
     try {
       if (!on) {
         await r.unpublish(kind);
         if (kind === 'video') local.current = null;
         if (kind === 'screen') localScreen.current = null;
       } else {
-        const stream =
+        stream =
           kind === 'screen'
             ? await navigator.mediaDevices.getDisplayMedia({
                 video: { frameRate: 15 },
@@ -252,138 +269,228 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
         await r.publish(kind, track);
       }
     } catch (e) {
-      const code = rtcErrorCode(e);
-      setMediaErr(
-        e instanceof DOMException
-          ? kind === 'screen'
-            ? 'Screen sharing was cancelled or is not allowed by this browser.'
-            : 'Your browser did not allow the microphone or camera. Check its permission for this site.'
-          : messageFor(code, OWN),
-      );
+      if (on) {
+        // Nothing was sent: let go of what was just opened, so the light goes out and the page says "off".
+        for (const t of stream?.getTracks() ?? []) t.stop();
+        if (kind === 'video') local.current = null;
+        if (kind === 'screen') localScreen.current = null;
+      }
+      setMediaErr(deviceProblem(e, kind) ?? messageFor(rtcErrorCode(e), OWN));
     }
     bump((n) => n + 1);
   }, []);
 
-  // Join: open the room's event stream (the server checks invite, ban, lock and that it is live).
+  /**
+   * (Re)starts this person's media: a fresh session with the server, then their microphone and camera
+   * again. Used for the first start (so a failed first request is tried again), when the media
+   * connection fails, and when the server has forgotten the session after a long drop.
+   */
+  const restartMedia = useCallback(
+    async (want?: { mic: boolean; cam: boolean }) => {
+      const r = rtc.current;
+      if (!r || restarting.current === r) return;
+      restarting.current = r;
+      const mic = want?.mic ?? r.isSending('audio');
+      const cam = want?.cam ?? r.isSending('video');
+      hadMedia.current = false;
+      setRtcReady(false);
+      if (!want) toast('Reconnecting your audio and video…');
+      try {
+        for (let attempt = 1; attempt <= 5; attempt++) {
+          try {
+            await r.start();
+            setRtcReady(true);
+            setMediaErr(null);
+            if (mic) await media('audio', true);
+            if (cam) await media('video', true);
+            return;
+          } catch (e) {
+            if (rtc.current !== r) return; // they have left meanwhile
+            setMediaErr(messageFor(rtcErrorCode(e), OWN));
+            if (attempt === 5) setMediaErr(GIVE_UP);
+            else await new Promise((done) => setTimeout(done, 2500 * attempt));
+            if (rtc.current !== r) return;
+          }
+        }
+      } finally {
+        if (restarting.current === r) restarting.current = null;
+      }
+    },
+    [media, toast],
+  );
+
+  /** The chat so far (on admission, and again when the stream comes back after messages could be missed). */
+  const loadChat = useCallback(
+    () =>
+      void fetch(`/api/meetings/${info.id}/chat`, { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list: Msg[]) =>
+          setMsgs((cur) => [...list, ...cur.filter((m) => !list.some((x) => x.id === m.id))]),
+        )
+        .catch(() => undefined),
+    [info.id],
+  );
+
+  // Open the room's event stream (the server checks invite, ban, lock and that it is live).
+  // `retry` counts the failed reopenings in a row, after the page was already in the room.
+  const openStream = useCallback(
+    (retry: number) => {
+      const source = new EventSource(`/api/meetings/${info.id}/stream`);
+      es.current = source;
+      let opened = false;
+      source.onopen = () => {
+        if (everIn.current) loadChat();
+        opened = true;
+        everIn.current = true;
+        setConn('live');
+      };
+      source.onerror = async () => {
+        if (source.readyState !== EventSource.CLOSED) return setConn('reconnecting');
+        // The browser gave up (the server refused, or a gateway in front of it answered with an error): ask why.
+        source.close();
+        const r = await fetch(`/api/meetings/join/${code}`, { credentials: 'same-origin' }).catch(
+          () => null,
+        );
+        if (es.current !== source) return; // they have left meanwhile
+        const body = ((await r?.json().catch(() => ({}))) ?? {}) as {
+          code?: string;
+          status?: string;
+        };
+        if (body.code === 'MEETING_BANNED') return leaveRoom('banned');
+        if (r?.ok && body.status !== 'live') return leaveRoom('ended');
+        const trouble = !r || r.status >= 500; // the network or the server, not a refusal
+        if (everIn.current && (trouble || retry < 6)) {
+          // Was in the meeting and the stream dropped: keep trying until it is back. A few failed
+          // tries with the meeting still open mean the teacher locked it, and then we say so.
+          setConn('reconnecting');
+          const next = trouble || opened ? 0 : retry + 1; // only refusals with the meeting open count
+          setTimeout(
+            () => es.current === source && reopen.current(next),
+            Math.min(15_000, 2000 * (trouble ? 3 : retry + 1)),
+          );
+          return;
+        }
+        setReason(
+          r?.ok ? (OWN.MEETING_LOCKED as string) : messageFor(r ? body.code : 'NETWORK', OWN),
+        );
+        leaveRoom('refused');
+      };
+      source.onmessage = (m) => {
+        const e = JSON.parse(m.data) as Record<string, unknown> & { type: string };
+        switch (e.type) {
+          case 'room': {
+            const v = e as unknown as RoomView;
+            setRoom(v);
+            if (v.you.admitted) setPhase('in');
+            break;
+          }
+          case 'ops':
+            for (const fn of listeners.current) fn(e.ops as { seq: number; op: Op }[]);
+            break;
+          case 'chat':
+            setMsgs((list) =>
+              list.some((x) => x.id === (e.m as Msg).id) ? list : [...list, e.m as Msg],
+            );
+            if (panelRef.current !== 'chat') setUnread((n) => n + 1);
+            break;
+          case 'caption': {
+            const key = Date.now() + Math.random();
+            setLines((l) =>
+              [...l, { key, name: e.name as string, text: e.text as string }].slice(-2),
+            );
+            setTimeout(() => setLines((l) => l.filter((x) => x.key !== key)), 8000);
+            break;
+          }
+          case 'joined':
+            toast(`${e.name} joined`);
+            break;
+          case 'left':
+            toast(`${e.name} left`);
+            break;
+          case 'share-request':
+            toast(`${e.name} asks to share their screen`);
+            break;
+          case 'share-allowed':
+            toast('The teacher allowed you to share your screen. Press Share screen.');
+            break;
+          case 'share-denied':
+            toast('The teacher did not allow screen sharing this time.');
+            break;
+          case 'share-stopped':
+            void rtc.current?.unpublish('screen', true).then(() => bump((n) => n + 1));
+            toast('Screen sharing was stopped.');
+            break;
+          case 'muted':
+            void rtc.current?.unpublish('audio', true).then(() => bump((n) => n + 1));
+            toast('The teacher muted your microphone.');
+            break;
+          case 'removed':
+            leaveRoom(e.banned ? 'banned' : 'removed');
+            break;
+          case 'rejected':
+            leaveRoom('rejected');
+            break;
+          case 'ended':
+            leaveRoom('ended');
+            break;
+        }
+      };
+    },
+    [info.id, code, leaveRoom, toast, loadChat],
+  );
+  reopen.current = openStream;
+
   const join = useCallback(() => {
     setPhase('connecting');
     setReason(null);
-    const source = new EventSource(`/api/meetings/${info.id}/stream`);
-    es.current = source;
-    let opened = false;
-    source.onopen = () => {
-      opened = true;
-      setConn('live');
-    };
-    source.onerror = async () => {
-      if (source.readyState !== EventSource.CLOSED) return setConn('reconnecting');
-      if (opened) {
-        setConn('reconnecting');
-        return;
-      }
-      // Refused before it opened: ask the join route why.
-      source.close();
-      const r = await fetch(`/api/meetings/join/${code}`, { credentials: 'same-origin' });
-      const body = (await r.json().catch(() => ({}))) as { code?: string; status?: string };
-      if (body.code === 'MEETING_BANNED') return leaveRoom('banned');
-      if (r.ok && body.status !== 'live') return leaveRoom('ended');
-      setReason(r.ok ? (OWN.MEETING_LOCKED as string) : messageFor(body.code, OWN));
-      leaveRoom('refused');
-    };
-    source.onmessage = (m) => {
-      const e = JSON.parse(m.data) as Record<string, unknown> & { type: string };
-      switch (e.type) {
-        case 'room': {
-          const v = e as unknown as RoomView;
-          setRoom(v);
-          if (v.you.admitted) setPhase('in');
-          break;
-        }
-        case 'ops':
-          for (const fn of listeners.current) fn(e.ops as { seq: number; op: Op }[]);
-          break;
-        case 'chat':
-          setMsgs((list) =>
-            list.some((x) => x.id === (e.m as Msg).id) ? list : [...list, e.m as Msg],
-          );
-          if (panelRef.current !== 'chat') setUnread((n) => n + 1);
-          break;
-        case 'caption': {
-          const key = Date.now() + Math.random();
-          setLines((l) =>
-            [...l, { key, name: e.name as string, text: e.text as string }].slice(-2),
-          );
-          setTimeout(() => setLines((l) => l.filter((x) => x.key !== key)), 8000);
-          break;
-        }
-        case 'joined':
-          toast(`${e.name} joined`);
-          break;
-        case 'left':
-          toast(`${e.name} left`);
-          break;
-        case 'share-request':
-          toast(`${e.name} asks to share their screen`);
-          break;
-        case 'share-allowed':
-          toast('The teacher allowed you to share your screen. Press Share screen.');
-          break;
-        case 'share-denied':
-          toast('The teacher did not allow screen sharing this time.');
-          break;
-        case 'share-stopped':
-          void rtc.current?.unpublish('screen', true).then(() => bump((n) => n + 1));
-          toast('Screen sharing was stopped.');
-          break;
-        case 'muted':
-          void rtc.current?.unpublish('audio', true).then(() => bump((n) => n + 1));
-          toast('The teacher muted your microphone.');
-          break;
-        case 'removed':
-          leaveRoom(e.banned ? 'banned' : 'removed');
-          break;
-        case 'rejected':
-          leaveRoom('rejected');
-          break;
-        case 'ended':
-          leaveRoom('ended');
-          break;
-      }
-    };
-  }, [info.id, code, leaveRoom, toast]);
+    everIn.current = false;
+    openStream(0);
+  }, [openStream]);
 
-  useEffect(() => () => leaveRoom('ended'), [leaveRoom]);
+  // Leaving the page only closes things. It must not set the phase: React runs this cleanup once right
+  // after mounting in development, and that used to show every live meeting as "This meeting has ended".
+  useEffect(() => shutDown, [shutDown]);
 
   // Once let in: chat history and (with video set up) the media session with the lobby choices.
   const admitted = phase === 'in';
   // biome-ignore lint/correctness/useExhaustiveDependencies: start once per admission; the lobby choices are read then
   useEffect(() => {
     if (!admitted) return;
-    void fetch(`/api/meetings/${info.id}/chat`, { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list: Msg[]) =>
-        setMsgs((cur) => [...list, ...cur.filter((m) => !list.some((x) => x.id === m.id))]),
-      );
+    loadChat();
     if (!info.video) return;
     const r = new MeetingRtc(info.id, () => bump((n) => n + 1));
     rtc.current = r;
-    void r
-      .start()
-      .then(async () => {
-        setRtcReady(true);
-        if (wantMic) await media('audio', true);
-        if (wantCam) await media('video', true);
-      })
-      .catch((e) => setMediaErr(messageFor(rtcErrorCode(e), OWN)));
+    void restartMedia({ mic: wantMic, cam: wantCam });
     return () => {
       r.close();
       setRtcReady(false);
     };
   }, [admitted, info.id, info.video]);
 
-  // Receive what the others send (everyone's audio, cameras, and the shared screen).
+  // The media connection itself failed (network change, laptop asleep): start a fresh one, a few times.
+  const rtcState = rtc.current?.state ?? 'off';
   useEffect(() => {
-    if (!room || !rtcReady || !rtc.current) return;
+    if (rtcState === 'connected') stateRestarts.current = 0;
+    else if (rtcState === 'failed' || rtcState === 'closed') {
+      if (stateRestarts.current < 4) {
+        stateRestarts.current += 1;
+        void restartMedia();
+      } else setMediaErr(GIVE_UP);
+    }
+  }, [rtcState, restartMedia]);
+
+  // The server forgot this person's media session (they were away longer than it waits): start again.
+  const serverMedia = room?.you.admitted ? room.you.media : undefined;
+  useEffect(() => {
+    if (serverMedia) hadMedia.current = true;
+    else if (serverMedia === false && hadMedia.current && info.video) void restartMedia();
+  }, [serverMedia, info.video, restartMedia]);
+
+  // Receive what the others send (everyone's audio, cameras, and the shared screen).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: syncTry only runs this again after a failed request
+  useEffect(() => {
+    const r = rtc.current;
+    if (!room || !rtcReady || !r) return;
     const want = room.people
       .filter((p) => p.userId !== room.you.userId)
       .flatMap((p) =>
@@ -393,8 +500,27 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
           trackName,
         })),
       );
-    void rtc.current.sync(want).catch(() => undefined);
-  }, [room, rtcReady]);
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    r.sync(want).then(
+      () => {
+        syncFails.current = 0;
+      },
+      () => {
+        if (!live) return;
+        // One failed request must not leave people unseen until the room happens to change again.
+        syncFails.current += 1;
+        if (syncFails.current >= 4) {
+          syncFails.current = 0;
+          void restartMedia(); // a fresh session clears whatever got stuck
+        } else timer = setTimeout(() => setSyncTry((n) => n + 1), 1500 * syncFails.current);
+      },
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [room, rtcReady, syncTry, restartMedia]);
 
   /** What the recording shows (spec change 1): shared screen, else the whiteboard, else cameras. */
   const picture = useCallback(() => {
@@ -575,7 +701,7 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
               {info.video ? (
                 <div className="row">
                   <label className="mt-check">
-                    <input
+                    <input className="switch"
                       type="checkbox"
                       checked={wantMic}
                       onChange={(e) => setWantMic(e.target.checked)}
@@ -583,7 +709,7 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
                     Microphone on
                   </label>
                   <label className="mt-check">
-                    <input
+                    <input className="switch"
                       type="checkbox"
                       checked={wantCam}
                       onChange={(e) => setWantCam(e.target.checked)}
@@ -788,7 +914,7 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
                       ] as const
                     ).map(([action, key, label]) => (
                       <label key={action} className="mt-check">
-                        <input
+                        <input className="switch"
                           type="checkbox"
                           checked={room.settings[key]}
                           onChange={(e) => void act({ action, on: e.target.checked })}

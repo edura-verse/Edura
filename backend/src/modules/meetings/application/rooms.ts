@@ -67,7 +67,9 @@ export class Rooms {
     const sharer = inRoom.find((p) => p.tracks.screen)?.userId ?? null;
     return {
       type: 'room',
-      you: { userId, host, admitted: me?.admitted ?? false },
+      // `media`: the server holds this person's video session. It is gone after a long drop (the room
+      // forgets someone away longer than the grace), and the browser then starts a new one.
+      you: { userId, host, admitted: me?.admitted ?? false, media: !!me?.rtc },
       settings: room.settings,
       // Someone still in the waiting room does not see who is inside.
       people: (me?.admitted ? inRoom : []).map((p) => ({

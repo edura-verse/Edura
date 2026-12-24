@@ -655,6 +655,29 @@ describe('video and screen sharing (Cloudflare Realtime, faked)', () => {
     s.leave();
   });
 
+  it('tells a person whether the server still holds their video session, so a browser that was away too long starts a new one', async () => {
+    const m = await live();
+    const t = await enter(W.teacher.cookie, m.id);
+    const s = await enter(W.s1.cookie, m.id);
+    const media = (c: { room: () => unknown }) =>
+      (c.room() as { you: { media?: boolean } } | undefined)?.you.media;
+    await s.waitFor((e) => e.type === 'room');
+    expect(media(s)).toBe(false); // in the room, no video session yet
+    await made(h.call('POST', `/meetings/${m.id}/rtc/session`, W.s1.cookie));
+    await s.waitFor((e) => e.type === 'room' && (e.you as { media?: boolean }).media === true);
+    expect(media(s)).toBe(true);
+    // The first browser goes away for longer than the grace; its video session is cut with it.
+    s.leave();
+    await sleep(700); // the test grace is 300 ms
+    const back = await enter(W.s1.cookie, m.id);
+    await back.waitFor((e) => e.type === 'room');
+    expect(media(back)).toBe(false); // a new arrival: the browser must ask for a new session
+    await made(h.call('POST', `/meetings/${m.id}/rtc/session`, W.s1.cookie));
+    await back.waitFor((e) => e.type === 'room' && (e.you as { media?: boolean }).media === true);
+    t.leave();
+    back.leave();
+  });
+
   it('cuts a removed student’s media and a muted student’s microphone at the SFU', async () => {
     const m = await live();
     const t = await enter(W.teacher.cookie, m.id);

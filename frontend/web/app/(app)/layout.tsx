@@ -28,7 +28,13 @@ interface Plan {
 }
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const session = await requireSession({ allowWithoutMfa: true });
+  // The layout only draws the frame; each page enforces the first-run steps for itself (a layout
+  // does not run again on client navigation), so it must not redirect from the pages that do them.
+  const session = await requireSession({
+    allowWithoutMfa: true,
+    allowTwoStepSetup: true,
+    allowBranding: true,
+  });
   // Trial banner: shown to people who may see the subscription, from the real subscription record.
   const plan = session.permissions.includes('settings:read')
     ? await apiGet<Plan>('/billing')
@@ -80,7 +86,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <SiteFooter compact />
       <Assistant />
       {session.mfaRequired && !session.mfaVerified ? (
-        <MfaPrompt />
+        <MfaPrompt forced={session.roles.includes('owner')} />
       ) : (
         <>
           {session.roles.some((r) => r !== 'student' && r !== 'guardian') &&

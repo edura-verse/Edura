@@ -210,7 +210,7 @@ export function Topbar({
         </div>
         <div className="sb-school">
           {brand?.hasLogo ? (
-            <SchoolLogo code={brand.code} height={28} />
+            <SchoolLogo code={brand.code} height={28} version={brand.version} />
           ) : (
             <Icon name="home" size={22} />
           )}

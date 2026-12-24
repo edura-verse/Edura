@@ -24,6 +24,11 @@ export interface StaffRow {
   campusIds?: (string | null)[] | null;
 }
 
+/** Same split as the Teachers and Administrators cards on the page: a teacher, or else an administrator. */
+function roleLabel(r: StaffRow): 'Teacher' | 'Administrator' {
+  return r.isTeacher ? 'Teacher' : 'Administrator';
+}
+
 export function StaffTable({
   rows,
   canManage,
@@ -47,7 +52,7 @@ export function StaffTable({
     r.employeeId,
     r.designation,
     r.department,
-    r.role === 'owner' ? 'administrator' : 'teacher',
+    roleLabel(r).toLowerCase(),
     r.specialization,
     campusOf(r),
     ...(r.subjects ?? []).map((j) => j.name),
@@ -97,7 +102,7 @@ export function StaffTable({
                   </Link>
                 </td>
                 <td>
-                  <span className="status">{r.role === 'owner' ? 'Administrator' : 'Teacher'}</span>
+                  <span className="status">{roleLabel(r)}</span>
                 </td>
                 <td>
                   <StatusBadge status={r.status} />

@@ -152,7 +152,7 @@ export function ProviderForm({ p }: { p: Provider }) {
         );
       })}
       <label className="check">
-        <input type="checkbox" name="enabled" defaultChecked={p.enabled} />
+        <input className="switch" type="checkbox" name="enabled" defaultChecked={p.enabled} />
         <span>Switched on</span>
       </label>
       {msg && (

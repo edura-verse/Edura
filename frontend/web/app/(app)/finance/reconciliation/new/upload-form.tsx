@@ -126,7 +126,7 @@ export function UploadForm({ saved }: { saved: Mapping | null }) {
         <input name="credit" defaultValue={saved?.credit ?? 'Credit'} required maxLength={80} />
       </label>
       <label className="check">
-        <input type="checkbox" name="save" defaultChecked /> Remember these columns for next time
+        <input className="switch" type="checkbox" name="save" defaultChecked /> Remember these columns for next time
       </label>
       {error && (
         <p role="alert" className="alert">

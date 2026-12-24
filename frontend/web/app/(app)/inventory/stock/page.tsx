@@ -74,7 +74,7 @@ export default async function Stock({
           </select>
         </label>
         <label className="check">
-          <input type="checkbox" name="low" value="1" defaultChecked={sp.low === '1'} />
+          <input className="switch" type="checkbox" name="low" value="1" defaultChecked={sp.low === '1'} />
           <span>Only low stock</span>
         </label>
         <button className="btn" type="submit">

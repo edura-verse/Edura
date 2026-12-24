@@ -36,7 +36,7 @@ export function NotificationPrefs({ prefs }: { prefs: Pref[] }) {
       </p>
       {prefs.map((p) => (
         <label key={p.channel} className="check">
-          <input
+          <input className="switch"
             type="checkbox"
             checked={state[p.channel]}
             onChange={(e) => change(p.channel, e.target.checked)}

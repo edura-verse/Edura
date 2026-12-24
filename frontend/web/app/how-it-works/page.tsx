@@ -244,6 +244,45 @@ const COMPARE: { row: string; paper: string; erp: string; lms: string; edura: st
   },
 ];
 
+/**
+ * Every cookie Edura sets for schools, teachers, students and parents (the cookie notice links here).
+ * Keep this in step with the code: edura_session (identity module), edura_view / edura_mask /
+ * edura_next (proxy.ts, url-mask.tsx), edura_trial_hidden ((app)/trial-band.tsx), edura_cookie_notice
+ * (cookie-notice.tsx). No analytics or advertising cookies exist; a new cookie must be listed here.
+ */
+const COOKIES: { name: string; what: string; how: string }[] = [
+  {
+    name: 'edura_session',
+    what: 'Keeps you signed in. Set when you sign in. Your browser holds it privately, so scripts on the page cannot read it. Browsers may show its name as __Host-edura_session.',
+    how: 'Up to 24 hours, or until you sign out',
+  },
+  {
+    name: 'edura_view',
+    what: 'Remembers which page you have open, so the address bar can stay on your organization’s code and a refresh brings you back to the same page.',
+    how: 'Up to 7 days',
+  },
+  {
+    name: 'edura_mask',
+    what: 'Remembers the organization code shown in the address bar.',
+    how: 'Up to 7 days',
+  },
+  {
+    name: 'edura_next',
+    what: 'While you are signed out, remembers the page you asked for, so you land on it after you sign in.',
+    how: '15 minutes',
+  },
+  {
+    name: 'edura_trial_hidden',
+    what: 'Remembers that you hid the free-trial band today. Only set if you press ×.',
+    how: '1 day',
+  },
+  {
+    name: 'edura_cookie_notice',
+    what: 'Remembers that you have seen the cookie notice, so it does not come back.',
+    how: '1 year',
+  },
+];
+
 export default function HowItWorks() {
   return (
     <SiteShell>
@@ -375,6 +414,50 @@ export default function HowItWorks() {
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <section id="cookies" className="rg-section" aria-labelledby="cookies-title">
+        <div className="rg-wrap">
+          <SectionLabel n="§ 04">Cookies</SectionLabel>
+          <h2 id="cookies-title" className="rg-display-l" style={{ maxWidth: 900 }}>
+            Only the cookies it needs.
+          </h2>
+          <p className="rg-body-l" style={{ maxWidth: 640, marginTop: 18 }}>
+            Edura sets a handful of small cookies to keep you signed in and to remember your place.
+            None is used for advertising or to track you, and nothing is shared with anyone. These
+            are the cookies Edura sets.
+          </p>
+          <div className="rg-scroll">
+            <table className="rg-compare rg-cookies">
+              <thead>
+                <tr>
+                  <th scope="col">Cookie</th>
+                  <th scope="col">What it does</th>
+                  <th scope="col">How long</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COOKIES.map((c) => (
+                  <tr key={c.name}>
+                    <th scope="row">{c.name}</th>
+                    <td>{c.what}</td>
+                    <td>{c.how}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="rg-body-s" style={{ maxWidth: 760, marginTop: 24 }}>
+            Edura also keeps a few small preferences in your browser’s own storage, which is not a
+            cookie: whether sounds are on, your caption language in meetings, where the Rahbar
+            button sits, and (on the Basic and Standard plans) when a sponsored page was last shown.
+          </p>
+          <p className="rg-body-s" style={{ maxWidth: 760, marginTop: 16 }}>
+            Pages that are not Edura’s can add cookies of their own, for example the spam check on
+            the public enquiry form (Cloudflare Turnstile) and, on the Basic and Standard plans, the
+            sponsored pages that open in a new tab. Edura does not control those.
+          </p>
         </div>
       </section>
 

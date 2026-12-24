@@ -152,19 +152,15 @@ html:has(.app.rgp) body {
 .app.rgp .sb-brand {
   padding: 0 22px;
 }
+/* The logo is an SVG (<Logo />): chalk letters, and a pale red ring so it reads on the chalkboard. */
 .app.rgp .sb-brand .logo {
+  --logo-ring: var(--margin-red-soft, #f5e2db);
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font: italic 400 1.875rem / 1 var(--serif);
-  letter-spacing: -0.02em;
   color: var(--chalk);
 }
-.app.rgp .sb-brand .logo::before {
-  width: 3px;
-  height: 28px;
-  content: "";
-  background: var(--margin-red);
+.app.rgp .sb-brand .logo-art {
+  height: 3rem;
 }
 .app.rgp .sb-brand small {
   display: none;
@@ -419,11 +415,8 @@ html:has(.app.rgp) body {
   .app.rgp .sidebar.rail .sb-nav > button.drawn {
     box-shadow: none;
   }
-  .app.rgp .sidebar.rail .sb-brand .logo {
-    font-size: 1.125rem;
-  }
-  .app.rgp .sidebar.rail .sb-brand .logo::before {
-    height: 18px;
+  .app.rgp .sidebar.rail .sb-brand .logo-mark-art {
+    height: 2.5rem;
   }
   .app.rgp .sidebar.rail .sb-school {
     margin-inline: 10px;
@@ -557,8 +550,11 @@ html:has(.app.rgp) body {
   border-radius: 0;
 }
 .app.rgp .topbar-logo .logo {
-  font: italic 400 1.5rem / 1 var(--serif);
-  color: var(--ink);
+  --logo-ring: var(--margin-red);
+  color: var(--chalkboard);
+}
+.app.rgp .topbar-logo .logo-art {
+  height: 2.5rem;
 }
 @media (max-width: 900px) {
   .app.rgp .topbar {
@@ -578,6 +574,7 @@ html:has(.app.rgp) body {
     border-bottom: 0;
   }
   .app.rgp .topbar-logo .logo {
+    --logo-ring: var(--margin-red-soft, #f5e2db);
     color: var(--chalk);
   }
   .app.rgp .topbar .search-trigger kbd {
@@ -3072,4 +3069,380 @@ html:has(.app.rgp) body {
 }
 .app.rgp .store-steps li > .step-back:hover strong {
   text-decoration: underline;
+}
+
+/* ---------- School settings tabs and the Branding tab (Figma T15, T33, O23, T34) ---------- */
+.app.rgp .set-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+.app.rgp .set-nav {
+  display: grid;
+}
+.app.rgp .set-nav > :is(a, span) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 12px 11px 14px;
+  font: 400 0.875rem / 1.2 var(--sans);
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+}
+.app.rgp .set-nav > a:hover {
+  color: var(--ink);
+}
+.app.rgp .set-nav > .on {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--sheet);
+  border-left-color: var(--margin-red);
+}
+.app.rgp .set-nav > .off {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.app.rgp .set-num {
+  font: 500 0.625rem / 1 var(--rmono);
+  letter-spacing: 0.09em;
+  color: var(--ink-faint);
+}
+.app.rgp .set-nav > .on .set-num {
+  color: var(--margin-red);
+}
+.app.rgp .set-head {
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .set-head h2 {
+  margin: 0 0 4px;
+}
+.app.rgp .set-head p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.app.rgp .brand-tab {
+  display: grid;
+  gap: 28px;
+}
+.app.rgp .brand-note {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin: 0;
+  padding: 13px 18px;
+}
+.app.rgp .brand-kicker {
+  font: 500 0.625rem / 1 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pen-blue);
+}
+.app.rgp .notice.ok .brand-kicker {
+  color: var(--chalkboard);
+}
+.app.rgp .brand-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px 36px;
+  align-items: start;
+}
+.app.rgp .brand-fields {
+  display: grid;
+  gap: 26px;
+}
+.app.rgp .brand-field {
+  display: grid;
+  gap: 10px;
+}
+.app.rgp :is(.brand-label, label.brand-field) {
+  font: 500 0.75rem / 1.4 var(--rmono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.app.rgp label.brand-field input {
+  padding: 10px 0;
+  font: 400 1.125rem / 1.2 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app.rgp .brand-logo-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.app.rgp .brand-logo-actions {
+  display: grid;
+  gap: 8px;
+}
+.app.rgp .brand-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.app.rgp .brand-tile i {
+  font: italic 400 2.5rem / 1 var(--serif);
+  color: #fff;
+}
+.app.rgp :is(.brand-tile, .brand-mini) img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.app.rgp .brand-swatches {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.app.rgp .swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+.app.rgp .swatch.on {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.app.rgp input.brand-picker {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--line);
+}
+.app.rgp input.brand-hex {
+  width: 96px;
+  padding: 6px 0 6px 10px;
+  font: 500 0.875rem / 1.2 var(--rmono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.app.rgp .brand-address {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1.5px solid var(--ink);
+}
+.app.rgp .brand-address a {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 400 1.125rem / 1.3 var(--sans);
+  color: var(--ink);
+  text-decoration: none;
+}
+.app.rgp .brand-address a strong {
+  font-weight: 600;
+}
+.app.rgp .brand-address a span {
+  color: var(--ink-soft);
+}
+
+.app.rgp .brand-preview {
+  display: grid;
+  gap: 14px;
+}
+.app.rgp .brand-card,
+.app.rgp .brand-bar {
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .brand-band {
+  height: 10px;
+}
+.app.rgp .brand-card-body {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.app.rgp .brand-card-body p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.app.rgp .brand-id {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.app.rgp .brand-id strong {
+  font: 400 1.5rem / 1.1 var(--serif);
+  overflow-wrap: anywhere;
+}
+.app.rgp .brand-mini {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.app.rgp .brand-mini i {
+  font: italic 400 1.5rem / 1 var(--serif);
+  color: #fff;
+}
+.app.rgp .brand-mini.small {
+  width: 26px;
+  height: 26px;
+}
+.app.rgp .brand-mini.small i {
+  font-size: 0.9375rem;
+}
+.app.rgp .brand-fake {
+  display: block;
+  padding: 18px 0 2px;
+  font: 500 0.625rem / 1 var(--rmono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--ink);
+}
+.app.rgp .brand-fake-btn {
+  display: block;
+  padding: 11px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #fff;
+  text-align: center;
+}
+.app.rgp .brand-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.app.rgp .brand-bar strong {
+  font-size: 0.875rem;
+}
+.app.rgp .brand-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--chalkboard);
+  border-radius: 50%;
+}
+.app.rgp .brand-rule {
+  height: 4px;
+}
+.app.rgp .brand-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.app.rgp .brand-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  padding-top: 20px;
+  border-top: 1.5px solid var(--ink);
+}
+.app.rgp .brand-actions .hand-note {
+  margin: 0;
+}
+@media (width <= 900px) {
+  .app.rgp .set-shell,
+  .app.rgp .brand-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .app.rgp .brand-actions {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ---------- Branding: your own domain (Figma T35) ---------- */
+.app.rgp .brand-tab + .brand-tab {
+  margin-top: 48px;
+}
+.app.rgp .dom-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: end;
+  max-width: 640px;
+}
+.app.rgp .dom-card {
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+}
+.app.rgp .dom-card > p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.app.rgp .dom-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+}
+.app.rgp .dom-title strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 1.125rem / 1.3 var(--sans);
+}
+.app.rgp .dom-records {
+  width: 100%;
+  border-collapse: collapse;
+}
+.app.rgp .dom-records :is(th, td) {
+  padding: 9px 12px 9px 0;
+  text-align: left;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--rule, var(--ink-faint));
+}
+.app.rgp .dom-records th {
+  font: 500 0.625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.app.rgp .dom-records code {
+  font: 400 0.75rem / 1.5 var(--rmono);
+  overflow-wrap: anywhere;
+}
+.app.rgp .dom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+.app.rgp .dom-actions .hand-note {
+  flex: 1 1 220px;
+  margin: 0;
+}
+@media (width <= 900px) {
+  .app.rgp .dom-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

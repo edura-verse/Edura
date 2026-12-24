@@ -49,7 +49,7 @@ export function SettingsForm({ initial }: { initial: AiSettings }) {
   return (
     <form onSubmit={onSubmit} className="form card card-body">
       <label className="check">
-        <input type="checkbox" name="enabled" defaultChecked={initial.enabled} /> Let people in this
+        <input className="switch" type="checkbox" name="enabled" defaultChecked={initial.enabled} /> Let people in this
         organization use the AI tools
       </label>
       <label>

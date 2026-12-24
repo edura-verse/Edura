@@ -32,41 +32,66 @@ import { institutions, orgPaymentDetails } from '../../tenancy/infrastructure/sc
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 /** One row per institution: profile and academic/locale configuration. */
-export const institutionSettings = pgTable('institution_settings', {
-  institutionId: uuid('institution_id')
-    .primaryKey()
-    .references(() => institutions.id),
-  displayName: text('display_name'),
-  address: text('address'),
-  /** Asked at registration (2026-12-09) so Edura knows where each organization is. */
-  city: text('city'),
-  phone: text('phone'),
-  email: text('email'),
-  timezone: text('timezone').notNull().default('Asia/Karachi'),
-  currency: text('currency').notNull().default('PKR'),
-  locale: text('locale').notNull().default('en'),
-  brandColor: text('brand_color'),
-  // Printed on fee vouchers (bank details moved to org_payment_details, 0054). The logo is a PNG or JPEG of at most 500 KB (checked on upload).
-  logo: bytea('logo'),
-  logoType: text('logo_type'),
-  /** Where this institute's families pay; null = the organization default (migration 0054). */
-  paymentDetailId: uuid('payment_detail_id').references(() => orgPaymentDetails.id, {
-    onDelete: 'set null',
-  }),
-  passingPercent: integer('passing_percent').notNull().default(40),
-  libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
-  /** ISO weekdays 1 = Monday ... 7 = Sunday. */
-  workingDays: smallint('working_days').array().notNull().default(sql`'{1,2,3,4,5,6}'`),
-  /** Class leaderboard weights per part (spec 2026-12-08); the parts a class has no data for drop out. */
-  leaderboardWeights: jsonb('leaderboard_weights')
-    .notNull()
-    .default(
-      sql`'{"exams":30,"tests":20,"quizzes":15,"attendance":15,"homework":10,"behaviour":10}'::jsonb`,
+export const institutionSettings = pgTable(
+  'institution_settings',
+  {
+    institutionId: uuid('institution_id')
+      .primaryKey()
+      .references(() => institutions.id),
+    displayName: text('display_name'),
+    address: text('address'),
+    /** Asked at registration (2026-12-09) so Edura knows where each organization is. */
+    city: text('city'),
+    phone: text('phone'),
+    email: text('email'),
+    timezone: text('timezone').notNull().default('Asia/Karachi'),
+    currency: text('currency').notNull().default('PKR'),
+    locale: text('locale').notNull().default('en'),
+    brandColor: text('brand_color'),
+    // Printed on fee vouchers (bank details moved to org_payment_details, 0054). The logo is a PNG or JPEG of at most 500 KB (checked on upload).
+    logo: bytea('logo'),
+    logoType: text('logo_type'),
+    /**
+     * True from sign-up until the owner saves the organization's branding (migration 0075): the web
+     * app then holds the owner on the Branding screen. False for every organization that already exists.
+     */
+    brandingPending: boolean('branding_pending').notNull().default(false),
+    /**
+     * A domain the organization owns (zenithofficial.com): its people can also sign in at
+     * edura.<domain>. Lower-case; live only once `customDomainVerifiedAt` is set, which happens when the
+     * token below has been found in a DNS TXT record at the domain (migration 0076).
+     */
+    customDomain: text('custom_domain'),
+    customDomainToken: text('custom_domain_token'),
+    customDomainVerifiedAt: timestamp('custom_domain_verified_at', { withTimezone: true }),
+    /** Where this institute's families pay; null = the organization default (migration 0054). */
+    paymentDetailId: uuid('payment_detail_id').references(() => orgPaymentDetails.id, {
+      onDelete: 'set null',
+    }),
+    passingPercent: integer('passing_percent').notNull().default(40),
+    libraryFinePerDayMinor: integer('library_fine_per_day_minor').notNull().default(500),
+    /** ISO weekdays 1 = Monday ... 7 = Sunday. */
+    workingDays: smallint('working_days').array().notNull().default(sql`'{1,2,3,4,5,6}'`),
+    /** Class leaderboard weights per part (spec 2026-12-08); the parts a class has no data for drop out. */
+    leaderboardWeights: jsonb('leaderboard_weights')
+      .notNull()
+      .default(
+        sql`'{"exams":30,"tests":20,"quizzes":15,"attendance":15,"homework":10,"behaviour":10}'::jsonb`,
+      ),
+    /** The built-in template pathway certificates print with. */
+    certificateTemplate: text('certificate_template').notNull().default('classic-navy'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'institution_settings_custom_domain_format',
+      sql`${t.customDomain} IS NULL OR ${t.customDomain} ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'`,
     ),
-  /** The built-in template pathway certificates print with. */
-  certificateTemplate: text('certificate_template').notNull().default('classic-navy'),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+    uniqueIndex('institution_settings_custom_domain_verified')
+      .on(t.customDomain)
+      .where(sql`${t.customDomainVerifiedAt} IS NOT NULL`),
+  ],
+);
 
 export const academicSessions = pgTable(
   'academic_sessions',

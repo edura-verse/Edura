@@ -14,6 +14,36 @@ services:
       interval: 3s
       retries: 20
 
+  # Optional shared cache for the API (REDIS_URL). Off by default; to use it:
+  #   REDIS_URL=redis://redis:6379 docker compose --profile cache up
+  # The API runs fine without it (each process keeps its own in-process caches). It is only a cache:
+  # nothing is saved to disk, memory is capped, and the entries closest to expiring go first (the
+  # short-lived cache entries before the day-long counters that invalidate them).
+  # Loopback only and no password, like a dev database: production needs a private network or auth.
+  redis:
+    profiles: ["cache"]
+    image: valkey/valkey:8-alpine
+    user: "999:999" # the image's own account, so no capabilities are needed to drop privileges
+    command:
+      - valkey-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - volatile-ttl
+    ports: ["127.0.0.1:6379:6379"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      retries: 20
+
   # One-shot: creates roles/database (as admin) then applies migrations (as app_migrator).
   migrate:
     build: { context: ., dockerfile: backend/Dockerfile }
@@ -44,6 +74,7 @@ services:
       DATABASE_URL: postgres://app_runtime:${RUNTIME_PASSWORD:?set RUNTIME_PASSWORD in .env}@postgres:5432/edura
       WEB_ORIGINS: http://localhost:3000
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY in .env}
+      REDIS_URL: ${REDIS_URL:-} # empty = in-process caches only (see the redis service)
 
 volumes:
   pgdata:

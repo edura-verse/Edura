@@ -149,7 +149,7 @@ export default async function Items({
           </select>
         </label>
         <label className="check">
-          <input type="checkbox" name="archived" value="1" defaultChecked={sp.archived === '1'} />
+          <input className="switch" type="checkbox" name="archived" value="1" defaultChecked={sp.archived === '1'} />
           <span>Show archived</span>
         </label>
         <button className="btn" type="submit">

@@ -37,7 +37,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         <div className="rg-bar">
           <div className="rg-wrap">
             <Link href="/home" className="rg-logo" aria-label="Edura home">
-              edura
+              <Logo />
             </Link>
             <nav aria-label="Site">
               {links.map((l) => (
@@ -73,13 +73,14 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       <footer className="rg-footer">
         <div className="rg-wrap">
           <Link href="/home" className="rg-logo on-dark" aria-label="Edura home">
-            edura
+            <Logo />
           </Link>
           <nav aria-label="Footer">
             <Link href="/how-it-works">How it works</Link>
             <Link href="/pricing">Pricing</Link>
             <Link href="/how-it-works#guide">Guide</Link>
             <Link href="/home#faq">Questions</Link>
+            <Link href="/how-it-works#cookies">Cookies</Link>
             {/* Edura staff sign-in (spec 2026-11-09). A full page load, so the URL mask stays off. */}
             {PORTAL_ON && <a href={`/${PORTAL_PATH}`}>Edura internal</a>}
           </nav>
@@ -102,6 +103,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
           <Link href="/pricing">Pricing</Link>
           <Link href="/how-it-works#guide">Guide</Link>
           <Link href="/home#faq">Questions</Link>
+          <Link href="/how-it-works#cookies">Cookies</Link>
           {!compact && PORTAL_ON && <a href={`/${PORTAL_PATH}`}>Edura internal</a>}
         </nav>
         <small>© {year} Edura</small>

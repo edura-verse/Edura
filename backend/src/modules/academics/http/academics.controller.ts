@@ -108,6 +108,12 @@ const settings = z.object({
   workingDays: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).optional(),
 });
 
+/** The owner's first-run branding step: a name and a colour are both required. */
+const branding = z.object({
+  displayName: z.string().trim().min(2).max(100),
+  brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+
 const LOGO_MAX = 500 * 1024;
 /** PNG or JPEG only, judged by the file's own bytes rather than what the browser claims. */
 function logoType(b: Buffer) {
@@ -133,6 +139,18 @@ export class AcademicsController {
   @HttpCode(204)
   async putSettings(@Auth() a: AuthContext, @Body() raw: unknown) {
     await this.svc.updateSettings(actorOf(a), settings.parse(raw));
+  }
+
+  /**
+   * Saves the name and colour everyone sees and marks the organization's branding as chosen, which
+   * opens the portal for an owner who was held on the Branding screen. Safe to repeat: it is also how
+   * the Branding tab saves later.
+   */
+  @RequirePermission('settings:manage')
+  @Put('settings/branding')
+  @HttpCode(204)
+  async putBranding(@Auth() a: AuthContext, @Body() raw: unknown) {
+    await this.svc.confirmBranding(actorOf(a), branding.parse(raw));
   }
 
   /** The school logo printed on fee vouchers: raw PNG or JPEG bytes, at most 500 KB. */

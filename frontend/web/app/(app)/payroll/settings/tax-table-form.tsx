@@ -174,7 +174,7 @@ export function TaxTableForm({ table }: { table?: TaxTable }) {
       </fieldset>
       {table && (
         <label className="check">
-          <input type="checkbox" name="active" defaultChecked={table.active} />
+          <input className="switch" type="checkbox" name="active" defaultChecked={table.active} />
           <span>In use</span>
         </label>
       )}

@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { API_ORIGIN } from './api-origin';
+import { mainHost } from './school-host';
 
 export interface SchoolBrand {
   code: string;
@@ -33,5 +34,5 @@ export async function schoolForSignIn(): Promise<SchoolBrand | null> {
   if (brand) return brand;
   const host = (await headers()).get('host') ?? '';
   const proto = process.env.NODE_ENV === 'production' ? 'https' : 'http';
-  redirect(`${proto}://${host.split('.').slice(1).join('.')}/login`);
+  redirect(`${proto}://${mainHost(host) ?? host}/login`);
 }

@@ -61,7 +61,7 @@ function downloadPdf(codes: string[]) {
   URL.revokeObjectURL(url);
 }
 
-export function MfaSetup({ enabled }: { enabled: boolean }) {
+export function MfaSetup({ enabled, next }: { enabled: boolean; next?: string }) {
   const router = useRouter();
   const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [recovery, setRecovery] = useState<string[] | null>(null);
@@ -136,6 +136,8 @@ export function MfaSetup({ enabled }: { enabled: boolean }) {
               className="btn secondary"
               onClick={() => {
                 setRecovery(null); // the codes are held in this component, so a refresh alone keeps them on screen
+                // A new owner goes on to the branding step; anyone else stays here.
+                if (next) router.replace(next);
                 router.refresh();
               }}
             >

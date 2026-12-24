@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
+import { SharedCache } from '../../../platform/cache/shared-cache.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertTeacher } from '../../courses/application/courses.service.js';
 import { courses } from '../../courses/infrastructure/schema.js';
+import { institutionScope } from '../../identity/application/sessions.service.js';
 import {
   academicSessions,
   CLASS_LEVELS,
@@ -86,7 +88,10 @@ const yearFilter = (col: string, picked: string | null | undefined, current: str
 
 @Injectable()
 export class AcademicsService extends TenantService {
-  constructor(@Inject(Db) db: Db) {
+  constructor(
+    @Inject(Db) db: Db,
+    @Inject(SharedCache) private readonly cache: SharedCache,
+  ) {
     super(db);
   }
 
@@ -120,6 +125,8 @@ export class AcademicsService extends TenantService {
         hasPaymentDetails:
           (await tx.execute(sql`select 1 from org_payment_details limit 1`)).rows.length > 0,
         configured: Boolean(row),
+        // True from sign-up until the owner saves the branding (migration 0075).
+        brandingPending: row?.brandingPending ?? false,
       };
     });
   }
@@ -133,8 +140,8 @@ export class AcademicsService extends TenantService {
     return row?.bytes && row.type ? { bytes: row.bytes, type: row.type } : null;
   }
 
-  updateSettings(a: Actor, input: Partial<typeof institutionSettings.$inferInsert>) {
-    return this.tenant(a, async (tx) => {
+  async updateSettings(a: Actor, input: Partial<typeof institutionSettings.$inferInsert>) {
+    await this.tenant(a, async (tx) => {
       const values = { ...input, institutionId: a.institutionId, updatedAt: new Date() };
       await tx
         .insert(institutionSettings)
@@ -144,6 +151,39 @@ export class AcademicsService extends TenantService {
         fields: Object.keys(input),
       });
     });
+    await this.forgetBrand(a);
+  }
+
+  /**
+   * The owner's first-run step: the name and colour everyone sees (the logo is saved by its own
+   * call before this one). Clears the pending flag, so the portal opens.
+   */
+  async confirmBranding(a: Actor, input: { displayName: string; brandColor: string }) {
+    await this.tenant(a, async (tx) => {
+      const values = {
+        displayName: input.displayName,
+        brandColor: input.brandColor.toLowerCase(),
+        brandingPending: false,
+        institutionId: a.institutionId,
+        updatedAt: new Date(),
+      };
+      await tx
+        .insert(institutionSettings)
+        .values(values)
+        .onConflictDoUpdate({ target: institutionSettings.institutionId, set: values });
+      await this.audit(tx, a, 'settings.branding_saved', 'institution_settings', a.institutionId, {
+        fields: ['displayName', 'brandColor'],
+      });
+    });
+    await this.forgetBrand(a);
+  }
+
+  /**
+   * /auth/me caches the name, colour, logo flag and pending flag (cosmetic, but a saved change must
+   * show on the very next page): drop that institution's cached entries.
+   */
+  private forgetBrand(a: Actor) {
+    return this.cache.forget(institutionScope(a.institutionId));
   }
 
   // ── Academic periods ───────────────────────────────────────────────────

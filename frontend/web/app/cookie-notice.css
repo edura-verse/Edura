@@ -1,0 +1,170 @@
+/*
+ * The cookie notice (Figma "edura" page 04 Kit/Cookie notice; page 06 O20 portal, O21 public site,
+ * O22 phone). It is mounted in the root layout, outside both `.rg` (public pages) and `.app.rgp`
+ * (portal), so it carries its own copy of the Register tokens; the font variables come from the
+ * `rgFonts` class the layout puts on it.
+ */
+.cookie-note {
+  --sheet: #fbf8f1;
+  --ink: #1c2420;
+  --ink-soft: #4b5650;
+  --margin-red: #b23a27;
+  --pen-blue: #23458f;
+  --chalk: #edebe0;
+  --chalkboard: #1f4d3d;
+  --chalkboard-deep: #143628;
+
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  z-index: 30; /* under the Rahbar panel (40) and pop-ups, over the page */
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 20px 24px 20px 40px;
+  font-family: var(--rg-sans), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 0 18px 40px -8px rgb(28 36 33 / 0.18);
+  animation: cn-in 0.25s ease-out;
+}
+@keyframes cn-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cookie-note {
+    animation: none;
+  }
+}
+/* The signed-in portal: centred in the page beside the sidebar, never over Sign out. */
+@media (min-width: 901px) {
+  body:has(.app.rgp) .cookie-note {
+    left: 264px;
+    right: 0;
+  }
+}
+/* The book's red margin line. */
+.cookie-note::before {
+  position: absolute;
+  inset: -1.5px auto -1.5px 18.5px;
+  width: 3px;
+  content: "";
+  background: var(--margin-red);
+}
+.cookie-note :focus-visible {
+  outline: 2px solid var(--pen-blue);
+  outline-offset: 3px;
+}
+
+.cn-text {
+  flex: 1;
+  min-width: 0;
+}
+.cn-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0 0 6px;
+}
+.cn-kicker {
+  font:
+    500 10px / 1.3 var(--rg-mono),
+    ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+.cn-note {
+  font:
+    400 16px / normal var(--rg-hand),
+    "Comic Sans MS",
+    cursive;
+  color: var(--pen-blue);
+}
+.cn-body {
+  margin: 0;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--ink-soft);
+}
+.cn-actions {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+.cn-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0 2px;
+  font:
+    500 15px / 1.2 var(--rg-sans),
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid var(--margin-red);
+}
+.cn-link:hover {
+  color: var(--margin-red);
+}
+.cn-arrow {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+.cn-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 24px;
+  font:
+    500 15px / 1.2 var(--rg-sans),
+    system-ui,
+    sans-serif;
+  color: var(--chalk);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--chalkboard);
+  border: 0;
+  border-bottom: 3px solid var(--chalkboard-deep);
+  border-radius: 2px;
+  transition:
+    transform 0.12s ease,
+    border-width 0.12s ease;
+}
+.cn-btn:hover {
+  background: var(--chalkboard-deep);
+}
+.cn-btn:active {
+  border-bottom-width: 1px;
+  transform: translateY(2px);
+}
+
+/* A phone: a full-width slip along the bottom edge, buttons on their own row (Figma O22). */
+@media (max-width: 640px) {
+  .cookie-note {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    flex-direction: column;
+    gap: 14px;
+    align-items: stretch;
+    padding: 20px 20px 18px 40px;
+  }
+  .cn-actions {
+    justify-content: space-between;
+  }
+}

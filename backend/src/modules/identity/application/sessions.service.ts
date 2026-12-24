@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AuthContext, ResolveOpts, SessionResolver } from '../../../platform/authz/access.js';
-import { TtlCache } from '../../../platform/cache/ttl-cache.js';
+import { type Codec, SharedCache } from '../../../platform/cache/shared-cache.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { Db } from '../../../platform/db/db.js';
@@ -37,14 +37,44 @@ type TenantAccess = Pick<
   'permissions' | 'mfaRequired' | 'roles' | 'campusId' | 'orgLevel'
 > & { canOrgLevel: boolean; campuses: AuthContext['campuses'] };
 
+/** The permission set travels as a list (JSON has no Set). */
+const accessCodec: Codec<TenantAccess> = {
+  encode: (a) => ({ ...a, permissions: [...a.permissions] }),
+  decode: (raw) => {
+    const a = raw as Omit<TenantAccess, 'permissions'> & { permissions: string[] };
+    return { ...a, permissions: new Set(a.permissions) };
+  },
+};
+
+/** Cache scope of everything that depends on who holds which role in an institution. */
+export const institutionScope = (institutionId: string): string => `i:${institutionId}`;
+
 @Injectable()
-export class AccessCache extends TtlCache<TenantAccess> {
-  constructor() {
-    super(ACCESS_TTL_MS);
+export class AccessCache {
+  constructor(@Inject(SharedCache) private readonly cache: SharedCache) {}
+
+  /** One member's access in one institution, at the campus level they chose. */
+  getOrLoad(
+    institutionId: string,
+    membershipId: string,
+    userId: string,
+    campusId: string | null,
+    load: () => Promise<TenantAccess>,
+  ): Promise<TenantAccess> {
+    return this.cache.getOrLoad(
+      institutionScope(institutionId),
+      `access:${membershipId}:${userId}:${campusId ?? ''}`,
+      load,
+      { ttlMs: ACCESS_TTL_MS, codec: accessCodec },
+    );
   }
-  /** Call after any change to who holds which role in an institution. */
-  forgetInstitution(institutionId: string): void {
-    this.deletePrefix(`${institutionId}:`);
+
+  /**
+   * Call after any change to who holds which role in an institution. With Redis this reaches every
+   * API process; await it so the next request cannot read the old access.
+   */
+  forgetInstitution(institutionId: string): Promise<void> {
+    return this.cache.forget(institutionScope(institutionId));
   }
 }
 
@@ -215,7 +245,10 @@ export class SessionService implements SessionResolver {
     };
     if (institutionId && membershipId && live) {
       const access = await this.accessCache.getOrLoad(
-        `${institutionId}:${membershipId}:${session.userId}:${campusChoice ?? ''}`,
+        institutionId,
+        membershipId,
+        session.userId,
+        campusChoice,
         () => this.tenantAccess(session.userId, institutionId, membershipId, campusChoice),
       );
       ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };

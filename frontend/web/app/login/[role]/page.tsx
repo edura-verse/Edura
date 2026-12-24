@@ -1,7 +1,10 @@
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { schoolForSignIn } from '../../../lib/school-brand';
+import { mainHost } from '../../../lib/school-host';
 import { getSession } from '../../../lib/session';
+import { Logo } from '../../icons';
 import { MarginNote } from '../../register-bits';
 import { rgFonts } from '../../register-fonts';
 import { LoginForm } from '../login-form';
@@ -34,7 +37,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
     <div className={`rg ${rgFonts} rg-auth`}>
       <aside className="rg-auth-side">
         <Link href="/home" className="rg-logo on-dark" aria-label="Edura home">
-          edura
+          <Logo />
         </Link>
         <div>
           <p className="rg-mono">For students, teachers and organizations</p>
@@ -63,6 +66,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
           <LoginForm
             door={role.slug}
             school={brand ? { code: brand.code, name: brand.name } : undefined}
+            main={brand ? mainHost((await headers()).get('host')) : null}
           />
           <MarginNote>first time? you’ll choose your own password</MarginNote>
           {role.slug === 'owner' && !brand && (

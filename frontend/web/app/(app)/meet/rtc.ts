@@ -71,13 +71,23 @@ export class MeetingRtc {
       if (old) this.stopTransceiver(old);
       const t = pc.addTransceiver(track, { direction: 'sendonly' });
       this.sending.set(kind, t);
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      const { answer } = await post<{ answer: Sdp }>(this.path('push'), {
-        offer: { type: 'offer', sdp: offer.sdp },
-        tracks: [{ mid: t.mid, kind }],
-      });
-      await pc.setRemoteDescription(answer);
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        const { answer } = await post<{ answer: Sdp }>(this.path('push'), {
+          offer: { type: 'offer', sdp: offer.sdp },
+          tracks: [{ mid: t.mid, kind }],
+        });
+        await pc.setRemoteDescription(answer);
+      } catch (e) {
+        // Nothing reached the server. Forget it, so the button, the camera light and the next
+        // negotiation (which cannot start while this offer is still open) tell the truth.
+        if (this.sending.get(kind) === t) this.sending.delete(kind);
+        if (pc.signalingState === 'have-local-offer')
+          await pc.setLocalDescription({ type: 'rollback' }).catch(() => undefined);
+        this.stopTransceiver(t);
+        throw e;
+      }
     });
   }
 
@@ -129,10 +139,17 @@ export class MeetingRtc {
           tracks: { userId: string; kind: MediaKind; trackName: string; mid: string }[];
         }>(this.path('pull'), { tracks: add.map((w) => ({ userId: w.userId, kind: w.kind })) });
         if (r.offer) {
-          await pc.setRemoteDescription(r.offer);
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          await post(this.path('renegotiate'), { answer: { type: 'answer', sdp: answer.sdp } });
+          try {
+            await pc.setRemoteDescription(r.offer);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await post(this.path('renegotiate'), { answer: { type: 'answer', sdp: answer.sdp } });
+          } catch (e) {
+            // Leave the connection able to negotiate again (the page retries).
+            if (pc.signalingState === 'have-remote-offer')
+              await pc.setLocalDescription({ type: 'rollback' }).catch(() => undefined);
+            throw e;
+          }
           for (const t of r.tracks) {
             const key = `${t.userId}:${t.trackName}`;
             this.pulled.set(key, t.mid);
