@@ -1548,6 +1548,125 @@ select:focus-visible {
 .check small {
   color: var(--muted);
 }
+/*
+ * On/off switch: a checkbox drawn as a track with a ball. When it flips the ball moves like a
+ * liquid drop: it stretches toward where it is going, the tail catches up, then it settles with
+ * a small squash. The motion is a keyframe animation that only runs when UiSounds sets
+ * data-flip on the input after a real click, so switches that are already on do not wobble
+ * when a page opens. Real checkboxes (pick several, tick a row) keep the plain look.
+ */
+input[type="checkbox"].switch {
+  --sw-w: 44px;
+  --sw-h: 24px;
+  --sw-ball: 20px;
+  --sw-pad: 2px;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: var(--sw-w);
+  height: var(--sw-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 38%, white);
+  cursor: pointer;
+  transition: background-color 0.28s ease;
+}
+input[type="checkbox"].switch:checked {
+  background: var(--primary);
+}
+input[type="checkbox"].switch::before {
+  content: "";
+  position: absolute;
+  top: var(--sw-pad);
+  left: var(--sw-pad);
+  width: var(--sw-ball);
+  height: var(--sw-ball);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transform-origin: center;
+}
+input[type="checkbox"].switch:checked::before {
+  left: calc(var(--sw-w) - var(--sw-ball) - var(--sw-pad));
+}
+input[type="checkbox"].switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[type="checkbox"].switch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+input[type="checkbox"].switch[data-flip="on"]::before {
+  animation: switch-squash-on 0.5s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+input[type="checkbox"].switch[data-flip="off"]::before {
+  animation: switch-squash-off 0.5s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+/* Going on: the head runs ahead and stretches, the tail lets go, then it lands and squashes. */
+@keyframes switch-squash-on {
+  0% {
+    left: 2px;
+    width: 20px;
+  }
+  35% {
+    left: 2px;
+    width: 30px;
+    transform: scaleY(0.86);
+  }
+  70% {
+    left: 20px;
+    width: 22px;
+    transform: scaleY(0.94);
+  }
+  85% {
+    left: 21px;
+    width: 21px;
+    transform: scaleY(1.05);
+  }
+  100% {
+    left: 22px;
+    width: 20px;
+    transform: scaleY(1);
+  }
+}
+/* Going off: the same drop in the other direction (the tail stays at the right edge first). */
+@keyframes switch-squash-off {
+  0% {
+    left: 22px;
+    width: 20px;
+  }
+  35% {
+    left: 12px;
+    width: 30px;
+    transform: scaleY(0.86);
+  }
+  70% {
+    left: 2px;
+    width: 22px;
+    transform: scaleY(0.94);
+  }
+  85% {
+    left: 2px;
+    width: 21px;
+    transform: scaleY(1.05);
+  }
+  100% {
+    left: 2px;
+    width: 20px;
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"].switch,
+  input[type="checkbox"].switch::before {
+    transition: none;
+    animation: none !important;
+  }
+}
 .choice {
   display: grid;
   gap: 4px;

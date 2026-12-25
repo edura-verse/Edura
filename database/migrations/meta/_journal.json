@@ -502,15 +502,50 @@
     {
       "idx": 71,
       "version": "7",
-      "when": 1798400000000,
-      "tag": "0071_quote_plan_upgrade",
+      "when": 1798350000000,
+      "tag": "0071_course_subjects",
       "breakpoints": true
     },
     {
       "idx": 72,
       "version": "7",
+      "when": 1798400000000,
+      "tag": "0072_quote_plan_upgrade",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
       "when": 1798500000000,
-      "tag": "0072_exam_schedule",
+      "tag": "0073_exam_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0074_orphan_subjects_become_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0075_branding_first_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0076_custom_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0077_email_code_grace",
       "breakpoints": true
     }
   ]

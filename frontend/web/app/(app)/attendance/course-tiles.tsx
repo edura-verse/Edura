@@ -49,7 +49,7 @@ function ClassLinks({ rows }: { rows: CourseTile[] }) {
 }
 
 /**
- * The staff Subject Attendance list: each course once ("Art and Drawing"), its classes underneath,
+ * The staff Course Attendance list: each course once ("Art and Drawing"), its classes underneath,
  * as cards or as list rows, with search and class/course filters over every course and class.
  */
 export function CourseTiles({ courses, view }: { courses: CourseTile[]; view: 'cards' | 'list' }) {

@@ -304,6 +304,7 @@ export function OutlineEditor({
           <div className="card-body stack">
             <label className="check">
               <input
+                className="switch"
                 type="checkbox"
                 checked={data.course.libraryShared}
                 disabled={busy}

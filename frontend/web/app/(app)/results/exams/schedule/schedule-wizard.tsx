@@ -127,6 +127,12 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
   const [startTime, setStartTime] = useState('09:00');
   const [duration, setDuration] = useState(120);
   const [tab, setTab] = useState('');
+  // how the date sheet is looked at in step 3
+  const [view, setView] = useState<'all' | 'one'>('all');
+  const [gradeSel, setGradeSel] = useState('');
+  const [wide, setWide] = useState(false);
+  const [oneId, setOneId] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [who, setWho] = useState({ students: true, guardians: true, teachers: true, sms: false });
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -258,6 +264,69 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
     return [...all].sort();
   }, [papers, holidays]);
   const cols = chosen.filter((c) => papers.some((p) => p.classId === c.id));
+  const colGrades = [...new Set(cols.map((c) => c.grade))];
+  const shown = gradeSel ? cols.filter((c) => c.grade === gradeSel) : cols;
+  const one = cols.find((c) => c.id === oneId) ?? cols[0];
+
+  /** The date sheet as a PDF, one page for each class asked for: every class has its own sheet. */
+  async function downloadPdf(ids: string[]) {
+    setPdfBusy(true);
+    setMsg(null);
+    const classesOut = ids.flatMap((id) => {
+      const c = cols.find((x) => x.id === id);
+      if (!c) return [];
+      const mine = papers.filter((p) => p.classId === id);
+      const first = mine.map((p) => p.date).sort()[0] ?? '';
+      const last =
+        mine
+          .map((p) => p.date)
+          .sort()
+          .pop() ?? '';
+      const rows = [
+        ...mine.map((p) => {
+          const d = detailOf(p);
+          return {
+            date: p.date,
+            subject: subjectName(p.subjectId),
+            startTime: d.startTime,
+            endTime: addMinutes(d.startTime, d.durationMin),
+            format: d.format,
+          };
+        }),
+        ...holidays
+          .filter((h) => h.date > first && h.date < last)
+          .map((h) => ({ date: h.date, holiday: h.name })),
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      return [{ name: `${c.grade} · ${c.section}`, rows }];
+    });
+    try {
+      const res = await fetch('/api/results/schedule/pdf', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ exam: name.trim() || 'Exam', classes: classesOut }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { code?: string };
+        setMsg(messageFor(data));
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download =
+        /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ??
+        'date-sheet.pdf';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setMsg('The PDF could not be made. Check your connection and try again.');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   // ---- the checks of step 3 ----
   const checks = useMemo(() => {
@@ -343,16 +412,35 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
         ← Back to Results
       </Link>
       <ol className="store-steps sx-steps" aria-label="Steps">
-        {STEPS.map(([t, n], i) => (
-          <li key={t} className={i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}>
-            <span className="mono-label">
-              STEP {i + 1}
-              {i + 1 < step ? '  ·  DONE' : ''}
-            </span>
-            <strong>{t}</strong>
-            <small>{n}</small>
-          </li>
-        ))}
+        {STEPS.map(([t, n], i) => {
+          const body = (
+            <>
+              <span className="mono-label">
+                STEP {i + 1}
+                {i + 1 < step ? '  ·  DONE' : ''}
+              </span>
+              <strong>{t}</strong>
+              <small>{n}</small>
+            </>
+          );
+          return (
+            <li key={t} className={i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}>
+              {i + 1 < step ? (
+                // A finished step opens again with what you entered kept.
+                <button
+                  type="button"
+                  className="step-back"
+                  onClick={() => setStep((i + 1) as 1 | 2 | 3 | 4)}
+                  aria-label={`Back to step ${i + 1}: ${t}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                body
+              )}
+            </li>
+          );
+        })}
       </ol>
 
       {step === 1 && (
@@ -560,6 +648,7 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
             <div className="sx-switches">
               <label className="check">
                 <input
+                  className="switch"
                   type="checkbox"
                   checked={skipWeekends}
                   onChange={(e) => setSkipWeekends(e.target.checked)}
@@ -568,6 +657,7 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
               </label>
               <label className="check">
                 <input
+                  className="switch"
                   type="checkbox"
                   checked={skipCalendar}
                   onChange={(e) => setSkipCalendar(e.target.checked)}
@@ -630,7 +720,11 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
                   ).values(),
                 ];
                 const preview = (m: Mode) => (
-                  <div className="sx-mini" aria-hidden>
+                  <div
+                    className="sx-mini"
+                    aria-hidden
+                    style={{ '--n': cs.length } as React.CSSProperties}
+                  >
                     <span />
                     {cs.map((c) => (
                       <span key={c.id} className="sx-label">
@@ -764,7 +858,7 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
       )}
 
       {step === 3 && sheet && (
-        <div className="sx-body">
+        <div className={wide ? 'sx-body wide' : 'sx-body'}>
           <div className="stack">
             <div className="sx-toolbar">
               <button
@@ -796,88 +890,256 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
                 {msg}
               </p>
             )}
-            <table className="sx-grid" aria-label="Date sheet">
-              <thead>
-                <tr>
-                  <th scope="col" className="sx-label">
-                    DATE
-                  </th>
-                  {cols.map((c, i) => (
-                    <th
+            <div className="sx-views">
+              <div className="sx-seg" role="group" aria-label="How to look at the date sheet">
+                <button
+                  type="button"
+                  className={view === 'all' ? 'on' : ''}
+                  aria-pressed={view === 'all'}
+                  onClick={() => setView('all')}
+                >
+                  All classes
+                </button>
+                <button
+                  type="button"
+                  className={view === 'one' ? 'on' : ''}
+                  aria-pressed={view === 'one'}
+                  onClick={() => setView('one')}
+                >
+                  One class at a time
+                </button>
+              </div>
+              {view === 'all' && (
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  aria-pressed={wide}
+                  onClick={() => setWide((w) => !w)}
+                >
+                  {wide ? 'Show the side panel' : 'Use the full width'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn secondary small sx-dl"
+                disabled={pdfBusy || cols.length === 0}
+                onClick={() =>
+                  downloadPdf(view === 'one' && one ? [one.id] : shown.map((c) => c.id))
+                }
+              >
+                {pdfBusy
+                  ? 'Making the PDF…'
+                  : view === 'one' && one
+                    ? `Download PDF: ${label(one)}`
+                    : gradeSel
+                      ? `Download PDF: ${gradeSel} (${shown.length} classes)`
+                      : `Download PDF: all ${cols.length} classes`}
+              </button>
+            </div>
+            {view === 'all' && colGrades.length > 1 && (
+              <div className="sx-gradepick" role="group" aria-label="Show one grade">
+                <span className="sx-label">SHOW</span>
+                <button
+                  type="button"
+                  className={gradeSel === '' ? 'sx-chip on' : 'sx-chip'}
+                  aria-pressed={gradeSel === ''}
+                  onClick={() => setGradeSel('')}
+                >
+                  All grades ({cols.length})
+                </button>
+                {colGrades.map((g) => (
+                  <button
+                    type="button"
+                    key={g}
+                    className={gradeSel === g ? 'sx-chip on' : 'sx-chip'}
+                    aria-pressed={gradeSel === g}
+                    onClick={() => setGradeSel(g)}
+                  >
+                    {g} ({cols.filter((c) => c.grade === g).length})
+                  </button>
+                ))}
+              </div>
+            )}
+            {view === 'one' && one && (
+              <div className="sx-onepick">
+                <div className="sx-gradepick" role="group" aria-label="Pick a class">
+                  {cols.map((c) => (
+                    <button
+                      type="button"
                       key={c.id}
-                      scope="col"
-                      className={`sx-label ink${i === 0 || cols[i - 1]?.grade !== c.grade ? ' first' : ''}`}
+                      className={c.id === one.id ? 'sx-chip on' : 'sx-chip'}
+                      aria-pressed={c.id === one.id}
+                      onClick={() => setOneId(c.id)}
                     >
-                      {c.grade.toUpperCase()} · {c.section}
-                    </th>
+                      {label(c)}
+                    </button>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {days.map((d) => {
-                  const hol = holidays.find((h) => h.date === d);
-                  if (hol)
-                    return (
-                      <tr className="sx-hol" key={d}>
-                        <td colSpan={cols.length + 1}>
-                          <span className="sx-label ochre">
-                            {fmt(d, {
-                              weekday: 'short',
-                              day: 'numeric',
-                              month: 'short',
-                            }).toUpperCase()}
-                          </span>
-                          <b>Holiday: {hol.name}</b>
-                          <span className="sx-label ochre">NO PAPERS</span>
-                        </td>
-                      </tr>
-                    );
-                  return (
-                    <tr className="sx-day" key={d}>
-                      <th scope="row" className="sx-date">
-                        <span className="sx-label">
-                          {fmt(d, { weekday: 'short' }).toUpperCase()}
-                        </span>
-                        <b>{fmt(d, { day: 'numeric', month: 'short' })}</b>
+                </div>
+                <table className="sx-one" aria-label={`Date sheet of ${label(one)}`}>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="sx-label">
+                        DATE
                       </th>
-                      {cols.map((c, i) => {
-                        const p = papers.find((x) => x.classId === c.id && x.date === d);
-                        const first = i === 0 || cols[i - 1]?.grade !== c.grade;
-                        if (!p)
-                          return (
-                            <td key={c.id} className={`sx-cell empty${first ? ' first' : ''}`}>
-                              —
-                            </td>
-                          );
-                        const det = detailOf(p);
-                        const s = subjectName(p.subjectId);
+                      <th scope="col" className="sx-label">
+                        SUBJECT
+                      </th>
+                      <th scope="col" className="sx-label">
+                        TIME
+                      </th>
+                      <th scope="col" className="sx-label">
+                        PAPER
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {days.map((d) => {
+                      const hol = holidays.find((h) => h.date === d);
+                      if (hol)
                         return (
-                          <td key={c.id} className={`sx-cell${first ? ' first' : ''}`}>
+                          <tr className="sx-hol" key={d}>
+                            <td colSpan={4}>
+                              <span className="sx-label ochre">
+                                {fmt(d, { weekday: 'short', day: 'numeric', month: 'short' })}
+                              </span>
+                              <b>Holiday: {hol.name}</b>
+                            </td>
+                          </tr>
+                        );
+                      const p = papers.find((x) => x.classId === one.id && x.date === d);
+                      if (!p) return null;
+                      const det = detailOf(p);
+                      const sn = subjectName(p.subjectId);
+                      return (
+                        <tr key={d}>
+                          <th scope="row" className="sx-date">
+                            <span className="sx-label">
+                              {fmt(d, { weekday: 'short' }).toUpperCase()}
+                            </span>
+                            <b>{fmt(d, { day: 'numeric', month: 'short' })}</b>
+                          </th>
+                          <td>
                             <button
                               type="button"
-                              className={`sx-paper tone-${toneOf(s)}${det.timeEdited || det.dateEdited ? ' edited' : ''}`}
+                              className={`sx-paper tone-${toneOf(sn)}${det.timeEdited || det.dateEdited ? ' edited' : ''}`}
                               onClick={() => setEdit(p)}
-                              aria-label={`Edit ${s}, ${label(c)}`}
+                              aria-label={`Edit ${sn}, ${label(one)}`}
                             >
-                              {s}
+                              {sn}
                             </button>
-                            <span className={det.timeEdited ? 'sx-time red' : 'sx-time'}>
-                              {det.startTime}–{addMinutes(det.startTime, det.durationMin)}
-                            </span>
-                            {(det.timeEdited || det.dateEdited) && (
-                              <span className="sx-label red">EDITED</span>
-                            )}
                           </td>
-                        );
-                      })}
+                          <td className={det.timeEdited ? 'sx-time red' : 'sx-time'}>
+                            {det.startTime}–{addMinutes(det.startTime, det.durationMin)}
+                          </td>
+                          <td>{FORMATS[det.format]}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {/* Many classes: each column keeps a readable width and the sheet scrolls sideways. */}
+            {view === 'all' && (
+              <div className="sx-scroll">
+                <table
+                  className="sx-grid"
+                  aria-label="Date sheet"
+                  style={{ '--cols': shown.length } as React.CSSProperties}
+                >
+                  <thead>
+                    <tr>
+                      <th scope="col" className="sx-label">
+                        DATE
+                      </th>
+                      {shown.map((c, i) => (
+                        <th
+                          key={c.id}
+                          scope="col"
+                          className={`sx-label ink${i === 0 || shown[i - 1]?.grade !== c.grade ? ' first' : ''}`}
+                        >
+                          {c.grade.toUpperCase()} · {c.section}
+                          <button
+                            type="button"
+                            className="sx-dlcol"
+                            disabled={pdfBusy}
+                            title={`Download the date sheet of ${label(c)} as a PDF`}
+                            aria-label={`Download the date sheet of ${label(c)} as a PDF`}
+                            onClick={() => downloadPdf([c.id])}
+                          >
+                            PDF ↓
+                          </button>
+                        </th>
+                      ))}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {days.map((d) => {
+                      const hol = holidays.find((h) => h.date === d);
+                      if (hol)
+                        return (
+                          <tr className="sx-hol" key={d}>
+                            <td colSpan={shown.length + 1}>
+                              <span className="sx-label ochre">
+                                {fmt(d, {
+                                  weekday: 'short',
+                                  day: 'numeric',
+                                  month: 'short',
+                                }).toUpperCase()}
+                              </span>
+                              <b>Holiday: {hol.name}</b>
+                              <span className="sx-label ochre">NO PAPERS</span>
+                            </td>
+                          </tr>
+                        );
+                      return (
+                        <tr className="sx-day" key={d}>
+                          <th scope="row" className="sx-date">
+                            <span className="sx-label">
+                              {fmt(d, { weekday: 'short' }).toUpperCase()}
+                            </span>
+                            <b>{fmt(d, { day: 'numeric', month: 'short' })}</b>
+                          </th>
+                          {shown.map((c, i) => {
+                            const p = papers.find((x) => x.classId === c.id && x.date === d);
+                            const first = i === 0 || shown[i - 1]?.grade !== c.grade;
+                            if (!p)
+                              return (
+                                <td key={c.id} className={`sx-cell empty${first ? ' first' : ''}`}>
+                                  —
+                                </td>
+                              );
+                            const det = detailOf(p);
+                            const s = subjectName(p.subjectId);
+                            return (
+                              <td key={c.id} className={`sx-cell${first ? ' first' : ''}`}>
+                                <button
+                                  type="button"
+                                  className={`sx-paper tone-${toneOf(s)}${det.timeEdited || det.dateEdited ? ' edited' : ''}`}
+                                  onClick={() => setEdit(p)}
+                                  aria-label={`Edit ${s}, ${label(c)}`}
+                                >
+                                  {s}
+                                </button>
+                                <span className={det.timeEdited ? 'sx-time red' : 'sx-time'}>
+                                  {det.startTime}–{addMinutes(det.startTime, det.durationMin)}
+                                </span>
+                                {(det.timeEdited || det.dateEdited) && (
+                                  <span className="sx-label red">EDITED</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <p className="note-pen">
               tap a paper to change its date, time or format, or to swap it with another paper of
-              the class
+              the class · scroll sideways to see every class
             </p>
             <p className="sx-legend">
               <span className="sx-label">SUBJECTS</span>
@@ -1009,6 +1271,24 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
                   {c.grade.replace('Grade ', '')} · {c.section}
                 </button>
               ))}
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="btn secondary small"
+                disabled={pdfBusy}
+                onClick={() => downloadPdf([tab || cols[0]?.id || ''])}
+              >
+                Download this class as PDF
+              </button>
+              <button
+                type="button"
+                className="btn ghost small"
+                disabled={pdfBusy}
+                onClick={() => downloadPdf(cols.map((c) => c.id))}
+              >
+                Download all {cols.length} classes (one page each)
+              </button>
             </div>
             <div className="table-wrap">
               <table className="table sx-table">

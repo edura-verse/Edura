@@ -18,9 +18,12 @@ const MESSAGES: Record<string, string> = {
 export function LoginForm({
   door,
   school,
+  main,
 }: {
   door: string;
   school?: { code: string; name: string };
+  /** Edura's main address (no https://), for the "sign in there instead" message. */
+  main?: string | null;
 }) {
   const student = door === 'student';
   const guardian = door === 'guardian';
@@ -74,10 +77,10 @@ export function LoginForm({
         setNeedsCode(true);
         setError('Enter the 6-digit code from your authenticator app.');
       } else if (body.code === 'TENANT_NOT_A_MEMBER') {
-        // The main address is this one minus the school code.
-        const main = window.location.host.split('.').slice(1).join('.');
+        // The main address comes from the server (SITE_DOMAIN): this address minus its first word
+        // is the organization's own website when it is an own domain.
         setError(
-          `This account is not part of ${school?.name ?? 'that organization'}. Sign in at ${main} instead.`,
+          `This account is not part of ${school?.name ?? 'that organization'}. Sign in at ${main ?? 'the main Edura address'} instead.`,
         );
       } else {
         setError(MESSAGES[body.code ?? ''] ?? 'Sign in failed. Please try again.');

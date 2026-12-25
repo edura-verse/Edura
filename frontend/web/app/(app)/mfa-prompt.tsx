@@ -14,9 +14,10 @@ const isOpen = (path: string) => OPEN_PATHS.some((p) => path === p || path.start
  * pop-up instead of navigating; only "Set it up now" goes to the security page. It opens by itself
  * after every sign-in and every page refresh; "Later" quiets it only until then (it lives in this
  * component's memory, which a refresh or a new sign-in resets). The backend keeps protected data
- * locked either way.
+ * locked either way. `forced` (the organization's owner, who is taken to the Security page anyway
+ * before anything else) has no "Later": the only way on is to set it up.
  */
-export function MfaPrompt() {
+export function MfaPrompt({ forced = false }: { forced?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const later = useRef(false);
   const view = useView();
@@ -29,8 +30,8 @@ export function MfaPrompt() {
   useEffect(() => {
     const [path, query] = view.split('?');
     if (path.startsWith('/security')) return;
-    if (new URLSearchParams(query).has('verify') || !later.current) open();
-  }, [view, open]);
+    if (forced || new URLSearchParams(query).has('verify') || !later.current) open();
+  }, [view, open, forced]);
 
   // Any click on a link to a locked feature opens the pop-up instead of leaving the page.
   useEffect(() => {
@@ -68,9 +69,11 @@ export function MfaPrompt() {
         It takes about two minutes with any authenticator app (Google or Microsoft Authenticator).
       </p>
       <div className="mfa-prompt-actions">
-        <button type="button" className="btn ghost" onClick={notNow}>
-          Later
-        </button>
+        {!forced && (
+          <button type="button" className="btn ghost" onClick={notNow}>
+            Later
+          </button>
+        )}
         <Link className="btn" href="/security" onClick={() => dialog.current?.close()}>
           Set it up now
         </Link>

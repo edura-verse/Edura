@@ -2,11 +2,16 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core';
 import { AcademicsService } from './modules/academics/application/academics.service.js';
 import { CalendarService } from './modules/academics/application/calendar.service.js';
+import { CustomDomainService } from './modules/academics/application/custom-domain.service.js';
 import { PromotionsService } from './modules/academics/application/promotions.service.js';
 import { TimetableService } from './modules/academics/application/timetable.service.js';
 import { AcademicsController } from './modules/academics/http/academics.controller.js';
 import { BrandingController } from './modules/academics/http/branding.controller.js';
 import { CalendarController } from './modules/academics/http/calendar.controller.js';
+import {
+  CustomDomainController,
+  HostLookupController,
+} from './modules/academics/http/custom-domain.controller.js';
 import { PromotionsController } from './modules/academics/http/promotions.controller.js';
 import { RolloverInterceptor } from './modules/academics/http/rollover.interceptor.js';
 import { TimetableController } from './modules/academics/http/timetable.controller.js';
@@ -199,11 +204,13 @@ import { AuditController } from './platform/audit/audit.controller.js';
 import { AuthGuard, SESSION_RESOLVER } from './platform/authz/access.js';
 import { AccessCheck } from './platform/authz/access-check.js';
 import { RolesController } from './platform/authz/roles.controller.js';
+import { SharedCache } from './platform/cache/shared-cache.js';
 import type { Env } from './platform/config/env.js';
 import { EMAIL, ENV } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
-import { contactEmailGateOn, createEmail } from './platform/email/email.js';
+import { DnsResolver } from './platform/dns/dns-resolver.js';
+import { canSendEmail, createEmail } from './platform/email/email.js';
 import { FACE_ENGINE } from './platform/faces/engine.js';
 import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
@@ -244,6 +251,8 @@ export class AppModule {
         RolesController,
         AcademicsController,
         BrandingController,
+        CustomDomainController,
+        HostLookupController,
         TimetableController,
         TimetableGenController, // os-s7
         CalendarController,
@@ -397,6 +406,8 @@ export class AppModule {
         { provide: APPROVALS, useClass: EngineApprovals },
         { provide: GATEWAYS, useFactory: () => new GatewayRegistry(env) },
         AcademicsService,
+        CustomDomainService,
+        DnsResolver,
         TimetableService,
         // os-s7: timetable generator
         SchedulingService,
@@ -441,6 +452,7 @@ export class AppModule {
         IncidentsService,
         BillingService,
         SessionService,
+        { provide: SharedCache, useFactory: () => SharedCache.from(env).ready() },
         AccessCache,
         AiService,
         AssistantService,
@@ -450,7 +462,7 @@ export class AppModule {
         OtpService,
         ContactEmailService,
         // Contact-email codes (spec 2026-12-15 §2.3); null when the gate is off, so nothing is sent.
-        { provide: EMAIL, useValue: contactEmailGateOn(env) ? createEmail(env) : null },
+        { provide: EMAIL, useValue: canSendEmail(env) ? createEmail(env) : null },
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },

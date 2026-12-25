@@ -37,7 +37,7 @@ flowchart LR
   API --> EXT
 ```
 
-Redis is **not** in the MVP topology. It is added when one of the triggers in ADR-0002 is hit (multi-instance WebSockets, measured cache need, rate-limit sharing).
+Redis is **optional** and not in the MVP topology. The API uses it as a shared read cache when `REDIS_URL` is set (permissions, the plan shown in the app bar) and otherwise keeps its caches in-process. Rate limits and WebSocket fan-out stay in-process until one of the triggers in ADR-0002 is hit (multi-instance WebSockets, rate-limit sharing).
 
 ## 3. Final repository structure
 

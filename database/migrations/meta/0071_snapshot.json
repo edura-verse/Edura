@@ -1,5 +1,5 @@
 {
-  "id": "de922d56-b8e2-4a42-88d7-c62be6638053",
+  "id": "01fe0576-ebb5-4ed9-8ff6-47dd3b16d608",
   "prevId": "c68eb9d0-8020-4bf0-a36e-dd7a5ba5617f",
   "version": "7",
   "dialect": "postgresql",
@@ -8677,6 +8677,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "library_shared": {
           "name": "library_shared",
           "type": "boolean",
@@ -8744,6 +8750,21 @@
           "columnsFrom": [
             "institution_id",
             "class_id"
+          ],
+          "columnsTo": [
+            "institution_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "courses_institution_id_subject_id_subjects_institution_id_id_fk": {
+          "name": "courses_institution_id_subject_id_subjects_institution_id_id_fk",
+          "tableFrom": "courses",
+          "tableTo": "subjects",
+          "columnsFrom": [
+            "institution_id",
+            "subject_id"
           ],
           "columnsTo": [
             "institution_id",
@@ -30197,57 +30218,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'students'"
-        },
-        "plan_id": {
-          "name": "plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "from_plan_id": {
-          "name": "from_plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "headcount": {
-          "name": "headcount",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "estimate_minor": {
-          "name": "estimate_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "quotes_one_open_upgrade": {
-          "name": "quotes_one_open_upgrade",
-          "columns": [
-            {
-              "expression": "institution_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"quotes\".\"kind\" = 'plan_upgrade' and \"quotes\".\"status\" = 'submitted'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "quotes_institution_id_institutions_id_fk": {
           "name": "quotes_institution_id_institutions_id_fk",
@@ -30255,32 +30228,6 @@
           "tableTo": "institutions",
           "columnsFrom": [
             "institution_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "quotes_plan_id_plans_id_fk": {
-          "name": "quotes_plan_id_plans_id_fk",
-          "tableFrom": "quotes",
-          "tableTo": "plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "quotes_from_plan_id_plans_id_fk": {
-          "name": "quotes_from_plan_id_plans_id_fk",
-          "tableFrom": "quotes",
-          "tableTo": "plans",
-          "columnsFrom": [
-            "from_plan_id"
           ],
           "columnsTo": [
             "id"
@@ -30349,14 +30296,6 @@
         "quotes_status": {
           "name": "quotes_status",
           "value": "\"quotes\".\"status\" in ('awaiting_owner', 'submitted', 'returned', 'approved')"
-        },
-        "quotes_kind": {
-          "name": "quotes_kind",
-          "value": "\"quotes\".\"kind\" in ('students', 'plan_upgrade')"
-        },
-        "quotes_kind_plan": {
-          "name": "quotes_kind_plan",
-          "value": "(\"quotes\".\"kind\" = 'students' and \"quotes\".\"plan_id\" is null) or (\"quotes\".\"kind\" = 'plan_upgrade' and \"quotes\".\"plan_id\" is not null)"
         },
         "quotes_returned_by": {
           "name": "quotes_returned_by",

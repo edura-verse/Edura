@@ -232,6 +232,8 @@ export class OrganizationsService {
         throw e;
       }
     });
+    // The organization summary shows how many institutes there are: refresh it for the actor's own.
+    await this.accessCache.forgetInstitution(a.institutionId);
     return { institutionId: id };
   }
 
@@ -303,7 +305,7 @@ export class OrganizationsService {
       });
       return { userId, email, tempPassword: created ? tempPassword : null };
     });
-    this.accessCache.forgetInstitution(institutionId);
+    await this.accessCache.forgetInstitution(institutionId);
     return result;
   }
 
@@ -324,7 +326,7 @@ export class OrganizationsService {
         entityId: userId,
       });
     });
-    this.accessCache.forgetInstitution(institutionId);
+    await this.accessCache.forgetInstitution(institutionId);
   }
 
   /**
@@ -367,7 +369,7 @@ export class OrganizationsService {
       }
       return ids;
     });
-    for (const id of touched) this.accessCache.forgetInstitution(id);
+    for (const id of touched) await this.accessCache.forgetInstitution(id);
   }
 
   /** Takes away Super Admin and the Owner role in every institute; their other roles stay. */
@@ -397,7 +399,7 @@ export class OrganizationsService {
       }
       return ids;
     });
-    for (const id of touched) this.accessCache.forgetInstitution(id);
+    for (const id of touched) await this.accessCache.forgetInstitution(id);
   }
 
   /** Adds a payment entry; the organization's first entry becomes its default. */

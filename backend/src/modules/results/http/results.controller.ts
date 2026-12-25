@@ -9,12 +9,15 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { isoDate, name, text, uuid } from '../../academics/http/schemas.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
+import { sendPdf } from '../../fees/http/fees.controller.js';
 import { RemarksService } from '../application/remarks.service.js';
 import { ResultsService } from '../application/results.service.js';
 import { ExamScheduleService } from '../application/schedule.service.js';
@@ -46,6 +49,29 @@ const exam = z.object({
     )
     .min(1)
     .max(40),
+});
+const sheetPdf = z.object({
+  exam: z.string().trim().min(1).max(120),
+  classes: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(80),
+        rows: z
+          .array(
+            z.object({
+              date: isoDate,
+              subject: z.string().max(120).optional(),
+              startTime: z.string().max(8).optional(),
+              endTime: z.string().max(8).optional(),
+              format: z.string().max(20).optional(),
+              holiday: z.string().max(120).optional(),
+            }),
+          )
+          .max(120),
+      }),
+    )
+    .min(1)
+    .max(80),
 });
 const holiday = z.object({ date: isoDate, name: name });
 const notifyWho = z.object({
@@ -193,6 +219,19 @@ export class ResultsController {
   @HttpCode(200)
   generateSheet(@Auth() a: AuthContext, @Body() raw: unknown) {
     return this.schedule.generate(actorOf(a), generate.parse(raw));
+  }
+
+  /** Download the date sheet as a PDF: one page for each class, so each class has its own. */
+  @RequirePermission('results:manage')
+  @Post('schedule/pdf')
+  @HttpCode(200)
+  async sheetPdf(
+    @Auth() a: AuthContext,
+    @Body() raw: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const b = sheetPdf.parse(raw);
+    return sendPdf(reply, await this.schedule.sheetPdf(actorOf(a), b.exam, b.classes));
   }
 
   @RequirePermission('results:manage')

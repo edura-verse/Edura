@@ -1,9 +1,8 @@
 import Link from 'next/link';
-import { SITE_DOMAIN } from '../../../../lib/school-host';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { PageHead, Tel } from '../../ui';
-import { LogoUpload } from './logo-upload';
+import { SettingsShell } from './settings-shell';
 
 export const metadata = { title: 'Settings' };
 
@@ -42,147 +41,136 @@ export default async function SettingsPage() {
   return (
     <div className="stack">
       <PageHead title="Settings" sub={`${x.legalName} · organization code ${x.slug}`} />
-      {SITE_DOMAIN && (
-        <p className="notice">
-          Your organization's web address:{' '}
-          <a href={`https://${x.slug}.${SITE_DOMAIN}`}>
-            https://{x.slug}.{SITE_DOMAIN}
-          </a>
-          . It opens your own sign-in page with your logo and name.
-        </p>
-      )}
-      {!manage && <p className="notice">You can view these settings but not change them.</p>}
-      {manage && (
-        <DataForm
-          method="PUT"
-          endpoint="/settings"
-          submit="Save settings"
-          fields={[
-            {
-              name: 'displayName',
-              label: 'Name shown in the app and on reports',
-              defaultValue: x.displayName ?? '',
-              placeholder: x.legalName,
-              maxLength: 100,
-            },
-            {
-              name: 'address',
-              label: 'Address',
-              type: 'textarea',
-              defaultValue: x.address ?? '',
-              maxLength: 500,
-            },
-            { name: 'city', label: 'City', defaultValue: x.city ?? '', maxLength: 100 },
-            {
-              name: 'phone',
-              label: 'Phone (Pakistani mobile)',
-              type: 'tel',
-              defaultValue: x.phone ?? '',
-              placeholder: '0300 1234567',
-            },
-            { name: 'email', label: 'Contact email', type: 'email', defaultValue: x.email ?? '' },
-            {
-              name: 'brandColor',
-              label:
-                'Organization colour (sign-in page, menu bar, report cards, vouchers, letters)',
-              type: 'color',
-              defaultValue: x.brandColor ?? '#1f5fbf',
-            },
-            {
-              name: 'timezone',
-              label: 'Time zone',
-              required: true,
-              defaultValue: x.timezone,
-              hint: 'e.g. Asia/Karachi',
-            },
-            {
-              name: 'currency',
-              label: 'Currency code',
-              required: true,
-              defaultValue: x.currency,
-              maxLength: 3,
-            },
-            {
-              name: 'locale',
-              label: 'Language',
-              type: 'select',
-              required: true,
-              defaultValue: x.locale,
-              options: [
-                { value: 'en', label: 'English' },
-                { value: 'ur', label: 'Urdu (partial)' },
-              ],
-            },
-            {
-              name: 'workingDays',
-              label: 'Working days',
-              type: 'checks',
-              defaultValue: x.workingDays.map(String),
-              options: DAYS.map(([value, label]) => ({
-                value: value as string,
-                label: label as string,
-              })),
-            },
-            {
-              name: 'passingPercent',
-              label: 'Passing percentage',
-              type: 'number',
-              required: true,
-              min: 1,
-              max: 100,
-              defaultValue: x.passingPercent,
-            },
-          ]}
-        />
-      )}
-      {manage && (
-        <section className="card card-body stack">
-          <div>
-            <h2>On fee vouchers</h2>
-            <p className="muted">
-              The logo is printed on every fee voucher next to the organization name, address and
-              phone.{' '}
-              {can(s, 'billing:manage') ? (
-                <>
-                  The bank account or payment note on vouchers is set in{' '}
-                  <Link href="/admin/organization#payment">Admin, Organization</Link>.
-                </>
-              ) : (
-                'The bank account or payment note on vouchers is set by a Super Admin.'
-              )}
-            </p>
-          </div>
-          <LogoUpload hasLogo={x.hasLogo} />
-        </section>
-      )}
-      {!manage && (
-        <dl className="creds">
-          <div>
-            <dt>Address</dt>
-            <dd>{x.address ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>City</dt>
-            <dd>{x.city ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>Phone</dt>
-            <dd>{x.phone ? <Tel n={x.phone} /> : '—'}</dd>
-          </div>
-          <div>
-            <dt>Time zone</dt>
-            <dd>{x.timezone}</dd>
-          </div>
-          <div>
-            <dt>Currency</dt>
-            <dd>{x.currency}</dd>
-          </div>
-          <div>
-            <dt>Working days</dt>
-            <dd>{x.workingDays.map((d) => DAYS[d - 1]?.[1]).join(', ')}</dd>
-          </div>
-        </dl>
-      )}
+      <SettingsShell active="school">
+        <div className="stack">
+          <p className="notice">
+            The name, logo, colour and web address everyone sees are on the{' '}
+            <Link href="/admin/settings/branding">Branding</Link> tab.
+          </p>
+          {!manage && <p className="notice">You can view these settings but not change them.</p>}
+          {manage && (
+            <DataForm
+              method="PUT"
+              endpoint="/settings"
+              submit="Save settings"
+              fields={[
+                {
+                  name: 'address',
+                  label: 'Address',
+                  type: 'textarea',
+                  defaultValue: x.address ?? '',
+                  maxLength: 500,
+                },
+                { name: 'city', label: 'City', defaultValue: x.city ?? '', maxLength: 100 },
+                {
+                  name: 'phone',
+                  label: 'Phone (Pakistani mobile)',
+                  type: 'tel',
+                  defaultValue: x.phone ?? '',
+                  placeholder: '0300 1234567',
+                },
+                {
+                  name: 'email',
+                  label: 'Contact email',
+                  type: 'email',
+                  defaultValue: x.email ?? '',
+                },
+                {
+                  name: 'timezone',
+                  label: 'Time zone',
+                  required: true,
+                  defaultValue: x.timezone,
+                  hint: 'e.g. Asia/Karachi',
+                },
+                {
+                  name: 'currency',
+                  label: 'Currency code',
+                  required: true,
+                  defaultValue: x.currency,
+                  maxLength: 3,
+                },
+                {
+                  name: 'locale',
+                  label: 'Language',
+                  type: 'select',
+                  required: true,
+                  defaultValue: x.locale,
+                  options: [
+                    { value: 'en', label: 'English' },
+                    { value: 'ur', label: 'Urdu (partial)' },
+                  ],
+                },
+                {
+                  name: 'workingDays',
+                  label: 'Working days',
+                  type: 'checks',
+                  defaultValue: x.workingDays.map(String),
+                  options: DAYS.map(([value, label]) => ({
+                    value: value as string,
+                    label: label as string,
+                  })),
+                },
+                {
+                  name: 'passingPercent',
+                  label: 'Passing percentage',
+                  type: 'number',
+                  required: true,
+                  min: 1,
+                  max: 100,
+                  defaultValue: x.passingPercent,
+                },
+              ]}
+            />
+          )}
+          {manage && (
+            <section className="card card-body stack">
+              <div>
+                <h2>On fee vouchers</h2>
+                <p className="muted">
+                  The logo from the <Link href="/admin/settings/branding">Branding</Link> tab is
+                  printed on every fee voucher next to the organization name, address and phone.{' '}
+                  {can(s, 'billing:manage') ? (
+                    <>
+                      The bank account or payment note on vouchers is set in{' '}
+                      <Link href="/admin/organization#payment">Admin, Organization</Link>.
+                    </>
+                  ) : (
+                    'The bank account or payment note on vouchers is set by a Super Admin.'
+                  )}
+                </p>
+              </div>
+            </section>
+          )}
+          {!manage && (
+            <dl className="creds">
+              <div>
+                <dt>Address</dt>
+                <dd>{x.address ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>City</dt>
+                <dd>{x.city ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Phone</dt>
+                <dd>{x.phone ? <Tel n={x.phone} /> : '—'}</dd>
+              </div>
+              <div>
+                <dt>Time zone</dt>
+                <dd>{x.timezone}</dd>
+              </div>
+              <div>
+                <dt>Currency</dt>
+                <dd>{x.currency}</dd>
+              </div>
+              <div>
+                <dt>Working days</dt>
+                <dd>{x.workingDays.map((d) => DAYS[d - 1]?.[1]).join(', ')}</dd>
+              </div>
+            </dl>
+          )}
+        </div>
+      </SettingsShell>
     </div>
   );
 }

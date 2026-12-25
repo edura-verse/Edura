@@ -106,6 +106,21 @@ export async function harness(env: Record<string, string> = {}) {
     const userId = staff.find((s) => s.email === email)?.userId as string;
     return { userId, email, cookie: await signIn({ email }, res.tempPassword) };
   }
+  /**
+   * A course for a class, and the subject it carries (subjects are made from course names now).
+   * Pass teacherUserId to make that teacher the course's (and so the subject's) teacher.
+   */
+  async function course(cookie: string, classId: string, name: string, teacherUserId?: string) {
+    const made = await call('POST', '/courses', cookie, {
+      name,
+      classIds: [classId],
+      ...(teacherUserId ? { teacherUserId } : {}),
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const id = made.json().id as string;
+    const got = (await call('GET', `/courses/${id}`, cookie)).json() as { subjectId: string };
+    return { id, subjectId: got.subjectId };
+  }
   const adminA = (await login({ email: A.ownerEmail, password: PASSWORD })).cookie;
   const adminB = (await login({ email: B.ownerEmail, password: PASSWORD })).cookie;
   const ok = async <T = Record<string, unknown>>(
@@ -120,5 +135,20 @@ export async function harness(env: Record<string, string> = {}) {
     await db.close();
     await closeApp(app);
   };
-  return { app, db, A, B, call, login, signIn, student, teacher, adminA, adminB, ok, close };
+  return {
+    app,
+    db,
+    A,
+    B,
+    call,
+    login,
+    signIn,
+    student,
+    teacher,
+    course,
+    adminA,
+    adminB,
+    ok,
+    close,
+  };
 }

@@ -12,6 +12,14 @@ import { AppError } from '../../../platform/errors/app-error.js';
  * cycling through many addresses.
  */
 export const OTP_LIMITS = { perHour: 3, perDay: 7 } as const;
+/** The purpose of the code a signed-in student or parent confirms a contact email with. */
+export const CONTACT_EMAIL_PURPOSE = 'verify_contact_email';
+/**
+ * Owner 2026-12-25: a parent and every child may use one address, so that address takes more
+ * contact-email codes (each account is still held to OTP_LIMITS). These are counted apart from
+ * every other code, so nobody on a public page can use up a family's allowance.
+ */
+export const CONTACT_ADDRESS_LIMITS = { perHour: 10, perDay: 20 } as const;
 const TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 
@@ -20,7 +28,7 @@ export interface OtpRequest {
   purpose: string;
   /** Email address or phone number; normalised before hashing. */
   destination: string;
-  /** The account the code is for, when known. */
+  /** The account the code is for, when known. Then only that account's verify accepts it. */
   userId?: string;
 }
 
@@ -52,12 +60,15 @@ export class OtpService {
   /**
    * Counts the send against the quota and returns a fresh 6-digit code for the sender to deliver.
    * Over quota: throws RATE_LIMITED with the seconds until the next code is allowed. A new code
-   * replaces any unused one for the same destination and purpose.
+   * replaces any unused one for the same destination, purpose and account.
    */
-  async issue(req: OtpRequest): Promise<{ code: string; expiresInS: number }> {
+  async issue(req: OtpRequest): Promise<{ id: string; code: string; expiresInS: number }> {
     const subject = this.mac('to', normalise(req.destination));
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
     const userId = req.userId ?? null;
+    const contact = req.purpose === CONTACT_EMAIL_PURPOSE;
+    const address = contact ? CONTACT_ADDRESS_LIMITS : OTP_LIMITS;
+    let id = '';
 
     const wait = await this.db.global(async (tx) => {
       // Serialise sends per destination and per account so parallel requests cannot overshoot.
@@ -71,27 +82,33 @@ export class OtpService {
       const [q] = (
         await tx.execute<{ wait_s: number | null }>(sql`
           with recent as (
-            select subject_hash, user_id, created_at from otp_codes
-            where created_at > now() - interval '24 hours'
+            select subject_hash, user_id, created_at, purpose from otp_codes
+            where created_at > now() - interval '24 hours' and send_failed_at is null
               and (subject_hash = ${subject} or (${userId}::uuid is not null and user_id = ${userId}::uuid))
           ), per_key as (
             select
               count(*) filter (where created_at > now() - interval '1 hour') as hour_n,
               min(created_at) filter (where created_at > now() - interval '1 hour') as hour_first,
               count(*) as day_n,
-              min(created_at) as day_first
-            from recent where subject_hash = ${subject}
+              min(created_at) as day_first,
+              ${address.perHour}::int as per_hour,
+              ${address.perDay}::int as per_day
+            from recent
+            where subject_hash = ${subject}
+              and (purpose = ${CONTACT_EMAIL_PURPOSE}) = ${contact}::boolean
             union all
             select
               count(*) filter (where created_at > now() - interval '1 hour'),
               min(created_at) filter (where created_at > now() - interval '1 hour'),
               count(*),
-              min(created_at)
+              min(created_at),
+              ${OTP_LIMITS.perHour}::int,
+              ${OTP_LIMITS.perDay}::int
             from recent where ${userId}::uuid is not null and user_id = ${userId}::uuid
           )
           select ceil(extract(epoch from max(greatest(
-            case when hour_n >= ${OTP_LIMITS.perHour} then hour_first + interval '1 hour' - now() end,
-            case when day_n >= ${OTP_LIMITS.perDay} then day_first + interval '24 hours' - now() end
+            case when hour_n >= per_hour then hour_first + interval '1 hour' - now() end,
+            case when day_n >= per_day then day_first + interval '24 hours' - now() end
           ))))::int as wait_s
           from per_key`)
       ).rows;
@@ -99,24 +116,42 @@ export class OtpService {
 
       await tx.execute(sql`
         update otp_codes set consumed_at = now()
-        where subject_hash = ${subject} and purpose = ${req.purpose} and consumed_at is null`);
-      await tx.execute(sql`
+        where subject_hash = ${subject} and purpose = ${req.purpose} and consumed_at is null
+          and user_id is not distinct from ${userId}::uuid`);
+      const inserted = await tx.execute<{ id: string }>(sql`
         insert into otp_codes (purpose, subject_hash, user_id, code_hash, expires_at)
-        values (${req.purpose}, ${subject}, ${userId}::uuid, ${this.mac('code', subject, req.purpose, code)},
-                now() + make_interval(mins => ${TTL_MINUTES}))`);
+        values (${req.purpose}, ${subject}, ${userId}::uuid, ${this.codeMac(subject, req, code)},
+                now() + make_interval(mins => ${TTL_MINUTES}))
+        returning id`);
+      id = inserted.rows[0]?.id ?? '';
       // The send log is only needed for the 24-hour window.
       await tx.execute(sql`
         delete from otp_codes where subject_hash = ${subject} and created_at < now() - interval '24 hours'`);
       return null;
     });
     if (wait !== null) throw new AppError('RATE_LIMITED', undefined, wait);
-    return { code, expiresInS: TTL_MINUTES * 60 };
+    return { id, code, expiresInS: TTL_MINUTES * 60 };
+  }
+
+  /**
+   * The email could not be sent: stop counting this code against the quota. It stays valid, since a
+   * send that timed out may still arrive.
+   */
+  async sendFailed(id: string): Promise<void> {
+    await this.db.global((tx) =>
+      tx.execute(sql`update otp_codes set send_failed_at = now() where id = ${id}`),
+    );
+  }
+
+  private codeMac(subject: string, req: OtpRequest, code: string): string {
+    const account = req.userId ? [req.userId] : [];
+    return this.mac('code', subject, req.purpose, code, ...account);
   }
 
   /** True once for the newest unexpired code; 5 wrong tries burn it. */
-  async verify(req: Omit<OtpRequest, 'userId'>, code: string): Promise<boolean> {
+  async verify(req: OtpRequest, code: string): Promise<boolean> {
     const subject = this.mac('to', normalise(req.destination));
-    const given = Buffer.from(this.mac('code', subject, req.purpose, code.trim()), 'hex');
+    const given = Buffer.from(this.codeMac(subject, req, code.trim()), 'hex');
     return this.db.global(async (tx) => {
       const [row] = (
         await tx.execute<{ id: string; code_hash: string; attempts: number }>(sql`
@@ -124,6 +159,7 @@ export class OtpService {
           where id = (
             select id from otp_codes
             where subject_hash = ${subject} and purpose = ${req.purpose}
+              and user_id is not distinct from ${req.userId ?? null}::uuid
               and consumed_at is null and expires_at > now()
             order by created_at desc limit 1
             for update

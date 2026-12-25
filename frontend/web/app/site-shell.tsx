@@ -80,6 +80,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
             <Link href="/pricing">Pricing</Link>
             <Link href="/how-it-works#guide">Guide</Link>
             <Link href="/home#faq">Questions</Link>
+            <Link href="/how-it-works#cookies">Cookies</Link>
             {/* Edura staff sign-in (spec 2026-11-09). A full page load, so the URL mask stays off. */}
             {PORTAL_ON && <a href={`/${PORTAL_PATH}`}>Edura internal</a>}
           </nav>
@@ -102,6 +103,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
           <Link href="/pricing">Pricing</Link>
           <Link href="/how-it-works#guide">Guide</Link>
           <Link href="/home#faq">Questions</Link>
+          <Link href="/how-it-works#cookies">Cookies</Link>
           {!compact && PORTAL_ON && <a href={`/${PORTAL_PATH}`}>Edura internal</a>}
         </nav>
         <small>© {year} Edura</small>

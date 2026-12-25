@@ -284,12 +284,24 @@ describe('worksheets and the question bank', () => {
   });
 
   it("saving into the question bank is the teacher's action; reads-alike questions are skipped", async () => {
-    const subjectId = (
-      await h.ok<{ id: string }>(
-        h.call('POST', '/academics/subjects', h.adminA, { name: 'Bank science' }),
-        201,
-      )
-    ).id;
+    // A subject comes from a course, and a course from a class.
+    const y = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/sessions', h.adminA, {
+        name: 'Bank year',
+        startsOn: '2030-01-01',
+        endsOn: '2030-12-31',
+      }),
+      201,
+    );
+    const sec = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/sections', h.adminA, { name: 'Bank', sessionId: y.id }),
+      201,
+    );
+    const klass = await h.ok<{ id: string }>(
+      h.call('POST', '/academics/classes', h.adminA, { sectionId: sec.id, name: 'Bank 5' }),
+      201,
+    );
+    const { subjectId } = await h.course(h.adminA, klass.id, 'Bank science');
     const w = await done(
       teacher.cookie,
       'worksheet',

@@ -21,6 +21,7 @@ class Session {
     required this.mfaVerified,
     required this.mustChangePassword,
     this.mustVerifyEmail = false,
+    this.canDeferEmail = false,
     this.institutionId,
     this.campusId,
     this.orgLevel = false,
@@ -48,6 +49,7 @@ class Session {
     mfaVerified: j['mfaVerified'] == true,
     mustChangePassword: j['mustChangePassword'] == true,
     mustVerifyEmail: j['mustVerifyEmail'] == true,
+    canDeferEmail: j['canDeferEmail'] == true,
     institutionId: j['institutionId'] as String?,
     campusId: (j['campus'] as Map?)?['id'] as String?,
     orgLevel: j['orgLevel'] == true,
@@ -78,6 +80,9 @@ class Session {
 
   /// A username account that must confirm an email first (spec 2026-12-15 §2.3).
   final bool mustVerifyEmail;
+
+  /// The confirm-email step may still be put off (once, for 7 days).
+  final bool canDeferEmail;
   final String? institutionId; // null: in 2+ schools and none chosen yet
   final String? campusId;
   final bool orgLevel;

@@ -8,13 +8,16 @@ import { CampusChoice } from '../../kit';
 
 type ClassOpt = { id: string; name: string; sectionName: string; campusId: string };
 
-export function CourseForm({ classes }: { classes: ClassOpt[] }) {
+export function CourseForm({ classes, classId }: { classes: ClassOpt[]; classId?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The campus picked at the top (organization level): only its classes are offered.
   const [campus, setCampus] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Opened from a class's page: that class comes ticked.
+  const [picked, setPicked] = useState<Set<string>>(
+    new Set(classId && classes.some((c) => c.id === classId) ? [classId] : []),
+  );
   const shown = classes.filter((c) => !campus || c.campusId === campus);
   const toggle = (id: string) =>
     setPicked((p) => {

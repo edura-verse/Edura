@@ -99,7 +99,7 @@ class _EmailStepState extends ConsumerState<_EmailStep> {
 
   Future<void> _post(
     String path,
-    Map<String, Object?> body,
+    Map<String, Object?>? body,
     void Function() then,
   ) async {
     setState(() {
@@ -112,11 +112,15 @@ class _EmailStepState extends ConsumerState<_EmailStep> {
           .post<void>('/auth/contact-email/$path', data: body);
       then();
     } on DioException catch (e) {
+      // The server says how long to wait (30 seconds between codes, longer at a limit).
+      final wait = int.tryParse(e.response?.headers.value('retry-after') ?? '');
       if (mounted)
         setState(
-          () => _error =
-              _messages[errorCode(e)] ??
-              'Something went wrong. Please try again.',
+          () => _error = errorCode(e) == 'RATE_LIMITED' && wait != null
+              ? 'Too many codes for now. You can ask for another in '
+                    '${wait < 120 ? '$wait seconds' : '${(wait / 60).ceil()} minutes'}.'
+              : _messages[errorCode(e)] ??
+                    'Something went wrong. Please try again.',
         );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -133,6 +137,8 @@ class _EmailStepState extends ConsumerState<_EmailStep> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final sent = _sentTo != null;
+    final canDefer =
+        ref.watch(sessionProvider).value?.canDeferEmail ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -140,7 +146,7 @@ class _EmailStepState extends ConsumerState<_EmailStep> {
         const SizedBox(height: 12),
         Text(
           sent
-              ? 'We sent a code to $_sentTo. It works for 10 minutes. No email? Check spam, or send it again.'
+              ? 'We sent a code to $_sentTo. It works for 10 minutes. No email? Check spam, or send a new code.'
               : 'Add an email address you can open. We send a 6-digit code to it. A family can use one address for a parent and every child.',
           style: t.bodyLarge?.copyWith(color: Edu.muted),
         ),
@@ -169,7 +175,8 @@ class _EmailStepState extends ConsumerState<_EmailStep> {
               : () => sent
                     ? _post('confirm', {
                         'email': _sentTo,
-                        'code': _field.text.trim(),
+                        // Pasted as "482 913": only the digits are the code.
+                        'code': _field.text.replaceAll(RegExp(r'\D'), ''),
                       }, () => ref.invalidate(sessionProvider))
                     : _post(
                         'send',
@@ -188,7 +195,18 @@ class _EmailStepState extends ConsumerState<_EmailStep> {
             onPressed: _busy
                 ? null
                 : () => _post('send', {'email': _sentTo}, () {}),
-            child: const Text('Send again'),
+            child: const Text('Send a new code'),
+          ),
+        if (canDefer)
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => _post(
+                    'later',
+                    null,
+                    () => ref.invalidate(sessionProvider),
+                  ),
+            child: const Text('Do this later'),
           ),
         const SizedBox(height: 10),
         OutlinedButton(

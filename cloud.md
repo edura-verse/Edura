@@ -22,7 +22,7 @@ Prices verified from official pages on 2026-11-05 are marked **[V]**; everything
  └── PostgreSQL 18             localhost:5432           (Docker container OR embedded dev database)
 ```
 
-Not needed locally right now: Redis (jobs run on Postgres when they arrive), object storage and email tools (added to Docker Compose when the documents and notification modules need them: MinIO for S3 emulation, Mailpit to capture email). No domain is needed: tenants will use `<slug>.localhost`, which browsers resolve to loopback.
+Not needed locally right now: Redis (optional: set `REDIS_URL`, or `docker compose --profile cache up`, to try the shared cache; jobs run on Postgres), object storage and email tools (added to Docker Compose when the documents and notification modules need them: MinIO for S3 emulation, Mailpit to capture email). No domain is needed: tenants will use `<slug>.localhost`, which browsers resolve to loopback.
 
 ## Documented commands
 
@@ -131,7 +131,7 @@ Everything above is standard (OCI images, PostgreSQL, S3 API), so providers can 
 | App hosting | Hetzner VM + Docker Compose. EU CPX22 €19.99 ≈ PKR 6,500/month, CPX32 €35.99 ≈ PKR 11,700, CPX42 €69.99 ≈ PKR 22,700, 20 TB traffic included **[V]**; US prices higher, Singapore available with less included traffic **[V]** | Fly.io, Railway, Render (easier ops, higher unit cost, not verified); AWS ECS (best scale and compliance story, highest cost and complexity); DigitalOcean or another VPS |
 | Frontend | Next.js containers on the same VM; static assets cached by the CDN | Vercel Pro $20/seat/month plus usage ≈ PKR 5,600 **[V]** (Hobby is non-commercial **[V]**); static SPA on a CDN host |
 | Database | Managed PostgreSQL 18, for example Neon Launch ($0.106/CU-hour, $0.35/GB-month, PITR up to 7 days) **[V]**; verify region, pooler behaviour with row-level security (we use only transaction-local settings), and disable scale-to-zero | Self-hosted PostgreSQL with pgBackRest or WAL-G (cheapest, you own backups and failover); other managed Postgres hosts |
-| Redis | Not needed initially (Postgres-backed jobs, in-process rate limits on one node); add when a second API node, a measured cache need, or queue throughput requires it | Self-hosted container, or managed Redis (~PKR 3,000–4,500/month, unverified) |
+| Redis | Optional: the API shares its read caches through it when `REDIS_URL` is set and falls back to in-process caches when it is not or when Redis is down. Postgres-backed jobs and in-process rate limits are unchanged; add the container when a second API node (blue/green overlap counts) or a measured cache need requires it | Self-hosted container, or managed Redis (~PKR 3,000–4,500/month, unverified) |
 | Object storage | Cloudflare R2 (S3 API): $0.015/GB-month ≈ PKR 4.2, 10 GB free, no egress fees **[V]** | AWS S3, Backblaze B2, MinIO on a VM |
 | Email | Provider chosen at the notifications milestone (Resend, Amazon SES, Postmark are candidates); price and deliverability not verified | SMTP relay |
 | SMS / WhatsApp | Phase 2; Pakistan needs PTA and carrier sender-ID registration with widely varying timelines (3–5 days to over 20 business days depending on the source) | Local aggregators |
@@ -158,7 +158,7 @@ Estimates for production-like setups; compute assumptions are mine and must be v
 | ---- | --------------------------------------- | ------------------------------------------- | ------------------------------------------ |
 | App compute (prod + staging) | ≈ PKR 10,000 | ≈ PKR 36,000 | ≈ PKR 170,000–340,000 |
 | PostgreSQL | ≈ PKR 7,000 | ≈ PKR 53,000 | ≈ PKR 170,000–420,000 |
-| Redis | not needed | ≈ PKR 3,000–4,500 | ≈ PKR 14,000–42,000 |
+| Redis | optional | ≈ PKR 3,000–4,500 | ≈ PKR 14,000–42,000 |
 | Object storage and backups | ≈ PKR 300–900 | ≈ PKR 3,000–5,500 | ≈ PKR 28,000–84,000 |
 | Email | PKR 0–5,600 | PKR 5,600–17,000 | PKR 28,000–84,000 |
 | Monitoring and logging | PKR 0 (free tiers) | PKR 0–17,000 | PKR 42,000–112,000 |
@@ -207,7 +207,7 @@ Uptime checks on `/readyz`, error tracking (Sentry or GlitchTip), OpenTelemetry 
 | ------- | ---- |
 | CPU or memory sustained > 60% | Vertical: next VM size |
 | Worker affects API latency | Move the worker to its own VM |
-| Availability or capacity need | Second API node behind a load balancer; add Redis for shared rate limits and WebSocket fan-out |
+| Availability or capacity need | Second API node behind a load balancer; set `REDIS_URL` so the API processes share their caches (shared rate limits and WebSocket fan-out still need Redis work) |
 | Reports slow the primary | Read replica |
 | Large or regulated tenant | Dedicated database via `institutions.data_plane` |
 | Hot tables | Partition `audit_log`, `notification_deliveries`, `attendance_records` |

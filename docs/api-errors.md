@@ -141,6 +141,8 @@ Every error is `application/problem+json` (RFC 9457):
 | ---- | ---- | ------ | ------- |
 | `SIGNUP_UNAVAILABLE` | 409 | `FAILED_PRECONDITION` | That email address or school code cannot be used to sign up (one answer for both) |
 | `SIGNUP_CODE_UNAVAILABLE` | 409 | `FAILED_PRECONDITION` | That school code is not available |
+| `CUSTOM_DOMAIN_UNAVAILABLE` | 409 | `FAILED_PRECONDITION` | Own domains are not switched on yet (no Edura domain is connected) |
+| `DOMAIN_TAKEN` | 409 | `ALREADY_EXISTS` | That domain is already connected to another organization |
 
 ## Tenancy
 

@@ -61,6 +61,19 @@ const schema = z.object({
   // 32 random bytes, base64. Encrypts MFA secrets (and later provider credentials) at rest.
   APP_ENCRYPTION_KEY: z.string().min(1),
   SESSION_COOKIE_NAME: z.string().min(1).default('edura_session'),
+  // Optional shared cache (Redis or Valkey), e.g. redis://:password@redis:6379 or rediss:// for TLS.
+  // Unset = every API process keeps its own in-process cache (tests, local dev, a single node).
+  // Only an accelerator: if it is down, requests are answered from the database. It holds display
+  // names, permissions and plans for a few seconds, so treat it like the database: a private
+  // network, and in production a password (required) and rediss:// when it is on another host.
+  REDIS_URL: z.preprocess(
+    blank,
+    z
+      .string()
+      .url()
+      .refine((u) => /^rediss?:\/\//.test(u), 'REDIS_URL must start with redis:// or rediss://')
+      .optional(),
+  ),
   // Uploaded files (quiz images and audio, lesson media). With the R2 keys set, files go to
   // Cloudflare R2; without them, development uses a local folder and production refuses uploads.
   R2_ACCOUNT_ID: z.string().min(1).optional(),
@@ -95,6 +108,9 @@ const schema = z.object({
   // Students and parents (username sign-in) confirm an email before using Edura (spec 2026-12-15 §2.3).
   // Tests turn it off and the suites that test it turn it on.
   CONTACT_EMAIL_GATE: z.enum(['on', 'off']).default('on'),
+  // An organization's owner confirms their email with a code at registration. Its own switch, so
+  // turning the step above off does not drop this one. No code is asked when email cannot be sent.
+  SIGNUP_EMAIL_CODE: z.enum(['on', 'off']).default('on'),
   // The Gemini models tried in this order; when one is full the next answers at once (platform/ai/chain).
   // "id, id@perMinute/perDay"; unset = every free-tier model (FREE_TIER in chain.ts).
   AI_MODELS: z.preprocess(blank, z.string().optional()).transform((v, ctx) => {
@@ -165,6 +181,17 @@ const schema = z.object({
       .regex(/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$|^localhost$/)
       .optional(),
   ),
+  // Switches own domains on, and is where one points: its owner adds a CNAME edura.<their domain> ->
+  // this name. Deliberately NOT defaulted to SITE_DOMAIN: setting SITE_DOMAIN alone (Domain day) must
+  // not promise own domains before there are certificates and tunnel routes for them (see
+  // infra-architecture.md, item 7). Unset = off, and the Branding tab says so.
+  CUSTOM_DOMAIN_TARGET: z.preprocess(
+    blank,
+    z
+      .string()
+      .regex(/^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$|^localhost$/)
+      .optional(),
+  ),
   // os-s5: Cloudflare Turnstile on the public enquiry form. Both unset = no check (honeypot and rate
   // limits still apply). The site key is public (the page loads the widget with it); the secret is
   // backend only. Setting one without the other is refused at boot.
@@ -201,6 +228,11 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.APP_ENCRYPTION_KEY === 'ZGV2LW9ubHktZmFrZS1rZXktMzItYnl0ZXMtbG5nISE=')
       throw new Error('APP_ENCRYPTION_KEY is the public local-dev key; generate a real one');
     if (env.FACE_ENGINE === 'fake') throw new Error('FACE_ENGINE=fake is for tests only');
+    // The cache holds display names, permissions and plans for a few seconds: guard it like data.
+    if (env.REDIS_URL && !new URL(env.REDIS_URL).password)
+      throw new Error(
+        'REDIS_URL must include a password in production (redis://:password@host:6379)',
+      );
     if (process.env.EDURA_DEMO_APPROVALS === 'on')
       // os-s1
       throw new Error('EDURA_DEMO_APPROVALS=on is for development and tests only');

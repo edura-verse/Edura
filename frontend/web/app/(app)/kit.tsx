@@ -213,13 +213,26 @@ export function DataForm({
   );
 }
 
+/** Ticks or clears every box of the checklist the button sits in (the boxes are uncontrolled). */
+function tickAll(e: React.MouseEvent<HTMLButtonElement>, on: boolean) {
+  for (const box of e.currentTarget
+    .closest('fieldset')
+    ?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])
+    box.checked = on;
+}
+
 export function FieldInput({ fd }: { fd: Field }) {
   const t = fd.type ?? 'text';
   const hint = fd.hint && <span className="hint">{fd.hint}</span>;
   if (t === 'checkbox')
     return (
       <label className="check">
-        <input type="checkbox" name={fd.name} defaultChecked={Boolean(fd.defaultValue)} />
+        <input
+          className="switch"
+          type="checkbox"
+          name={fd.name}
+          defaultChecked={Boolean(fd.defaultValue)}
+        />
         <span>{fd.label}</span>
         {hint}
       </label>
@@ -228,6 +241,20 @@ export function FieldInput({ fd }: { fd: Field }) {
     return (
       <fieldset className="choice">
         <legend>{fd.label}</legend>
+        {(fd.options ?? []).length > 1 && (
+          <span className="row">
+            <button type="button" className="btn secondary small" onClick={(e) => tickAll(e, true)}>
+              Select all
+            </button>
+            <button
+              type="button"
+              className="btn secondary small"
+              onClick={(e) => tickAll(e, false)}
+            >
+              Clear
+            </button>
+          </span>
+        )}
         {(fd.options ?? []).map((o) => (
           <label key={o.value} className="check">
             <input

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../lib/email-code';
 import { PasswordInput } from '../password-input';
 import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
 
@@ -19,8 +20,8 @@ const PLAN_STEP = 5;
 const LOGIN_STEP = 6;
 /** Owner 2026-12-16: a code goes to the owner's email before the organization is made. */
 const VERIFY_STEP = 7;
-/** Seconds to wait before another sign-up code can be asked for. */
-const RESEND_WAIT_S = 30;
+/** This tab's sign-up code (lib/email-code.ts). */
+const CODE_KEY = 'signup';
 
 type SizeKey = 'students' | 'teachers' | 'campuses';
 /** Steps 2-4: one question per page, answered with range cards cut at the plans' limits. */
@@ -191,7 +192,10 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
       code?: string;
       detail?: { path?: string }[];
     };
-    if (body.code === 'AUTH_EMAIL_VERIFICATION_REQUIRED') setProof(null);
+    if (body.code === 'AUTH_EMAIL_VERIFICATION_REQUIRED') {
+      setProof(null);
+      rememberCode(CODE_KEY, null);
+    }
     const field = Array.isArray(body.detail) ? body.detail[0]?.path : undefined;
     const [message, back] = MESSAGES[body.code ?? ''] ??
       FIELD_MESSAGES[field ?? ''] ?? [
@@ -199,7 +203,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         LOGIN_STEP,
       ];
     setStep(plans.length === 0 && back > 1 && back < LOGIN_STEP ? 1 : back);
-    setError(message);
+    const wait = body.code === 'RATE_LIMITED' ? Number(res.headers.get('retry-after')) : 0;
+    setError(wait ? `Too many attempts. Please try again in ${waitText(wait)}.` : message);
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -212,11 +217,18 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     const email = text('email').trim().toLowerCase();
     try {
       let emailProof = proof?.email === email ? proof.value : undefined;
+      // Came Back, or reloaded, while the code for this address still works: don't send another.
+      if (!emailProof && step === LOGIN_STEP && liveCode(CODE_KEY)?.email === email) {
+        setSentTo(email);
+        setResent(false);
+        return go(VERIFY_STEP);
+      }
       if (!emailProof && step === LOGIN_STEP) {
         const r = await post('/api/signup/email-code', { email });
         if (!r.ok) return await fail(r);
         // required: false = this server cannot send email, so no code is asked.
         if (((await r.json()) as { required: boolean }).required) {
+          rememberCode(CODE_KEY, { email, at: Date.now() });
           setSentTo(email);
           setResent(false);
           setResendIn(RESEND_WAIT_S);
@@ -227,6 +239,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         const r = await post('/api/signup/email-code/verify', { email, code: text('emailCode') });
         if (!r.ok) return await fail(r);
         emailProof = ((await r.json()) as { emailProof: string }).emailProof;
+        // The code is used up: never reopen the code box for it (the proof covers a retry).
+        rememberCode(CODE_KEY, null);
         setProof({ email, value: emailProof });
       }
       const res = await post('/api/signup', {
@@ -246,6 +260,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         emailProof,
       });
       if (res.ok) {
+        rememberCode(CODE_KEY, null);
         // New administrators must turn on two-step verification, so start there.
         router.replace('/security');
         router.refresh();
@@ -267,6 +282,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     try {
       const r = await post('/api/signup/email-code', { email: sentTo });
       if (r.ok) {
+        rememberCode(CODE_KEY, { email: sentTo, at: Date.now() });
         setResent(true);
         setResendIn(RESEND_WAIT_S);
         return;
@@ -275,9 +291,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
       if (body.code === 'RATE_LIMITED') {
         const wait = Number(r.headers.get('retry-after')) || RESEND_WAIT_S;
         setResendIn(wait);
-        setError(
-          `Too many codes asked for. You can ask for another in ${wait < 120 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`}.`,
-        );
+        setError(`Too many codes asked for. You can ask for another in ${waitText(wait)}.`);
       } else {
         setError((MESSAGES[body.code ?? ''] ?? MESSAGES.EMAIL_NOT_SENT)[0]);
       }
@@ -581,8 +595,10 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
                 name="emailCode"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                pattern="\s*\d{6}\s*"
-                maxLength={8}
+                pattern="\d{6}"
+                onInput={(e) => {
+                  e.currentTarget.value = digits(e.currentTarget.value);
+                }}
                 required
               />
             </label>

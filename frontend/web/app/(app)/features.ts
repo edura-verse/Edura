@@ -46,6 +46,13 @@ export const FEATURES: Feature[] = [
       'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play & Learn games.',
   },
   {
+    title: 'Cookies and the cookie notice',
+    path: 'A notice at the bottom of the page on your first visit; afterwards Cookies in the page footer, or Edura website → How it works → Cookies',
+    href: '/how-it-works#cookies',
+    about:
+      'Edura only uses the small cookies it needs to work: to keep you signed in, to remember which page you have open, the free-trial band you hid, and that you have seen the cookie notice.',
+  },
+  {
     title: 'Dashboard',
     path: 'Overview in the left menu',
     href: '/dashboard',
@@ -59,12 +66,12 @@ export const FEATURES: Feature[] = [
     about: "Your organization's basic details and rules that the rest of Edura uses.",
   },
   {
-    title: "Your organization's web address",
-    path: 'Admin → Settings',
-    href: '/admin/settings',
+    title: "Branding and your organization's web address",
+    path: 'Admin → Settings → Branding',
+    href: '/admin/settings/branding',
     perm: 'settings:read',
     about:
-      "Every organization has its own address: https://<organization code>.<Edura's domain>, for example beacon.edura.com.",
+      "Chooses how your organization looks to everyone: its name, logo and colour, and its own web address, https://<organization code>.<Edura's domain>, for example beacon.edura.com.",
   },
   {
     title: 'Campuses and campus administrators',
@@ -329,14 +336,6 @@ export const FEATURES: Feature[] = [
     perm: 'academics:read',
     about:
       'Adds students to a class with roll numbers, moves them between classes, or removes them.',
-  },
-  {
-    title: 'Subjects',
-    path: 'Academics → Subjects',
-    href: '/academics/subjects',
-    perm: 'academics:manage',
-    about:
-      'The list of subjects your organization teaches, assigned to the classes that study them.',
   },
   {
     title: 'Timetables',
@@ -657,12 +656,12 @@ export const FEATURES: Feature[] = [
     about: 'Marks each student present, late or absent for the day.',
   },
   {
-    title: 'Subject (course) attendance',
-    path: 'Academics → Subject Attendance, or Academics → Courses → open a course → Attendance',
+    title: 'Course attendance',
+    path: 'Academics → Course Attendance, or Academics → Courses → open a course → Attendance',
     href: '/attendance',
     perm: 'attendance:read',
     about:
-      'Attendance for one subject period, useful in colleges and academies where students change rooms.',
+      'Attendance for one lesson of a course, useful in colleges and academies where students change rooms.',
   },
   {
     title: 'Your timetable',
@@ -676,8 +675,7 @@ export const FEATURES: Feature[] = [
     path: 'Academics → Courses',
     href: '/courses',
     perm: 'courses:read',
-    about:
-      'A course is a subject taught to one or more classes (for example "Mathematics, Class 6").',
+    about: 'A course is what a class studies (for example "Mathematics, Class 6").',
   },
   {
     title: 'Build course content: chapters and lessons',

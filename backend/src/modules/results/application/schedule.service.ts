@@ -11,6 +11,7 @@ import {
   guardiansOf,
   notifyUsers,
 } from '../../communications/application/notify.js';
+import { renderDateSheets, type DateSheetClass } from './date-sheet-pdf.js';
 import {
   addMinutes,
   generateDateSheet,
@@ -66,6 +67,42 @@ const longDate = (d: string) =>
 export class ExamScheduleService extends TenantService {
   constructor(@Inject(Db) db: Db) {
     super(db);
+  }
+
+  /** The date sheet as a PDF, one page per class. The sheet may be a draft, so the caller sends it. */
+  async sheetPdf(a: Actor, exam: string, classes: DateSheetClass[]) {
+    const school = await this.tenant(a, async (tx) => {
+      const [s] = (
+        await tx.execute<{
+          name: string;
+          address: string | null;
+          phone: string | null;
+          email: string | null;
+          brand_color: string | null;
+          logo: Buffer | null;
+        }>(sql`
+          select coalesce(st.display_name, i.legal_name) as name, st.address, st.phone, st.email, st.brand_color, st.logo
+          from institutions i left join institution_settings st on st.institution_id = i.id where i.id = ${a.institutionId}`)
+      ).rows;
+      return s;
+    });
+    const file = await renderDateSheets(
+      {
+        name: school?.name ?? 'School',
+        address: school?.address ?? null,
+        phone: school?.phone ?? null,
+        email: school?.email ?? null,
+        brandColor: school?.brand_color ?? null,
+        logo: school?.logo ?? null,
+      },
+      exam,
+      classes,
+    );
+    const slug = (classes.length === 1 ? `${exam}-${classes[0]?.name}` : `${exam}-all-classes`)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    return { file, name: `date-sheet-${slug || 'exam'}.pdf` };
   }
 
   /** Every class of the current year with its students and subjects: what the picker shows. */

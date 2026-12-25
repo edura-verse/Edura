@@ -57,7 +57,7 @@ const DAY = [
 
 const YEAR = [
   { title: 'Open the year', text: 'Set your session and terms.' },
-  { title: 'Copy the structure', text: 'Bring forward classes, subjects and fees.' },
+  { title: 'Copy the structure', text: 'Bring forward classes, courses and fees.' },
   { title: 'Admit and enrol', text: 'Welcome students and connect families.' },
   { title: 'Run each day', text: 'Attendance, lessons, homework and fees.' },
   { title: 'Exams and results', text: 'Enter, review, approve and publish.' },

@@ -274,7 +274,7 @@ export function BodyEditor({
             />
           </label>
           <label className="check">
-            <input
+            <input className="switch"
               type="checkbox"
               disabled={disabled}
               checked={Boolean(body.caseSensitive)}

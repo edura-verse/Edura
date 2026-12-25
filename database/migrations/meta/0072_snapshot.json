@@ -1,6 +1,6 @@
 {
-  "id": "5246cf86-c4bb-4ec8-bbf6-6082d53fd628",
-  "prevId": "de922d56-b8e2-4a42-88d7-c62be6638053",
+  "id": "5f31ac72-0368-4a05-9a30-d0f4ee863381",
+  "prevId": "01fe0576-ebb5-4ed9-8ff6-47dd3b16d608",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8677,6 +8677,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "library_shared": {
           "name": "library_shared",
           "type": "boolean",
@@ -8744,6 +8750,21 @@
           "columnsFrom": [
             "institution_id",
             "class_id"
+          ],
+          "columnsTo": [
+            "institution_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "courses_institution_id_subject_id_subjects_institution_id_id_fk": {
+          "name": "courses_institution_id_subject_id_subjects_institution_id_id_fk",
+          "tableFrom": "courses",
+          "tableTo": "subjects",
+          "columnsFrom": [
+            "institution_id",
+            "subject_id"
           ],
           "columnsTo": [
             "institution_id",
@@ -31457,24 +31478,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "start_time": {
-          "name": "start_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_min": {
-          "name": "duration_min",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "setter_user_id": {
           "name": "setter_user_id",
           "type": "uuid",
@@ -31608,18 +31611,6 @@
           "name": "exam_papers_max",
           "value": "\"exam_papers\".\"max_marks\" > 0"
         },
-        "exam_papers_start_time": {
-          "name": "exam_papers_start_time",
-          "value": "\"exam_papers\".\"start_time\" is null or \"exam_papers\".\"start_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
-        },
-        "exam_papers_duration": {
-          "name": "exam_papers_duration",
-          "value": "\"exam_papers\".\"duration_min\" is null or \"exam_papers\".\"duration_min\" between 5 and 600"
-        },
-        "exam_papers_format": {
-          "name": "exam_papers_format",
-          "value": "\"exam_papers\".\"format\" is null or \"exam_papers\".\"format\" in ('written', 'oral', 'practical', 'mcq')"
-        },
         "exam_papers_pass": {
           "name": "exam_papers_pass",
           "value": "\"exam_papers\".\"pass_marks\" >= 0 and \"exam_papers\".\"pass_marks\" <= \"exam_papers\".\"max_marks\""
@@ -31712,25 +31703,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "batch_id": {
-          "name": "batch_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "announced_at": {
-          "name": "announced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "holidays": {
-          "name": "holidays",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -31739,23 +31711,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "exams_batch_idx": {
-          "name": "exams_batch_idx",
-          "columns": [
-            {
-              "expression": "batch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "exams_institution_id_institutions_id_fk": {
           "name": "exams_institution_id_institutions_id_fk",

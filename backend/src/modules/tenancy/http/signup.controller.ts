@@ -141,6 +141,11 @@ export class SignupController {
     this.proofKey = box.derive('signup-email-proof:v1');
   }
 
+  /** The sender, when sign-up asks for a code; null when it does not (off, or cannot send). */
+  private codeSender(): EmailPort | null {
+    return this.env.SIGNUP_EMAIL_CODE === 'on' ? this.mail : null;
+  }
+
   private sign(address: string, exp: number) {
     return createHmac('sha256', this.proofKey).update(`${address}\0${exp}`).digest('hex');
   }
@@ -162,19 +167,24 @@ export class SignupController {
   @HttpCode(200)
   async sendCode(@Body() raw: unknown, @Req() req: FastifyRequest) {
     const to = z.object({ email }).parse(raw).email;
-    if (!this.mail) return { required: false };
+    const sender = this.codeSender();
+    if (!sender) return { required: false };
     const wait = this.limits.signupCodeEmail.check(to);
     if (!wait.allowed) throw new AppError('RATE_LIMITED', undefined, wait.retryAfterS);
     const limit = this.limits.signupCodeIp.check(ipKey(req.ip));
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
-    const { code, expiresInS } = await this.otp.issue({ purpose: CODE_PURPOSE, destination: to });
+    const { id, code, expiresInS } = await this.otp.issue({
+      purpose: CODE_PURPOSE,
+      destination: to,
+    });
     try {
-      await this.mail.send({
+      await sender.send({
         to,
         subject: 'Your Edura sign-up code',
         text: `Your Edura code is ${code}. Enter it on the sign-up page to finish registering your organization. It works for ${expiresInS / 60} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
       });
     } catch {
+      await this.otp.sendFailed(id);
       throw new AppError('EMAIL_NOT_SENT');
     }
     return { required: true, expiresInS };
@@ -210,7 +220,7 @@ export class SignupController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const body = signupBody.parse(raw);
-    if (this.mail && !this.proofOk(body.email, body.emailProof))
+    if (this.codeSender() && !this.proofOk(body.email, body.emailProof))
       throw new AppError('AUTH_EMAIL_VERIFICATION_REQUIRED');
     const limit = this.limits.signupIp.check(ipKey(req.ip));
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);

@@ -1,7 +1,9 @@
 import { isIP } from 'node:net';
 
-// ponytail: in-process counters, correct for the single pilot API node.
-// Move to Redis/shared store when a second API node exists (see cloud.md Part D6).
+// ponytail: in-process counters, correct for the single pilot API node. They are deliberately NOT
+// on SharedCache/Redis yet: every request is counted, so a Redis round trip would be added to every
+// call, and what to do when Redis is down (fail open or closed) is a security decision. Move them
+// when a second API node exists (cloud.md Part D6).
 const SWEEP_AT = 10_000;
 
 /**

@@ -1,5 +1,6 @@
-// ponytail: in-process, like the rate limiters; correct for the single pilot API node. A second
-// node needs a shared store (Valkey/Redis) or per-node TTLs short enough to tolerate the skew.
+// In-process only: for data one process owns (face-check-in challenges, per-process throttles).
+// Reads that several API processes must agree on use SharedCache (shared-cache.ts), which shares
+// them through Redis when REDIS_URL is set.
 
 /** A small time-bounded map: entries vanish after `ttlMs`; the oldest go first when full. */
 export class TtlCache<V> {

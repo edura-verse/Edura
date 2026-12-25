@@ -122,7 +122,7 @@ export class MembersService extends TenantService {
         .onConflictDoNothing();
       await this.audit(tx, a, 'member.role_assigned', 'user', userId, { role: role.key });
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /**
@@ -162,7 +162,7 @@ export class MembersService extends TenantService {
       await this.audit(tx, a, 'member.campuses_set', 'user', userId, { campusIds });
     });
     // Their open sessions re-check access on the next request (and leave a campus they lost).
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   async removeRole(a: Actor, held: ReadonlySet<string>, userId: string, roleId: string) {
@@ -183,7 +183,7 @@ export class MembersService extends TenantService {
         );
       await this.audit(tx, a, 'member.role_removed', 'user', userId, { role: role.key });
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
   }
 
   /** Activate or deactivate sign-in for one member. Deactivating revokes their live sessions. */
@@ -216,7 +216,7 @@ export class MembersService extends TenantService {
         userId,
       );
     });
-    this.accessCache.forgetInstitution(a.institutionId);
+    await this.accessCache.forgetInstitution(a.institutionId);
     if (status === 'suspended') {
       await this.db.global((tx) =>
         tx

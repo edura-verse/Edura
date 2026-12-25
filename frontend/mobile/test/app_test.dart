@@ -290,6 +290,42 @@ void main() {
     expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
   });
 
+  testWidgets('a code asked for too soon says how long to wait', (tester) async {
+    var sends = 0;
+    await start(tester, {
+      ...studentRoutes(),
+      'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': true}),
+      'POST /auth/contact-email/send': (_) => ++sends == 1
+          ? ok({'expiresInS': 600})
+          : const Answer(429, {'code': 'RATE_LIMITED'}, null, 24),
+    }, secure: storedCookie);
+
+    await tester.enterText(find.byType(TextFormField), 'family@example.com');
+    await tapVisible(tester, find.text('Send code'));
+    await tapVisible(tester, find.text('Send a new code'));
+    expect(find.textContaining('in 24 seconds'), findsOneWidget);
+  });
+
+  testWidgets('the email step can be put off, and the app opens', (tester) async {
+    var later = false;
+    final api = await start(tester, {
+      ...studentRoutes(),
+      'GET /auth/me': (_) => ok({
+        ...studentMe,
+        'mustVerifyEmail': !later,
+        'canDeferEmail': !later,
+      }),
+      'POST /auth/contact-email/later': (_) {
+        later = true;
+        return ok({'dueAt': '2027-01-01T00:00:00Z'});
+      },
+    }, secure: storedCookie);
+
+    await tapVisible(tester, find.text('Do this later'));
+    expect(api.calls, contains('POST /auth/contact-email/later'));
+    expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+  });
+
   testWidgets('guardian sign-in: a username asks for the organization code too', (tester) async {
     await start(tester, {});
     await tapVisible(tester, find.text('Guardians'));

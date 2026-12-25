@@ -5,6 +5,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
+import { CustomDomainService } from './modules/academics/application/custom-domain.service.js';
 import type { Env } from './platform/config/env.js';
 import { problem } from './platform/errors/app-error.js';
 import { originAllowed } from './platform/http/origin.js';
@@ -70,22 +71,7 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
   });
   const limits = app.get(RateLimits);
   const security = app.get(SecurityService);
-  // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
-  // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
-  fastify.addHook('onRequest', async (req, reply) => {
-    const origin = req.headers.origin;
-    if (
-      !SAFE_METHODS.has(req.method) &&
-      origin &&
-      !originAllowed(origin, env.WEB_ORIGINS, env.SITE_DOMAIN)
-    ) {
-      security.ipEvent(req.ip, 'origin');
-      return reply
-        .status(403)
-        .header('content-type', 'application/problem+json')
-        .send(problem('ORIGIN_NOT_ALLOWED', undefined, req.id));
-    }
-  });
+  const domains = app.get(CustomDomainService);
   // The gate (security spec, Layer 1): a banned address is refused before any work. Requests that
   // carry a session cookie are never gated: whether the cookie is valid is the auth guard's job, so a
   // forged one buys nothing and a real user on a banned school network keeps working. Health probes too.
@@ -114,6 +100,26 @@ export async function createApp(env: Env): Promise<NestFastifyApplication> {
         .send(problem('RATE_LIMITED', undefined, req.id));
     }
   });
+  // Own-origin only. Browsers always send Origin on cross-site state-changing requests;
+  // a present-but-unlisted Origin is rejected before any handler runs (CSRF + login-CSRF).
+  fastify.addHook('onRequest', async (req, reply) => {
+    const origin = req.headers.origin;
+    if (
+      !SAFE_METHODS.has(req.method) &&
+      origin &&
+      !originAllowed(origin, env.WEB_ORIGINS, env.SITE_DOMAIN) &&
+      // an organization's own domain, only once its owner has proved control of it
+      !(await domains.originVerified(origin))
+    ) {
+      security.ipEvent(req.ip, 'origin');
+      return reply
+        .status(403)
+        .header('content-type', 'application/problem+json')
+        .send(problem('ORIGIN_NOT_ALLOWED', undefined, req.id));
+    }
+  });
+  // (Runs after the per-IP ceiling above on purpose: checking an own-domain origin costs a database
+  // lookup, which an unauthenticated flood of made-up origins must not get for free.)
   // This is a JSON API: nothing it returns should be framed, sniffed, cached or rendered.
   fastify.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');

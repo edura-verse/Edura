@@ -173,7 +173,7 @@ export function ProfileForm({
         />
       </label>
       <label className="check">
-        <input type="checkbox" name="removeIban" />
+        <input className="switch" type="checkbox" name="removeIban" />
         <span>Remove the saved bank account</span>
       </label>
       <label>

@@ -10,7 +10,7 @@ import {
   Public,
   SessionOnly,
 } from '../../../platform/authz/access.js';
-import { TtlCache } from '../../../platform/cache/ttl-cache.js';
+import { SharedCache } from '../../../platform/cache/shared-cache.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
@@ -23,16 +23,18 @@ import { OrganizationsService } from '../../organizations/organizations.service.
 import { AuthService } from '../application/auth.service.js';
 import { ContactEmailService } from '../application/contact-email.service.js';
 import { MfaService } from '../application/mfa.service.js';
-import { SessionService } from '../application/sessions.service.js';
+import { institutionScope, SessionService } from '../application/sessions.service.js';
 import { SIGN_IN_DOORS } from '../application/sign-in-door.js';
 
 const NAMES_TTL_MS = 30_000;
+/**
+ * The plan and organization summary in /auth/me. Display data (what to show in the app bar and
+ * menu); every route still enforces its own permission and plan on the live data. A plan Edura
+ * approves in the Super Admin portal shows within this.
+ */
+const ME_TTL_MS = 15_000;
 /** A student's or parent's contact address (spec 2026-12-15 §2.3). */
 const contactEmail = z.string().trim().toLowerCase().email().max(254);
-const names = new TtlCache<{
-  name?: string;
-  institution?: { name: string; brand_color: string | null; has_logo: boolean };
-}>(NAMES_TTL_MS);
 
 /** One definition for set AND clear: a `__Host-` cookie is ignored by browsers unless Secure. */
 export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
@@ -81,6 +83,7 @@ export class AuthController {
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
     @Inject(ContactEmailService) private readonly contactEmail: ContactEmailService,
+    @Inject(SharedCache) private readonly cache: SharedCache,
   ) {}
 
   @Public()
@@ -228,37 +231,64 @@ export class AuthController {
   @AllowWhileEmailUnverified()
   @Get('me')
   async me(@Auth() auth: AuthContext) {
-    // Display details for the app bar. Cosmetic, so a rename shows within NAMES_TTL_MS.
-    const { name, institution } = await names.getOrLoad(
-      `${auth.userId}:${auth.institutionId ?? ''}`,
-      async () => ({
-        name: (
-          await this.db.global((tx) =>
-            tx.execute<{ name: string }>(
-              sql`select display_name as name from users where id = ${auth.userId}`,
-            ),
-          )
-        ).rows[0]?.name,
-        institution: auth.institutionId
-          ? (
-              await this.db.withTenant(
-                // institution_settings is org-only
-                {
-                  tenantId: auth.institutionId,
-                  actorUserId: auth.userId,
-                  campus: ALL_CAMPUSES,
-                },
-                (tx) =>
-                  tx.execute<{ name: string; brand_color: string | null; has_logo: boolean }>(sql`
+    // Everything below that is not about this request's session is cached (it was 4 database round
+    // trips per call, and the web app calls /auth/me twice per page): see NAMES_TTL_MS, ME_TTL_MS.
+    const inst = auth.institutionId;
+    const [{ name, institution }, school, memberships] = await Promise.all([
+      // Display details for the app bar. Cosmetic, so a rename shows within NAMES_TTL_MS.
+      this.cache.getOrLoad(
+        inst ? institutionScope(inst) : `u:${auth.userId}`,
+        `me-names:${auth.userId}:${inst ?? ''}`,
+        async () => ({
+          name: (
+            await this.db.global((tx) =>
+              tx.execute<{ name: string }>(
+                sql`select display_name as name from users where id = ${auth.userId}`,
+              ),
+            )
+          ).rows[0]?.name,
+          institution: inst
+            ? (
+                await this.db.withTenant(
+                  // institution_settings is org-only
+                  { tenantId: inst, actorUserId: auth.userId, campus: ALL_CAMPUSES },
+                  (tx) =>
+                    tx.execute<{
+                      name: string;
+                      brand_color: string | null;
+                      has_logo: boolean;
+                      branding_pending: boolean;
+                      brand_version: string;
+                    }>(sql`
                   select coalesce(s.display_name, i.legal_name) as name, s.brand_color,
-                    (s.logo is not null) as has_logo
+                    (s.logo is not null) as has_logo,
+                    coalesce(s.branding_pending, false) as branding_pending,
+                    coalesce((extract(epoch from s.updated_at) * 1000)::bigint, 0)::text as brand_version
                   from institutions i left join institution_settings s on true
-                  where i.id = ${auth.institutionId}`),
-              )
-            ).rows[0]
-          : undefined,
-      }),
-    );
+                  where i.id = ${inst}`),
+                )
+              ).rows[0]
+            : undefined,
+        }),
+        { ttlMs: NAMES_TTL_MS },
+      ),
+      inst
+        ? this.cache.getOrLoad(
+            institutionScope(inst),
+            `me-school:${auth.userId}`,
+            async () => ({
+              // What the school's plan includes, so screens hide what the API would refuse (PlanGuard).
+              plan: await this.billing.planOf(inst, auth.userId),
+              // The organization above this institute.
+              organization: await this.orgs.summary(inst, auth.userId),
+            }),
+            { ttlMs: ME_TTL_MS },
+          )
+        : null,
+      // The institutes this person can switch to. Never cached: it follows every membership and
+      // institute status change, and removing a school from the switcher must not wait.
+      this.orgs.memberships(auth.userId),
+    ]);
     return {
       displayName: name ?? '',
       institutionName: institution?.name ?? null,
@@ -267,6 +297,13 @@ export class AuthController {
         ? (institution?.brand_color ?? null)
         : null,
       hasLogo: institution?.has_logo ?? false,
+      // Changes whenever the settings (and so the logo) change: the web app puts it on the logo's
+      // address so a new logo shows at once instead of after the browser's 5-minute cache.
+      brandVersion: Number(institution?.brand_version ?? 0),
+      // Only the people who can set it are held on the Branding screen; everyone else uses the
+      // portal as usual. The web app asks for two-step sign-in first (lib/first-run.ts).
+      mustSetBranding:
+        (institution?.branding_pending ?? false) && auth.permissions.has('settings:manage'),
       userId: auth.userId,
       institutionId: auth.institutionId ?? null,
       institutionSlug: auth.institutionSlug ?? null,
@@ -275,22 +312,17 @@ export class AuthController {
       mfaVerified: auth.mfaVerified,
       mustChangePassword: auth.mustChangePassword,
       mustVerifyEmail: auth.mustVerifyEmail,
+      // "Do this later" is still on offer / the date by which it must be done (spec §2.3).
+      canDeferEmail: auth.emailDueAt === null,
+      emailDueAt: auth.emailDueAt?.toISOString() ?? null,
       roles: auth.roles,
       campus: auth.campuses.find((c) => c.id === auth.campusId) ?? null,
       campuses: auth.campuses,
       orgLevel: auth.orgLevel,
       canOrgLevel: auth.canOrgLevel,
-      // What the school's plan includes, so screens hide what the API would refuse (PlanGuard).
-      plan: auth.institutionId ? await this.billing.planOf(auth.institutionId, auth.userId) : null,
-      // The organization above this institute, and the institutes this person can switch to.
-      organization: auth.institutionId
-        ? await this.orgs.summary(auth.institutionId, auth.userId)
-        : null,
-      institutes: (await this.orgs.memberships(auth.userId)).map((m) => ({
-        id: m.institutionId,
-        slug: m.slug,
-        name: m.name,
-      })),
+      plan: school?.plan ?? null,
+      organization: school?.organization ?? null,
+      institutes: memberships.map((m) => ({ id: m.institutionId, slug: m.slug, name: m.name })),
     };
   }
 
@@ -322,7 +354,17 @@ export class AuthController {
   @HttpCode(200)
   sendContactCode(@Auth() auth: AuthContext, @Body() raw: unknown) {
     const { email } = z.object({ email: contactEmail }).parse(raw);
+    const limit = this.limits.contactCode.check(auth.userId);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
     return this.contactEmail.send(auth.userId, email);
+  }
+
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-email/later')
+  @HttpCode(200)
+  contactEmailLater(@Auth() auth: AuthContext) {
+    return this.contactEmail.later(auth.userId);
   }
 
   @SessionOnly()

@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
+import { SharedCache } from '../../../platform/cache/shared-cache.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { assertTeacher } from '../../courses/application/courses.service.js';
+import { courses } from '../../courses/infrastructure/schema.js';
+import { institutionScope } from '../../identity/application/sessions.service.js';
 import {
   academicSessions,
   CLASS_LEVELS,
@@ -14,7 +17,6 @@ import {
   institutionSettings,
   rooms,
   sections,
-  subjects,
   terms,
 } from '../infrastructure/schema.js';
 
@@ -86,7 +88,10 @@ const yearFilter = (col: string, picked: string | null | undefined, current: str
 
 @Injectable()
 export class AcademicsService extends TenantService {
-  constructor(@Inject(Db) db: Db) {
+  constructor(
+    @Inject(Db) db: Db,
+    @Inject(SharedCache) private readonly cache: SharedCache,
+  ) {
     super(db);
   }
 
@@ -120,6 +125,8 @@ export class AcademicsService extends TenantService {
         hasPaymentDetails:
           (await tx.execute(sql`select 1 from org_payment_details limit 1`)).rows.length > 0,
         configured: Boolean(row),
+        // True from sign-up until the owner saves the branding (migration 0075).
+        brandingPending: row?.brandingPending ?? false,
       };
     });
   }
@@ -133,8 +140,8 @@ export class AcademicsService extends TenantService {
     return row?.bytes && row.type ? { bytes: row.bytes, type: row.type } : null;
   }
 
-  updateSettings(a: Actor, input: Partial<typeof institutionSettings.$inferInsert>) {
-    return this.tenant(a, async (tx) => {
+  async updateSettings(a: Actor, input: Partial<typeof institutionSettings.$inferInsert>) {
+    await this.tenant(a, async (tx) => {
       const values = { ...input, institutionId: a.institutionId, updatedAt: new Date() };
       await tx
         .insert(institutionSettings)
@@ -144,6 +151,39 @@ export class AcademicsService extends TenantService {
         fields: Object.keys(input),
       });
     });
+    await this.forgetBrand(a);
+  }
+
+  /**
+   * The owner's first-run step: the name and colour everyone sees (the logo is saved by its own
+   * call before this one). Clears the pending flag, so the portal opens.
+   */
+  async confirmBranding(a: Actor, input: { displayName: string; brandColor: string }) {
+    await this.tenant(a, async (tx) => {
+      const values = {
+        displayName: input.displayName,
+        brandColor: input.brandColor.toLowerCase(),
+        brandingPending: false,
+        institutionId: a.institutionId,
+        updatedAt: new Date(),
+      };
+      await tx
+        .insert(institutionSettings)
+        .values(values)
+        .onConflictDoUpdate({ target: institutionSettings.institutionId, set: values });
+      await this.audit(tx, a, 'settings.branding_saved', 'institution_settings', a.institutionId, {
+        fields: ['displayName', 'brandColor'],
+      });
+    });
+    await this.forgetBrand(a);
+  }
+
+  /**
+   * /auth/me caches the name, colour, logo flag and pending flag (cosmetic, but a saved change must
+   * show on the very next page): drop that institution's cached entries.
+   */
+  private forgetBrand(a: Actor) {
+    return this.cache.forget(institutionScope(a.institutionId));
   }
 
   // ── Academic periods ───────────────────────────────────────────────────
@@ -332,7 +372,7 @@ export class AcademicsService extends TenantService {
         teacher_id: string | null;
         teacher_name: string | null;
         students: number;
-        subjects: number;
+        courses: number;
         campus_id: string;
       }>(sql`
         select c.id, c.campus_id, c.name, c.level, c.section_id, s.name as section_name, c.capacity,
@@ -340,7 +380,7 @@ export class AcademicsService extends TenantService {
                (select count(*)::int from class_enrolments e
                   join students st on st.institution_id = e.institution_id and st.user_id = e.student_user_id and st.archived_at is null
                   where e.class_id = c.id and e.session_id = c.session_id and e.status = 'enrolled') as students,
-               (select count(*)::int from class_subjects cs where cs.class_id = c.id) as subjects
+               (select count(*)::int from courses co where co.class_id = c.id) as courses
         from classes c join sections s on s.id = c.section_id
         left join users u on u.id = c.class_teacher_user_id
         where ${yearFilter('c.session_id', picked, current)}
@@ -355,7 +395,7 @@ export class AcademicsService extends TenantService {
         classTeacherUserId: x.teacher_id,
         classTeacherName: x.teacher_name,
         students: x.students,
-        subjects: x.subjects,
+        courses: x.courses,
         campusId: x.campus_id,
       }));
     });
@@ -447,16 +487,21 @@ export class AcademicsService extends TenantService {
         where e.class_id = ${id} and e.session_id = ${yearId}
         order by (e.status = 'enrolled') desc,
           nullif(regexp_replace(e.roll_no, '\\D', '', 'g'), '')::int nulls last, u.display_name`);
+      // The class's courses. A past year may still list a subject studied before courses held
+      // them all (0071): it shows with no course to open.
       const sub = await tx.execute<{
+        course_id: string | null;
         subject_id: string;
-        subject: string;
+        name: string;
         code: string | null;
         teacher_id: string | null;
         teacher: string | null;
       }>(sql`
-        select cs.subject_id, s.name as subject, s.code, cs.teacher_user_id as teacher_id, u.display_name as teacher
+        select co.id as course_id, cs.subject_id, coalesce(co.name, s.name) as name, co.code,
+               cs.teacher_user_id as teacher_id, u.display_name as teacher
         from class_subjects cs join subjects s on s.id = cs.subject_id
-        left join users u on u.id = cs.teacher_user_id where cs.class_id = ${id} order by s.name`);
+        left join courses co on co.class_id = cs.class_id and co.subject_id = cs.subject_id
+        left join users u on u.id = cs.teacher_user_id where cs.class_id = ${id} order by 3`);
       return {
         ...c,
         students: st.rows.map((x) => ({
@@ -469,9 +514,10 @@ export class AcademicsService extends TenantService {
           attendancePercent: x.att,
           averagePercent: x.avg,
         })),
-        subjects: sub.rows.map((x) => ({
+        courses: sub.rows.map((x) => ({
+          courseId: x.course_id,
           subjectId: x.subject_id,
-          name: x.subject,
+          name: x.name,
           code: x.code,
           teacherUserId: x.teacher_id,
           teacherName: x.teacher,
@@ -532,76 +578,6 @@ export class AcademicsService extends TenantService {
           from subjects s order by s.name`)
         ).rows,
     );
-  }
-
-  createSubject(
-    a: Actor,
-    input: { name: string; code?: string; category?: string; description?: string },
-  ) {
-    return this.tenant(a, async (tx) => {
-      const [row] = await tx
-        .insert(subjects)
-        .values({ institutionId: a.institutionId, ...input })
-        .returning({ id: subjects.id });
-      await this.audit(tx, a, 'subject.created', 'subject', row?.id);
-      return { id: row?.id as string };
-    });
-  }
-
-  updateSubject(
-    a: Actor,
-    id: string,
-    input: {
-      name?: string;
-      code?: string | null;
-      category?: string | null;
-      description?: string | null;
-      active?: boolean;
-    },
-  ) {
-    return this.tenant(a, async (tx) => {
-      if (!Object.keys(input).length) return;
-      const r = await tx
-        .update(subjects)
-        .set(input)
-        .where(eq(subjects.id, id))
-        .returning({ id: subjects.id });
-      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
-      await this.audit(tx, a, 'subject.updated', 'subject', id);
-    });
-  }
-
-  /** Offer a subject to a class (and set who teaches it). Offering it again changes the teacher. */
-  assignSubject(a: Actor, classId: string, subjectId: string, teacherUserId?: string | null) {
-    return this.tenant(a, async (tx) => {
-      if (teacherUserId) await assertTeacher(tx, teacherUserId);
-      const row = {
-        institutionId: a.institutionId,
-        classId,
-        subjectId,
-        teacherUserId: teacherUserId ?? null,
-      };
-      await tx
-        .insert(classSubjects)
-        .values(row)
-        .onConflictDoUpdate({
-          target: [classSubjects.classId, classSubjects.subjectId],
-          set: { teacherUserId: row.teacherUserId },
-        });
-      await this.audit(tx, a, 'class.subject_assigned', 'class', classId, {
-        subjectId,
-        teacherUserId,
-      });
-    });
-  }
-
-  unassignSubject(a: Actor, classId: string, subjectId: string) {
-    return this.tenant(a, async (tx) => {
-      await tx
-        .delete(classSubjects)
-        .where(and(eq(classSubjects.classId, classId), eq(classSubjects.subjectId, subjectId)));
-      await this.audit(tx, a, 'class.subject_removed', 'class', classId, { subjectId });
-    });
   }
 
   /** Each room carries its campus name, so same-named rooms in different campuses can be told apart. */
@@ -681,7 +657,7 @@ export class AcademicsService extends TenantService {
           select name, starts_on::text, ends_on::text from academic_sessions where id = ${input.fromSessionId}`)
       ).rows;
       if (!src) throw new AppError('RESOURCE_NOT_FOUND');
-      const done: { campusId: string; sections: number; classes: number; subjects: number }[] = [];
+      const done: { campusId: string; sections: number; classes: number; courses: number }[] = [];
       for (const campusId of input.toCampusIds) {
         if (campusId === input.fromCampusId) continue;
         let [year] = (
@@ -743,16 +719,6 @@ export class AcademicsService extends TenantService {
       // A year that belongs to one campus only receives that campus's sections and classes.
       const onlyCampus = input.fromCampusId ?? target?.campus_id ?? null;
       const campusFor = (own: string) => input.toCampusId ?? own;
-      // Across campuses, a class keeps only the subjects the new campus can see (shared or its own).
-      const visibleSubjects = acrossCampuses
-        ? new Set(
-            (
-              await tx.execute<{ id: string }>(
-                sql`select id from subjects where campus_id is null or campus_id = ${input.toCampusId}`,
-              )
-            ).rows.map((r) => r.id),
-          )
-        : null;
       const keepTeachers = input.includeTeachers;
       // Teachers who have left (archived or deactivated) are not carried into the new year.
       const active = new Set(
@@ -773,7 +739,7 @@ export class AcademicsService extends TenantService {
           ),
         )
         .orderBy(sections.sortOrder, sections.name);
-      const counts = { sections: 0, classes: 0, subjects: 0 };
+      const counts = { sections: 0, classes: 0, courses: 0 };
       const secMap = new Map<string, string>();
       for (const s of secs) {
         const made = await tx
@@ -829,23 +795,40 @@ export class AcademicsService extends TenantService {
           .onConflictDoNothing()
           .returning({ id: classes.id });
         const target = made[0];
-        if (!target) continue; // already there: leave its subjects alone
+        if (!target) continue; // already there: leave its courses alone
         counts.classes++;
-        const subs = (
-          await tx.select().from(classSubjects).where(eq(classSubjects.classId, c.id))
-        ).filter((x) => !visibleSubjects || visibleSubjects.has(x.subjectId));
-        if (subs.length) {
-          await tx.insert(classSubjects).values(
-            subs.map((x) => ({
-              institutionId: a.institutionId,
-              campusId: campusFor(x.campusId),
-              classId: target.id,
-              subjectId: x.subjectId,
-              teacherUserId: teacher(x.teacherUserId),
-            })),
-          );
-          counts.subjects += subs.length;
+        // The class's courses come too (their subjects follow from the names, in the new campus
+        // when copying across campuses), then the timetable generator's settings for each.
+        const old = await tx.execute<{ name: string; code: string | null; teacher: string | null }>(
+          sql`select name, code, teacher_user_id as teacher from courses where class_id = ${c.id} order by name`,
+        );
+        const campusId = campusFor(c.campusId);
+        for (const x of old.rows) {
+          // A course code is unique within a campus across years: a taken one is left off.
+          const taken = x.code
+            ? (
+                await tx.execute(
+                  sql`select 1 from courses where campus_id = ${campusId} and lower(code) = lower(${x.code})`,
+                )
+              ).rows.length > 0
+            : true;
+          await tx.insert(courses).values({
+            institutionId: a.institutionId,
+            campusId,
+            name: x.name,
+            code: taken ? null : x.code,
+            classId: target.id,
+            teacherUserId: teacher(x.teacher),
+          });
+          counts.courses++;
         }
+        await tx.execute(sql`
+          update class_subjects n set periods_per_week = o.periods_per_week,
+            needs_room_type = o.needs_room_type, allow_double = o.allow_double
+          from class_subjects o
+          join subjects os on os.id = o.subject_id
+          join subjects ns on lower(btrim(ns.name)) = lower(btrim(os.name))
+          where o.class_id = ${c.id} and n.class_id = ${target.id} and n.subject_id = ns.id`);
       }
       await this.audit(tx, a, 'academics.structure_copied', 'academic_session', to, {
         from,

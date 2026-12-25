@@ -2,6 +2,7 @@ import { cookies, headers } from 'next/headers';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import { API_ORIGIN } from './api-origin';
+import { firstRunStep, stepPath } from './first-run';
 
 export interface Session {
   userId: string;
@@ -12,12 +13,20 @@ export interface Session {
   /** The school's own colour (#rrggbb) and whether it has a logo (GET /branding/:code/logo). */
   brandColor: string | null;
   hasLogo: boolean;
+  /** Changes whenever the settings change; put on the logo's address so a new logo shows at once. */
+  brandVersion: number;
+  /** A new owner who has not chosen the organization's branding yet (see lib/first-run.ts). */
+  mustSetBranding: boolean;
   permissions: string[];
   mfaRequired: boolean;
   mfaVerified: boolean;
   mustChangePassword: boolean;
   /** A username account that must confirm an email first (spec 2026-12-15 §2.3). */
   mustVerifyEmail: boolean;
+  /** "Do this later" is still on offer on the confirm-email screen. */
+  canDeferEmail: boolean;
+  /** When an email put off with "Do this later" must be confirmed by (null otherwise). */
+  emailDueAt: string | null;
   roles: string[];
   /** Where the member is working now (null at organization level). */
   campus: { id: string; name: string } | null;
@@ -44,7 +53,12 @@ export interface Session {
 /** The school's logo and colour for the app bar and report cards (none without a school). */
 export const brandOf = (s: Session) =>
   s.institutionSlug
-    ? { code: s.institutionSlug, brandColor: s.brandColor ?? null, hasLogo: Boolean(s.hasLogo) }
+    ? {
+        code: s.institutionSlug,
+        brandColor: s.brandColor ?? null,
+        hasLogo: Boolean(s.hasLogo),
+        version: s.brandVersion ?? 0,
+      }
     : undefined;
 
 export const hasFeature = (s: Session, feature: string): boolean =>
@@ -85,13 +99,17 @@ export const getSession = cache(async (): Promise<Session | null> => {
  * Call at the top of EVERY page (layouts do not re-run on client navigation). An account that
  * still has a temporary password is sent to change it first. A role that still needs two-step
  * verification is sent to the dashboard, where the pop-up explains why (only the dashboard,
- * security and password pages opt out with allowWithoutMfa).
+ * security and password pages opt out with allowWithoutMfa). The owner of a new organization is
+ * held to two steps before the portal opens: two-step verification, then branding
+ * (lib/first-run.ts); only the page that does each step opts out (allowTwoStepSetup, allowBranding).
  */
 export async function requireSession(
   opts: {
     allowPasswordChange?: boolean;
     allowWithoutMfa?: boolean;
     allowEmailVerification?: boolean;
+    allowTwoStepSetup?: boolean;
+    allowBranding?: boolean;
   } = {},
 ): Promise<Session> {
   const session = await getSession();
@@ -100,6 +118,9 @@ export async function requireSession(
   // Then a username account confirms an email (the API refuses everything else until then).
   if (session.mustVerifyEmail && !session.mustChangePassword && !opts.allowEmailVerification)
     redirect('/verify-email');
+  const step = firstRunStep(session);
+  if (step === 'two-step' && !opts.allowTwoStepSetup) redirect(stepPath(step));
+  if (step === 'branding' && !opts.allowBranding) redirect(stepPath(step));
   if (session.mfaRequired && !session.mfaVerified && !opts.allowWithoutMfa) {
     redirect('/dashboard?verify=1');
   }
@@ -107,8 +128,11 @@ export async function requireSession(
 }
 
 /** A page that needs a permission: unmet MFA goes to setup, a missing permission shows the 403 page. */
-export async function requirePermission(permission: string): Promise<Session> {
-  const session = await requireSession();
+export async function requirePermission(
+  permission: string,
+  opts: Parameters<typeof requireSession>[0] = {},
+): Promise<Session> {
+  const session = await requireSession(opts);
   if (!session.permissions.includes(permission)) forbidden();
   return session;
 }

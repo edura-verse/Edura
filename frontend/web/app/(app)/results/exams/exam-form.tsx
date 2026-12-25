@@ -102,7 +102,8 @@ export function ExamForm({
       </label>
       {subjects.length === 0 ? (
         <p className="notice">
-          This class has no subjects yet. Assign subjects on the class page first.
+          This class has no courses yet. Add its courses first: each course is a subject on the
+          exam.
         </p>
       ) : (
         <div className="table-wrap">

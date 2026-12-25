@@ -8,17 +8,19 @@ export function SoundsSwitch() {
   const [on, setOn] = useState<boolean | null>(null); // null until read: localStorage is browser-only
   useEffect(() => setOn(soundsOn()), []);
   return (
-    <button
-      type="button"
-      className="btn small secondary"
+    <input
+      type="checkbox"
+      role="switch"
+      className="switch"
+      aria-label="Sounds"
+      checked={on === true}
       disabled={on === null}
-      onClick={() => {
-        setSoundsOn(!on);
-        setOn(!on);
-        if (!on) play('toggle-on');
+      onChange={(e) => {
+        setSoundsOn(e.target.checked);
+        setOn(e.target.checked);
+        // UiSounds ran first, while sounds were still off, so the "on" click is played here
+        if (e.target.checked) play('toggle-on');
       }}
-    >
-      {on === false ? 'Turn on' : 'Turn off'}
-    </button>
+    />
   );
 }

@@ -3,7 +3,12 @@ import { CourseForm } from './course-form';
 
 export const metadata = { title: 'New course' };
 
-export default async function NewCoursePage() {
+export default async function NewCoursePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ classId?: string }>;
+}) {
+  const { classId } = await searchParams;
   await requirePermission('courses:manage');
   // classes of the current academic year
   const classes =
@@ -14,9 +19,12 @@ export default async function NewCoursePage() {
     <div className="stack narrow-page">
       <div className="page-head">
         <h1>New course</h1>
-        <p>A subject taught to one or more classes. You can add its students afterwards.</p>
+        <p>
+          What a class studies, such as Mathematics for Class 6. Exams and report cards list it by
+          its name. You can add its students afterwards.
+        </p>
       </div>
-      <CourseForm classes={classes ?? []} />
+      <CourseForm classes={classes ?? []} classId={classId} />
     </div>
   );
 }

@@ -256,7 +256,11 @@ export class TenancyService {
     }
   }
 
-  /** Registration's address, city, phone and contact email, kept as the school's settings. */
+  /**
+   * Registration's address, city, phone and contact email, kept as the school's settings. A new
+   * organization also starts with its branding pending: the owner chooses name, logo and colour
+   * before using the portal (cleared by AcademicsService.confirmBranding).
+   */
   saveContact(
     institutionId: string,
     userId: string,
@@ -265,8 +269,8 @@ export class TenancyService {
     const ctx = { tenantId: institutionId, actorUserId: userId, campus: ALL_CAMPUSES };
     return this.db.withTenant(ctx, (tx) =>
       tx.execute(sql`
-        insert into institution_settings (institution_id, address, city, phone, email)
-        values (${institutionId}, ${c.address}, ${c.city}, ${c.phone}, ${c.email})
+        insert into institution_settings (institution_id, address, city, phone, email, branding_pending)
+        values (${institutionId}, ${c.address}, ${c.city}, ${c.phone}, ${c.email}, true)
         on conflict (institution_id) do update set address = excluded.address, city = excluded.city,
           phone = excluded.phone, email = excluded.email, updated_at = now()`),
     );

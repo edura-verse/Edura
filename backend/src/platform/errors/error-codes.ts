@@ -584,6 +584,15 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That email address or organization code cannot be used to sign up',
   },
+  // Own domains (Branding tab): off until Edura's own domain is connected; one verified owner each.
+  CUSTOM_DOMAIN_UNAVAILABLE: {
+    status: 409,
+    title: 'Own domains are not switched on yet',
+  },
+  DOMAIN_TAKEN: {
+    status: 409,
+    title: 'That domain is already connected to another organization',
+  },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;
@@ -650,6 +659,7 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   RECORDING_EXPIRED: 'NOT_FOUND',
   PAYROLL_RUN_EXISTS: 'ALREADY_EXISTS', // os-s4
   PAYROLL_ALREADY_PAID: 'ALREADY_EXISTS', // os-s4
+  DOMAIN_TAKEN: 'ALREADY_EXISTS',
 };
 
 export const canonicalCode = (code: ErrorCode): CanonicalCode =>

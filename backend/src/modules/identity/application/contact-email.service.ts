@@ -1,14 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { recordAudit } from '../../../platform/audit/audit.js';
 import { EMAIL } from '../../../platform/config/tokens.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import type { EmailPort } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { users } from '../infrastructure/schema.js';
-import { OtpService } from './otp.service.js';
+import { OtpService, CONTACT_EMAIL_PURPOSE as PURPOSE } from './otp.service.js';
 
-const PURPOSE = 'verify_contact_email';
+/** How long "Do this later" puts the confirmation off (owner 2026-12-25). */
+const GRACE_DAYS = 7;
 
 /**
  * The email a student or parent confirms at first sign-in (spec 2026-12-15 §2.3). A contact address,
@@ -24,7 +25,7 @@ export class ContactEmailService {
 
   async send(userId: string, address: string): Promise<{ expiresInS: number }> {
     if (!this.email) throw new AppError('EMAIL_NOT_CONFIGURED');
-    const { code, expiresInS } = await this.otp.issue({
+    const { id, code, expiresInS } = await this.otp.issue({
       purpose: PURPOSE,
       destination: address,
       userId,
@@ -36,14 +37,35 @@ export class ContactEmailService {
         text: `Your Edura code is ${code}. It works for ${expiresInS / 60} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
       });
     } catch {
+      await this.otp.sendFailed(id);
       throw new AppError('EMAIL_NOT_SENT');
     }
     return { expiresInS };
   }
 
+  /**
+   * "Do this later": once per account. A second ask while the days are running changes nothing;
+   * after them the email has to be confirmed.
+   */
+  async later(userId: string): Promise<{ dueAt: string }> {
+    const dueAt = await this.db.global(async (tx) => {
+      await tx
+        .update(users)
+        .set({ contactEmailDueAt: sql`now() + make_interval(days => ${GRACE_DAYS})` })
+        .where(and(eq(users.id, userId), isNull(users.contactEmailDueAt)));
+      const [row] = await tx
+        .select({ dueAt: users.contactEmailDueAt })
+        .from(users)
+        .where(eq(users.id, userId));
+      return row?.dueAt;
+    });
+    if (!dueAt || dueAt <= new Date()) throw new AppError('AUTH_EMAIL_VERIFICATION_REQUIRED');
+    return { dueAt: dueAt.toISOString() };
+  }
+
   async confirm(auth: { userId: string; institutionId?: string }, address: string, code: string) {
-    if (!(await this.otp.verify({ purpose: PURPOSE, destination: address }, code)))
-      throw new AppError('AUTH_EMAIL_CODE_INCORRECT');
+    const request = { purpose: PURPOSE, destination: address, userId: auth.userId };
+    if (!(await this.otp.verify(request, code))) throw new AppError('AUTH_EMAIL_CODE_INCORRECT');
     await this.db.global((tx) =>
       tx
         .update(users)

@@ -4,6 +4,8 @@ import { headers } from 'next/headers';
 import { type ReactNode, Suspense } from 'react';
 import './globals.css';
 import './watermelon.css';
+import { CookieNotice } from './cookie-notice';
+import { rgFonts } from './register-fonts';
 import { UrlMask } from './url-mask';
 
 // Downloaded at build time and self-hosted: the browser never contacts Google (CSP stays 'self').
@@ -49,6 +51,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Suspense fallback={null}>
           <UrlMask initial={view}>{children}</UrlMask>
         </Suspense>
+        {/* Schools, staff and visitors only: Edura's own staff console sets one sign-in cookie. */}
+        {view !== 'portal' && <CookieNotice className={rgFonts} />}
       </body>
     </html>
   );

@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { API_ORIGIN } from './lib/api-origin';
 import { clientIp, rateKey } from './lib/client-ip';
 import { isPortalPath } from './lib/portal-path';
-import { SITE_DOMAIN, schoolFromHost } from './lib/school-host';
+import { customDomainFromHost, SITE_DOMAIN, schoolFromHost } from './lib/school-host';
 
 /**
  * The address bar only ever shows the domain (signed out) or the domain plus the organization's
@@ -138,6 +138,30 @@ function allowed(raw: string | undefined, me: Me | null): string | null {
   return u.pathname === '/' || PAGES.has(u.pathname.split('/')[1]) ? u.pathname + u.search : null;
 }
 
+// Which organization has verified an own domain (edura.zenithofficial.com -> zenithofficial.com).
+// Kept for a minute (a miss for 15 seconds), so a visit costs one lookup, not one per request.
+const owners = new Map<string, { code: string | null; at: number }>();
+
+/** The organization code, null when no organization has verified `domain`, undefined when the API could not say. */
+async function orgForDomain(domain: string, ip: string): Promise<string | null | undefined> {
+  const kept = owners.get(domain);
+  if (kept && Date.now() - kept.at < (kept.code ? 60_000 : 15_000)) return kept.code;
+  try {
+    const r = await fetch(`${API_ORIGIN}/v1/host-lookup/${encodeURIComponent(domain)}`, {
+      headers: { 'x-forwarded-for': ip },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (r.status !== 200 && r.status !== 404) return undefined;
+    const code = r.status === 200 ? (((await r.json()) as { code?: string }).code ?? null) : null;
+    if (owners.size >= 200) owners.delete(owners.keys().next().value as string);
+    owners.set(domain, { code, at: Date.now() });
+    return code;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The same path on the main domain (https in production; dev keeps its protocol and port). */
 function toMain(req: NextRequest) {
   const main = req.nextUrl.clone();
@@ -155,11 +179,22 @@ export async function proxy(req: NextRequest) {
   const ip = clientIp(req.headers);
   // A school's own address: <code>.<SITE_DOMAIN> (null on the main domain or when SITE_DOMAIN is unset).
   const host = req.headers.get('host') || req.nextUrl.host;
-  const school = schoolFromHost(host, SITE_DOMAIN);
+  let school = schoolFromHost(host, SITE_DOMAIN);
   // Any other name under the domain (www, a name that is not a school code): the tunnel's wildcard
   // route sends it here too. It is never a school and never the owner portal.
-  const otherSub =
+  let otherSub =
     !school && !!SITE_DOMAIN && host.toLowerCase().replace(/:\d+$/, '').endsWith(`.${SITE_DOMAIN}`);
+  // An organization's own domain (edura.zenithofficial.com): a school address like any other once the
+  // API says an organization verified the domain. One nobody verified is a stray name, like www.
+  const ownDomain =
+    !school && !otherSub && !req.nextUrl.pathname.startsWith('/api/')
+      ? customDomainFromHost(host, SITE_DOMAIN)
+      : null;
+  if (ownDomain) {
+    const owner = await orgForDomain(ownDomain, ip);
+    if (owner) school = owner;
+    else if (owner === null) otherSub = true;
+  }
   // ENTERPRISE_ONLY_ADDRESS: to limit addresses to Enterprise, look the plan up here and treat
   // `school` as null otherwise. Owner decision 2026-12-09: every plan (it costs nothing to run).
   if (req.nextUrl.pathname.startsWith('/api/')) {

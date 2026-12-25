@@ -33,6 +33,11 @@ export interface AuthContext {
   mustChangePassword: boolean;
   /** Username account without a confirmed email (spec 2026-12-15 §2.3): only me/logout/the email step. */
   mustVerifyEmail: boolean;
+  /**
+   * A username account with no confirmed email yet: null until "Do this later" is chosen, then the
+   * date it must be done by. Absent when there is nothing to confirm.
+   */
+  emailDueAt?: Date | null;
   /** Active campus; null at organization level or when the member has no campus (guardians). */
   campusId: string | null;
   /** True only at organization level (org-wide role, 2+ campuses). */

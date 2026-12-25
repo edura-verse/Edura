@@ -64,19 +64,6 @@ const klassPatch = z.object({
   capacity: z.number().int().min(1).max(500).nullable().optional(),
   classTeacherUserId: uuid.nullable().optional(),
 });
-const subject = z.object({
-  name,
-  code: text(20).optional(),
-  category: text(50).optional(),
-  description: text().optional(),
-});
-const subjectPatch = z.object({
-  name: name.optional(),
-  code: text(20).nullable().optional(),
-  category: text(50).nullable().optional(),
-  description: text().nullable().optional(),
-  active: z.boolean().optional(),
-});
 const roomType = z.enum(['classroom', 'lab', 'computer', 'hall']);
 const room = z.object({
   name,
@@ -121,6 +108,12 @@ const settings = z.object({
   workingDays: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).optional(),
 });
 
+/** The owner's first-run branding step: a name and a colour are both required. */
+const branding = z.object({
+  displayName: z.string().trim().min(2).max(100),
+  brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+
 const LOGO_MAX = 500 * 1024;
 /** PNG or JPEG only, judged by the file's own bytes rather than what the browser claims. */
 function logoType(b: Buffer) {
@@ -146,6 +139,18 @@ export class AcademicsController {
   @HttpCode(204)
   async putSettings(@Auth() a: AuthContext, @Body() raw: unknown) {
     await this.svc.updateSettings(actorOf(a), settings.parse(raw));
+  }
+
+  /**
+   * Saves the name and colour everyone sees and marks the organization's branding as chosen, which
+   * opens the portal for an owner who was held on the Branding screen. Safe to repeat: it is also how
+   * the Branding tab saves later.
+   */
+  @RequirePermission('settings:manage')
+  @Put('settings/branding')
+  @HttpCode(204)
+  async putBranding(@Auth() a: AuthContext, @Body() raw: unknown) {
+    await this.svc.confirmBranding(actorOf(a), branding.parse(raw));
   }
 
   /** The school logo printed on fee vouchers: raw PNG or JPEG bytes, at most 500 KB. */
@@ -302,32 +307,6 @@ export class AcademicsController {
   }
 
   @RequirePermission('academics:manage')
-  @Put('academics/classes/:id/subjects/:subjectId')
-  @HttpCode(204)
-  async assignSubject(
-    @Auth() a: AuthContext,
-    @Param('id') id: string,
-    @Param('subjectId') sid: string,
-    @Body() raw: unknown,
-  ) {
-    const { teacherUserId } = z
-      .object({ teacherUserId: uuid.nullable().optional() })
-      .parse(raw ?? {});
-    await this.svc.assignSubject(actorOf(a), uuid.parse(id), uuid.parse(sid), teacherUserId);
-  }
-
-  @RequirePermission('academics:manage')
-  @Delete('academics/classes/:id/subjects/:subjectId')
-  @HttpCode(204)
-  async unassignSubject(
-    @Auth() a: AuthContext,
-    @Param('id') id: string,
-    @Param('subjectId') sid: string,
-  ) {
-    await this.svc.unassignSubject(actorOf(a), uuid.parse(id), uuid.parse(sid));
-  }
-
-  @RequirePermission('academics:manage')
   @Post('academics/classes/:id/students')
   @HttpCode(200)
   enrol(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
@@ -363,25 +342,11 @@ export class AcademicsController {
     await this.svc.removeFromClass(actorOf(a), uuid.parse(id), uuid.parse(uid));
   }
 
-  // Subjects
+  // Subjects: read-only. A subject is made from a course's name (database trigger, 0071).
   @RequirePermission('academics:read')
   @Get('academics/subjects')
   subjects(@Auth() a: AuthContext) {
     return this.svc.listSubjects(actorOf(a));
-  }
-
-  @RequirePermission('academics:manage')
-  @Post('academics/subjects')
-  @HttpCode(201)
-  createSubject(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.svc.createSubject(actorOf(a), subject.parse(raw));
-  }
-
-  @RequirePermission('academics:manage')
-  @Patch('academics/subjects/:id')
-  @HttpCode(204)
-  async updateSubject(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
-    await this.svc.updateSubject(actorOf(a), uuid.parse(id), subjectPatch.parse(raw));
   }
 
   // Rooms
