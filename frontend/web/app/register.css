@@ -1404,6 +1404,38 @@
 .rg-auth-form .rg-display-l {
   margin-top: 4px;
 }
+/* A button that reads as quiet text (confirm-email: sign out, resend). */
+.rg .rg-plain {
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.rg .rg-plain:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.rg .rg-plain:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+}
+/* "← Sign out" looks like the "← Back" links, though it is a button. */
+.rg button.rg-back {
+  justify-self: start;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.rg-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
 
 /* ---------- forms (Field component): printed-form fields ---------- */
 .rg .form {

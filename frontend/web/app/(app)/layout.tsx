@@ -1,7 +1,8 @@
 import { adGapMs } from '@edura/ads/rules';
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { todayPk } from '../../lib/format';
+import { fmtDay, todayPk } from '../../lib/format';
 import { apiGet, brandOf, hasFeature, requireSession } from '../../lib/session';
 import { EduBackdrop } from '../edu-backdrop';
 import { PageMotion } from '../motion-bits';
@@ -74,6 +75,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         ad={ad}
       />
       {days !== null && <TrialBand days={days} />}
+      {/* Put off with "Do this later": a reminder until the email is confirmed (Figma T36). */}
+      {session.emailDueAt && !session.mustVerifyEmail && (
+        <div className="trial-band">
+          <span>Confirm your email by {fmtDay(session.emailDueAt)} to keep using your portal.</span>
+          <Link className="btn" href="/verify-email">
+            Confirm email
+          </Link>
+        </div>
+      )}
       <main className="content">
         <CampusProvider
           campuses={session.orgLevel ? session.campuses : []}

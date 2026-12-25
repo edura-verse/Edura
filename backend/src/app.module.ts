@@ -210,7 +210,7 @@ import { EMAIL, ENV } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
 import { DnsResolver } from './platform/dns/dns-resolver.js';
-import { contactEmailGateOn, createEmail } from './platform/email/email.js';
+import { canSendEmail, createEmail } from './platform/email/email.js';
 import { FACE_ENGINE } from './platform/faces/engine.js';
 import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
@@ -462,7 +462,7 @@ export class AppModule {
         OtpService,
         ContactEmailService,
         // Contact-email codes (spec 2026-12-15 §2.3); null when the gate is off, so nothing is sent.
-        { provide: EMAIL, useValue: contactEmailGateOn(env) ? createEmail(env) : null },
+        { provide: EMAIL, useValue: canSendEmail(env) ? createEmail(env) : null },
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },

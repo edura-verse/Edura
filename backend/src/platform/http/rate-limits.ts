@@ -22,6 +22,8 @@ export class RateLimits {
   readonly loginIdentity = new RateLimiter(10, QUARTER_HOUR);
   readonly loginIp = new RateLimiter(60, QUARTER_HOUR);
   readonly mfaConfirm = new RateLimiter(10, QUARTER_HOUR);
+  /** One contact-email code per account every 30 seconds (per account, so siblings never wait). */
+  readonly contactCode = new RateLimiter(1, 30_000);
   /** Assistant questions per person: generous for chatting, tight against scraping through it. */
   readonly assistant = new RateLimiter(30, MINUTE);
   /** Public organization sign-up: few per IP per hour (each creates a tenant). */

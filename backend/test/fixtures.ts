@@ -26,6 +26,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     WEBHOOK_WORKER: 'off',
     JOBS_WORKER: 'off', // os-s1
     CONTACT_EMAIL_GATE: 'off', // spec 2026-12-15: the contact-email suite turns it on
+    SIGNUP_EMAIL_CODE: 'off', // the sign-up code suite turns it on
     // Opt in to run a suite against a real Redis/Valkey: TEST_REDIS_URL=redis://127.0.0.1:6379
     ...(process.env.TEST_REDIS_URL ? { REDIS_URL: process.env.TEST_REDIS_URL } : {}),
     ...overrides,

@@ -108,6 +108,9 @@ const schema = z.object({
   // Students and parents (username sign-in) confirm an email before using Edura (spec 2026-12-15 §2.3).
   // Tests turn it off and the suites that test it turn it on.
   CONTACT_EMAIL_GATE: z.enum(['on', 'off']).default('on'),
+  // An organization's owner confirms their email with a code at registration. Its own switch, so
+  // turning the step above off does not drop this one. No code is asked when email cannot be sent.
+  SIGNUP_EMAIL_CODE: z.enum(['on', 'off']).default('on'),
   // The Gemini models tried in this order; when one is full the next answers at once (platform/ai/chain).
   // "id, id@perMinute/perDay"; unset = every free-tier model (FREE_TIER in chain.ts).
   AI_MODELS: z.preprocess(blank, z.string().optional()).transform((v, ctx) => {

@@ -21,6 +21,8 @@ export const users = pgTable(
     // (spec 2026-12-15 §2). NOT unique: one family address may serve a parent and every child.
     contactEmail: text('contact_email'),
     contactEmailVerifiedAt: timestamp('contact_email_verified_at', { withTimezone: true }),
+    /** Set once by "Do this later": the account must confirm an email from this moment. */
+    contactEmailDueAt: timestamp('contact_email_due_at', { withTimezone: true }),
     displayName: text('display_name').notNull(),
     locale: text('locale').notNull().default('en'),
     status: text('status').notNull().default('active'),
@@ -116,6 +118,8 @@ export const otpCodes = pgTable(
     attempts: smallint('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    /** The email could not be sent: the row does not count against the quota. */
+    sendFailedAt: timestamp('send_failed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

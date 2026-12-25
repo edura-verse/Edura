@@ -312,6 +312,9 @@ export class AuthController {
       mfaVerified: auth.mfaVerified,
       mustChangePassword: auth.mustChangePassword,
       mustVerifyEmail: auth.mustVerifyEmail,
+      // "Do this later" is still on offer / the date by which it must be done (spec §2.3).
+      canDeferEmail: auth.emailDueAt === null,
+      emailDueAt: auth.emailDueAt?.toISOString() ?? null,
       roles: auth.roles,
       campus: auth.campuses.find((c) => c.id === auth.campusId) ?? null,
       campuses: auth.campuses,
@@ -351,7 +354,17 @@ export class AuthController {
   @HttpCode(200)
   sendContactCode(@Auth() auth: AuthContext, @Body() raw: unknown) {
     const { email } = z.object({ email: contactEmail }).parse(raw);
+    const limit = this.limits.contactCode.check(auth.userId);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
     return this.contactEmail.send(auth.userId, email);
+  }
+
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-email/later')
+  @HttpCode(200)
+  contactEmailLater(@Auth() auth: AuthContext) {
+    return this.contactEmail.later(auth.userId);
   }
 
   @SessionOnly()

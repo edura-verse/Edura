@@ -23,6 +23,10 @@ export interface Session {
   mustChangePassword: boolean;
   /** A username account that must confirm an email first (spec 2026-12-15 §2.3). */
   mustVerifyEmail: boolean;
+  /** "Do this later" is still on offer on the confirm-email screen. */
+  canDeferEmail: boolean;
+  /** When an email put off with "Do this later" must be confirmed by (null otherwise). */
+  emailDueAt: string | null;
   roles: string[];
   /** Where the member is working now (null at organization level). */
   campus: { id: string; name: string } | null;

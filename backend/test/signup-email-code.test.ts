@@ -11,8 +11,8 @@ const codeFor = (to: string) =>
   /\d{6}/.exec(sent.filter((m) => m.to === to).at(-1)?.text ?? '')?.[0] ?? '';
 
 beforeAll(async () => {
-  // The gate on = this server can send email (EMAIL is provided), so sign-up needs a code.
-  h = await harness({ CONTACT_EMAIL_GATE: 'on', RATE_LIMIT_IP_PER_MINUTE: '1000000' });
+  // Its own switch: the students' and parents' step stays off here.
+  h = await harness({ SIGNUP_EMAIL_CODE: 'on', RATE_LIMIT_IP_PER_MINUTE: '1000000' });
   h.app.get<EmailPort>(EMAIL).send = async (m) => {
     sent.push(m);
   };
@@ -95,4 +95,22 @@ it('sends a new code on resend, after a 30-second wait per email, and only the n
   if (first !== second)
     expect((await post('/signup/email-code/verify', { email, code: first })).statusCode).toBe(400);
   expect((await post('/signup/email-code/verify', { email, code: second })).statusCode).toBe(200);
+});
+
+it('does not count a code whose email could not be sent', async () => {
+  const email = `down-${uniq()}@example.test`;
+  const port = h.app.get<EmailPort>(EMAIL);
+  const working = port.send;
+  const limiter = h.app.get(RateLimits).signupCodeEmail;
+  port.send = async () => {
+    throw new Error('Resend answered 500');
+  };
+  for (let i = 0; i < 4; i++) {
+    limiter.reset(email);
+    const down = await post('/signup/email-code', { email });
+    expect([down.statusCode, down.json().code]).toEqual([503, 'EMAIL_NOT_SENT']);
+  }
+  port.send = working;
+  limiter.reset(email);
+  expect((await post('/signup/email-code', { email })).statusCode).toBe(200);
 });

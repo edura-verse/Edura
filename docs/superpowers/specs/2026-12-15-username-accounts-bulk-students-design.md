@@ -58,6 +58,14 @@ What exists today (read on `origin/main`):
 - Web: a `/verify-email` page like `/change-password` (email field, Send code, code field, Confirm, Send again). `requireSession` redirects there.
 - Flutter: the `/action` screen does this step in the app (email field, code field). The password step there still points to the website, as today.
 
+**Changed 2026-12-25 (owner):**
+
+- **Do this later.** `POST /auth/contact-email/later` puts the step off once, for 7 days (`users.contact_email_due_at`; asking again does not move the date). Until then the portal is open and shows a reminder; afterwards the step is required again. `/auth/me` carries `canDeferEmail` and `emailDueAt`.
+- **Family addresses.** Contact-email codes are limited to 10 an hour and 20 a day per address, counted apart from every other code. Each account keeps 3 an hour and 7 a day, plus 30 seconds between codes. A code is tied to the account that asked for it.
+- **Failed sends** do not count against these limits (`otp_codes.send_failed_at`). The code stays valid, in case the email still arrives.
+- **Separate switches.** `CONTACT_EMAIL_GATE` controls only this step; `SIGNUP_EMAIL_CODE` controls the organization owner's code at registration.
+- **Screens.** Back or reload returns to the code box (only the address and time are kept, per account, in the tab); waits are stated; pasted spaces are accepted. Figma "edura": page 02 "Confirm email" frames, T36, T37, T38.
+
 ### 2.4 Left out (add later)
 
 Changing the confirmed email afterwards; "forgot password" by email for username accounts.

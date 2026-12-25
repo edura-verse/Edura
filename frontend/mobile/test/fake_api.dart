@@ -27,6 +27,7 @@ class FakeApi implements HttpClientAdapter {
       headers: {
         'content-type': [a.status >= 400 ? 'application/problem+json' : 'application/json'],
         if (a.setCookie != null) 'set-cookie': [a.setCookie!],
+        if (a.retryAfter != null) 'retry-after': ['${a.retryAfter}'],
       },
     );
   }
@@ -36,10 +37,11 @@ class FakeApi implements HttpClientAdapter {
 }
 
 class Answer {
-  const Answer(this.status, [this.body, this.setCookie]);
+  const Answer(this.status, [this.body, this.setCookie, this.retryAfter]);
   final int status;
   final Object? body;
   final String? setCookie;
+  final int? retryAfter;
 }
 
 Answer ok(Object? body, {String? cookie}) => Answer(200, body, cookie);

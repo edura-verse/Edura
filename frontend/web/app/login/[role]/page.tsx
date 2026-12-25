@@ -4,20 +4,13 @@ import { notFound, redirect } from 'next/navigation';
 import { schoolForSignIn } from '../../../lib/school-brand';
 import { mainHost } from '../../../lib/school-host';
 import { getSession } from '../../../lib/session';
-import { Logo } from '../../icons';
+import { AuthSide } from '../../auth-side';
 import { MarginNote } from '../../register-bits';
 import { rgFonts } from '../../register-fonts';
 import { LoginForm } from '../login-form';
 import { findRole } from '../roles';
 import { SchoolHead } from '../school-head';
 import '../../register.css';
-
-const FEATURES = [
-  'Your courses, assignments and results',
-  'Attendance and timetable at a glance',
-  'Fee vouchers and receipts, always on hand',
-  'A private, secure space for your institution',
-];
 
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }) {
   const role = findRole((await params).role);
@@ -35,24 +28,7 @@ export default async function RoleLogin({ params }: { params: Promise<{ role: st
   const brand = await schoolForSignIn();
   return (
     <div className={`rg ${rgFonts} rg-auth`}>
-      <aside className="rg-auth-side">
-        <Link href="/home" className="rg-logo on-dark" aria-label="Edura home">
-          <Logo />
-        </Link>
-        <div>
-          <p className="rg-mono">For students, teachers and organizations</p>
-          {/* A tagline, not a heading: the page's h1 is the sign-in form's title. */}
-          <p className="rg-display-l">
-            Everything for your <em>learning</em>, in one place.
-          </p>
-          <ul>
-            {FEATURES.map((f) => (
-              <li key={f}>{f}</li>
-            ))}
-          </ul>
-        </div>
-        <p>Made for schools, academies and colleges in Pakistan.</p>
-      </aside>
+      <AuthSide />
       <main className="rg-auth-main">
         <div className="rg-auth-form">
           <Link className="rg-back" href="/login">

@@ -41,14 +41,16 @@ export function createEmail(env: {
   };
 }
 
+/** Whether this server can send email at all: in production only with a Resend key. */
+export function canSendEmail(env: { NODE_ENV: string; RESEND_API_KEY?: string }): boolean {
+  return env.NODE_ENV !== 'production' || Boolean(env.RESEND_API_KEY);
+}
+
 /** Whether username accounts must confirm an email: never in production before email can be sent. */
 export function contactEmailGateOn(env: {
   NODE_ENV: string;
   RESEND_API_KEY?: string;
   CONTACT_EMAIL_GATE: 'on' | 'off';
 }): boolean {
-  return (
-    env.CONTACT_EMAIL_GATE === 'on' &&
-    (env.NODE_ENV !== 'production' || Boolean(env.RESEND_API_KEY))
-  );
+  return env.CONTACT_EMAIL_GATE === 'on' && canSendEmail(env);
 }

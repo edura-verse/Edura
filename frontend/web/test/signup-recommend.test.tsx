@@ -109,6 +109,9 @@ describe('registration', () => {
     };
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(String(init.body)) });
+      // The used code is forgotten before the organization is made, so a failure there and a
+      // reload never reopen the code box for it.
+      if (url === '/api/signup') expect(sessionStorage.getItem('edura-code:signup')).toBeNull();
       return new Response(JSON.stringify(answers[url]), { status: 200 });
     });
     set('adminName', 'Hassan Ali');
@@ -120,6 +123,7 @@ describe('registration', () => {
     );
     expect(calls.map((c) => c.url)).toEqual(['/api/signup/email-code']);
     expect(calls[0]?.body).toEqual({ email: 'owner@alpha.edu.pk' });
+    expect(sessionStorage.getItem('edura-code:signup')).toContain('owner@alpha.edu.pk');
     // A new code can be asked for, but not straight away (the API enforces the same wait).
     const resend = screen.getByRole('button', { name: /Send a new code/ }) as HTMLButtonElement;
     expect(resend.disabled).toBe(true);

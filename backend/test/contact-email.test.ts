@@ -1,6 +1,9 @@
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { OtpService } from '../src/modules/identity/application/otp.service.js';
 import { EMAIL } from '../src/platform/config/tokens.js';
 import type { EmailPort } from '../src/platform/email/email.js';
+import { RateLimits } from '../src/platform/http/rate-limits.js';
 import { harness } from './harness.js';
 
 type H = Awaited<ReturnType<typeof harness>>;
@@ -30,6 +33,18 @@ beforeAll(async () => {
 afterAll(async () => {
   await h.close();
 });
+
+const cooldownOver = () => {
+  const limiter = h.app.get(RateLimits).contactCode;
+  (limiter as unknown as { hits: Map<string, unknown> }).hits.clear();
+};
+/** Asks for a code with the 30-second wait already over (instead of sleeping). */
+const sendNow = (cookie: string, email: string) => {
+  cooldownOver();
+  return h.call('POST', '/auth/contact-email/send', cookie, { email });
+};
+const confirm = (cookie: string, email: string, code: string) =>
+  h.call('POST', '/auth/contact-email/confirm', cookie, { email, code });
 
 /** A student who has changed the temporary password: the email step is next. */
 async function student() {
@@ -72,7 +87,7 @@ describe('students and parents confirm an email at first sign-in', () => {
   it('lets a family share one address, even one that is a staff sign-in email', async () => {
     const shared = h.A.ownerEmail; // a staff sign-in email: contact emails are not unique
     for (const s of [await student(), await student()]) {
-      await h.call('POST', '/auth/contact-email/send', s.cookie, { email: shared });
+      await sendNow(s.cookie, shared);
       const ok = await h.call('POST', '/auth/contact-email/confirm', s.cookie, {
         email: shared,
         code: codeFor(shared),
@@ -95,14 +110,15 @@ describe('students and parents confirm an email at first sign-in', () => {
     expect((await h.call('GET', '/communications/notifications', h.adminA)).statusCode).toBe(200);
   });
 
-  it('allows 3 codes an hour per address, and says so when email cannot be sent', async () => {
+  it('waits 30 seconds between codes for one account, and says when email cannot be sent', async () => {
     const s = await student();
     const to = `limit-${uniq()}@example.test`;
-    for (let i = 0; i < 3; i++)
-      expect(
-        (await h.call('POST', '/auth/contact-email/send', s.cookie, { email: to })).statusCode,
-      ).toBe(200);
-    const fourth = await h.call('POST', '/auth/contact-email/send', s.cookie, { email: to });
+    for (let i = 0; i < 3; i++) expect((await sendNow(s.cookie, to)).statusCode).toBe(200);
+    const soon = await h.call('POST', '/auth/contact-email/send', s.cookie, { email: to });
+    expect([soon.statusCode, soon.json().code]).toEqual([429, 'RATE_LIMITED']);
+    expect(Number(soon.headers['retry-after'])).toBeLessThanOrEqual(30);
+    // The account cap: 3 codes an hour, whichever address.
+    const fourth = await sendNow(s.cookie, `other-${uniq()}@example.test`);
     expect([fourth.statusCode, fourth.json().code]).toEqual([429, 'RATE_LIMITED']);
 
     const t = await student();
@@ -112,5 +128,79 @@ describe('students and parents confirm an email at first sign-in', () => {
     });
     expect([down.statusCode, down.json().code]).toEqual([503, 'EMAIL_NOT_SENT']);
     expect((await h.call('POST', '/auth/logout', t.cookie)).statusCode).toBeLessThan(300);
+  });
+
+  it('lets a whole family use one address at once, each with their own code', async () => {
+    const to = `home-${uniq()}@example.test`;
+    const family: { cookie: string; code: string }[] = [];
+    // Five people in the same hour, none confirming until all have asked.
+    for (let i = 0; i < 5; i++) {
+      const s = await student();
+      expect((await sendNow(s.cookie, to)).statusCode).toBe(200);
+      family.push({ cookie: s.cookie, code: codeFor(to) });
+    }
+    const [first, second] = family as [(typeof family)[0], (typeof family)[0]];
+    if (first.code !== second.code)
+      expect((await confirm(first.cookie, to, second.code)).statusCode).toBe(400);
+    for (const m of family) expect((await confirm(m.cookie, to, m.code)).statusCode).toBe(204);
+  });
+
+  it('keeps public sign-up codes out of a family address allowance', async () => {
+    const to = `shared-${uniq()}@example.test`;
+    const otp = h.app.get(OtpService);
+    for (let i = 0; i < 3; i++) await otp.issue({ purpose: 'signup_email', destination: to });
+    await expect(otp.issue({ purpose: 'signup_email', destination: to })).rejects.toThrow();
+    const s = await student();
+    expect((await sendNow(s.cookie, to)).statusCode).toBe(200);
+  });
+
+  it('can be put off once, for 7 days', async () => {
+    const s = await student();
+    const me = async () => (await h.call('GET', '/auth/me', s.cookie)).json();
+    expect(await me()).toMatchObject({ mustVerifyEmail: true, canDeferEmail: true });
+
+    const later = await h.call('POST', '/auth/contact-email/later', s.cookie);
+    expect(later.statusCode).toBe(200);
+    const { dueAt } = later.json() as { dueAt: string };
+    const days = (Date.parse(dueAt) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(6.9);
+    expect(days).toBeLessThanOrEqual(7.01);
+    expect(await me()).toMatchObject({
+      mustVerifyEmail: false,
+      canDeferEmail: false,
+      emailDueAt: dueAt,
+    });
+    expect((await h.call('GET', '/communications/notifications', s.cookie)).statusCode).toBe(200);
+    // Asking again does not move the date.
+    const again = await h.call('POST', '/auth/contact-email/later', s.cookie);
+    expect(again.json()).toEqual({ dueAt });
+
+    const { userId } = await me();
+    await h.db.global((tx) =>
+      tx.execute(sql`update users set contact_email_due_at = now() - interval '1 minute'
+        where id = ${userId}`),
+    );
+    expect(await me()).toMatchObject({ mustVerifyEmail: true, canDeferEmail: false });
+    const late = await h.call('POST', '/auth/contact-email/later', s.cookie);
+    expect([late.statusCode, late.json().code]).toEqual([403, 'AUTH_EMAIL_VERIFICATION_REQUIRED']);
+    const blocked = await h.call('GET', '/communications/notifications', s.cookie);
+    expect(blocked.json().code).toBe('AUTH_EMAIL_VERIFICATION_REQUIRED');
+
+    // Confirming ends it.
+    const to = `late-${uniq()}@example.test`;
+    await sendNow(s.cookie, to);
+    expect((await confirm(s.cookie, to, codeFor(to))).statusCode).toBe(204);
+    expect(await me()).toMatchObject({ mustVerifyEmail: false, emailDueAt: null });
+  });
+
+  it('cannot be put off before the temporary password is changed', async () => {
+    const s = await h.student(h.adminA);
+    const first = await h.login({
+      school: h.A.slug,
+      username: s.username,
+      password: s.tempPassword,
+    });
+    const early = await h.call('POST', '/auth/contact-email/later', first.cookie);
+    expect(early.json().code).toBe('AUTH_PASSWORD_CHANGE_REQUIRED');
   });
 });
