@@ -13,6 +13,7 @@ import {
 import { SharedCache } from '../../../platform/cache/shared-cache.js';
 import type { Env } from '../../../platform/config/env.js';
 import { ENV } from '../../../platform/config/tokens.js';
+import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import { ALL_CAMPUSES, Db } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { ipKey } from '../../../platform/http/rate-limit.js';
@@ -44,6 +45,11 @@ export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
     sameSite: 'lax',
     path: '/',
   }) as const;
+
+/** A ticket that carries a sign-in to the organization's own address; useless after a minute. */
+const HANDOFF_MS = 60_000;
+const HANDOFF_AAD = 'session-handoff:v1';
+const redeemBody = z.object({ ticket: z.string().max(600), school: z.string().max(60) });
 
 const code6 = z.string().regex(/^\d{6}$/);
 // Either email + password (teachers, guardians, administrators) or school code + username +
@@ -84,6 +90,7 @@ export class AuthController {
     @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
     @Inject(ContactEmailService) private readonly contactEmail: ContactEmailService,
     @Inject(SharedCache) private readonly cache: SharedCache,
+    @Inject(SecretBox) private readonly box: SecretBox,
   ) {}
 
   @Public()
@@ -118,6 +125,41 @@ export class AuthController {
       active: r.active,
       memberships: r.memberships,
     };
+  }
+
+  /** Asked by the web server when a signed-in person is not yet on their organization's address. */
+  @SessionOnly()
+  @Post('handoff')
+  @HttpCode(200)
+  handoff(@Auth() auth: AuthContext) {
+    const school = auth.institutionSlug;
+    if (!school) throw new AppError('RESOURCE_NOT_FOUND');
+    const claim = { sid: auth.sessionId, school, exp: Date.now() + HANDOFF_MS };
+    return { school, ticket: this.box.encrypt(Buffer.from(JSON.stringify(claim)), HANDOFF_AAD) };
+  }
+
+  /** The organization's address trades the ticket for its own session cookie. Works once. */
+  @Public()
+  @Post('handoff/redeem')
+  @HttpCode(204)
+  async redeemHandoff(
+    @Body() raw: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { ticket, school } = redeemBody.parse(raw);
+    let claim: { sid: string; school: string; exp: number } | null = null;
+    try {
+      claim = JSON.parse(this.box.decrypt(ticket, HANDOFF_AAD).toString());
+    } catch {
+      claim = null;
+    }
+    const token =
+      claim && claim.school === school && claim.exp > Date.now()
+        ? await this.sessions.move(claim.sid, req.ip, req.headers['user-agent'])
+        : null;
+    if (!token) throw new AppError('AUTH_INVALID_CREDENTIALS');
+    this.setCookie(reply, token);
   }
 
   @SessionOnly()

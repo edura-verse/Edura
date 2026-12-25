@@ -89,6 +89,7 @@ const OPEN_ON_PURPOSE = new Set<string>([
   'GET /public/students',
   'GET /readyz',
   'GET /webhooks/comms/:channel/:institutionId',
+  'POST /auth/handoff/redeem',
   'POST /auth/login',
   'POST /enquire/:code',
   'POST /mcp',

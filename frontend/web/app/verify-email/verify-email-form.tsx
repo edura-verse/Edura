@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { signOut } from '../../lib/client';
 import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../lib/email-code';
@@ -25,7 +24,6 @@ export function VerifyEmailForm({
   /** The 7 days are over. */
   overdue: boolean;
 }) {
-  const router = useRouter();
   const key = `verify:${userId}`;
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -87,8 +85,7 @@ export function VerifyEmailForm({
   }
 
   const leave = () => {
-    router.replace('/dashboard');
-    router.refresh();
+    window.location.assign('/dashboard');
   };
 
   async function submit(e: FormEvent<HTMLFormElement>) {

@@ -144,11 +144,11 @@ export function BrandingForm(p: Props) {
     // Show the new look at once: the menu card and app bar are drawn by the layout, which a
     // refresh draws again. A new owner then goes on to the dashboard.
     router.refresh();
-    if (p.firstRun) {
-      window.setTimeout(() => {
-        router.replace('/dashboard');
-        router.refresh();
-      }, 900);
+    // A full page load from here lets the server take them to the organization's own address.
+    const away = p.address && new URL(p.address).host !== window.location.host;
+    if (p.firstRun || away) {
+      const to = p.firstRun ? '/dashboard' : '/admin/settings/branding';
+      window.setTimeout(() => window.location.assign(to), 900);
     }
   }
 
@@ -314,6 +314,9 @@ export function BrandingForm(p: Props) {
                 <small className="hint">
                   This is where your students, parents, teachers and staff sign in. It comes from
                   your organization code and cannot be changed.
+                </small>
+                <small className="hint">
+                  Edura takes you to this address by itself, and you stay signed in.
                 </small>
               </>
             ) : (

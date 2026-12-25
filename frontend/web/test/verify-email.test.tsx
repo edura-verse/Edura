@@ -56,6 +56,7 @@ describe('emailed codes', () => {
     const fetch = answer(200, { dueAt: '2027-01-01T00:00:00Z' });
     vi.stubGlobal('fetch', fetch);
     render(<VerifyEmailForm userId="u1" canDefer overdue={false} />);
+    vi.stubGlobal('location', { assign: replace });
     fireEvent.click(screen.getByRole('button', { name: 'Do this later' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
     expect(fetch).toHaveBeenCalledWith('/api/auth/contact-email/later', expect.anything());

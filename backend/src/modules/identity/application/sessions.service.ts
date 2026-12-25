@@ -372,6 +372,45 @@ export class SessionService implements SessionResolver {
     return rows.length > 0;
   }
 
+  /**
+   * The same sign-in under a new token, for the organization's own address (cookies are per host).
+   * The old token is revoked in the same transaction, so this works once. Null when the session is
+   * no longer live.
+   */
+  async move(sessionId: string, ip?: string, userAgent?: string): Promise<string | null> {
+    const token = randomBytes(32).toString('base64url');
+    const now = new Date();
+    return this.db.global(async (tx) => {
+      const [old] = await tx
+        .update(sessions)
+        .set({ revokedAt: now, revokedReason: 'moved_address' })
+        .where(
+          and(
+            eq(sessions.id, sessionId),
+            eq(sessions.kind, 'web'),
+            isNull(sessions.revokedAt),
+            sql`${sessions.idleExpiresAt} > now()`,
+            sql`${sessions.absoluteExpiresAt} > now()`,
+          ),
+        )
+        .returning();
+      if (!old) return null;
+      await tx.insert(sessions).values({
+        tokenHash: hashToken(token),
+        userId: old.userId,
+        activeInstitutionId: old.activeInstitutionId,
+        membershipId: old.membershipId,
+        activeCampusId: old.activeCampusId,
+        mfaVerifiedAt: old.mfaVerifiedAt,
+        ip,
+        userAgent: userAgent?.slice(0, 300),
+        idleExpiresAt: new Date(Math.min(now.getTime() + IDLE_MS, old.absoluteExpiresAt.getTime())),
+        absoluteExpiresAt: old.absoluteExpiresAt,
+      });
+      return token;
+    });
+  }
+
   revoke(sessionId: string, reason: string): Promise<void> {
     return this.db.global(async (tx) => {
       await tx
