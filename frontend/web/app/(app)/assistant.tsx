@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
 import s from './rahbar.module.css';
-import { type Mood, RahbarBot } from './rahbar-bot';
+import { type Mood, RahbarOwl } from './rahbar-owl';
 import { ReadAloud } from './read-aloud';
 
 interface CardField {
@@ -45,10 +45,10 @@ const START: Reply = {
 };
 
 type Spot = { r: number; b: number };
-/** Keep the button (68px, cap pokes 20px above) inside the window. */
+/** Keep the button (68px, the owl's cap pokes 6px above) inside the window. */
 const onScreen = ({ r, b }: Spot): Spot => ({
   r: Math.min(Math.max(r, 0), window.innerWidth - 72),
-  b: Math.min(Math.max(b, 0), window.innerHeight - 92),
+  b: Math.min(Math.max(b, 0), window.innerHeight - 78),
 });
 
 /** Rahbar ("guide"): the in-app assistant, named by the owner 2026-11-25. Everything it shows is decided by the backend for this session. */
@@ -176,7 +176,7 @@ export function Assistant() {
           <header>
             <span className={s.title}>
               <button type="button" aria-label="Poke Rahbar" onClick={() => setPoke((n) => n + 1)}>
-                <RahbarBot mood={mood} size={40} poke={poke} />
+                <RahbarOwl mood={mood} size={40} poke={poke} />
               </button>
               <strong>Rahbar</strong>
             </span>
@@ -323,7 +323,7 @@ export function Assistant() {
         <span className={`${s.hello} ${hello && !open ? s.show : ''}`} aria-hidden="true">
           Hi! Need help? Ask me.
         </span>
-        <RahbarBot mood={mood} size={80} poke={poke} />
+        <RahbarOwl mood={mood} size={68} poke={poke} />
       </button>
     </>
   );
