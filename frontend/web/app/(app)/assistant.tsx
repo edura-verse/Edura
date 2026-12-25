@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
+import p from './rahbar-panel.module.css';
 import s from './rahbar.module.css';
 import { type Mood, RahbarOwl } from './rahbar-owl';
 import { ReadAloud } from './read-aloud';
@@ -67,6 +68,8 @@ export function Assistant() {
   const [pos, setPos] = useState<Spot | null>(null);
   const drag = useRef<{ x: number; y: number; r: number; b: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
+  const fab = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     try {
@@ -108,6 +111,11 @@ export function Assistant() {
     // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect may only return a cleanup.
     end.current?.scrollIntoView({ block: 'end' });
   }, [msgs]);
+  // Closing puts the keyboard back on the owl (not on first load).
+  useEffect(() => {
+    if (wasOpen.current && !open) fab.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
@@ -172,69 +180,83 @@ export function Assistant() {
   return (
     <>
       {open && (
-        <section className={`assistant ${s.panel}`} role="dialog" aria-label="Rahbar">
-          <header>
-            <span className={s.title}>
-              <button type="button" aria-label="Poke Rahbar" onClick={() => setPoke((n) => n + 1)}>
-                <RahbarOwl mood={mood} size={40} poke={poke} />
-              </button>
-              <strong>Rahbar</strong>
-            </span>
+        <section className={p.panel} role="dialog" aria-label="Rahbar">
+          <header className={p.head}>
             <button
               type="button"
-              className="icon-btn"
+              className={p.avatar}
+              aria-label="Poke Rahbar"
+              onClick={() => setPoke((n) => n + 1)}
+            >
+              <RahbarOwl mood={mood} size={48} poke={poke} />
+            </button>
+            <div>
+              <strong className={p.name}>Rahbar</strong>
+              <span className={p.sub}>Your guide to Edura</span>
+            </div>
+            <button
+              type="button"
+              className={p.close}
               aria-label="Close"
               onClick={() => setOpen(false)}
             >
               <Icon name="close" size={18} />
             </button>
           </header>
-          <div className="assistant-log" aria-live="polite">
+          <div className={p.log} aria-live="polite">
             {msgs.map((m) =>
               m.from === 'me' ? (
-                <p key={m.id} className="msg me" dir="auto">
-                  {m.text}
-                </p>
+                <div key={m.id} className={p.me}>
+                  <span className={p.label}>You</span>
+                  <p dir="auto">{m.text}</p>
+                </div>
               ) : m.from === 'error' ? (
-                <p key={m.id} className="msg error" role="alert">
-                  {m.text}
-                </p>
+                <div key={m.id} className={p.error} role="alert">
+                  <span className={p.label}>Not done</span>
+                  <p>{m.text}</p>
+                </div>
               ) : (
                 <div
                   key={m.id}
-                  className={`msg bot ${m.reply.kind}`}
+                  className={p.reply}
                   dir={m.reply.lang === 'ur' ? 'rtl' : 'ltr'}
                   lang={m.reply.lang === 'ur' ? 'ur' : 'en'}
                 >
-                  <strong>{m.reply.title}</strong>
-                  {!m.reply.card && (
-                    <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
-                  )}
-                  {m.reply.card && (
-                    <ActionCard card={m.reply.card} busy={busy} onConfirm={confirm} />
-                  )}
-                  {m.reply.lines.length > 0 && (
-                    <ul>
-                      {m.reply.lines.map((l, j) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id
-                        <li key={j}>{l}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {m.reply.link && (
-                    <Link
-                      className="btn small"
-                      href={m.reply.link.href}
-                      onClick={() => setOpen(false)}
-                    >
-                      {m.reply.link.label}
-                    </Link>
-                  )}
+                  <div className={m.reply.kind === 'denied' ? p.denied : p.block}>
+                    <div className={p.labelRow}>
+                      <span className={p.label}>Rahbar</span>
+                      {!m.reply.card && (
+                        <ReadAloud text={[m.reply.title, ...m.reply.lines].join('. ')} />
+                      )}
+                    </div>
+                    <p>{m.reply.title}</p>
+                    {m.reply.card && (
+                      <ActionCard card={m.reply.card} busy={busy} onConfirm={confirm} />
+                    )}
+                    {m.reply.lines.length > 0 && (
+                      <ul>
+                        {m.reply.lines.map((l, j) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id
+                          <li key={j}>{l}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {m.reply.link && (
+                      <Link
+                        className="btn secondary"
+                        href={m.reply.link.href}
+                        onClick={() => setOpen(false)}
+                      >
+                        {m.reply.link.label}
+                      </Link>
+                    )}
+                  </div>
                   {m.reply.suggestions && m.reply.suggestions.length > 0 && (
-                    <div className="chips">
-                      {m.reply.suggestions.map((s) => (
-                        <button key={s} type="button" className="chip" onClick={() => void ask(s)}>
-                          {s}
+                    <div className={p.also}>
+                      <span className={p.label}>You could also ask</span>
+                      {m.reply.suggestions.map((q) => (
+                        <button key={q} type="button" className={p.chip} onClick={() => void ask(q)}>
+                          {q}
                         </button>
                       ))}
                     </div>
@@ -243,31 +265,36 @@ export function Assistant() {
               ),
             )}
             {busy && (
-              <p className={`msg bot ${s.typing}`} role="status" aria-label="Rahbar is thinking">
-                <i />
-                <i />
-                <i />
-              </p>
+              <div className={p.block} role="status" aria-label="Rahbar is thinking">
+                <span className={p.label}>Rahbar</span>
+                <span className={p.typing}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
             )}
             <div ref={end} />
           </div>
-          <form onSubmit={submit}>
+          <form className={p.foot} onSubmit={submit}>
             <input
               ref={input}
               dir="auto"
               value={text}
               maxLength={500}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Ask a question…"
+              placeholder="Ask in English or Urdu…"
               aria-label="Your question"
             />
-            <button type="submit" className="btn small" disabled={busy || !text.trim()}>
+            <button type="submit" className="btn" disabled={busy || !text.trim()}>
               Ask
             </button>
           </form>
         </section>
       )}
       <button
+        ref={fab}
+        hidden={open}
         type="button"
         className={`${s.fab} ${pos && pos.r > window.innerWidth / 2 ? s.left : ''} no-print`}
         style={pos ? { right: pos.r, bottom: pos.b } : undefined}
@@ -375,7 +402,7 @@ function ActionCard({
   const blank = card.fields.filter((f) => f.required && !values[f.key]?.trim()).length;
   return (
     <form
-      className={s.card}
+      className={p.card}
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();
@@ -387,7 +414,7 @@ function ActionCard({
         if (await onConfirm(card, values)) setState('done');
       }}
     >
-      <p className={s.cardHint}>
+      <p className={p.cardHint}>
         {blank
           ? `Fill in the ${blank === 1 ? 'blank' : `${blank} blanks`} marked *, check the rest, then press Confirm.`
           : 'Check the details, then press Confirm.'}
@@ -403,13 +430,13 @@ function ActionCard({
         );
         if (f.options && f.options.length <= BUTTONS)
           return (
-            <fieldset key={f.key} className={`${s.choices} ${bad ? s.bad : ''}`}>
+            <fieldset key={f.key} className={`${p.choices} ${bad ? p.bad : ''}`}>
               <legend>{title}</legend>
               {f.options.map((o) => (
                 <button
                   key={o.value}
                   type="button"
-                  className={`chip ${s.choice}`}
+                  className={`${p.chip} ${p.choice}`}
                   aria-pressed={values[f.key] === o.value}
                   onClick={() =>
                     set(f.key, values[f.key] === o.value && !f.required ? '' : o.value)
@@ -426,7 +453,7 @@ function ActionCard({
             (o) => !q || o.value === values[f.key] || o.label.toLowerCase().includes(q),
           );
           return (
-            <label key={f.key} htmlFor={id} className={bad ? s.bad : undefined}>
+            <label key={f.key} htmlFor={id} className={bad ? p.bad : undefined}>
               {title}
               {f.options.length > SEARCH && (
                 <input
@@ -454,7 +481,7 @@ function ActionCard({
           );
         }
         return (
-          <label key={f.key} htmlFor={id} className={bad ? s.bad : undefined}>
+          <label key={f.key} htmlFor={id} className={bad ? p.bad : undefined}>
             {title}
             {f.type === 'textarea' ? (
               <textarea
@@ -477,7 +504,7 @@ function ActionCard({
         );
       })}
       {missing.length > 0 && (
-        <p className={s.badNote} role="alert">
+        <p className={p.badNote} role="alert">
           Still blank:{' '}
           {card.fields
             .filter((f) => missing.includes(f.key))
@@ -486,13 +513,13 @@ function ActionCard({
           .
         </p>
       )}
-      <div className={s.cardButtons}>
-        <button type="submit" className="btn small" disabled={busy}>
+      <div className={p.cardButtons}>
+        <button type="submit" className="btn" disabled={busy}>
           Confirm
         </button>
         <button
           type="button"
-          className="btn small ghost"
+          className="btn secondary"
           disabled={busy}
           onClick={() => setState('cancelled')}
         >

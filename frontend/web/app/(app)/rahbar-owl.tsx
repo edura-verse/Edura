@@ -169,7 +169,7 @@ export function RahbarOwl({
           d="M12 28C15 33 17 36 17 38.5C17 41.5 14.8 43 12 43C9.2 43 7 41.5 7 38.5C7 36 9 33 12 28Z"
           fill="#7fb6e0"
         />
-        <g className={s.dots} fill="#1f4d3d">
+        <g className={s.dots} style={{ fill: 'var(--owl-dots, #1f4d3d)' }}>
           <circle cx="80" cy="5" r="2.6" />
           <circle cx="88" cy="5" r="2.6" />
           <circle cx="96" cy="5" r="2.6" />
