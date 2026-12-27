@@ -51,6 +51,9 @@ transforms:
         }
       }
 
+      # The WhatsApp gateway is third-party code next to personal numbers: only these lines leave.
+      if service == "whatsapp-gateway" && !match(line, r'^(OpenWA-OTP running|Sender connected|WhatsApp startup failed)') { abort }
+
       # The shipper itself: only its warnings and errors.
       if service == "logs" && !match(line, r'(?i)\b(WARN|ERROR)\b') { abort }
 

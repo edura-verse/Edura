@@ -63,7 +63,7 @@ services:
       retries: 3
       start_period: 180s
       start_interval: 2s
-    networks: [app]
+    networks: [app, whatsapp] # whatsapp: to the gateway that sends sign-in codes, when there is one
 
   api-green:
     <<: *api
@@ -193,6 +193,39 @@ services:
     mem_limit: 96m
     networks: [edge]
 
+  # The free WhatsApp gateway (tools/whatsapp-gateway): third-party code, so only the API can reach
+  # it and it publishes no port. up.sh starts it only after "whatsapp.sh link" (whatsapp.sh).
+  whatsapp-gateway:
+    # up.sh sets the image; the default only keeps this file readable when there is none.
+    image: ${WHATSAPP_IMAGE:-edura-whatsapp:not-released}
+    <<: *locked-down
+    profiles: [whatsapp]
+    init: true
+    env_file: run/whatsapp.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3100"
+      NODE_OPTIONS: --max-old-space-size=128
+    volumes: # the linked session (whoever has it can use the number) and the gateway's settings
+      - whatsapp-session:/app/auth_info
+      - whatsapp-data:/app/data
+    mem_limit: 224m # measured: ~130 MB at its peak with one linked number
+    healthcheck: # the process answers; never "is WhatsApp connected"
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3100/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    networks: [whatsapp]
+
   # Restarts what Docker reports unhealthy (Docker itself only restarts a process that exits),
   # within a budget, so it can never cause a restart storm (watchdog.sh). Needs the
   # Docker socket, which is root on this host: it runs no server and reads nothing from outside.
@@ -216,6 +249,10 @@ networks:
   app:
     ipam:
       config: [{ subnet: 172.30.10.0/24 }]
+  # The API copies and the WhatsApp gateway.
+  whatsapp: {}
 
 volumes:
   logs-state: {}
+  whatsapp-session: {}
+  whatsapp-data: {}

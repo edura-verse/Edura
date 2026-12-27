@@ -47,6 +47,31 @@ Edura's API runs in a container in production, so `127.0.0.1` there means the co
 the gateway as a container on the same network (`http://whatsapp-gateway:3100`, with `HOST=0.0.0.0`
 inside it) or behind `https`.
 
+## On the AWS server
+
+Each release builds the gateway from `Dockerfile` (image `edura-api:whatsapp-<hash of this folder>`)
+and `infra/aws/host/compose.yml` runs it as `whatsapp-gateway`: only the API can reach it, it
+publishes no port, and its dashboard is not reachable from outside. It does not start until a number
+is linked for the first time. Steps 1 to 5 above are replaced by one command.
+
+After a release that includes it, open a shell on the server (AWS console, EC2, the server,
+**Connect**, **Session Manager**) and run:
+
+    sudo bash /opt/edura/whatsapp.sh link 923001234567    # prints the code to type on that phone
+    sudo bash /opt/edura/whatsapp.sh test 923007654321    # another phone: did the message arrive?
+    sudo bash /opt/edura/whatsapp.sh on                   # Edura starts asking for WhatsApp codes
+
+`off` stops asking and `status` shows where things stand. The same steps run from GitHub without a
+shell: **Actions**, **Power**, action `whatsapp-…` (the linking code appears in the run's log; then
+run `whatsapp-wait`). Asking at first sign-in also needs email codes on that server
+(`RESEND_API_KEY`); without them only registering an organization asks. Before `on`: release the phone app that
+knows the WhatsApp step, and test, because with codes on a gateway that cannot send stops new
+organizations from registering.
+
+The link lives in a Docker volume on the server's disk. It survives releases and the server being
+switched off; a replaced server needs `link` again. WhatsApp drops linked devices when the phone
+itself stays unused for about two weeks.
+
 ## Limits
 
 One message at a time, with a pause of a few seconds between them. Per linked number: 30 an hour and

@@ -50,6 +50,7 @@ on:
       - database/**
       - frontend/**
       - infra/aws/**
+      - tools/whatsapp-gateway/**
       - pnpm-lock.yaml
       - .github/workflows/aws.yml
 
@@ -216,6 +217,7 @@ jobs:
       apps: ${{ steps.plan.outputs.apps }}
       tags: ${{ steps.plan.outputs.tags }}
       previous: ${{ steps.plan.outputs.previous }}
+      whatsapp: ${{ steps.plan.outputs.whatsapp }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -264,16 +266,29 @@ jobs:
             if changed "$web" frontend/web ads "${shared[@]}"; then web=$GITHUB_SHA apps+=(web); fi
             apps=$(printf '%s\n' "${apps[@]}" | jq -Rnc '[inputs | select(. != "")]')
           fi
+          # The WhatsApp gateway's image, "whatsapp-<hash of its folder>" beside the API's. A
+          # rollback keeps the one the server runs. It is built when the registry does not have it
+          # (a new folder, or expired by the "keep 10" rule).
+          wa_build=""
+          if [ -n "$ROLLBACK_TO" ]; then
+            wa=$(grep -o 'whatsapp=[0-9a-f]*' <<<"$previous" | cut -d= -f2 || true)
+          else
+            wa=$(git rev-parse HEAD:tools/whatsapp-gateway)
+            aws ecr describe-images --repository-name edura-api --image-ids imageTag="whatsapp-$wa" >/dev/null 2>&1 \
+              || wa_build=$wa
+          fi
           {
             echo "apps=$apps"
-            echo "tags=api=$api web=$web"
+            echo "tags=api=$api web=$web${wa:+ whatsapp=$wa}"
+            echo "whatsapp=$wa_build"
             echo "previous=$previous"
           } >>"$GITHUB_OUTPUT"
           {
             echo "### Plan ($TARGET)"
             echo "- running now: \`${previous:-nothing}\`"
-            echo "- this release: \`api=$api web=$web\`"
+            echo "- this release: \`api=$api web=$web${wa:+ whatsapp=$wa}\`"
             echo "- images to build: $apps"
+            if [ -n "$wa_build" ]; then echo "- and the WhatsApp gateway"; fi
           } >>"$GITHUB_STEP_SUMMARY"
 
   build:
@@ -320,8 +335,39 @@ jobs:
             --severity CRITICAL --ignore-unfixed --exit-code 1 "$image"
           docker push --quiet "$image"
 
+  # Its own job: third-party code, so a failure here (their repository, a scan finding) shows in
+  # the run but does not hold the release back.
+  whatsapp-image:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.whatsapp != '' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_APP_ACCESS_KEY_ID || secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_APP_SECRET_ACCESS_KEY || secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2
+
+      - name: Build, scan, push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          HASH: ${{ needs.plan.outputs.whatsapp }}
+        run: |
+          set -euo pipefail
+          image="$REGISTRY/edura-api:whatsapp-$HASH"
+          docker build -t "$image" tools/whatsapp-gateway
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image --quiet \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          docker push --quiet "$image"
+
   release:
-    needs: [plan, build]
+    needs: [plan, build, whatsapp-image]
     # build is skipped when nothing changed (or on a rollback): the release still runs then.
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
