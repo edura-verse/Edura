@@ -25,6 +25,8 @@ const FIELD_ERRORS: Record<string, string> = {
   guardian: 'guardian details',
   phone: "guardian's phone (a Pakistani mobile number, e.g. 0300 1234567)",
   email: "guardian's email",
+  'student.phone': "student's phone (a Pakistani mobile number, e.g. 0300 1234567)",
+  'student.email': "student's email",
   rollNo: 'roll no.',
   classId: 'class',
 };
@@ -165,10 +167,12 @@ export function StoreForm({
       return {
         name: v(k, 'name'),
         username: v(k, 'username'),
+        email: v(k, 'semail') || undefined,
+        phone: v(k, 'sphone') || undefined,
         guardian: {
           name: v(k, 'gname'),
           email: v(k, 'gemail') || undefined,
-          phone: v(k, 'gphone'),
+          phone: v(k, 'gphone') || undefined,
         },
         ...(v(k, 'classId')
           ? { placement: { classId: v(k, 'classId'), rollNo: v(k, 'rollNo') } }
@@ -246,7 +250,9 @@ export function StoreForm({
         });
       } else if (m) {
         const row = Number(m[1]);
-        const field = m[2]?.split('.').pop() ?? '';
+        const last = m[2]?.split('.').pop() ?? '';
+        // "students.6.phone" is the student's own; "students.6.guardian.phone" the guardian's.
+        const field = m[2] === 'phone' || m[2] === 'email' ? `student.${last}` : last;
         const why =
           ROW_ERRORS[body.detail?.[0]?.message ?? ''] ??
           (field ? `please check the ${FIELD_ERRORS[field] ?? field}.` : 'please check this form.');
@@ -522,6 +528,16 @@ export function StoreForm({
                 />
               </label>
               <label>
+                Student's email (optional)
+                <input name={`${k}.semail`} type="email" autoComplete="off" />
+                <span className="hint">They confirm it when they first sign in.</span>
+              </label>
+              <label>
+                Student's phone (optional)
+                <input name={`${k}.sphone`} type="tel" placeholder="0300 1234567" />
+                <span className="hint">They confirm it when they first sign in.</span>
+              </label>
+              <label>
                 Class <span className="hint">(optional)</span>
                 <select name={`${k}.classId`} defaultValue="">
                   <option value="">— choose later —</option>
@@ -555,8 +571,8 @@ export function StoreForm({
                 </span>
               </label>
               <label>
-                Guardian's phone
-                <input name={`${k}.gphone`} type="tel" required placeholder="0300 1234567" />
+                Guardian's phone (optional)
+                <input name={`${k}.gphone`} type="tel" placeholder="0300 1234567" />
               </label>
               {customFormFields(customFields).map((fd) => (
                 <FieldInput key={fd.name} fd={{ ...fd, name: `${k}.${fd.name}` }} />

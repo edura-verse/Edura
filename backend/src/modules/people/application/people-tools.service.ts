@@ -521,7 +521,9 @@ export class PeopleToolsService {
       }
 
     const errors: ImportRow[] = [];
-    const valid: { row: number; value: ReturnType<typeof staffBody.parse> }[] = [];
+    // A file still needs an email per person: it is how a person listed twice is spotted.
+    const importedStaff = staffBody.required({ email: true });
+    const valid: { row: number; value: ReturnType<typeof importedStaff.parse> }[] = [];
     const seen = new Map<string, number>();
     rows.forEach((raw, i) => {
       const r = (raw && typeof raw === 'object' ? raw : {}) as {
@@ -540,7 +542,7 @@ export class PeopleToolsService {
         });
         return;
       }
-      const parsed = staffBody.safeParse({
+      const parsed = importedStaff.safeParse({
         ...r,
         roleKey,
         details: { ...r.details, salaryMinor: r.details?.salaryMinor ?? defaults.salaryMinor },
@@ -587,7 +589,7 @@ export class PeopleToolsService {
           created.push({
             row: v.row,
             name: v.value.name,
-            username: r.email,
+            username: v.value.email.toLowerCase(),
             tempPassword: r.tempPassword,
           });
         } catch (e) {

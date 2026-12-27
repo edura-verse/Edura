@@ -69,7 +69,9 @@ export default async function Dashboard({
 }: {
   searchParams: Promise<{ child?: string }>;
 }) {
-  const session = await requireSession({ allowWithoutMfa: true });
+  const session = await requireSession({ allowWithoutMfa: true, allowEmailVerification: true });
+  // The layout's pop-up asks for a number and email first; until then the API has nothing to give.
+  if (session.mustVerifyEmail) return <p className="muted">Your portal opens after this step.</p>;
   const needsMfa = session.mfaRequired && !session.mfaVerified;
   const d = session.permissions.includes('people:read')
     ? await apiGet<Summary>('/dashboard')

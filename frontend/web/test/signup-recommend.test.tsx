@@ -105,6 +105,8 @@ describe('registration', () => {
     const answers: Record<string, object> = {
       '/api/signup/email-code': { required: true, expiresInS: 600 },
       '/api/signup/email-code/verify': { emailProof: 'proof-1' },
+      '/api/signup/phone-code': { required: true, expiresInS: 600 },
+      '/api/signup/phone-code/verify': { phoneProof: 'proof-2' },
       '/api/signup': { active: true },
     };
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -131,11 +133,26 @@ describe('registration', () => {
 
     set('emailCode', '123456');
     fireEvent.submit(container.querySelector('form') as HTMLFormElement);
-    await waitFor(() => expect(calls).toHaveLength(3));
+    // Then the number, which started as the organization's.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Confirm your number' })).toBeTruthy(),
+    );
     expect(calls[1]?.body).toEqual({ email: 'owner@alpha.edu.pk', code: '123456' });
-    expect(calls[2]).toMatchObject({
+    expect(calls[2]).toEqual({ url: '/api/signup/phone-code', body: { phone: '0300 1234567' } });
+    set('phoneCode', '654321');
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(calls).toHaveLength(5));
+    expect(calls[3]?.body).toEqual({ phone: '0300 1234567', code: '654321' });
+    expect(calls[4]).toMatchObject({
       url: '/api/signup',
-      body: { emailProof: 'proof-1', planKey: 'standard', students: 450, teachers: 35 },
+      body: {
+        emailProof: 'proof-1',
+        phoneProof: 'proof-2',
+        ownerPhone: '0300 1234567',
+        planKey: 'standard',
+        students: 450,
+        teachers: 35,
+      },
     });
     vi.unstubAllGlobals();
   });

@@ -37,7 +37,10 @@ const updateBody = z
 // An existing staff member, or a new account created as the vice administrator.
 const appointBody = z.union([
   z.object({ userId: z.string().uuid() }),
-  z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(254) }),
+  z.object({
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(254).optional(),
+  }),
 ]);
 const id = z.string().uuid();
 const clock = z

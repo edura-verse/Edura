@@ -19,9 +19,13 @@ import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
 import { SecurityService } from '../../../platform/security/security.service.js';
 import { BillingService } from '../../billing/application/billing.service.js';
+import { toInternational } from '../../communications/domain/phone.js';
 import { OrganizationsService } from '../../organizations/organizations.service.js';
+import { ContactChangesService } from '../../people/application/contact-changes.service.js';
 import { AuthService } from '../application/auth.service.js';
 import { ContactEmailService } from '../application/contact-email.service.js';
+import { ContactPhoneService } from '../application/contact-phone.service.js';
+import { ContactStateService } from '../application/contact-state.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import { institutionScope, SessionService } from '../application/sessions.service.js';
 import { SIGN_IN_DOORS } from '../application/sign-in-door.js';
@@ -33,7 +37,7 @@ const NAMES_TTL_MS = 30_000;
  * approves in the Super Admin portal shows within this.
  */
 const ME_TTL_MS = 15_000;
-/** A student's or parent's contact address (spec 2026-12-15 §2.3). */
+/** The address confirmed at first sign-in (spec 2026-12-15 §2.3). */
 const contactEmail = z.string().trim().toLowerCase().email().max(254);
 
 /** One definition for set AND clear: a `__Host-` cookie is ignored by browsers unless Secure. */
@@ -46,6 +50,12 @@ export const sessionCookieOptions = (env: Pick<Env, 'NODE_ENV'>) =>
   }) as const;
 
 const code6 = z.string().regex(/^\d{6}$/);
+// Refused here, before the 30-second wait starts, so a mistyped number can be corrected at once.
+const contactPhone = z
+  .string()
+  .trim()
+  .regex(/^\+?[\d\s()-]{8,24}$/)
+  .refine((v) => toInternational(v) !== undefined, 'not a phone number');
 // Either email + password (teachers, guardians, administrators) or school code + username +
 // password (students). Exactly one identity form must be given.
 const loginBody = z
@@ -83,6 +93,9 @@ export class AuthController {
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
     @Inject(ContactEmailService) private readonly contactEmail: ContactEmailService,
+    @Inject(ContactPhoneService) private readonly contactPhone: ContactPhoneService,
+    @Inject(ContactStateService) private readonly contactState: ContactStateService,
+    @Inject(ContactChangesService) private readonly contactChanges: ContactChangesService,
     @Inject(SharedCache) private readonly cache: SharedCache,
   ) {}
 
@@ -314,6 +327,8 @@ export class AuthController {
       mustVerifyEmail: auth.mustVerifyEmail,
       // "Do this later" is still on offer / the date by which it must be done (spec §2.3).
       canDeferEmail: auth.emailDueAt === null,
+      // The same step can be done with a WhatsApp number.
+      whatsappCodes: this.contactPhone.available,
       emailDueAt: auth.emailDueAt?.toISOString() ?? null,
       roles: auth.roles,
       campus: auth.campuses.find((c) => c.id === auth.campusId) ?? null,
@@ -348,15 +363,46 @@ export class AuthController {
     this.setCookie(reply, session.token);
   }
 
+  /** What the first sign-in step shows: the values, which the office typed, which are confirmed. */
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Get('contact')
+  async contact(@Auth() auth: AuthContext) {
+    const [state, requested] = await Promise.all([
+      this.contactState.get(auth),
+      this.contactChanges.pendingOf(auth),
+    ]);
+    return { ...state, requested };
+  }
+
+  /** "What the school typed is wrong": goes to the Super Admin. */
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-change')
+  @HttpCode(204)
+  async askContactChange(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = z
+      .discriminatedUnion('field', [
+        z.object({ field: z.literal('email'), value: contactEmail }),
+        z.object({ field: z.literal('phone'), value: contactPhone }),
+      ])
+      .parse(raw);
+    const limit = this.limits.mfaConfirm.check(`cc:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    await this.contactChanges.request(auth, b.field, b.value);
+  }
+
   @SessionOnly()
   @AllowWhileEmailUnverified()
   @Post('contact-email/send')
   @HttpCode(200)
   sendContactCode(@Auth() auth: AuthContext, @Body() raw: unknown) {
-    const { email } = z.object({ email: contactEmail }).parse(raw);
-    const limit = this.limits.contactCode.check(auth.userId);
+    // The number typed beside it is only checked for shape here, so a typo costs no code.
+    const { email } = z.object({ email: contactEmail, phone: contactPhone.optional() }).parse(raw);
+    // Apart from the number's wait: the two codes are asked for one straight after the other.
+    const limit = this.limits.contactCode.check(`${auth.userId}:email`);
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
-    return this.contactEmail.send(auth.userId, email);
+    return this.contactEmail.send(auth, email);
   }
 
   @SessionOnly()
@@ -375,6 +421,7 @@ export class AuthController {
     const b = z
       .object({
         email: contactEmail,
+        phone: contactPhone.optional(),
         code: z
           .string()
           .trim()
@@ -383,7 +430,40 @@ export class AuthController {
       .parse(raw);
     const limit = this.limits.mfaConfirm.check(`ce:${auth.userId}`);
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
-    await this.contactEmail.confirm(auth, b.email, b.code);
+    await this.contactEmail.confirm(auth, b.email, b.code, b.phone && toInternational(b.phone));
+    this.limits.mfaConfirm.reset(`ce:${auth.userId}`);
+  }
+
+  // The other half of the first sign-in step. The wrong-code limiter is shared with the email
+  // endpoints, so switching between them buys no extra tries.
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-phone/send')
+  @HttpCode(200)
+  sendPhoneCode(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const { phone } = z.object({ phone: contactPhone }).parse(raw);
+    const limit = this.limits.contactCode.check(`${auth.userId}:phone`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    return this.contactPhone.send(auth, phone);
+  }
+
+  @SessionOnly()
+  @AllowWhileEmailUnverified()
+  @Post('contact-phone/confirm')
+  @HttpCode(204)
+  async confirmContactPhone(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = z
+      .object({
+        phone: contactPhone,
+        code: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/),
+      })
+      .parse(raw);
+    const limit = this.limits.mfaConfirm.check(`ce:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    await this.contactPhone.confirm(auth, b.phone, b.code);
     this.limits.mfaConfirm.reset(`ce:${auth.userId}`);
   }
 

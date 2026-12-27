@@ -146,6 +146,16 @@ if [ -n "$RESEND" ]; then
     if [ -n "$MAIL_FROM_VALUE" ]; then echo "MAIL_FROM=$MAIL_FROM_VALUE"; fi
   } >>"$R/api.env"
 fi
+# Optional: WhatsApp codes at first sign-in (backend/src/platform/whatsapp), from $P/whatsapp-*
+# (SecureString for the key and the token). Without $P/whatsapp-codes (gateway or meta) the option is
+# not offered. Set them by hand with "aws ssm put-parameter": docs/integrations/whatsapp.md.
+if [ -n "$(param whatsapp-codes || true)" ]; then
+  for p in whatsapp-codes whatsapp-gateway-url whatsapp-gateway-key whatsapp-code-phone-number-id \
+    whatsapp-code-access-token whatsapp-code-template whatsapp-code-template-lang; do
+    v=$(param "$p" || true)
+    if [ -n "$v" ]; then echo "$(echo "$p" | tr 'a-z-' 'A-Z_')=$v" >>"$R/api.env"; fi
+  done
+fi
 # Optional: Live Meetings video (Cloudflare Realtime), from $P/cf-* (infra/aws/meetings.tf).
 # Without them meetings have the whiteboard and chat, but no sound or video.
 for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-secret; do

@@ -33,7 +33,7 @@ describe('sign-in on a school address', () => {
   it('email doors sign in to this school only', async () => {
     const f = answer(200);
     render(<LoginForm door="teacher" school={school} />);
-    await userEvent.type(screen.getByLabelText('Email'), 't@x.pk');
+    await userEvent.type(screen.getByLabelText(/email or username/i), 't@x.pk');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(sent(f)).toMatchObject({ email: 't@x.pk', institutionSlug: 'beacon' });
@@ -42,7 +42,7 @@ describe('sign-in on a school address', () => {
   it('someone from another school is told so', async () => {
     answer(403, { code: 'TENANT_NOT_A_MEMBER' });
     render(<LoginForm door="teacher" school={school} />);
-    await userEvent.type(screen.getByLabelText('Email'), 't@x.pk');
+    await userEvent.type(screen.getByLabelText(/email or username/i), 't@x.pk');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(
@@ -54,7 +54,7 @@ describe('sign-in on a school address', () => {
     answer(403, { code: 'TENANT_NOT_A_MEMBER' });
     // jsdom's address is localhost: dropping its first word would give something else entirely
     render(<LoginForm door="teacher" school={school} main="edura.com" />);
-    await userEvent.type(screen.getByLabelText('Email'), 't@x.pk');
+    await userEvent.type(screen.getByLabelText(/email or username/i), 't@x.pk');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -65,11 +65,23 @@ describe('sign-in on a school address', () => {
   it('says "the main Edura address" when it was not told one', async () => {
     answer(403, { code: 'TENANT_NOT_A_MEMBER' });
     render(<LoginForm door="teacher" school={school} />);
-    await userEvent.type(screen.getByLabelText('Email'), 't@x.pk');
+    await userEvent.type(screen.getByLabelText(/email or username/i), 't@x.pk');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(
       /the main Edura address instead/,
     );
+  });
+
+  it('staff without an email sign in with their username', async () => {
+    const f = answer(200);
+    render(<LoginForm door="teacher" />);
+    expect(screen.queryByLabelText(/organization code/i)).toBeNull();
+    await userEvent.type(screen.getByLabelText(/email or username/i), 'tariq.ahmed');
+    await userEvent.type(screen.getByLabelText(/organization code/i), 'beacon');
+    await userEvent.type(screen.getByLabelText('Password'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(sent(f)).toMatchObject({ school: 'beacon', username: 'tariq.ahmed' });
+    expect(sent(f).email).toBeUndefined();
   });
 });

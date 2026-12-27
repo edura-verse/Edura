@@ -7,19 +7,22 @@ import { AppError } from '../../../platform/errors/app-error.js';
 
 /**
  * Owner rule: at most 3 codes per hour and 7 per rolling 24 hours, counted per destination (the
- * email address or phone a code goes to, whatever the purpose) AND per account. Per destination
+ * email address or phone a code goes to, whatever the purpose) AND per account and purpose. Per destination
  * stops "SMS pumping" (someone making us pay to text one number); per account stops one person
  * cycling through many addresses.
  */
 export const OTP_LIMITS = { perHour: 3, perDay: 7 } as const;
 /** The purpose of the code a signed-in student or parent confirms a contact email with. */
 export const CONTACT_EMAIL_PURPOSE = 'verify_contact_email';
+/** The same step's second code, to the WhatsApp number. */
+export const CONTACT_PHONE_PURPOSE = 'verify_contact_phone';
 /**
- * Owner 2026-12-25: a parent and every child may use one address, so that address takes more
- * contact-email codes (each account is still held to OTP_LIMITS). These are counted apart from
- * every other code, so nobody on a public page can use up a family's allowance.
+ * Owner 2026-12-25: a parent and every child may use one address (and, since 2026-12-27, one
+ * number), so it takes more first-sign-in codes (each account is still held to OTP_LIMITS). These
+ * are counted apart from every other code, so nobody on a public page can use up a family's
+ * allowance.
  */
-export const CONTACT_ADDRESS_LIMITS = { perHour: 10, perDay: 20 } as const;
+export const CONTACT_FAMILY_LIMITS = { perHour: 10, perDay: 20 } as const;
 const TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 
@@ -66,8 +69,9 @@ export class OtpService {
     const subject = this.mac('to', normalise(req.destination));
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
     const userId = req.userId ?? null;
-    const contact = req.purpose === CONTACT_EMAIL_PURPOSE;
-    const address = contact ? CONTACT_ADDRESS_LIMITS : OTP_LIMITS;
+    // An email address and a number are different destinations, so one rule covers both.
+    const contact = req.purpose === CONTACT_EMAIL_PURPOSE || req.purpose === CONTACT_PHONE_PURPOSE;
+    const address = contact ? CONTACT_FAMILY_LIMITS : OTP_LIMITS;
     let id = '';
 
     const wait = await this.db.global(async (tx) => {
@@ -95,7 +99,7 @@ export class OtpService {
               ${address.perDay}::int as per_day
             from recent
             where subject_hash = ${subject}
-              and (purpose = ${CONTACT_EMAIL_PURPOSE}) = ${contact}::boolean
+              and (purpose in (${CONTACT_EMAIL_PURPOSE}, ${CONTACT_PHONE_PURPOSE})) = ${contact}::boolean
             union all
             select
               count(*) filter (where created_at > now() - interval '1 hour'),
@@ -105,6 +109,9 @@ export class OtpService {
               ${OTP_LIMITS.perHour}::int,
               ${OTP_LIMITS.perDay}::int
             from recent where ${userId}::uuid is not null and user_id = ${userId}::uuid
+              -- Each kind of code has its own allowance, so checking a number never uses up the
+              -- codes for checking an email.
+              and purpose = ${req.purpose}
           )
           select ceil(extract(epoch from max(greatest(
             case when hour_n >= per_hour then hour_first + interval '1 hour' - now() end,

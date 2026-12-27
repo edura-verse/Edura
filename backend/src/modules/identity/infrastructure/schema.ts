@@ -23,6 +23,9 @@ export const users = pgTable(
     contactEmailVerifiedAt: timestamp('contact_email_verified_at', { withTimezone: true }),
     /** Set once by "Do this later": the account must confirm an email from this moment. */
     contactEmailDueAt: timestamp('contact_email_due_at', { withTimezone: true }),
+    // Or a WhatsApp number confirmed at the same step, stored sealed. Not unique either.
+    contactPhone: text('contact_phone'),
+    contactPhoneVerifiedAt: timestamp('contact_phone_verified_at', { withTimezone: true }),
     displayName: text('display_name').notNull(),
     locale: text('locale').notNull().default('en'),
     status: text('status').notNull().default('active'),
@@ -31,6 +34,7 @@ export const users = pgTable(
   (t) => [
     check('users_email_lowercase', sql`${t.email} = lower(${t.email})`),
     check('users_contact_email_lowercase', sql`${t.contactEmail} = lower(${t.contactEmail})`),
+    check('users_contact_phone_sealed', sql`${t.contactPhone} like 'v1.%'`),
     check('users_status_valid', sql`${t.status} in ('active', 'disabled')`),
   ],
 );

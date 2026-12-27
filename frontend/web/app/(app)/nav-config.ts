@@ -16,6 +16,8 @@ export interface NavItem {
   student?: boolean;
   /** Guardians only: their children's progress. */
   guardian?: boolean;
+  /** The Super Admin (Owner role) only. */
+  owner?: boolean;
   /** Paid plan feature (plans.features); hidden when the school's plan lacks it. */
   feature?: string;
   /** Sub-heading inside the dropdown; shown above the first visible entry of each run. */
@@ -198,6 +200,7 @@ export const NAV: NavGroup[] = [
         perm: 'people:read',
       },
       { label: 'Users & Roles', href: '/people/users', perm: 'members:read' },
+      { label: 'Contact Changes', href: '/contact-changes', owner: true },
       { label: 'Roles & Permissions', href: '/people/roles', perm: 'roles:read' },
       { label: 'Archived Accounts', href: '/people/archived', perm: 'people:manage' },
       { label: 'Letter Templates', href: '/people/letter-templates', perm: 'letters:manage' },
@@ -684,6 +687,7 @@ export function visible(
         i.anyPerm?.some((p) => permissions.includes(p)) || // os-s10
         (i.family && family) ||
         (i.student && student) ||
-        (i.guardian && guardian)),
+        (i.guardian && guardian) ||
+        (i.owner && roles.includes('owner'))),
   );
 }

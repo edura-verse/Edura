@@ -102,7 +102,7 @@ export default async function OrganizationPage() {
               />
             )}
           />
-          <InstituteAdminForm instituteId={i.id} instituteName={i.name} />
+          <InstituteAdminForm instituteId={i.id} instituteName={i.name} instituteCode={i.slug} />
         </Card>
       ))}
 

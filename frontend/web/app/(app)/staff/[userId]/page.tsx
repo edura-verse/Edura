@@ -13,6 +13,8 @@ interface S {
   userId: string;
   name: string;
   email: string | null;
+  /** Staff added without an email sign in with this. */
+  username: string | null;
   role: string;
   employeeId: string | null;
   designation: string | null;
@@ -66,7 +68,7 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
     <div className="stack">
       <PageHead
         title={x.name}
-        sub={[x.employeeId, x.role, x.email, where].filter(Boolean).join(' · ')}
+        sub={[x.employeeId, x.role, x.email, x.username, where].filter(Boolean).join(' · ')}
         actions={
           <>
             {/* os-s3: the HR record (employment, leave, appraisals, exit) for HR staff on a plan with HR */}
