@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { Icon } from '../icons';
-import p from './rahbar-panel.module.css';
 import s from './rahbar.module.css';
 import { type Mood, RahbarOwl } from './rahbar-owl';
+import p from './rahbar-panel.module.css';
 import { ReadAloud } from './read-aloud';
 
 interface CardField {
@@ -255,7 +255,12 @@ export function Assistant() {
                     <div className={p.also}>
                       <span className={p.label}>You could also ask</span>
                       {m.reply.suggestions.map((q) => (
-                        <button key={q} type="button" className={p.chip} onClick={() => void ask(q)}>
+                        <button
+                          key={q}
+                          type="button"
+                          className={p.chip}
+                          onClick={() => void ask(q)}
+                        >
                           {q}
                         </button>
                       ))}

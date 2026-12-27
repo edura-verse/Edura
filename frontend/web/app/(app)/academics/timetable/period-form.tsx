@@ -173,7 +173,8 @@ export function PeriodForm({
             </label>
           </div>
           <label className="check">
-            <input className="switch"
+            <input
+              className="switch"
               type="checkbox"
               checked={isBreak}
               onChange={(e) => setIsBreak(e.target.checked)}

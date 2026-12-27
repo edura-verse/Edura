@@ -40,7 +40,12 @@ export function SettingsForm({
   return (
     <form className="form" onSubmit={save}>
       <label className="check">
-        <input className="switch" type="checkbox" name="publicFormEnabled" defaultChecked={publicFormEnabled} />
+        <input
+          className="switch"
+          type="checkbox"
+          name="publicFormEnabled"
+          defaultChecked={publicFormEnabled}
+        />
         <span>Open the public enquiry form</span>
         <span className="hint">
           Families can send an enquiry from your enquiry link without signing in. It only ever adds
@@ -48,7 +53,12 @@ export function SettingsForm({
         </span>
       </label>
       <label className="check">
-        <input className="switch" type="checkbox" name="decisionApproval" defaultChecked={decisionApproval} />
+        <input
+          className="switch"
+          type="checkbox"
+          name="decisionApproval"
+          defaultChecked={decisionApproval}
+        />
         <span>Decisions need approval</span>
         <span className="hint">
           Approving or rejecting an enquiry then waits for a second person to approve it on the

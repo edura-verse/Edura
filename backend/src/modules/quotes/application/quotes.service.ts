@@ -41,7 +41,9 @@ export const quoteLabel = (n: number) => `Q-${n}`;
 /** What every quote screen shows: count, price per student and total, from the snapshot. */
 export function shapeQuote(x: QuoteRow) {
   const upgrade = x.kind === 'plan_upgrade';
-  const perStudent = upgrade ? x.monthly_minor : perStudentMinor(x.enrollment_minor, x.monthly_minor, x.priced_on);
+  const perStudent = upgrade
+    ? x.monthly_minor
+    : perStudentMinor(x.enrollment_minor, x.monthly_minor, x.priced_on);
   return {
     kind: x.kind,
     /** Plan upgrades: the plan asked for and the one the school was on; the total is a month on the new plan. */
@@ -163,7 +165,8 @@ export class QuotesService extends TenantService {
       ).rows;
       if (!q) throw new AppError('RESOURCE_NOT_FOUND');
       // A plan upgrade's payment box is for whoever manages billing; a student quote's, the owner.
-      const showPayment = (q.kind === 'plan_upgrade' ? canBill : isOwner) && q.status === 'submitted';
+      const showPayment =
+        (q.kind === 'plan_upgrade' ? canBill : isOwner) && q.status === 'submitted';
       const [pay] = (
         await tx.execute<{
           payment_contact: string | null;

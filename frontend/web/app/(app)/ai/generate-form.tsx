@@ -395,7 +395,8 @@ export function GenerateForm({
             <input name="templateName" maxLength={100} />
           </label>
           <label className="check">
-            <input className="switch" type="checkbox" name="templateShared" /> Share with everyone in the organization
+            <input className="switch" type="checkbox" name="templateShared" /> Share with everyone
+            in the organization
           </label>
           <div className="row">
             <button type="button" className="btn small secondary" onClick={saveTemplate}>
