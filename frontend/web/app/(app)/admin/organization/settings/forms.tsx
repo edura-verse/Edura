@@ -123,7 +123,12 @@ export function DefaultsForm({
           ))}
         </fieldset>
         <label className="check">
-          <input className="switch" type="checkbox" name="useColour" defaultChecked={Boolean(defaults.brandColor)} />
+          <input
+            className="switch"
+            type="checkbox"
+            name="useColour"
+            defaultChecked={Boolean(defaults.brandColor)}
+          />
           <span>Use one colour for every institute</span>
         </label>
         <label>

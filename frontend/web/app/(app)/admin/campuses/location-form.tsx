@@ -119,8 +119,13 @@ export function LocationForm({ c }: { c: CampusLocation }) {
         </button>
       </p>
       <label className="row">
-        <input className="switch" type="checkbox" checked={v.requireWifi} onChange={set('requireWifi')} /> Teachers may
-        only check in on the campus Wi-Fi
+        <input
+          className="switch"
+          type="checkbox"
+          checked={v.requireWifi}
+          onChange={set('requireWifi')}
+        />{' '}
+        Teachers may only check in on the campus Wi-Fi
       </label>
       <div className="row">
         <label>

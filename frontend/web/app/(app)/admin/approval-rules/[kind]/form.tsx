@@ -71,7 +71,12 @@ export function RuleForm({
   return (
     <form onSubmit={save} className="form card card-body stack">
       <label className="check">
-        <input className="switch" type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{' '}
+        <input
+          className="switch"
+          type="checkbox"
+          checked={active}
+          onChange={(e) => setActive(e.target.checked)}
+        />{' '}
         This kind of request needs approval
       </label>
       {!active && (
@@ -121,7 +126,8 @@ export function RuleForm({
         />
       </label>
       <label className="check">
-        <input className="switch"
+        <input
+          className="switch"
           name="same"
           type="checkbox"
           defaultChecked={policy.allowSameApprover}
