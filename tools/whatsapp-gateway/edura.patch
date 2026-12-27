@@ -75,3 +75,25 @@ index a25033b..53def6b 100644
    console.log(`OpenWA-OTP running on port ${PORT} (env: ${process.env.NODE_ENV || 'development'})`);
    initWhatsApp().catch((err) => console.error('WhatsApp startup failed:', err));
  });
+diff --git a/src/whatsapp.js b/src/whatsapp.js
+index 4b2f856..3e44b6a 100644
+--- a/src/whatsapp.js
++++ b/src/whatsapp.js
+@@ -6,6 +6,7 @@ import makeWASocket, {
+   useMultiFileAuthState,
+   DisconnectReason,
+   fetchLatestBaileysVersion,
++  Browsers,
+ } from '@whiskeysockets/baileys';
+ import pino from 'pino';
+ import {
+@@ -158,7 +159,8 @@ async function createBaileysSocketForSender(senderId, { onQrReady } = {}) {
+     auth: authState,
+     logger: pino({ level: 'silent' }),
+     printQRInTerminal: false,
+-    browser: ['OpenWA-OTP', 'Chrome', '1.0.0'],
++    // Edura: WhatsApp refuses a linking code from a system name it does not know.
++    browser: Browsers.ubuntu('Chrome'),
+   });
+   rt.sock = nextSock;
+ 
