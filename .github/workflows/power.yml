@@ -31,6 +31,7 @@ on:
             "whatsapp-test",
             "whatsapp-on",
             "whatsapp-off",
+            "whatsapp-logs",
           ]
         default: status
       number:
@@ -81,6 +82,11 @@ jobs:
               # "link" prints the code and returns: this log shows only when the job ends, and the
               # code does not last. "whatsapp-wait" then says whether it worked.
               remote="LINK_WAIT_MS=$([ "$command" = link ] && echo 0 || echo 120000) bash /opt/edura/whatsapp.sh $command $number"
+              if [ "$command" = logs ]; then
+                # Why the gateway is not connected: its own event list and output, numbers hidden.
+                js='const d=require("./data/db.json");for(const s of d.senders)console.log("sender",s.status,"|",s.lastError||"-");for(const l of (d.logs||[]).slice(0,25).reverse())console.log(l.timestamp||l.ts||l.at||"",l.event,l.status,l.detail||"")'
+                remote="{ docker exec edura-whatsapp-gateway-1 node -e '$js'; docker logs --tail 40 edura-whatsapp-gateway-1 2>&1; } | sed -E 's/[0-9]{9,}/<number>/g'"
+              fi
               cmd=$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript \
                 --comment "$ACTION" --timeout-seconds 600 \
                 --parameters "$(jq -nc --arg c "$remote" '{commands: [$c]}')" --query Command.CommandId --output text)
