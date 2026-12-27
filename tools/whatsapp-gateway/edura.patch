@@ -76,7 +76,7 @@ index a25033b..53def6b 100644
    initWhatsApp().catch((err) => console.error('WhatsApp startup failed:', err));
  });
 diff --git a/src/whatsapp.js b/src/whatsapp.js
-index 4b2f856..3e44b6a 100644
+index 4b2f856..bf7284c 100644
 --- a/src/whatsapp.js
 +++ b/src/whatsapp.js
 @@ -6,6 +6,7 @@ import makeWASocket, {
@@ -97,3 +97,20 @@ index 4b2f856..3e44b6a 100644
    });
    rt.sock = nextSock;
  
+@@ -171,7 +173,15 @@ async function createBaileysSocketForSender(senderId, { onQrReady } = {}) {
+ 
+   nextSock.ev.on('connection.update', (update) => {
+     if (gen !== rt.gen) return;
+-    const { connection, lastDisconnect, qr } = update;
++    const { connection, lastDisconnect, qr, isNewLogin } = update;
++
++    // Edura: say why a link or a connection failed. Never a number.
++    if (isNewLogin) console.log(`Sender accepted by the phone [${senderId}]`);
++    if (connection === 'close') {
++      const why = String(lastDisconnect?.error?.message || '').replace(/\d{6,}/g, '<number>');
++      const status = lastDisconnect?.error?.output?.statusCode ?? '-';
++      console.log(`Sender closed [${senderId}]: code ${status} ${why}`);
++    }
+ 
+     if (qr && !qrNotified) {
+       qrNotified = true;

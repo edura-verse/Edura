@@ -6,7 +6,8 @@ A small server that sends Edura's one-time codes from an ordinary WhatsApp numbe
 - `POST /api/v1/send-message` sends text Edura wrote (upstream can only send codes it makes itself);
 - it refuses to start without `ADMIN_PASSWORD`;
 - it reports a standard browser name to WhatsApp (linking by code can be refused otherwise);
-- it listens on `127.0.0.1` unless `HOST` is set.
+- it listens on `127.0.0.1` unless `HOST` is set;
+- it prints why a connection closed (with no numbers).
 
 **Know the risk before using it.** It drives WhatsApp with an unofficial client, which WhatsApp's
 rules prohibit. The number can be banned at any time, and then no codes go out until another number
