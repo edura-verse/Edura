@@ -23,9 +23,22 @@ describe('temporary passwords with a keyed hash', () => {
 
   it('take as long as an argon2 check, so speed never shows an account still has its temporary password', async () => {
     const h = hashTempPassword(key, 'abcd-efgh-jkmn');
-    const t = performance.now();
-    await verifyPassword(h, 'abcd-efgh-jkmn', { key, mustChange: true });
-    expect(performance.now() - t).toBeGreaterThan(30);
+    const argon = await hashPassword('a long enough password');
+    // Measured against argon2 on the same machine: a fixed number of milliseconds fails on fast ones.
+    const fastest = async (check: () => Promise<boolean>) => {
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now();
+        await check();
+        best = Math.min(best, performance.now() - t);
+      }
+      return best;
+    };
+    const real = await fastest(() => verifyPassword(argon, 'a long enough password'));
+    const temp = await fastest(() =>
+      verifyPassword(h, 'abcd-efgh-jkmn', { key, mustChange: true }),
+    );
+    expect(temp).toBeGreaterThan(real / 2);
   });
 
   it('leave argon2 passwords working as before', async () => {
