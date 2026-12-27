@@ -18,7 +18,20 @@ on:
         description: on, off, status, or a step of the WhatsApp gateway
         type: choice
         # quoted: bare on/off are YAML booleans
-        options: ["status", "on", "off", "whatsapp-status", "whatsapp-start", "whatsapp-link", "whatsapp-wait", "whatsapp-check", "whatsapp-test", "whatsapp-on", "whatsapp-off"]
+        options:
+          [
+            "status",
+            "on",
+            "off",
+            "whatsapp-status",
+            "whatsapp-start",
+            "whatsapp-link",
+            "whatsapp-wait",
+            "whatsapp-check",
+            "whatsapp-test",
+            "whatsapp-on",
+            "whatsapp-off",
+          ]
         default: status
       number:
         description: For whatsapp-link and whatsapp-test, the number with its country code (digits)
