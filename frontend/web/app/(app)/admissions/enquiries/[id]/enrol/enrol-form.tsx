@@ -13,6 +13,8 @@ interface Done {
   studentUserId: string;
   username?: string;
   tempPassword?: string;
+  /** Enrolled free during the trial: can sign in now. */
+  free?: boolean;
   guardian?: {
     email: string | null;
     username: string | null;
@@ -97,21 +99,29 @@ export function EnrolForm({
       <section className="stack">
         <div className="card card-body stack-sm">
           <p className="status ok fit">
-            {done.replay ? 'Already enrolled' : 'Enrolled: pending payment'}
+            {done.replay
+              ? 'Already enrolled'
+              : done.free
+                ? 'Enrolled free during your trial'
+                : 'Enrolled: pending payment'}
           </p>
           <p>
             {done.replay
               ? 'This click had already been saved. The sign-in details were shown once, when the student was created.'
-              : 'Print or save the sign-in details now: the passwords are shown only once. The student can sign in once the payment is approved.'}
+              : done.free
+                ? 'Print or save the sign-in details now: the passwords are shown only once. The student can sign in now; you are asked to pay after the trial ends.'
+                : 'Print or save the sign-in details now: the passwords are shown only once. The student can sign in once the payment is approved.'}
           </p>
           <div className="row no-print">
             {!done.replay && <PrintButton />}
             <Link className="btn" href={`/admissions/enquiries/${enquiryId}`}>
               Back to the enquiry
             </Link>
-            <Link className="btn secondary" href="/store">
-              Student Store
-            </Link>
+            {!done.free && (
+              <Link className="btn secondary" href="/store">
+                Student Store
+              </Link>
+            )}
           </div>
         </div>
         {!done.replay && done.username && done.tempPassword && (

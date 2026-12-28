@@ -83,6 +83,41 @@ export default async function StaffMember({ params }: { params: Promise<{ userId
           </>
         }
       />
+      {manage && (
+        <Card title="Account">
+          <DataForm
+            method="PATCH"
+            endpoint={`/people/${x.userId}/account`}
+            submit="Save account"
+            reset={false}
+            errors={{
+              AUTHZ_PERMISSION_DENIED: 'You cannot change this person’s account.',
+              PEOPLE_ACCOUNT_SHARED:
+                'This account is also used at another institute, so it cannot be changed here.',
+            }}
+            fields={[
+              { name: 'name', label: 'Full name', required: true, defaultValue: x.name },
+              ...(s.roles.includes('owner') && x.userId !== s.userId
+                ? [
+                    {
+                      name: 'email',
+                      label: 'Email',
+                      type: 'email' as const,
+                      required: Boolean(x.email),
+                      defaultValue: x.email ?? '',
+                      hint: 'Only the Super Admin can change an email. They confirm it again with a code.',
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          {x.role !== 'owner' && can(s, 'members:manage') && (
+            <p>
+              <Link href="/people/users">Change role</Link>
+            </p>
+          )}
+        </Card>
+      )}
       {manage ? (
         <Card title="Employment details">
           <DataForm

@@ -1,7 +1,9 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { openPdf, pageText } from '../../../platform/pdf/open.js';
 
 /**
- * Reads a school's own list of students or staff (PDF or CSV) into the rows the import checks.
+ * Reads a school's own list of students or staff (PDF, Excel or CSV) into the rows the import checks.
  * The file does not have to follow a template: the header row is found wherever it is, and each
  * column is recognised by what its name means ("Father Name", "Contact No", "E-mail ID").
  */
@@ -32,6 +34,11 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const two = (n: string | number) => String(n).padStart(2, '0');
 /** 2021-03-12, 12/03/2021, 12-Mar-21: day first, as written in Pakistan. Anything else is left as it is. */
 function isoDate(v: string): string {
+  // Excel stores a date as days since 30 December 1899.
+  if (/^[2-5]\d{4}(\.\d+)?$/.test(v))
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(v)) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
   const ymd = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(v);
   if (ymd) return `${ymd[1]}-${two(ymd[2] as string)}-${two(ymd[3] as string)}`;
   const dmy = /^(\d{1,2})[-/. ]+(\d{1,2}|[a-z]{3,9})[-/. ,]+(\d{4}|\d{2})$/i.exec(v);
@@ -269,6 +276,72 @@ function tableFromGrid(grid: string[][], kind: ImportKind): Table | null {
   });
   const headers = grid[at];
   return headers ? { headers, rows: grid.slice(at + 1) } : null;
+}
+
+// ── Excel ────────────────────────────────────────────────────────────────
+
+/** Unzipped size a workbook's parts may reach: far above 2,000 rows, far below a zip bomb. */
+const XLSX_MAX = 30 * 1024 * 1024;
+const unxml = (s: string) =>
+  s.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (all, e: string) => {
+    if (e[0] !== '#') return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e] ?? all;
+    const n = e[1] === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return n <= 0x10ffff ? String.fromCodePoint(n) : all;
+  });
+/** The text of every <t> in a fragment (a cell's text may be split into styled runs). */
+const texts = (xml: string) =>
+  unxml([...xml.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)].map((m) => m[1]).join(''));
+const column = (ref: string) =>
+  [...(/^[A-Z]+/.exec(ref)?.[0] ?? 'A')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+
+/** The first worksheet of an .xlsx workbook as rows of text. */
+export function parseXlsx(bytes: Uint8Array): string[][] {
+  let total = 0;
+  let parts: Record<string, Uint8Array>;
+  try {
+    parts = unzipSync(bytes, {
+      filter: (f) => {
+        if (!/^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/.test(f.name)) return false;
+        total += f.originalSize;
+        if (total > XLSX_MAX) throw new AppError('PAYLOAD_TOO_LARGE');
+        return true;
+      },
+    });
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+  }
+  const first = Object.keys(parts)
+    .filter((n) => n.startsWith('xl/worksheets/'))
+    .sort((a, b) => Number(/\d+/.exec(a)?.[0]) - Number(/\d+/.exec(b)?.[0]))[0];
+  if (!first) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+  const shared = parts['xl/sharedStrings.xml'];
+  const strings = shared
+    ? [...strFromU8(shared).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1] as string))
+    : [];
+  const rows: string[][] = [];
+  for (const [, body = ''] of strFromU8(parts[first] as Uint8Array).matchAll(
+    /<row\b[^>]*?>([\s\S]*?)<\/row>/g,
+  )) {
+    const row: string[] = [];
+    for (const [, attrs = '', inner = ''] of body.matchAll(
+      /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,
+    )) {
+      const type = /\bt="(\w+)"/.exec(attrs)?.[1];
+      const value = /<v>([^<]*)<\/v>/.exec(inner)?.[1] ?? '';
+      const at = column(/\br="([A-Z]+\d+)"/.exec(attrs)?.[1] ?? '');
+      if (at > 200) continue;
+      row[at] =
+        type === 's'
+          ? (strings[Number(value)] ?? '')
+          : type === 'inlineStr'
+            ? texts(inner)
+            : unxml(value);
+    }
+    const cells = Array.from(row, (v) => v ?? '');
+    if (cells.some((v) => v.trim())) rows.push(cells);
+  }
+  return rows;
 }
 
 // ── PDF ──────────────────────────────────────────────────────────────────
@@ -598,9 +671,13 @@ export async function readImportFile(bytes: Uint8Array, kind: ImportKind): Promi
   const fields = FIELDS[kind];
   const isPdf = new TextDecoder('latin1').decode(bytes.subarray(0, 5)) === '%PDF-';
   const lines = isPdf ? await pdfLines(bytes) : [];
+  // An .xlsx is a zip.
+  const isXlsx = bytes[0] === 0x50 && bytes[1] === 0x4b;
   const grid = isPdf
     ? lines.map((l) => l.cells.map((c) => c.text))
-    : parseCsv(new TextDecoder().decode(bytes));
+    : isXlsx
+      ? parseXlsx(bytes)
+      : parseCsv(new TextDecoder().decode(bytes));
   const table = isPdf ? tableFromLines(lines, kind) : tableFromGrid(grid, kind);
 
   // A list is either a table or one block per person ("Name: ..."): whichever reading gives

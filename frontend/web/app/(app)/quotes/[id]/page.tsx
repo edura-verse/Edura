@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation';
 import { fmtDate, pkr } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton } from '../../kit';
-import { Card, PageHead, Tel } from '../../ui';
+import { canPay, NoPayment, PayDetails, type Payment } from '../../pay-box';
+import { Card, PageHead } from '../../ui';
 import { QUOTE_STATUS, type Quote } from '../quote-types';
-import { DeleteQuote, OwnerDecision } from './quote-controls';
+import { DeleteQuote, OwnerDecision, ProofUpload, TakeFree } from './quote-controls';
 
 export const metadata = { title: 'Quote' };
 
@@ -14,12 +15,17 @@ interface Detail extends Quote {
     userId: string;
     name: string;
     username: string | null;
+    /** 'active' on a quote made after the trial: they are in school already. */
+    status: string;
     className: string | null;
     rollNo: string | null;
     guardians: { name: string; email: string | null }[];
   }[];
   /** Only for the super admin, once the quote is with Edura. */
-  payment: { contact: string | null; instructions: string | null; qr: string | null } | null;
+  payment: Payment | null;
+  proofAt: string | null;
+  /** The free trial still has places for every student on this quote. */
+  trialFree: boolean;
 }
 
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +37,8 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const upgrade = q.kind === 'plan_upgrade';
   const editable = q.status !== 'approved' && !upgrade;
   const st = QUOTE_STATUS[q.status];
+  // A quote for students enrolled free during the trial: they sign in already, nothing waits on it.
+  const enrolled = !upgrade && q.lines.length > 0 && q.lines.every((l) => l.status === 'active');
   return (
     <div className="stack">
       <PageHead
@@ -66,54 +74,61 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
             {' '}
             {upgrade
               ? `Edura approves it once your payment arrives; you then move to ${q.plan?.to ?? 'the new plan'} straight away. Until then you stay on ${q.plan?.from ?? 'your current plan'}.`
-              : 'Edura approves it once your payment arrives; the students then become active and join their classes automatically. Nothing needs to be filled in again.'}
+              : enrolled
+                ? 'These students were enrolled free during your trial and keep signing in. Edura approves the quote once your payment arrives.'
+                : 'Edura approves it once your payment arrives; the students then become active and join their classes automatically. Nothing needs to be filled in again.'}
           </span>
         )}
       </p>
 
       {q.payment && (
         <Card title={`Pay for ${q.label}`}>
-          <div className="pay-box">
-            {q.payment.qr ? (
-              // biome-ignore lint/performance/noImgElement: a data URL from Edura's payment settings
-              <img src={q.payment.qr} alt="Edura payment QR code" className="pay-qr" />
-            ) : (
-              <p className="muted">Edura's payment QR code is not available yet.</p>
-            )}
-            <div className="stack-sm">
-              <p>
-                {upgrade ? 'About' : 'Amount:'} <strong>{pkr(q.totalMinor)}</strong>
-                {upgrade &&
-                  ' a month on the new plan; Edura confirms the exact amount when it receives your proof.'}
-              </p>
-              <ol className="pay-steps">
-                <li>Scan the QR code and pay{upgrade ? '' : ` ${pkr(q.totalMinor)}`}.</li>
-                <li>
-                  Send a screenshot of the payment with your quote number <strong>{q.label}</strong>
-                  {q.payment.contact ? (
-                    <>
-                      {' '}
-                      to{' '}
-                      <strong>
-                        <Tel n={q.payment.contact} />
-                      </strong>{' '}
-                      (WhatsApp or SMS)
-                    </>
-                  ) : null}
-                  .
-                </li>
-                <li>
-                  {upgrade
-                    ? `Edura confirms it and moves you to ${q.plan?.to ?? 'the new plan'}.`
-                    : 'Edura confirms it and your students can sign in.'}
-                </li>
-              </ol>
-              {/* Anything extra Edura adds in the portal's payment settings. */}
-              {q.payment.instructions && <p className="muted">{q.payment.instructions}</p>}
+          <p>
+            {upgrade ? 'About' : 'Amount:'} <strong>{pkr(q.totalMinor)}</strong>
+            {upgrade &&
+              ' a month on the new plan; Edura confirms the exact amount when it receives your proof.'}
+          </p>
+          {canPay(q.payment) ? (
+            <div className="pay-box">
+              <PayDetails payment={q.payment} />
+              <div className="stack-sm">
+                <ol className="pay-steps">
+                  <li>
+                    Pay{upgrade ? '' : ` ${pkr(q.totalMinor)}`} to Edura using the details here,
+                    with your quote number <strong>{q.label}</strong>.
+                  </li>
+                  <li>
+                    {owner
+                      ? 'Upload a screenshot or PDF of the payment below.'
+                      : 'Send Edura a screenshot of the payment.'}
+                  </li>
+                  <li>
+                    {upgrade
+                      ? `Edura confirms it and moves you to ${q.plan?.to ?? 'the new plan'}.`
+                      : enrolled
+                        ? 'Edura confirms it and these students are paid for.'
+                        : 'Edura confirms it and your students can sign in.'}
+                  </li>
+                </ol>
+                {owner && (
+                  <ProofUpload
+                    id={q.id}
+                    uploadedOn={q.proofAt ? fmtDate(q.proofAt.slice(0, 10)) : null}
+                  />
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <NoPayment
+              payment={q.payment}
+              keeps={upgrade ? 'your request stays open' : 'your students stay on the quote'}
+              message={`Assalam o Alaikum Edura support. How do we pay for quote ${q.label} (${pkr(q.totalMinor)})?`}
+            />
+          )}
         </Card>
       )}
+
+      {owner && q.trialFree && <TakeFree id={q.id} />}
 
       {owner && !upgrade && (q.status === 'awaiting_owner' || q.status === 'returned') && (
         <OwnerDecision id={q.id} label={q.label} canReturn={q.status === 'awaiting_owner'} />
@@ -150,7 +165,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                 {q.lines.map((l) => (
                   <tr key={l.userId}>
                     <td className="cell-stack">
-                      <span>{l.name}</span>
+                      <Link href={`/students/${l.userId}`}>{l.name}</Link>
                       {l.username && <small>@{l.username}</small>}
                     </td>
                     <td>
@@ -172,7 +187,11 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                             tone="danger"
                             method="DELETE"
                             endpoint={`/quotes/${q.id}/students/${l.userId}`}
-                            confirm={`Remove ${l.name} from ${q.label}? Their pending account is deleted and the quote goes for approval again.`}
+                            confirm={
+                              l.status === 'active'
+                                ? `Remove ${l.name} from ${q.label}? They stay enrolled and can still sign in; you are asked to pay for them again.`
+                                : `Remove ${l.name} from ${q.label}? Their pending account is deleted and the quote goes for approval again.`
+                            }
                           />
                         )}
                       </td>
@@ -190,7 +209,11 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           <Link className="btn secondary" href={`/store?quote=${q.id}`}>
             Add students
           </Link>
-          <DeleteQuote id={q.id} label={q.label} />
+          <DeleteQuote
+            id={q.id}
+            label={q.label}
+            enrolled={q.lines.some((l) => l.status === 'active')}
+          />
         </div>
       )}
     </div>

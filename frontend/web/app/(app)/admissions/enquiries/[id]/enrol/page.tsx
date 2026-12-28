@@ -34,7 +34,7 @@ export default async function EnrolPage({ params }: { params: Promise<{ id: stri
     <div className="stack">
       <PageHead
         title="Enrol as a student"
-        sub="Check the details from the enquiry. Saving creates the student and the guardian (an existing guardian with the same email is reused). The student can sign in once the payment is approved in the Student Store."
+        sub="Check the details from the enquiry. Saving creates the student and the guardian (an existing guardian with the same email is reused). The student can sign in at once while your free trial has places; otherwise once the payment is approved in the Student Store."
       />
       <EnrolForm
         enquiryId={draft.enquiryId}

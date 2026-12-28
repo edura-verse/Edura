@@ -1,18 +1,49 @@
 import { fmtDate } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
-import { ActionButton, DataForm } from '../../kit';
-import { Card, opts, PageHead, Pill } from '../../ui';
+import { ActionButton, DataForm, type Field } from '../../kit';
+import { ModalButton } from '../../modal-button';
+import { PageHead, Pill } from '../../ui';
 
 export const metadata = { title: 'Academic Periods' };
 
-interface Sess {
+interface Term {
   id: string;
   name: string;
   startsOn: string;
   endsOn: string;
   isCurrent: boolean;
-  terms: { id: string; name: string; startsOn: string; endsOn: string; isCurrent: boolean }[];
 }
+interface Sess extends Term {
+  terms: Term[];
+}
+
+const dates = (x: Term) => `${fmtDate(x.startsOn)} to ${fmtDate(x.endsOn)}`;
+
+/** A term's form: its date pickers offer only days inside the session, and say which they are. */
+function termFields(s: Sess, t?: Term): Field[] {
+  const bounds = { type: 'date' as const, required: true, minDate: s.startsOn, maxDate: s.endsOn };
+  return [
+    {
+      name: 'name',
+      label: 'Name',
+      required: true,
+      placeholder: 'e.g. Term 1, Semester 2',
+      defaultValue: t?.name,
+    },
+    {
+      name: 'startsOn',
+      label: 'Starts',
+      ...bounds,
+      defaultValue: t?.startsOn,
+      hint: `Session runs ${dates(s)}.`,
+    },
+    { name: 'endsOn', label: 'Ends', ...bounds, defaultValue: t?.endsOn },
+  ];
+}
+
+const termErrors = (s: Sess) => ({
+  ACADEMICS_TERM_OUTSIDE_SESSION: `Term dates must fall within the session (${fmtDate(s.startsOn)} – ${fmtDate(s.endsOn)}).`,
+});
 
 export default async function PeriodsPage() {
   const s = await requirePermission('academics:read');
@@ -30,91 +61,153 @@ export default async function PeriodsPage() {
         </p>
       )}
       {sessions.map((x) => (
-        <Card key={x.id} title={`${x.name} · ${fmtDate(x.startsOn)} to ${fmtDate(x.endsOn)}`}>
-          <p>
-            {x.isCurrent ? (
-              <Pill tone="ok">Current session</Pill>
+        <section className="card" key={x.id}>
+          <header className="card-head">
+            <h2>
+              {x.name} · {dates(x)}
+            </h2>
+            <div className="row">
+              {x.isCurrent ? (
+                <Pill tone="ok">Current session</Pill>
+              ) : (
+                manage && (
+                  <ActionButton
+                    label="Make current"
+                    endpoint={`/academics/sessions/${x.id}/current`}
+                    confirm={`Make ${x.name} the current session?`}
+                  />
+                )
+              )}
+              {manage && (
+                <>
+                  <ModalButton
+                    label="Add term"
+                    title={`Add a term to ${x.name}`}
+                    className="btn small secondary"
+                    icon={null}
+                  >
+                    <DataForm
+                      endpoint="/academics/terms"
+                      campus="shared"
+                      submit="Create term"
+                      extra={{ sessionId: x.id }}
+                      errors={termErrors(x)}
+                      fields={[
+                        ...termFields(x),
+                        {
+                          name: 'isCurrent',
+                          label: 'Make this the current term',
+                          type: 'checkbox',
+                        },
+                      ]}
+                    />
+                  </ModalButton>
+                  <ModalButton
+                    label="Edit"
+                    title={`Edit ${x.name}`}
+                    className="btn small secondary"
+                    icon={null}
+                  >
+                    <DataForm
+                      method="PATCH"
+                      endpoint={`/academics/sessions/${x.id}`}
+                      submit="Save changes"
+                      fields={[
+                        { name: 'name', label: 'Name', required: true, defaultValue: x.name },
+                        {
+                          name: 'startsOn',
+                          label: 'Starts',
+                          type: 'date',
+                          required: true,
+                          defaultValue: x.startsOn,
+                        },
+                        {
+                          name: 'endsOn',
+                          label: 'Ends',
+                          type: 'date',
+                          required: true,
+                          defaultValue: x.endsOn,
+                        },
+                      ]}
+                    />
+                  </ModalButton>
+                  <ActionButton
+                    label="Delete"
+                    tone="danger"
+                    method="DELETE"
+                    endpoint={`/academics/sessions/${x.id}`}
+                    confirm={`Delete ${x.name} and its terms? This cannot be undone.`}
+                  />
+                </>
+              )}
+            </div>
+          </header>
+          <div className="card-body">
+            {x.terms.length === 0 ? (
+              <p className="empty">No terms yet.</p>
             ) : (
-              manage && (
-                <ActionButton
-                  label="Make current"
-                  endpoint={`/academics/sessions/${x.id}/current`}
-                  confirm={`Make ${x.name} the current session?`}
-                />
-              )
-            )}
-          </p>
-          {x.terms.length === 0 ? (
-            <p className="empty">No terms yet.</p>
-          ) : (
-            <ul className="todo">
-              {x.terms.map((t) => (
-                <li key={t.id}>
-                  <span>
-                    <strong>{t.name}</strong> · {fmtDate(t.startsOn)} to {fmtDate(t.endsOn)}{' '}
-                    {t.isCurrent ? (
-                      <Pill tone="ok">Current</Pill>
-                    ) : (
-                      manage && (
-                        <ActionButton
-                          label="Make current"
-                          endpoint={`/academics/terms/${t.id}/current`}
-                        />
-                      )
+              <ul className="todo">
+                {x.terms.map((t) => (
+                  <li key={t.id} className="term-row">
+                    <span>
+                      <strong>{t.name}</strong> · {dates(t)}
+                    </span>
+                    {t.isCurrent && <Pill tone="ok">Current</Pill>}
+                    {(t.startsOn < x.startsOn || t.endsOn > x.endsOn) && (
+                      <Pill tone="danger">Outside session dates</Pill>
                     )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+                    {manage && (
+                      <span className="row">
+                        {!t.isCurrent && (
+                          <ActionButton
+                            label="Make current"
+                            endpoint={`/academics/terms/${t.id}/current`}
+                          />
+                        )}
+                        <ModalButton
+                          label="Edit"
+                          title={`Edit ${t.name}`}
+                          className="btn small secondary"
+                          icon={null}
+                        >
+                          <DataForm
+                            method="PATCH"
+                            endpoint={`/academics/terms/${t.id}`}
+                            submit="Save changes"
+                            errors={termErrors(x)}
+                            fields={termFields(x, t)}
+                          />
+                        </ModalButton>
+                        <ActionButton
+                          label="Delete"
+                          tone="danger"
+                          method="DELETE"
+                          endpoint={`/academics/terms/${t.id}`}
+                          confirm={`Delete ${t.name}? This cannot be undone.`}
+                        />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       ))}
       {manage && (
-        <div className="grid-2">
-          <div className="stack-sm">
-            <h2>New academic session</h2>
-            <DataForm
-              endpoint="/academics/sessions"
-              campus="shared"
-              submit="Create session"
-              fields={[
-                { name: 'name', label: 'Name', required: true, placeholder: 'e.g. 2026-27' },
-                { name: 'startsOn', label: 'Starts', type: 'date', required: true },
-                { name: 'endsOn', label: 'Ends', type: 'date', required: true },
-                { name: 'isCurrent', label: 'Make this the current session', type: 'checkbox' },
-              ]}
-            />
-          </div>
-          <div className="stack-sm">
-            <h2>New term or semester</h2>
-            <DataForm
-              endpoint="/academics/terms"
-              campus="shared"
-              submit="Create term"
-              fields={[
-                {
-                  name: 'sessionId',
-                  label: 'Session',
-                  type: 'select',
-                  required: true,
-                  options: opts(
-                    sessions,
-                    (x) => x.id,
-                    (x) => x.name,
-                  ),
-                },
-                {
-                  name: 'name',
-                  label: 'Name',
-                  required: true,
-                  placeholder: 'e.g. Term 1, Semester 2',
-                },
-                { name: 'startsOn', label: 'Starts', type: 'date', required: true },
-                { name: 'endsOn', label: 'Ends', type: 'date', required: true },
-                { name: 'isCurrent', label: 'Make this the current term', type: 'checkbox' },
-              ]}
-            />
-          </div>
+        <div className="stack-sm narrow-page">
+          <h2>New academic session</h2>
+          <DataForm
+            endpoint="/academics/sessions"
+            campus="shared"
+            submit="Create session"
+            fields={[
+              { name: 'name', label: 'Name', required: true, placeholder: 'e.g. 2026-27' },
+              { name: 'startsOn', label: 'Starts', type: 'date', required: true },
+              { name: 'endsOn', label: 'Ends', type: 'date', required: true },
+              { name: 'isCurrent', label: 'Make this the current session', type: 'checkbox' },
+            ]}
+          />
         </div>
       )}
     </div>

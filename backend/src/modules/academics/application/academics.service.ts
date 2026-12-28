@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
 import { SharedCache } from '../../../platform/cache/shared-cache.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
@@ -85,6 +85,32 @@ const yearFilter = (col: string, picked: string | null | undefined, current: str
           sql`, `,
         )}))`
       : sql`${sql.raw(col)} is null`;
+
+/** A correction to a session or term: only what is sent changes. */
+export interface PeriodPatch {
+  name?: string;
+  startsOn?: string;
+  endsOn?: string;
+}
+
+/** ISO dates compare as text. */
+function assertOrder(startsOn: string, endsOn: string) {
+  if (endsOn <= startsOn) throw new AppError('ACADEMICS_DATES_REVERSED');
+}
+
+/** A term belongs to its session, so it lies inside the session's dates. */
+async function assertInSession(tx: Tx, sessionId: string, startsOn: string, endsOn: string) {
+  const [s] = await tx
+    .select({ startsOn: academicSessions.startsOn, endsOn: academicSessions.endsOn })
+    .from(academicSessions)
+    .where(eq(academicSessions.id, sessionId));
+  if (!s) throw new AppError('RESOURCE_NOT_FOUND');
+  if (startsOn < s.startsOn || endsOn > s.endsOn)
+    throw new AppError('ACADEMICS_TERM_OUTSIDE_SESSION', {
+      startsOn: s.startsOn,
+      endsOn: s.endsOn,
+    });
+}
 
 @Injectable()
 export class AcademicsService extends TenantService {
@@ -208,6 +234,7 @@ export class AcademicsService extends TenantService {
     a: Actor,
     input: { name: string; startsOn: string; endsOn: string; isCurrent?: boolean },
   ) {
+    assertOrder(input.startsOn, input.endsOn);
     return this.tenant(a, async (tx) => {
       const first =
         (await tx.select({ id: academicSessions.id }).from(academicSessions).limit(1)).length === 0;
@@ -263,7 +290,9 @@ export class AcademicsService extends TenantService {
       isCurrent?: boolean;
     },
   ) {
+    assertOrder(input.startsOn, input.endsOn);
     return this.tenant(a, async (tx) => {
+      await assertInSession(tx, input.sessionId, input.startsOn, input.endsOn);
       if (input.isCurrent)
         await tx.update(terms).set({ isCurrent: false }).where(eq(terms.isCurrent, true));
       const [row] = await tx
@@ -288,6 +317,106 @@ export class AcademicsService extends TenantService {
     });
   }
 
+  /** Corrects a session's name or dates; its terms must still fit inside them. */
+  updateSession(a: Actor, id: string, input: PeriodPatch) {
+    return this.tenant(a, async (tx) => {
+      const [was] = await tx
+        .select()
+        .from(academicSessions)
+        .where(eq(academicSessions.id, id))
+        .for('update');
+      if (!was) throw new AppError('RESOURCE_NOT_FOUND');
+      const startsOn = input.startsOn ?? was.startsOn;
+      const endsOn = input.endsOn ?? was.endsOn;
+      assertOrder(startsOn, endsOn);
+      // Only when the dates move: a term already outside must not block renaming the session.
+      if (startsOn !== was.startsOn || endsOn !== was.endsOn) {
+        const inside = await tx.select().from(terms).where(eq(terms.sessionId, id));
+        if (inside.some((t) => t.startsOn < startsOn || t.endsOn > endsOn))
+          throw new AppError('ACADEMICS_SESSION_EXCLUDES_TERMS');
+      }
+      const r = await tx
+        .update(academicSessions)
+        .set(input)
+        .where(eq(academicSessions.id, id))
+        .returning({ id: academicSessions.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'session.updated', 'academic_session', id);
+    });
+  }
+
+  updateTerm(a: Actor, id: string, input: PeriodPatch) {
+    return this.tenant(a, async (tx) => {
+      const [was] = await tx.select().from(terms).where(eq(terms.id, id)).for('update');
+      if (!was) throw new AppError('RESOURCE_NOT_FOUND');
+      const startsOn = input.startsOn ?? was.startsOn;
+      const endsOn = input.endsOn ?? was.endsOn;
+      assertOrder(startsOn, endsOn);
+      await assertInSession(tx, was.sessionId, startsOn, endsOn);
+      const r = await tx
+        .update(terms)
+        .set(input)
+        .where(eq(terms.id, id))
+        .returning({ id: terms.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'term.updated', 'term', id);
+    });
+  }
+
+  /**
+   * Removes a session made by mistake, with its terms and its empty sections. Anything that uses it
+   * (classes, enrolments, exams, remarks, promotions) blocks the delete: the foreign keys decide,
+   * since rows of other campuses are not visible here.
+   */
+  deleteSession(a: Actor, id: string) {
+    return this.blockedIfUsed(a, async (tx) => {
+      const [was] = await tx.select().from(academicSessions).where(eq(academicSessions.id, id));
+      if (!was) throw new AppError('RESOURCE_NOT_FOUND');
+      if (was.isCurrent) {
+        const others = await tx
+          .select({ id: academicSessions.id })
+          .from(academicSessions)
+          .where(ne(academicSessions.id, id))
+          .limit(1);
+        if (others.length) throw new AppError('ACADEMICS_SESSION_IS_CURRENT');
+      }
+      await tx.delete(terms).where(eq(terms.sessionId, id));
+      await tx.execute(sql`
+        delete from sections s where s.session_id = ${id}
+          and not exists (select 1 from classes c where c.section_id = s.id)`);
+      const r = await tx
+        .delete(academicSessions)
+        .where(eq(academicSessions.id, id))
+        .returning({ id: academicSessions.id });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'session.deleted', 'academic_session', id, { name: was.name });
+    });
+  }
+
+  deleteTerm(a: Actor, id: string) {
+    return this.blockedIfUsed(a, async (tx) => {
+      const r = await tx
+        .delete(terms)
+        .where(eq(terms.id, id))
+        .returning({ id: terms.id, name: terms.name });
+      if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'term.deleted', 'term', id, { name: r[0]?.name });
+    });
+  }
+
+  private async blockedIfUsed(a: Actor, work: (tx: Tx) => Promise<void>) {
+    try {
+      await this.tenant(a, work);
+    } catch (e) {
+      // the transaction has already rolled back here
+      for (let c: unknown = e; c; c = (c as { cause?: unknown }).cause) {
+        if ((c as { code?: unknown }).code === '23503')
+          throw new AppError('ACADEMICS_PERIOD_IN_USE');
+      }
+      throw e;
+    }
+  }
+
   // ── Sections, classes, subjects, rooms ─────────────────────────────────
   /** Sections of one academic year (default: the current one). */
   listSections(a: Actor, sessionId?: string) {
@@ -295,10 +424,22 @@ export class AcademicsService extends TenantService {
       const picked = sessionId ? await yearFor(tx, sessionId) : null;
       const current = picked ? [] : await currentYearIds(tx, a);
       return (
-        await tx.execute<{ id: string; name: string; sort_order: number; classes: number }>(sql`
-          select s.id, s.name, s.sort_order, (select count(*)::int from classes c where c.section_id = s.id) as classes
+        await tx.execute<{
+          id: string;
+          name: string;
+          campus_id: string | null;
+          sort_order: number;
+          classes: number;
+        }>(sql`
+          select s.id, s.name, s.campus_id, s.sort_order, (select count(*)::int from classes c where c.section_id = s.id) as classes
           from sections s where ${yearFilter('s.session_id', picked, current)} order by s.sort_order, s.name`)
-      ).rows.map((x) => ({ id: x.id, name: x.name, sortOrder: x.sort_order, classes: x.classes }));
+      ).rows.map((x) => ({
+        id: x.id,
+        name: x.name,
+        campusId: x.campus_id,
+        sortOrder: x.sort_order,
+        classes: x.classes,
+      }));
     });
   }
 
@@ -437,6 +578,7 @@ export class AcademicsService extends TenantService {
     a: Actor,
     id: string,
     input: {
+      sectionId?: string;
       name?: string;
       level?: number | null;
       capacity?: number | null;
@@ -446,6 +588,16 @@ export class AcademicsService extends TenantService {
     return this.tenant(a, async (tx) => {
       if (input.classTeacherUserId) await assertTeacher(tx, input.classTeacherUserId);
       if (!Object.keys(input).length) return;
+      if (input.sectionId) {
+        // A class only moves between sections of its own year and campus.
+        const [same] = (
+          await tx.execute(sql`
+            select 1 from classes c join sections s on s.id = ${input.sectionId}
+              and s.campus_id = c.campus_id and s.session_id is not distinct from c.session_id
+            where c.id = ${id}`)
+        ).rows;
+        if (!same) throw new AppError('RESOURCE_NOT_FOUND');
+      }
       const r = await tx
         .update(classes)
         .set(input)

@@ -12,10 +12,12 @@ import { Card, Mail, PageHead, Pill, Table, Tel } from '../../ui';
 import { PendingStudent } from '../pending-actions';
 import { type Family, FamilyPanel } from './family-panel';
 import { type Note, NotesPanel } from './notes-panel';
+import { SignInCard } from './sign-in-card';
 
 export const metadata = { title: 'Student' };
 
 interface S {
+  membershipId: string;
   userId: string;
   name: string;
   username: string | null;
@@ -32,7 +34,12 @@ interface S {
   className: string | null;
   rollNo: string | null;
   quote: { id: string; label: string } | null;
-  guardians: { name: string; email: string | null; phone: string | null }[];
+  guardians: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    username: string | null;
+  }[];
   custom: Record<string, unknown>;
 }
 
@@ -229,6 +236,18 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
         )}
       </div>
       {!manage && <CustomValues defs={defs ?? []} values={x.custom} />}
+      {manage && (
+        <Card title="Sign-in details">
+          <SignInCard
+            userId={x.userId}
+            membershipId={x.membershipId}
+            name={x.name}
+            schoolCode={s.institutionSlug ?? ''}
+            username={x.username}
+            parentLogin={x.guardians[0]?.email ?? x.guardians[0]?.username ?? null}
+          />
+        </Card>
+      )}
       <div className="grid-2">
         {family && (
           <Card title="Family">

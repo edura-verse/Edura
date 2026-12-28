@@ -123,6 +123,17 @@ class Hints {
   static const studentsImportPasswords =
       'Downloads the new temporary passwords as a CSV file. They are shown only this once.';
 
+  /// students.sign_in.email
+  static const studentsSignInEmail =
+      'Emails the sign-in details to the parent, with a new temporary password.';
+
+  /// students.sign_in.name
+  static const studentsSignInName = 'Saves the corrected spelling of the student’s name.';
+
+  /// students.sign_in.sheet
+  static const studentsSignInSheet =
+      'Makes new temporary passwords for students who never chose their own, ready to print.';
+
   /// students.view_as
   static const studentsViewAs = 'Shows Edura the way this student sees it. Nothing changes for the student.';
 

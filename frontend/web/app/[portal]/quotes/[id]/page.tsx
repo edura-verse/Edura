@@ -51,9 +51,17 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
       </dl>
       <p className="muted">
         PKR 20 enrolment + the monthly PKR 30 for the rest of the month, priced on{' '}
-        {fmtDate(q.pricedOn)}. The organization sends a payment screenshot with{' '}
-        <strong>{q.label}</strong>.
+        {fmtDate(q.pricedOn)}. The organization uploads its proof of payment here, or sends a
+        screenshot with <strong>{q.label}</strong>.
       </p>
+      {q.proofAt && (
+        <p className="notice">
+          Proof of payment uploaded {fmtDate(q.proofAt.slice(0, 10))} ·{' '}
+          <a href={`/${PORTAL_PATH}/api/quotes/${q.id}/proof`} target="_blank" rel="noreferrer">
+            View
+          </a>
+        </p>
+      )}
       {q.status === 'approved' ? (
         <p className="notice">
           Approved {q.decidedAt ? fmtDate(q.decidedAt.slice(0, 10)) : ''} · payment reference{' '}

@@ -33,6 +33,9 @@ const term = z.object({
   endsOn: isoDate,
   isCurrent: z.boolean().optional(),
 });
+const periodPatch = z
+  .object({ name: name.optional(), startsOn: isoDate.optional(), endsOn: isoDate.optional() })
+  .refine((p) => Object.keys(p).length > 0, 'nothing to change');
 const section = z.object({
   name,
   sortOrder: z.number().int().min(0).max(1000).optional(),
@@ -59,6 +62,7 @@ const klass = z
     message: 'a class needs a name or a level',
   });
 const klassPatch = z.object({
+  sectionId: uuid.optional(),
   name: name.optional(),
   level: z.number().int().min(0).max(14).nullable().optional(),
   capacity: z.number().int().min(1).max(500).nullable().optional(),
@@ -229,6 +233,34 @@ export class AcademicsController {
       fromCampusId: body.fromCampusId,
       toCampusIds: [...new Set(body.toCampusIds)],
     });
+  }
+
+  @RequirePermission('academics:manage')
+  @Patch('academics/sessions/:id')
+  @HttpCode(204)
+  async updateSession(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    await this.svc.updateSession(actorOf(a), uuid.parse(id), periodPatch.parse(raw));
+  }
+
+  @RequirePermission('academics:manage')
+  @Delete('academics/sessions/:id')
+  @HttpCode(204)
+  async deleteSession(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.deleteSession(actorOf(a), uuid.parse(id));
+  }
+
+  @RequirePermission('academics:manage')
+  @Patch('academics/terms/:id')
+  @HttpCode(204)
+  async updateTerm(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    await this.svc.updateTerm(actorOf(a), uuid.parse(id), periodPatch.parse(raw));
+  }
+
+  @RequirePermission('academics:manage')
+  @Delete('academics/terms/:id')
+  @HttpCode(204)
+  async deleteTerm(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.deleteTerm(actorOf(a), uuid.parse(id));
   }
 
   @RequirePermission('academics:manage')

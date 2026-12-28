@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { phoneKeys, search } from '../../../lib/search';
 import { Icon } from '../../icons';
+import { ActionButton } from '../kit';
 import { Person, ResetPasswordButton, StatusBadge } from '../people-ui';
 
 export interface StaffRow {
@@ -35,9 +36,12 @@ export function StaffTable({
   rows,
   canManage,
   campuses = [],
+  switchFor,
 }: {
   rows: StaffRow[];
   canManage: boolean;
+  /** The viewer's own user id when they may deactivate people, else undefined. */
+  switchFor?: string;
   /** Shown as a label when the viewer works across 2+ campuses. */
   campuses?: { id: string; name: string }[];
 }) {
@@ -112,9 +116,40 @@ export function StaffTable({
                 </td>
                 {canManage && (
                   <td className="actions">
-                    {r.role !== 'owner' && (
-                      <ResetPasswordButton membershipId={r.membershipId} name={r.name} />
-                    )}
+                    <span className="row">
+                      <Link className="btn small secondary" href={`/staff/${r.userId}`}>
+                        Edit
+                      </Link>
+                      {r.role !== 'owner' && (
+                        <ResetPasswordButton
+                          membershipId={r.membershipId}
+                          name={r.name}
+                          username={r.username ?? r.email}
+                        />
+                      )}
+                      {switchFor &&
+                        r.role !== 'owner' &&
+                        r.userId !== switchFor &&
+                        (r.status === 'active' ? (
+                          <ActionButton
+                            label="Deactivate"
+                            tone="danger"
+                            method="PATCH"
+                            endpoint={`/members/${r.userId}/status`}
+                            body={{ status: 'suspended' }}
+                            confirm={`Deactivate ${r.name}? They are signed out and cannot sign in until reactivated. Their records are kept.`}
+                          />
+                        ) : (
+                          r.status === 'suspended' && (
+                            <ActionButton
+                              label="Reactivate"
+                              method="PATCH"
+                              endpoint={`/members/${r.userId}/status`}
+                              body={{ status: 'active' }}
+                            />
+                          )
+                        ))}
+                    </span>
                   </td>
                 )}
               </tr>

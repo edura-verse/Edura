@@ -186,7 +186,8 @@ export class ContactChangesService {
     return { userId: row.userId, field: row.field as ContactField };
   }
 
-  private async changeEmail(userId: string, value: string): Promise<void> {
+  /** Also used when the Super Admin corrects a staff member's email (SignInService). */
+  async changeEmail(userId: string, value: string): Promise<void> {
     const [u] = await this.db.global((tx) =>
       tx.select({ email: users.email }).from(users).where(eq(users.id, userId)),
     );

@@ -106,6 +106,8 @@ export const students = pgTable(
     placementClassId: uuid('placement_class_id'),
     placementRollNo: text('placement_roll_no'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    /** Set when the student was enrolled free during the trial (migration 0080): owed for after it. */
+    freeTrialAt: timestamp('free_trial_at', { withTimezone: true }),
     /** Values of the school's custom fields, keyed by field key (validated in domain/custom-fields.ts). */
     custom: jsonb('custom').notNull().default(sql`'{}'::jsonb`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

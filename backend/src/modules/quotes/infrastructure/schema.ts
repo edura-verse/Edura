@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  customType,
   date,
   foreignKey,
   integer,
@@ -16,6 +17,8 @@ import {
 import { campusCol, campusFk, memberFk, tenantCol } from '../../../platform/db/columns.js';
 import { plans } from '../../billing/infrastructure/schema.js';
 import { students } from '../../people/infrastructure/schema.js';
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 /**
  * A school's order for student places (spec 2026-11-09). Campus-owned: a campus posts it for its
@@ -52,6 +55,10 @@ export const quotes = pgTable(
     decidedBy: text('decided_by'),
     paymentReference: text('payment_reference'),
     paymentNote: text('payment_note'),
+    /** The school's screenshot or PDF of its payment (migration 0080), seen by Edura in the portal. */
+    paymentProof: bytea('payment_proof'),
+    paymentProofType: text('payment_proof_type'),
+    paymentProofAt: timestamp('payment_proof_at', { withTimezone: true }),
     kind: text('kind').notNull().default('students'),
     /** Plan upgrades: the plan asked for, the plan the school was on, and the headcount it was told. */
     planId: uuid('plan_id').references(() => plans.id),

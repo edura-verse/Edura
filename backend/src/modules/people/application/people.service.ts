@@ -11,7 +11,11 @@ import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.
 import { AppError } from '../../../platform/errors/app-error.js';
 import { FILE_STORE, type FileStore } from '../../../platform/storage/storage.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
-import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
+import {
+  assertHeadroom,
+  assertRoomToRestore,
+  trialPlacesLeft,
+} from '../../billing/application/billing.service.js';
 import { toInternational } from '../../communications/domain/phone.js';
 import {
   generateTempPassword,
@@ -21,7 +25,7 @@ import {
 } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { emitEvent, emitEvents } from '../../integrations/application/webhooks.js';
-import { deletePendingStudent } from '../../quotes/application/accounts.js';
+import { activateTrialStudents, deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
 import { cleanCustom, loadFields } from '../domain/custom-fields.js';
@@ -74,6 +78,8 @@ export interface BatchMade {
   userId: string;
   tempPassword: string;
   parentTempPassword: string | null;
+  /** Enrolled free under the trial: active already, no quote needed. */
+  free: boolean;
 }
 
 const CHUNK = 500; // rows per INSERT: well under Postgres's 65,535 parameters
@@ -591,7 +597,13 @@ export class PeopleService {
         roll_no: string | null;
         campus_id: string;
         quote: { id: string; number: number } | null;
-        guardians: { userId: string; name: string; email: string | null; phone: string | null }[];
+        guardians: {
+          userId: string;
+          name: string;
+          email: string | null;
+          phone: string | null;
+          username: string | null;
+        }[];
       }>(sql`
         select m.id as membership_id, s.user_id, s.campus_id, u.display_name as name, li.username, m.status, u.contact_email,
           (select json_build_object('id', q.id, 'number', q.number) from quote_lines ql
@@ -611,7 +623,9 @@ export class PeopleService {
             (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
                where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
             s.placement_roll_no) as roll_no,
-          coalesce(json_agg(json_build_object('userId', g.user_id, 'name', gu.display_name, 'email', coalesce(gu.email, gu.contact_email), 'phone', g.phone))
+          coalesce(json_agg(json_build_object('userId', g.user_id, 'name', gu.display_name, 'email', coalesce(gu.email, gu.contact_email), 'phone', g.phone,
+              'username', (select gli.username from login_identifiers gli
+                 where gli.institution_id = g.institution_id and gli.user_id = g.user_id limit 1)))
             filter (where g.user_id is not null), '[]') as guardians
         from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
@@ -725,12 +739,15 @@ export class PeopleService {
     a: Actor,
     input: NewStudent,
     secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>,
+    /** True: stays pending whatever the trial says (the caller decides for its whole order). */
+    hold = false,
   ) {
     const username = input.username.trim().toLowerCase();
     const guardianEmail = input.guardian.email?.trim().toLowerCase() || null;
     const { studentPassword, studentHash, guardianPassword, guardianHash } = secrets;
     // The plan caps students (plans.limits.max_students), pending ones included.
     await assertHeadroom(tx, a.institutionId, 'students');
+    const free = !hold && (await trialPlacesLeft(tx, a.institutionId)) >= 1;
     {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })
@@ -826,7 +843,9 @@ export class PeopleService {
         id: studentUserId,
         name: input.name,
       });
+      if (free) await activateTrialStudents(tx, a.institutionId, [studentUserId]);
       return {
+        free,
         membershipId,
         username,
         tempPassword: studentPassword,
@@ -850,6 +869,8 @@ export class PeopleService {
     if (!rows.length) return [];
     const inst = a.institutionId;
     await assertHeadroom(tx, inst, 'students', rows.length);
+    // All or none free: a file that does not fit the places left goes the quote route whole.
+    const free = (await trialPlacesLeft(tx, inst)) >= rows.length;
     const roleId = new Map(
       (
         await tx
@@ -985,7 +1006,14 @@ export class PeopleService {
       'student.created',
       kids.map((s) => ({ id: s.userId, name: s.r.name })),
     );
+    if (free)
+      await activateTrialStudents(
+        tx,
+        inst,
+        kids.map((s) => s.userId),
+      );
     return kids.map((s) => ({
+      free,
       row: s.r.row,
       userId: s.userId,
       tempPassword: s.password,
@@ -1019,19 +1047,18 @@ export class PeopleService {
 
   /**
    * Administrators can reset teachers, students and guardians, never owners or anyone above them
-   * (assertNotAbove), and never an account still pending payment (it cannot sign in, so nothing
-   * about it is usable until approval).
+   * (assertNotAbove). An account still pending payment may be reset too: the school can hand out its
+   * details early, and it still cannot sign in until approval.
    */
   async resetPassword(a: Actor, held: ReadonlySet<string>, membershipId: string) {
     const userId = await this.db.withTenant(tenantCtx(a), async (tx) => {
       const [m] = await tx
-        .select({ userId: memberships.userId, status: memberships.status })
+        .select({ userId: memberships.userId })
         .from(memberships)
         .where(and(eq(memberships.id, membershipId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
       if (await assertNotAbove(tx, a, membershipId, held))
         throw new AppError('AUTHZ_PERMISSION_DENIED');
-      if (m.status === 'pending_payment') throw new AppError('STUDENT_NOT_ACTIVE');
       return m.userId;
     });
     // The account must belong to this institution only: a reset must never lock someone out of,

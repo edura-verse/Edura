@@ -45,7 +45,12 @@ export default async function StaffPage() {
           <dd>{rows.length - teachers}</dd>
         </div>
       </dl>
-      <StaffTable rows={rows} canManage={canManage} campuses={session.campuses} />
+      <StaffTable
+        rows={rows}
+        canManage={canManage}
+        campuses={session.campuses}
+        switchFor={session.permissions.includes('members:manage') ? session.userId : undefined}
+      />
     </div>
   );
 }

@@ -4,10 +4,15 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
-import { currentPlan } from '../../billing/application/billing.service.js';
+import {
+  currentPlan,
+  TRIAL_FREE_STUDENTS,
+  trialPhase,
+  trialPlacesLeft,
+} from '../../billing/application/billing.service.js';
 import { type NewStudent, PeopleService } from '../../people/application/people.service.js';
 import { quoteLines, quotes } from '../infrastructure/schema.js';
-import { deletePendingStudent } from './accounts.js';
+import { activateTrialStudents, releaseStudent } from './accounts.js';
 import { perStudentMinor, todayPk } from './pricing.js';
 
 export type QuoteStatus = 'awaiting_owner' | 'submitted' | 'returned' | 'approved';
@@ -33,6 +38,7 @@ type QuoteRow = {
   from_plan_name: string | null;
   estimate_minor: number | null;
   headcount: { students: number; teachers: number } | null;
+  proof_at: string | null;
 };
 
 /** Q-10001: the number schools quote when they pay, unique across Edura. */
@@ -63,6 +69,8 @@ export function shapeQuote(x: QuoteRow) {
     returnedReason: x.returned_reason,
     returnedBy: x.returned_by,
     paymentReference: x.payment_reference,
+    /** When the school uploaded its proof of payment; the file itself is served separately. */
+    proofAt: x.proof_at,
     decidedAt: x.decided_at,
   };
 }
@@ -71,6 +79,7 @@ export const QUOTE_SELECT = sql`
   select q.id, q.number, q.status, q.campus_id, c.name as campus, q.enrollment_minor, q.monthly_minor,
     q.priced_on::text, q.created_at::text, u.display_name as created_by_name, q.returned_reason,
     q.returned_by, q.payment_reference, q.decided_at::text, q.kind, q.estimate_minor, q.headcount,
+    q.payment_proof_at::text as proof_at,
     (select name from plans where id = q.plan_id) as plan_name,
     (select name from plans where id = q.from_plan_id) as from_plan_name,
     (select count(*)::int from quote_lines l where l.quote_id = q.id) as students
@@ -176,9 +185,16 @@ export class QuotesService extends TenantService {
           sql`select payment_contact, payment_instructions, payment_qr from platform_settings where id = 1`,
         )
       ).rows;
+      const lines = await quoteLinesOf(tx, id);
       return {
         ...shapeQuote(q),
-        lines: await quoteLinesOf(tx, id),
+        lines,
+        /** Ordered before (or past) the free places: can still be taken free while the trial runs. */
+        trialFree:
+          q.kind === 'students' &&
+          q.status !== 'approved' &&
+          lines.every((l) => l.status === 'pending_payment') &&
+          (await this.trialCovers(tx, a.institutionId, 0)),
         payment: showPayment
           ? {
               contact: pay?.payment_contact ?? null,
@@ -191,14 +207,61 @@ export class QuotesService extends TenantService {
   }
 
   /**
+   * Free places the running trial still has; `left` is null when no trial is running, and below 0
+   * when more students are already waiting to be paid for than the trial takes.
+   */
+  trialOffer(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const left = await trialPlacesLeft(tx, a.institutionId);
+      return {
+        left: (await trialPhase(tx)) === 'running' ? left : null,
+        limit: TRIAL_FREE_STUDENTS,
+      };
+    });
+  }
+
+  /** Whether the running free trial takes `adding` more students without a quote. */
+  private async trialCovers(tx: Tx, institutionId: string, adding: number): Promise<boolean> {
+    if ((await trialPhase(tx)) !== 'running') return false;
+    return (await trialPlacesLeft(tx, institutionId)) >= adding;
+  }
+
+  /**
+   * Free trial: creates the new students (and takes waiting ones) as active, with no quote. The
+   * caller has checked that they fit (trialCovers) in this transaction.
+   */
+  private async enrolFree(
+    tx: Tx,
+    a: Actor,
+    forms: NewStudent[],
+    secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>[],
+    existing: string[],
+  ) {
+    for (const [i, id] of [...new Set(existing)].entries()) await this.assertOrderable(tx, id, i);
+    const added = await this.addLines(tx, a, null, forms, secrets);
+    const ids = [...added.map((s) => s.userId), ...existing];
+    await activateTrialStudents(tx, a.institutionId, ids);
+    await this.audit(tx, a, 'quote.trial_enrolled', 'quote', undefined, { students: ids.length });
+    return added.map((s) => ({ ...s, free: true }));
+  }
+
+  /**
    * Posts a new quote: one new pending student per filled form, plus pending students already in
-   * the system that are on no quote yet (`existing`, nothing to fill in again).
+   * the system that are on no quote yet (`existing`, nothing to fill in again). While the free
+   * trial has room for all of them there is no quote: they are active at once (`free`).
    */
   async create(a: Actor, isOwner: boolean, forms: NewStudent[], existing: string[] = []) {
     if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
     const secrets = await Promise.all(forms.map(() => this.people.studentSecrets()));
     return this.tenant(a, async (tx) => {
       const plan = await currentPlan(tx, a.institutionId);
+      if (await this.trialCovers(tx, a.institutionId, forms.length))
+        return {
+          id: null,
+          label: null,
+          free: true,
+          students: await this.enrolFree(tx, a, forms, secrets, existing),
+        };
       const [q] = await tx
         .insert(quotes)
         .values({
@@ -217,7 +280,7 @@ export class QuotesService extends TenantService {
       await this.audit(tx, a, 'quote.posted', 'quote', q.id, {
         students: forms.length + existing.length,
       });
-      return { id: q.id, label: quoteLabel(q.number), students: added };
+      return { id: q.id, label: quoteLabel(q.number), free: false, students: added };
     });
   }
 
@@ -233,12 +296,17 @@ export class QuotesService extends TenantService {
     const secrets = await Promise.all(forms.map(() => this.people.studentSecrets()));
     return this.tenant(campusActor, async (tx) => {
       await this.editable(tx, id);
+      if (await this.trialCovers(tx, a.institutionId, forms.length))
+        return {
+          free: true,
+          students: await this.enrolFree(tx, campusActor, forms, secrets, existing),
+        };
       const added = await this.addLines(tx, campusActor, id, forms, secrets);
       await this.attachExisting(tx, campusActor, id, existing);
       await this.repost(tx, campusActor, id, isOwner, 'quote.students_added', {
         added: forms.length + existing.length,
       });
-      return { students: added };
+      return { free: false, students: added };
     });
   }
 
@@ -253,7 +321,7 @@ export class QuotesService extends TenantService {
       ).rows;
       if (!line) throw new AppError('RESOURCE_NOT_FOUND');
       if (count <= 1) throw new AppError('QUOTE_EMPTY');
-      await deletePendingStudent(tx, a.institutionId, studentUserId);
+      await releaseStudent(tx, a.institutionId, studentUserId);
       await this.repost(tx, campusActor, id, isOwner, 'quote.student_removed', { studentUserId });
     });
   }
@@ -264,13 +332,83 @@ export class QuotesService extends TenantService {
     await this.tenant(campusActor, async (tx) => {
       await this.editable(tx, id);
       for (const l of await quoteLinesOf(tx, id))
-        await deletePendingStudent(tx, a.institutionId, l.userId);
+        await releaseStudent(tx, a.institutionId, l.userId);
       const [gone] = (
         await tx.execute<{ number: number }>(
           sql`delete from quotes where id = ${id} returning number`,
         )
       ).rows;
       await this.audit(tx, a, 'quote.deleted', 'quote', id, { name: `Q-${gone?.number}` });
+    });
+  }
+
+  /**
+   * Free trial: an unpaid quote's students become active free and the quote goes away. What they
+   * cost is asked for once the trial is over (see reminder).
+   */
+  async takeFree(a: Actor, id: string) {
+    const campusActor = await this.inQuoteCampus(a, id);
+    await this.tenant(campusActor, async (tx) => {
+      await this.editable(tx, id);
+      if (!(await this.trialCovers(tx, a.institutionId, 0)))
+        throw new AppError('TRIAL_NOT_AVAILABLE');
+      const ids = (await quoteLinesOf(tx, id)).map((l) => l.userId);
+      await activateTrialStudents(tx, a.institutionId, ids);
+      await tx.execute(sql`delete from quotes where id = ${id}`);
+      await this.audit(tx, campusActor, 'quote.trial_enrolled', 'quote', id, {
+        students: ids.length,
+      });
+    });
+  }
+
+  /**
+   * After the trial: students enrolled free who are on no quote yet, per campus. The owner is asked
+   * to put them on a quote and pay; they keep signing in meanwhile (owner 2026-12-28).
+   */
+  trialOwed(a: Actor) {
+    return this.tenant(a, (tx) => this.owed(tx));
+  }
+
+  private async owed(tx: Tx) {
+    // Not "ended": whatever stops the trial, free students are still to be paid for.
+    if ((await trialPhase(tx)) === 'running') return [];
+    return (
+      await tx.execute<{ campusId: string; campus: string; userIds: string[] }>(sql`
+        select s.campus_id as "campusId", c.name as campus,
+          array_agg(s.user_id::text order by s.created_at) as "userIds"
+        from students s
+        join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
+          and m.status = 'active'
+        join campuses c on c.institution_id = s.institution_id and c.id = s.campus_id
+        where s.free_trial_at is not null and s.archived_at is null
+          and not exists (select 1 from quote_lines l
+            where l.institution_id = s.institution_id and l.student_user_id = s.user_id)
+        group by s.campus_id, c.name
+        order by c.name`)
+    ).rows;
+  }
+
+  /** The owner uploads a screenshot or PDF of the payment; Edura sees it on the quote. */
+  async saveProof(a: Actor, canBill: boolean, id: string, file: Buffer, type: string) {
+    await this.tenant(a, async (tx) => {
+      const r = await tx.execute(sql`
+        update quotes set payment_proof = ${file}, payment_proof_type = ${type},
+          payment_proof_at = now(), updated_at = now()
+        where id = ${id} and status = 'submitted' and ${VISIBLE(canBill)} returning number`);
+      if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.audit(tx, a, 'quote.payment_proof_uploaded', 'quote', id);
+    });
+  }
+
+  proof(a: Actor, canBill: boolean, id: string) {
+    return this.tenant(a, async (tx) => {
+      const [p] = (
+        await tx.execute<{ file: Buffer; type: string }>(sql`
+          select payment_proof as file, payment_proof_type as type from quotes
+          where id = ${id} and payment_proof is not null and ${VISIBLE(canBill)}`)
+      ).rows;
+      if (!p) throw new AppError('RESOURCE_NOT_FOUND');
+      return p;
     });
   }
 
@@ -350,29 +488,39 @@ export class QuotesService extends TenantService {
    */
   private async attachExisting(tx: Tx, a: Actor, quoteId: string, ids: string[]) {
     for (const [i, id] of [...new Set(ids)].entries()) {
-      const [s] = (
-        await tx.execute<{ status: string; on_quote: boolean }>(sql`
-          select m.status, exists (select 1 from quote_lines l where l.student_user_id = st.user_id) as on_quote
-          from students st
-          join memberships m on m.institution_id = st.institution_id and m.user_id = st.user_id
-          where st.user_id = ${id} and st.archived_at is null`)
-      ).rows;
-      const bad = !s
-        ? 'RESOURCE_NOT_FOUND'
-        : s.status !== 'pending_payment' || s.on_quote
-          ? 'RESOURCE_CONFLICT'
-          : null;
-      if (bad) throw new AppError(bad, [{ path: `existing.${i}`, message: bad }]);
+      await this.assertOrderable(tx, id, i);
       await tx
         .insert(quoteLines)
         .values({ institutionId: a.institutionId, quoteId, studentUserId: id });
     }
   }
 
+  /**
+   * A student who can go on an order: waiting for payment, or (after the trial) one enrolled free
+   * and not yet paid for; on no quote either way.
+   */
+  private async assertOrderable(tx: Tx, id: string, i: number) {
+    const [s] = (
+      await tx.execute<{ status: string; free: boolean; on_quote: boolean }>(sql`
+        select m.status, st.free_trial_at is not null as free,
+          exists (select 1 from quote_lines l where l.student_user_id = st.user_id) as on_quote
+        from students st
+        join memberships m on m.institution_id = st.institution_id and m.user_id = st.user_id
+        where st.user_id = ${id} and st.archived_at is null`)
+    ).rows;
+    const owed = s?.status === 'active' && s.free && (await trialPhase(tx)) !== 'running';
+    const bad = !s
+      ? 'RESOURCE_NOT_FOUND'
+      : (s.status !== 'pending_payment' && !owed) || s.on_quote
+        ? 'RESOURCE_CONFLICT'
+        : null;
+    if (bad) throw new AppError(bad, [{ path: `existing.${i}`, message: bad }]);
+  }
+
   private async addLines(
     tx: Tx,
     a: Actor,
-    quoteId: string,
+    quoteId: string | null,
     forms: NewStudent[],
     secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>[],
   ) {
@@ -384,10 +532,12 @@ export class QuotesService extends TenantService {
           a,
           form,
           secrets[i] as (typeof secrets)[number],
+          true,
         );
-        await tx
-          .insert(quoteLines)
-          .values({ institutionId: a.institutionId, quoteId, studentUserId: s.userId });
+        if (quoteId)
+          await tx
+            .insert(quoteLines)
+            .values({ institutionId: a.institutionId, quoteId, studentUserId: s.userId });
         added.push({ name: form.name, ...s });
       } catch (e) {
         // Say which form failed: "Student 7: username taken", and which field when the error names one.
@@ -422,9 +572,19 @@ export async function quoteLinesOf(tx: Tx, quoteId: string) {
     guardians: { name: string; email: string | null }[] | null;
   }>(sql`
     select l.student_user_id as user_id, su.display_name as name, li.username, m.status,
-      (select c.name || ' · ' || sec.name from classes c join sections sec on sec.id = c.section_id
-         where c.id = s.placement_class_id) as class_name,
-      s.placement_roll_no as roll_no,
+      -- A student already studying (free trial) is in the class; one waiting still only chose it.
+      coalesce(
+        (select c.name || ' · ' || sec.name from class_enrolments e
+           join classes c on c.id = e.class_id join sections sec on sec.id = c.section_id
+           where e.institution_id = l.institution_id and e.student_user_id = l.student_user_id
+             and e.status = 'enrolled' order by e.created_at desc limit 1),
+        (select c.name || ' · ' || sec.name from classes c join sections sec on sec.id = c.section_id
+           where c.id = s.placement_class_id)) as class_name,
+      coalesce(
+        (select e.roll_no from class_enrolments e
+           where e.institution_id = l.institution_id and e.student_user_id = l.student_user_id
+             and e.status = 'enrolled' order by e.created_at desc limit 1),
+        s.placement_roll_no) as roll_no,
       (select json_agg(json_build_object('name', gu.display_name, 'email', gu.email))
          from guardian_links gl join users gu on gu.id = gl.guardian_user_id
          where gl.institution_id = l.institution_id and gl.student_user_id = l.student_user_id) as guardians

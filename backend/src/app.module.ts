@@ -176,6 +176,7 @@ import { ContactRecordsService } from './modules/people/application/contact-reco
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
+import { SignInService } from './modules/people/application/sign-in.service.js';
 import { ContactChangesController } from './modules/people/http/contact-changes.controller.js';
 import { CustomFieldsController } from './modules/people/http/custom-fields.controller.js';
 import { MembersController } from './modules/people/http/members.controller.js';
@@ -474,6 +475,7 @@ export class AppModule {
         ContactRecordsService,
         ContactStateService,
         ContactChangesService,
+        SignInService,
         // The same step on WhatsApp; null when not set up, so the option is not offered.
         { provide: WHATSAPP_CODES, useValue: createWhatsAppCodes(env) },
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },

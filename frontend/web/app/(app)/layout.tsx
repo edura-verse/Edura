@@ -17,8 +17,18 @@ import { PendingPaymentReminder } from './pending-payment-reminder';
 import { PresencePing } from './presence-ping';
 import { Topbar } from './topbar';
 import { TrialBand } from './trial-band';
+import { TrialOwedPrompt } from './trial-owed';
 import { UiSounds } from './ui-sounds';
 import './portal.css';
+
+const NOT_ASKED_FOR_ATTENDANCE = [
+  'student',
+  'guardian',
+  'owner',
+  'institute_admin',
+  'campus_admin',
+  'administrator',
+];
 
 // Signed-in screens are private to each school: never index them.
 export const metadata = { robots: { index: false, follow: false } };
@@ -83,7 +93,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         brand={brandOf(session) ?? null}
         ad={ad}
       />
-      {days !== null && <TrialBand days={days} />}
+      {days !== null && <TrialBand days={days} ended={(plan?.trialEndsOn ?? '') < todayPk()} />}
       {contact && (
         <ContactPrompt
           userId={session.userId}
@@ -108,7 +118,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <MfaPrompt forced={session.roles.includes('owner')} />
       ) : (
         <>
-          {session.roles.some((r) => r !== 'student' && r !== 'guardian') &&
+          {/* Teachers and other staff mark attendance; the owner and administrators are not asked. */}
+          {session.roles.some((r) => !NOT_ASKED_FOR_ATTENDANCE.includes(r)) &&
             hasFeature(session, 'staff_attendance') && <AttendancePrompt />}
           {session.roles.includes('student') && hasFeature(session, 'phone_alerts') && (
             <PresencePing />
@@ -116,6 +127,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           {session.roles.some(
             (r) => r === 'owner' || r === 'institute_admin' || r === 'campus_admin',
           ) && <PendingPaymentReminder school={session.institutionName} />}
+          {session.roles.some((r) => r === 'owner' || r === 'institute_admin') && (
+            <TrialOwedPrompt />
+          )}
         </>
       )}
     </div>

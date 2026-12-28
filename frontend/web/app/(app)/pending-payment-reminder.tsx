@@ -3,26 +3,17 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
+import { canPay, NoPayment, PayDetails, type Payment, whatsappNumber } from './pay-box';
 
 interface Reminder {
   students: number;
   quotes: { id: string; label: string; campus: string; students: number }[];
-  payment: { contact: string | null; instructions: string | null; qr: string | null } | null;
+  payment: Payment | null;
   /** Changes with each sign-in: the reminder shows once per session, not on every page load. */
   seenKey: string;
 }
 
 const SEEN = 'edura.pending-reminder-seen';
-
-/** wa.me wants the number in international form, digits only. */
-// ponytail: assumes a Pakistani number when it starts with 0 (Edura's payment contact is one).
-function whatsappNumber(contact: string | null): string | null {
-  const d = (contact ?? '').replace(/\D/g, '');
-  if (d.length < 10) return null;
-  if (d.startsWith('00')) return d.slice(2);
-  if (d.startsWith('0')) return `92${d.slice(1)}`;
-  return d;
-}
 
 /**
  * After sign-in, tells the super admin (all campuses) and vice administrators (their campus) how
@@ -53,7 +44,9 @@ export function PendingPaymentReminder({ school }: { school: string | null }) {
 
   const n = r?.students ?? 0;
   const plural = n === 1 ? 'student is' : 'students are';
-  const wa = whatsappNumber(r?.payment?.contact ?? null);
+  const payment = r?.payment ?? { contact: null, instructions: null, qr: null };
+  const payable = canPay(payment);
+  const wa = whatsappNumber(payment.contact);
   const text = r
     ? `Assalam o Alaikum Edura support. This is ${school ?? 'our organization'}. ${n} ${plural} still pending payment on ${r.quotes
         .map((q) => `${q.label} (${q.students})`)
@@ -70,8 +63,8 @@ export function PendingPaymentReminder({ school }: { school: string | null }) {
       </h2>
       <p>
         Their quote was posted more than 24 hours ago and is not paid yet. Until it is, they and
-        their parents cannot sign in or use anything. Make the payment or contact Edura support
-        quickly.
+        their parents cannot sign in or use anything.
+        {payable && ' Make the payment or contact Edura support quickly.'}
       </p>
       <ul className="reminder-quotes">
         {r?.quotes.map((q) => (
@@ -83,19 +76,12 @@ export function PendingPaymentReminder({ school }: { school: string | null }) {
           </li>
         ))}
       </ul>
-      {contact && (
+      {r && !payable && (
+        <NoPayment payment={payment} keeps="these students stay on their quote" message={text} />
+      )}
+      {payable && contact && (
         <div className="reminder-pay">
-          {r?.payment?.qr ? (
-            <figure>
-              {/* biome-ignore lint/performance/noImgElement: a data: URL set in Edura's portal */}
-              <img src={r.payment.qr} alt="Edura payment QR code" width={200} height={200} />
-              <figcaption>Scan to pay</figcaption>
-            </figure>
-          ) : (
-            <p className="muted">Edura has not set up a payment QR yet: contact support below.</p>
-          )}
-          {r?.payment?.instructions && <p className="reminder-how">{r.payment.instructions}</p>}
-          {r?.payment?.contact && <p className="muted">Edura support: {r.payment.contact}</p>}
+          <PayDetails payment={payment} />
           {wa && (
             <a
               className="btn whatsapp"
@@ -112,7 +98,7 @@ export function PendingPaymentReminder({ school }: { school: string | null }) {
         <button type="button" className="btn ghost" onClick={() => dialog.current?.close()}>
           Later
         </button>
-        {!contact && (
+        {payable && !contact && (
           <button type="button" className="btn" onClick={() => setContact(true)}>
             Contact Edura
           </button>

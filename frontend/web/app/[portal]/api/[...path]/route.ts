@@ -28,10 +28,13 @@ async function forward(
   }).catch(() => null);
   if (!res) return Response.json({ code: 'NETWORK' }, { status: 502 });
   const out = new Headers({ 'cache-control': 'no-store' });
-  const type = res.headers.get('content-type');
-  if (type) out.set('content-type', type);
+  // A school's proof of payment is an image or PDF: pass the bytes and how to show them.
+  for (const h of ['content-type', 'content-disposition', 'x-content-type-options']) {
+    const v = res.headers.get(h);
+    if (v) out.set(h, v);
+  }
   for (const c of res.headers.getSetCookie()) out.append('set-cookie', c);
-  return new Response(res.status === 204 ? null : await res.text(), {
+  return new Response(res.status === 204 ? null : await res.arrayBuffer(), {
     status: res.status,
     headers: out,
   });

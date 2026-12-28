@@ -185,6 +185,13 @@ Every error is `application/problem+json` (RFC 9457):
 | `ACADEMICS_CLASS_FULL` | 409 | `FAILED_PRECONDITION` | The class has reached its capacity |
 | `ACADEMICS_CLASS_HAS_STUDENTS` | 409 | `FAILED_PRECONDITION` | The class has (or had) students |
 | `ACADEMICS_CLASS_IN_USE` | 409 | `FAILED_PRECONDITION` | Records already use this class |
+| `ACADEMICS_DATES_REVERSED` | 400 | `INVALID_ARGUMENT` | The end date must be after the start date |
+| `ACADEMICS_TERM_OUTSIDE_SESSION` | 400 | `INVALID_ARGUMENT` | Term dates must fall within the session |
+| `ACADEMICS_SESSION_EXCLUDES_TERMS` | 400 | `INVALID_ARGUMENT` | The session dates would leave one of its terms outside |
+| `ACADEMICS_SESSION_IS_CURRENT` | 409 | `FAILED_PRECONDITION` | Make another session current before deleting this one |
+| `ACADEMICS_PERIOD_IN_USE` | 409 | `FAILED_PRECONDITION` | Records already use this session or term |
+| `TRIAL_NOT_AVAILABLE` | 409 | `FAILED_PRECONDITION` | The free trial has ended or has no places left |
+| `PEOPLE_NO_GUARDIAN_EMAIL` | 409 | `FAILED_PRECONDITION` | No parent of this student has an email address |
 | `ACADEMICS_ROLL_NO_TAKEN` | 409 | `ALREADY_EXISTS` | That roll no. is already used in this class |
 | `HOMEWORK_ALREADY_GRADED` | 409 | `FAILED_PRECONDITION` | This homework has already been marked, so it can no longer be changed |
 | `ACADEMICS_ALREADY_ENROLLED` | 409 | `ALREADY_EXISTS` | The student already has a class in that academic year |

@@ -8,6 +8,8 @@ import { todayPk } from '../../quotes/application/pricing.js';
 import { quotes } from '../../quotes/infrastructure/schema.js';
 
 const TRIAL_DAYS = 14;
+/** Owner decision 2026-12-28: during the free trial an organization's first 50 students are free. */
+export const TRIAL_FREE_STUDENTS = 50;
 const DEFAULT_PLAN = 'basic';
 
 /** A plan as everyone sees it: features, campus limit and today's per-student price (paisa). */
@@ -134,6 +136,34 @@ const lockHeadcount = (tx: Tx, institutionId: string) =>
   tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended('headcount:' || coalesce(current_org_id()::text, ${institutionId}), 0))`,
   );
+
+/** Where the free trial stands (Pakistan date): running, over, or not on a trial at all. */
+export async function trialPhase(tx: Tx): Promise<'running' | 'ended' | 'none'> {
+  const [s] = (
+    await tx.execute<{ running: boolean }>(sql`
+      select trial_ends_on >= ${todayPk()}::date as running from subscriptions
+      where status = 'trial' and trial_ends_on is not null`)
+  ).rows;
+  if (!s) return 'none';
+  return s.running ? 'running' : 'ended';
+}
+
+/**
+ * How many more students the running trial takes free (0 when there is no running trial). Counts
+ * the whole organization, plus free students since archived, so archiving does not free a place.
+ * Takes the headcount lock: call it in the transaction that adds or activates the students.
+ */
+export async function trialPlacesLeft(tx: Tx, institutionId: string): Promise<number> {
+  await lockHeadcount(tx, institutionId);
+  await currentPlan(tx, institutionId);
+  if ((await trialPhase(tx)) !== 'running') return 0;
+  const [gone] = (
+    await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from students
+      where free_trial_at is not null and archived_at is not null`)
+  ).rows;
+  return TRIAL_FREE_STUDENTS - (await headcount(tx)).students - (gone?.n ?? 0);
+}
 
 /**
  * Call before adding (or re-activating) `adding` students or teachers, inside the same transaction.

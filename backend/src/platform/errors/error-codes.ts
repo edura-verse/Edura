@@ -89,6 +89,10 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That email address already belongs to another account',
   },
+  PEOPLE_NO_GUARDIAN_EMAIL: {
+    status: 409,
+    title: 'No parent of this student has an email address',
+  },
   LETTER_TEMPLATE_INVALID: {
     status: 400,
     title: 'The letter template uses an unknown placeholder',
@@ -211,6 +215,20 @@ export const ERROR_CATALOG = {
   ACADEMICS_CLASS_HAS_STUDENTS: { status: 409, title: 'The class has (or had) students' },
   ACADEMICS_CLASS_IN_USE: { status: 409, title: 'Records already use this class' },
   ACADEMICS_ROLL_NO_TAKEN: { status: 409, title: 'That roll no. is already used in this class' },
+  ACADEMICS_DATES_REVERSED: { status: 400, title: 'The end date must be after the start date' },
+  ACADEMICS_TERM_OUTSIDE_SESSION: {
+    status: 400,
+    title: 'Term dates must fall within the session',
+  },
+  ACADEMICS_SESSION_EXCLUDES_TERMS: {
+    status: 400,
+    title: 'The session dates would leave one of its terms outside',
+  },
+  ACADEMICS_SESSION_IS_CURRENT: {
+    status: 409,
+    title: 'Make another session current before deleting this one',
+  },
+  ACADEMICS_PERIOD_IN_USE: { status: 409, title: 'Records already use this session or term' },
   HOMEWORK_ALREADY_GRADED: {
     status: 409,
     title: 'This homework has already been marked, so it can no longer be changed',
@@ -572,6 +590,10 @@ export const ERROR_CATALOG = {
   CAMPUS_ARCHIVED: { status: 409, title: 'The campus is archived' },
   QUOTE_LOCKED: { status: 409, title: 'This quote is approved and can no longer be changed' },
   QUOTE_EMPTY: { status: 409, title: 'A quote needs at least one student' },
+  TRIAL_NOT_AVAILABLE: {
+    status: 409,
+    title: 'The free trial has ended or has no places left',
+  },
   CAMPUS_SHARED_OWNER_ONLY: {
     status: 403,
     title: 'Only the owner can add a record shared by all campuses',
@@ -659,6 +681,10 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   PEOPLE_ACCOUNT_SHARED: 'FAILED_PRECONDITION',
   PEOPLE_EMAIL_IN_USE: 'ALREADY_EXISTS',
   ACADEMICS_ROLL_NO_TAKEN: 'ALREADY_EXISTS',
+  ACADEMICS_SESSION_IS_CURRENT: 'FAILED_PRECONDITION',
+  ACADEMICS_PERIOD_IN_USE: 'FAILED_PRECONDITION',
+  TRIAL_NOT_AVAILABLE: 'FAILED_PRECONDITION',
+  PEOPLE_NO_GUARDIAN_EMAIL: 'FAILED_PRECONDITION',
   ACADEMICS_ALREADY_ENROLLED: 'ALREADY_EXISTS',
   FACE_ALREADY_ENROLLED: 'ALREADY_EXISTS',
   CAMPUS_CODE_TAKEN: 'ALREADY_EXISTS',

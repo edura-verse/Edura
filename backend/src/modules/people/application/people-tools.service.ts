@@ -436,6 +436,8 @@ export class PeopleToolsService {
           parentUsername: r.parent.kind === 'new' ? r.parent.username : null,
           parentEmail: r.parent.kind === 'new' ? r.parent.email : null,
           parentTempPassword: m.parentTempPassword,
+          /** Enrolled free during the trial: can sign in now. */
+          free: m.free,
         };
       }),
     };

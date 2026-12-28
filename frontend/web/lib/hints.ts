@@ -92,6 +92,13 @@ export const HINTS = {
     text: 'Downloads the new temporary passwords as a CSV file. They are shown only this once.',
     info: true,
   },
+  'students.sign_in.email': {
+    text: 'Emails the sign-in details to the parent, with a new temporary password.',
+  },
+  'students.sign_in.name': { text: 'Saves the corrected spelling of the student’s name.' },
+  'students.sign_in.sheet': {
+    text: 'Makes new temporary passwords for students who never chose their own, ready to print.',
+  },
   'students.view_as': {
     text: 'Shows Edura the way this student sees it. Nothing changes for the student.',
   },

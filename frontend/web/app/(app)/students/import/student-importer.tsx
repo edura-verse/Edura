@@ -28,7 +28,7 @@ const HOW: Record<string, string> = {
   none: 'Not matched',
 };
 const OWN = {
-  UNSUPPORTED_MEDIA_TYPE: 'That file could not be read. Upload a CSV (or PDF) file.',
+  UNSUPPORTED_MEDIA_TYPE: 'That file could not be read. Upload a CSV, Excel (.xlsx) or PDF file.',
   PAYLOAD_TOO_LARGE: 'That file is too big. A file can be up to 5 MB.',
 };
 /** Where the read rows wait for the review page: this browser tab only, removed once added. */
@@ -65,6 +65,7 @@ interface Result {
     parentUsername: string | null;
     parentEmail: string | null;
     parentTempPassword: string | null;
+    free: boolean;
   }[];
 }
 const students = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
@@ -114,10 +115,11 @@ export function StudentImporter() {
       <section className="card">
         <div className="card-body stack-sm">
           <p>
-            Upload a CSV with one student on each line: <b>student name, class, section, campus</b>.
-            A header row is optional, and capital or small letters do not matter. Up to {MAX}{' '}
-            students at a time. Each student and a parent get a username and a temporary password;
-            no email is needed now, it is confirmed when they first sign in.{' '}
+            Upload a CSV or Excel file with one student on each line:{' '}
+            <b>student name, class, section, campus</b>. For Excel, the first sheet is read. A
+            header row is optional, and capital or small letters do not matter. Up to {MAX} students
+            at a time. Each student and a parent get a username and a temporary password; no email
+            is needed now, it is confirmed when they first sign in.{' '}
             <a
               href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`}
               download="students-sample.csv"
@@ -127,10 +129,10 @@ export function StudentImporter() {
             .
           </p>
           <label>
-            CSV or PDF file
+            CSV, Excel (.xlsx) or PDF file
             <input
               type="file"
-              accept=".csv,.pdf,text/csv,application/pdf"
+              accept=".csv,.xlsx,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf"
               disabled={busy}
               onChange={(e) => void read(e.target.files?.[0])}
             />
@@ -378,8 +380,12 @@ export function StudentImportReview() {
         <section className="card">
           <div className="card-body stack-sm">
             <p role="status" className="status ok">
-              Added {students(done.created.length)}. They wait for payment approval, as new students
-              do.
+              Added {students(done.created.length)}.{' '}
+              {done.created.length === 0
+                ? ''
+                : done.created.every((c) => c.free)
+                  ? 'Free during your trial: they can sign in now.'
+                  : 'They wait for payment approval, as new students do.'}
             </p>
             {done.errors.length > 0 && (
               <p className="alert">
