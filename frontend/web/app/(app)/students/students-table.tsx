@@ -92,6 +92,11 @@ export function StudentsTable({
     });
     setBusy(false);
     if (!ok) return setErr(messageFor(data.code));
+    // The free trial still had places: they are enrolled, and there is no quote to open.
+    if (data.free) {
+      setPicked(new Set());
+      return router.refresh();
+    }
     router.push(`/quotes/${String(data.id)}`);
   }
 
@@ -240,7 +245,11 @@ export function StudentsTable({
                 {canManage && (
                   <td className="actions">
                     {r.status !== 'pending_payment' && (
-                      <ResetPasswordButton membershipId={r.membershipId} name={r.name} />
+                      <ResetPasswordButton
+                        membershipId={r.membershipId}
+                        name={r.name}
+                        username={r.username}
+                      />
                     )}
                     {r.status === 'pending_payment' && (
                       <PendingStudent

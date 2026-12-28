@@ -20,7 +20,7 @@ const WORDS = {
   },
 };
 const OWN = {
-  UNSUPPORTED_MEDIA_TYPE: 'That file could not be read. Upload a PDF or a CSV file.',
+  UNSUPPORTED_MEDIA_TYPE: 'That file could not be read. Upload an Excel (.xlsx), CSV or PDF file.',
   PAYLOAD_TOO_LARGE: 'That file is too big. A file can be up to 5 MB and 300 pages.',
 };
 
@@ -101,9 +101,9 @@ export function Importer({ kind = 'staff' }: { kind?: Kind }) {
       <section className="card">
         <div className="card-body stack-sm">
           <p>
-            Upload the list you already have, as a PDF or a CSV file. The columns can be in any
-            order and under your own names (for example “Father Name” or “Contact No”): Edura works
-            out which is which. It needs {w.needs}.{' '}
+            Upload the list you already have, as an Excel (.xlsx), CSV or PDF file. The columns can
+            be in any order and under your own names (for example “Father Name” or “Contact No”):
+            Edura works out which is which. It needs {w.needs}.{' '}
             <a
               href={`data:text/csv;charset=utf-8,${encodeURIComponent(w.template)}`}
               download={`${kind}-template.csv`}
@@ -113,10 +113,10 @@ export function Importer({ kind = 'staff' }: { kind?: Kind }) {
             .
           </p>
           <label>
-            PDF or CSV file
+            Excel (.xlsx), CSV or PDF file
             <input
               type="file"
-              accept=".pdf,.csv,application/pdf,text/csv"
+              accept=".xlsx,.csv,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf"
               disabled={busy}
               onChange={(e) => void read(e.target.files?.[0])}
             />

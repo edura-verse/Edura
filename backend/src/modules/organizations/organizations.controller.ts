@@ -105,7 +105,7 @@ export class OrganizationsController {
     const body = z
       .object({
         name: z.string().trim().min(2).max(100),
-        email: z.string().trim().email().max(254),
+        email: z.string().trim().email().max(254).optional(),
       })
       .parse(raw);
     return this.orgs.appointInstituteAdmin(actorOf(a), id.parse(iid), body);

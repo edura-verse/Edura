@@ -72,12 +72,12 @@ VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), t
 | --- | --- | --- |
 | Instance | **t4g.small** (2 vCPU burstable ARM, 2 GiB), Amazon Linux 2023 arm64 | Cheapest size that fits web + API + PostgreSQL; Graviton is cheaper per hour than x86 **[U]** |
 | CPU credits | **standard** | `unlimited` can bill for sustained bursts; standard throttles instead |
-| Memory | limits: api 384 MiB (×2 for a minute during a release), web 384 MiB (same), worker 160 MiB, gateway 64 MiB, watchdog 32 MiB, cloudflared 128 MiB, logs 96 MiB; + 1 GiB swap | Measured use and the 2 GiB budget: §16 |
+| Memory | limits: api 384 MiB (×2 for a minute during a release), web 384 MiB (same), worker 160 MiB, gateway 64 MiB, watchdog 32 MiB, cloudflared 128 MiB, logs 96 MiB, WhatsApp gateway 224 MiB (only once linked), internal portal 256 MiB (only while on); + 1 GiB swap | Measured use and the 2 GiB budget: §16 |
 | Boot | `cloud-init.sh` (first boot only): Docker, Compose v5.7.0 (checksum-pinned), log rotation, swap, `edura.service` | Everything that changes lives in S3 (`compose.yml`, `up.sh`), so changes never need a new server |
 | Every boot and deploy | `edura-up` → syncs `host/` from S3 → `up.sh` | Mounts the data volume, writes runtime env files from Parameter Store, pulls the release, migrates only if needed, then starts or blue/green-swaps only what changed (§16) |
 | Containers | `cap_drop: ALL`, `no-new-privileges`, read-only filesystems, memory limits, no published ports | A compromised app process can do very little |
 | Database | **Supabase** project (managed PostgreSQL), reached through its session pooler on TCP 5432, TLS `verify-full` against Supabase's root CA (`host/supabase-ca.crt`, valid to 2031). The app's three roles are created there by `migrate.js bootstrap` with `MANAGED_DATABASE=true` | Stays on and backed up while the server powers off; the app's production checks (`DATABASE_SSL=require`, verified certificate) still hold |
-| Roles | The repo's model unchanged: `migrate` (one-shot) gets admin/migrator/platform URLs; `api` gets only `app_runtime` | Least privilege as in `docker-compose.yml` |
+| Roles | The repo's model unchanged: `migrate` (one-shot) gets admin/migrator/platform URLs; `api` gets only `app_runtime`; `portal` gets `app_runtime` and `app_platform` | Least privilege as in `docker-compose.yml` |
 | Web ↔ API | `web` shares the **gateway's** network namespace and calls `127.0.0.1:4000`, which the gateway forwards to the live API copy | `API_ORIGIN` loopback rule unchanged; the API trusts `127.0.0.1` and the gateway's fixed address `172.30.10.2` (`TRUSTED_PROXIES`) |
 | Client IP | `CLIENT_IP_HEADER=cf-connecting-ip` | Safe because the only way in is the tunnel, and Cloudflare sets this header |
 
@@ -220,7 +220,7 @@ After step 11, read the first `Scan infrastructure code` output in the `AWS` run
 When the domain is bought (registrar is your choice; about $10 a year **[U]**):
 
 1. Widen the Cloudflare API token (`CLOUDFLARE_API_TOKEN`) to include Zone, DNS, Access, Turnstile and Tunnel edit.
-2. Set repository variable `DOMAIN` (e.g. `example.com`), variable `OWNER_EMAILS` (`["you@example.com"]`) and secret `PORTAL_PATH` (the server's hidden owner-portal path).
+2. Set repository variable `DOMAIN` (e.g. `example.com`), variable `OWNER_EMAILS` (`["you@example.com"]`) and secret `PORTAL_PATH` (the same value as `/edura/portal-path`, see "Internal portal").
 3. Run `Cloudflare`. **Read the plan first**: `edge.tf` has been validated and planned offline but never applied to a live account.
 4. At the registrar, set the domain's name servers to the two Cloudflare shows for the new zone.
 5. Copy the tunnel token (Zero Trust → Networks → Tunnels → `edura`) into Parameter Store as `/edura/tunnel-token`, and `https://<domain>` as `/edura/site-url`. The next start of the server uses the named tunnel and the real address.
@@ -301,7 +301,7 @@ Three services added to the one host, chosen from what actually failed or could 
 | A failing webhook receiver used the API's event loop, sockets and DB pool | The webhook outbox loop ran inside the API |
 | A boot failed if ECR or Docker Hub could not serve an image the server already had | `dc pull` failure stopped `up.sh` (and dev's builds count towards ECR's "keep 10") |
 
-Considered and **not** chosen: a notification service (in-app notifications are database rows written in the same transaction; email is sent only by the Super Admin portal, which does not run on this host), and a cache service (Redis was declined on 2026-11-26; the API's in-process `TtlCache` covers the hot reads, and a second process would not make the database, the real single point, any more available. Revisited 2026-12-23: the API now accepts an optional `REDIS_URL` for a shared read cache, with the in-process cache as the fallback; this host still runs without one until a cache container is added here). A message broker was not needed: the worker reads its queue from the database (`webhook_deliveries`, `FOR UPDATE SKIP LOCKED` leases), which already exists.
+Considered and **not** chosen: a notification service (in-app notifications are database rows written in the same transaction; email is sent straight from the API and the internal portal to Resend), and a cache service (Redis was declined on 2026-11-26; the API's in-process `TtlCache` covers the hot reads, and a second process would not make the database, the real single point, any more available. Revisited 2026-12-23: the API now accepts an optional `REDIS_URL` for a shared read cache, with the in-process cache as the fallback; this host still runs without one until a cache container is added here). A message broker was not needed: the worker reads its queue from the database (`webhook_deliveries`, `FOR UPDATE SKIP LOCKED` leases), which already exists.
 
 ### After
 
@@ -388,6 +388,27 @@ The dev release needs one IAM grant that only a production Terraform run can app
 3. **Check on dev:** smoke test green; `docker ps` shows `gateway api-blue web-blue worker watchdog tunnel logs`; `docker stats --no-stream`; release again with a web-only change and confirm `api: unchanged` in the output and that `api-blue` kept its uptime; `docker kill --signal STOP edura-api-blue-1` (freeze) and watch the watchdog restart it within ~1 min; `docker restart edura-gateway-1` and watch web come back; Axiom shows `gateway`, `worker`, `watchdog`.
 4. **Production (owner approval):** merge the PR, Run workflow **AWS → prod from `main`**. Terraform uploads the new host files, then the release does the same one-time move as on dev. Expect one short blip when the old containers are removed (the tunnel's open connections to the old `api` drop and reconnect). Prod's quick tunnel is not restarted, so its address does not change.
 5. **Undo:** revert the PR and Run workflow AWS → prod from `main`. The old release job records a single commit, which the old `up.sh` reads, and its `--remove-orphans` takes the new containers away (with the old 10–30 s restart).
+
+### Internal portal (staff sign-in, on the servers since 2026-12-28)
+
+`portal` runs `portal-main.js` from the API image on `127.0.0.1:4100`, inside the gateway's network namespace, and `web` forwards the portal's address to it. It is the only running service with the platform database role (`run/portal.env`).
+
+- **Address:** `/edura-dev/portal-path` or `/edura/portal-path`: `internalportal`, a hidden `_…` path (12+ characters), or `off`. **Dev** is on at `/internalportal` without the parameter; **production** stays off until it is set. A guessable address leaves password + emailed code + authenticator (and the sign-in rate limit) as the protection, so put Cloudflare Access in front on production (`edge.tf`, secret `PORTAL_PATH` = the same value).
+- **Needs email:** `resend-api-key` in the same folder (GitHub secret `RESEND_API_KEY_DEV`, else `EDURA_RESEND_API`; production: `RESEND_API_KEY`). Without it the sign-in page shows but the process is not started. Resend's test sender delivers only to the Resend account owner's address; set `MAIL_FROM` on a verified domain for anyone else.
+- **Accounts** (no sign-up): in a Session Manager shell on the server, `sudo docker exec -it edura-portal-1 node dist/portal-add-staff.js you@example.com "Your Name"`. It prints a generated password once; running it again resets the password and authenticator.
+- **Releases:** replaced on every run of `up.sh`. A portal that does not start warns and never holds back a release. The watchdog restarts it like `web`.
+
+### WhatsApp gateway (optional, added 2026-12-27)
+
+`whatsapp-gateway` sends the sign-in codes from an ordinary WhatsApp number (`tools/whatsapp-gateway`: third-party OpenWA-OTP plus Edura's patch, an unofficial client that WhatsApp's rules prohibit, so the number can be banned).
+
+- **Reach:** its own Docker network `whatsapp`, shared only with `api-blue`/`api-green`. No published port; no access to web, the gateway (Caddy), the tunnel or the database credentials. It reaches the internet (WhatsApp).
+- **State:** volumes `whatsapp-session` (the linked session: whoever has it can use the number) and `whatsapp-data`, on the server's encrypted root disk. Not snapshotted; a replaced server is linked again.
+- **On and off:** `sudo bash /opt/edura/whatsapp.sh link|test|on|off|status` in a Session Manager shell. It keeps `whatsapp-admin-password` and `whatsapp-gateway-key` (SecureString) and `whatsapp-codes` in Parameter Store. The container runs only while the password exists.
+- **Releases:** its image is `edura-api:whatsapp-<tree hash of tools/whatsapp-gateway>` (so no new repository or IAM grant), built by its own job when ECR does not have it; `image-tag` carries `whatsapp=<hash>`. A failed build, pull or start warns and never holds back a release. It counts towards ECR's "keep 10" for `edura-api`.
+- **Settings reach the API:** `up.sh` now replaces the API (blue/green) whenever its settings differ from what the last swap started with, not only when the image or address changed.
+- **Memory:** about 125 MB measured with no number linked, 134 MB peak on a developer machine with one linked.
+- **Logs:** only its start, connect and start-failure lines are shipped to Axiom.
 
 ### What this does not fix
 

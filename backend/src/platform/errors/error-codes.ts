@@ -52,9 +52,24 @@ export const ERROR_CATALOG = {
     status: 403,
     title: 'Confirm your email address before using the application',
   },
+  AUTH_PHONE_VERIFICATION_REQUIRED: {
+    status: 403,
+    title: 'Confirm your phone number before using the application',
+  },
   AUTH_EMAIL_CODE_INCORRECT: { status: 400, title: 'The code is wrong or has expired' },
   EMAIL_NOT_CONFIGURED: { status: 503, title: 'Email is not set up on this server' },
   EMAIL_NOT_SENT: { status: 503, title: 'The email could not be sent. Try again in a few minutes' },
+  WHATSAPP_NOT_CONFIGURED: { status: 503, title: 'WhatsApp codes are not set up on this server' },
+  WHATSAPP_NOT_SENT: {
+    status: 503,
+    title: 'The WhatsApp message could not be sent. Try again in a few minutes',
+  },
+  WHATSAPP_NUMBER_NOT_FOUND: { status: 400, title: 'That number is not on WhatsApp' },
+  AUTH_PHONE_CODE_INCORRECT: { status: 400, title: 'That code is wrong or has expired' },
+  AUTH_CONTACT_LOCKED: {
+    status: 409,
+    title: 'Your school added this. Ask the Super Admin to change it.',
+  },
   MCP_CONNECTION_LIMIT: {
     status: 409,
     title: 'You already have 5 AI app connections; remove one first',
@@ -65,9 +80,18 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'That username is already used in this institution',
   },
+  PEOPLE_ACCOUNT_SHARED: {
+    status: 409,
+    title:
+      'This person also belongs to another institute, so their sign-in email cannot be changed here',
+  },
   PEOPLE_EMAIL_IN_USE: {
     status: 409,
     title: 'That email address already belongs to another account',
+  },
+  PEOPLE_NO_GUARDIAN_EMAIL: {
+    status: 409,
+    title: 'No parent of this student has an email address',
   },
   LETTER_TEMPLATE_INVALID: {
     status: 400,
@@ -191,6 +215,20 @@ export const ERROR_CATALOG = {
   ACADEMICS_CLASS_HAS_STUDENTS: { status: 409, title: 'The class has (or had) students' },
   ACADEMICS_CLASS_IN_USE: { status: 409, title: 'Records already use this class' },
   ACADEMICS_ROLL_NO_TAKEN: { status: 409, title: 'That roll no. is already used in this class' },
+  ACADEMICS_DATES_REVERSED: { status: 400, title: 'The end date must be after the start date' },
+  ACADEMICS_TERM_OUTSIDE_SESSION: {
+    status: 400,
+    title: 'Term dates must fall within the session',
+  },
+  ACADEMICS_SESSION_EXCLUDES_TERMS: {
+    status: 400,
+    title: 'The session dates would leave one of its terms outside',
+  },
+  ACADEMICS_SESSION_IS_CURRENT: {
+    status: 409,
+    title: 'Make another session current before deleting this one',
+  },
+  ACADEMICS_PERIOD_IN_USE: { status: 409, title: 'Records already use this session or term' },
   HOMEWORK_ALREADY_GRADED: {
     status: 409,
     title: 'This homework has already been marked, so it can no longer be changed',
@@ -552,6 +590,10 @@ export const ERROR_CATALOG = {
   CAMPUS_ARCHIVED: { status: 409, title: 'The campus is archived' },
   QUOTE_LOCKED: { status: 409, title: 'This quote is approved and can no longer be changed' },
   QUOTE_EMPTY: { status: 409, title: 'A quote needs at least one student' },
+  TRIAL_NOT_AVAILABLE: {
+    status: 409,
+    title: 'The free trial has ended or has no places left',
+  },
   CAMPUS_SHARED_OWNER_ONLY: {
     status: 403,
     title: 'Only the owner can add a record shared by all campuses',
@@ -636,8 +678,13 @@ const CANONICAL_BY_STATUS: Record<number, CanonicalCode> = {
 const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   AUTH_MFA_ALREADY_ENABLED: 'ALREADY_EXISTS',
   PEOPLE_USERNAME_TAKEN: 'ALREADY_EXISTS',
+  PEOPLE_ACCOUNT_SHARED: 'FAILED_PRECONDITION',
   PEOPLE_EMAIL_IN_USE: 'ALREADY_EXISTS',
   ACADEMICS_ROLL_NO_TAKEN: 'ALREADY_EXISTS',
+  ACADEMICS_SESSION_IS_CURRENT: 'FAILED_PRECONDITION',
+  ACADEMICS_PERIOD_IN_USE: 'FAILED_PRECONDITION',
+  TRIAL_NOT_AVAILABLE: 'FAILED_PRECONDITION',
+  PEOPLE_NO_GUARDIAN_EMAIL: 'FAILED_PRECONDITION',
   ACADEMICS_ALREADY_ENROLLED: 'ALREADY_EXISTS',
   FACE_ALREADY_ENROLLED: 'ALREADY_EXISTS',
   CAMPUS_CODE_TAKEN: 'ALREADY_EXISTS',
@@ -651,8 +698,14 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   PLAN_INSTITUTE_LIMIT: 'RESOURCE_EXHAUSTED',
   AUTH_PASSWORD_CHANGE_REQUIRED: 'FAILED_PRECONDITION',
   AUTH_EMAIL_VERIFICATION_REQUIRED: 'FAILED_PRECONDITION',
+  AUTH_PHONE_VERIFICATION_REQUIRED: 'FAILED_PRECONDITION',
   EMAIL_NOT_CONFIGURED: 'FAILED_PRECONDITION',
   EMAIL_NOT_SENT: 'UNAVAILABLE',
+  WHATSAPP_NOT_CONFIGURED: 'FAILED_PRECONDITION',
+  WHATSAPP_NOT_SENT: 'UNAVAILABLE',
+  WHATSAPP_NUMBER_NOT_FOUND: 'INVALID_ARGUMENT',
+  AUTH_PHONE_CODE_INCORRECT: 'INVALID_ARGUMENT',
+  AUTH_CONTACT_LOCKED: 'FAILED_PRECONDITION',
   TENANT_NOT_SELECTED: 'FAILED_PRECONDITION',
   CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
   STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',

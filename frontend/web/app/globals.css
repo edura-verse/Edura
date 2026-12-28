@@ -3393,6 +3393,7 @@ input[type="checkbox"].switch[data-flip="off"]::before {
 /* Card header with a "View details" link to the full page. */
 .card > header.card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -3454,6 +3455,10 @@ input[type="checkbox"].switch[data-flip="off"]::before {
   width: 220px;
   max-width: 100%;
   border-radius: 12px;
+}
+.pay-how {
+  margin: 0;
+  white-space: pre-line;
 }
 .pay-steps {
   margin: 0;
@@ -4457,9 +4462,6 @@ textarea {
   background: var(--surface-2);
   border-radius: var(--radius);
 }
-.reminder-pay figure {
-  margin: 0;
-}
 .reminder-pay img {
   display: block;
   width: 200px;
@@ -4468,17 +4470,8 @@ textarea {
   background: #fff;
   border-radius: var(--radius);
 }
-.reminder-pay figcaption {
-  margin-top: 4px;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
 .reminder-pay p {
   margin: 0;
-}
-.reminder-how {
-  font-size: 0.875rem;
-  white-space: pre-line;
 }
 .btn.whatsapp {
   color: #fff;
@@ -4904,7 +4897,8 @@ textarea {
   .no-print,
   .topbar,
   .sidebar,
-  .trial-band {
+  .trial-band,
+  .cookie-note {
     display: none !important;
   }
   .certificate {
@@ -8581,4 +8575,23 @@ html:has(.app, .portal) {
 }
 html:has(.app, .portal) body {
   font-size: 13px;
+}
+
+/* Free trial: what enrolling costs today, above the Student Store's form. */
+.trial-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f2d64b 35%, transparent);
+}
+
+/* Academic periods: a term and its actions, wrapping on a narrow screen. */
+.todo li.term-row {
+  flex-wrap: wrap;
+}
+.term-row > .row {
+  margin-left: auto;
 }

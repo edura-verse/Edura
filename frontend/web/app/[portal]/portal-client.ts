@@ -15,7 +15,9 @@ export async function portalSend(
         ? {}
         : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
-    const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    // A gateway in front (Cloudflare) replaces a 502–504 with its own text: no code to read.
+    const unreachable = res.status >= 502 && res.status <= 504 ? { code: 'NETWORK' } : {};
+    const data = res.status === 204 ? {} : await res.json().catch(() => unreachable);
     return { ok: res.ok, data };
   } catch {
     return { ok: false, data: { code: 'NETWORK' } };

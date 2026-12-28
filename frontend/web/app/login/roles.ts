@@ -16,7 +16,7 @@ export const ROLES: {
     icon: 'teacher',
     blurb: 'Classes, attendance, assignments and marks',
     hue: 'blue',
-    hint: 'Use the email and password your administrator gave you.',
+    hint: 'Use your email or username, and the password your administrator gave you.',
   },
   {
     slug: 'student',
@@ -40,7 +40,7 @@ export const ROLES: {
     icon: 'building',
     blurb: 'Run your organization or campus day to day',
     hue: 'red',
-    hint: 'Use the email and password the Owner gave you.',
+    hint: 'Use your email or username, and the password the Owner gave you.',
   },
   {
     slug: 'owner',

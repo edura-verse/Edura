@@ -140,6 +140,26 @@ describe('organizations', () => {
     expect((await me(cookie)).permissions).not.toContain('campuses:manage');
   });
 
+  it('an Institute Administrator added without an email signs in with a username', async () => {
+    const added = await h.call(
+      'POST',
+      `/org/institutes/${second}/admins`,
+      await ownerIn(h.A.institutionId),
+      { name: 'Rabia Institute' },
+    );
+    expect(added.statusCode, added.body).toBe(201);
+    const r = added.json() as { email: string | null; username: string; tempPassword: string };
+    expect(r).toMatchObject({ email: null, username: 'rabia.institute' });
+    const slug = await h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, async (tx) => {
+      const q = await tx.execute<{ slug: string }>(
+        sql`select slug from institutions where id = ${second}`,
+      );
+      return q.rows[0]?.slug ?? '';
+    });
+    const signIn = await h.login({ school: slug, username: r.username, password: r.tempPassword });
+    expect(signIn.cookie).toContain('edura_session=');
+  });
+
   it('plan limits and the bill count every institute', async () => {
     const before = (
       await h.ok<{ usage: { teachers: number } }>(

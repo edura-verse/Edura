@@ -24,7 +24,12 @@ export default async function NewTeacherPage() {
           their staff page.
         </p>
       </div>
-      <AddTeacherForm customRoles={custom} subjects={subjects ?? []} fields={defs ?? []} />
+      <AddTeacherForm
+        customRoles={custom}
+        subjects={subjects ?? []}
+        fields={defs ?? []}
+        code={s.institutionSlug ?? ''}
+      />
     </div>
   );
 }

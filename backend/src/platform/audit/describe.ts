@@ -389,7 +389,14 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'games.file_read': (m) =>
     `read a teaching document for Play and Learn${nm(m) ? ` in ${nm(m)}` : ''}${num(m, 'topics') === undefined ? '' : ` (${plural(num(m, 'topics') as number, 'topic')} found)`}`,
   'games.topic_published': (m) => `published ${the('game topic', m)}`,
+  'identity.contact_change_approved': (m) =>
+    `approved a change of ${person(m, 'someone')}'s ${m.field === 'phone' ? 'phone number' : 'email'}`,
+  'identity.contact_change_rejected': (m) =>
+    `declined a change of ${person(m, 'someone')}'s ${m.field === 'phone' ? 'phone number' : 'email'}`,
+  'identity.contact_change_requested': (m) =>
+    `asked to change their ${m.field === 'phone' ? 'phone number' : 'email'}`,
   'identity.contact_email_confirmed': () => 'confirmed their email',
+  'identity.contact_phone_confirmed': () => 'confirmed their WhatsApp number',
   'homework.created': (m) => `set ${the('homework', m)}`,
   'homework.graded': (m) => `graded ${the('homework', m)} for ${person(m, 'a student')}`,
   'homework.submitted': (m) => `handed in ${the('homework', m)}${m.late ? ' late' : ''}`,
@@ -653,6 +660,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'pathway.created': (m) => `created ${the('pathway', m)}`,
   'pathway.updated': (m) =>
     `updated ${the('pathway', m)}${s(m, 'status') ? ` (now ${words(s(m, 'status'))})` : ''}`,
+  'people.account_corrected': (m) =>
+    `corrected the ${s(m, 'fields').replace(', ', ' and ') || 'account details'} of ${who(m, 'a member')}`,
   'people.archived': (m) => `archived ${who(m, 'a member')}`,
   'people.note_added': (m) =>
     `added a ${s(m, 'category') ? `${words(s(m, 'category'))} ` : ''}note about ${nm(m) || 'a student'}`,
@@ -660,6 +669,12 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'people.pending_student_deleted': (m) => `deleted the pending student ${nm(m)}`.trim(),
   'people.relationship_set': (m) => `linked a guardian to ${nm(m) || 'a student'}`,
   'people.restored': (m) => `restored ${who(m, 'a member')}`,
+  'people.sign_in_emailed': (m) =>
+    `emailed the sign-in details of ${who(m, 'a student')} to a parent`,
+  'people.sign_in_sheet_made': (m) => {
+    const n = num(m, 'students');
+    return `made new sign-in details for ${n === undefined ? 'students' : plural(n, 'student')}`;
+  },
   'people.staff_added': (m) => `added staff member ${who(m, '')}`.trim(),
   'people.staff_profile_updated': (m) => `updated ${who(m, 'a staff member')}'s profile`,
   'people.student_added': (m) => `added student ${who(m, '')}`.trim(),
@@ -721,10 +736,16 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'quiz.settings_saved': (m) => `changed the settings of ${the('quiz', m)}`,
   'quote.deleted': (m) => `withdrew ${nm(m) ? `quote ${nm(m)}` : 'a quote'}`,
   'quote.forwarded': (m) => `sent ${nm(m) ? `quote ${nm(m)}` : 'a quote'} on to Edura`,
+  'quote.payment_proof_uploaded': (m) =>
+    `uploaded proof of payment for ${nm(m) ? `quote ${nm(m)}` : 'a quote'}`,
   'quote.posted': (m) =>
     `posted ${nm(m) ? `quote ${nm(m)}` : 'a quote'}${num(m, 'students') === undefined ? '' : ` for ${plural(num(m, 'students') as number, 'student')}`}`,
   'quote.returned': (m) => `returned ${nm(m) ? `quote ${nm(m)}` : 'a quote'}${reason(m)}`,
   'quote.student_removed': (m) => `removed a student from ${nm(m) ? `quote ${nm(m)}` : 'a quote'}`,
+  'quote.trial_enrolled': (m) => {
+    const n = num(m, 'students');
+    return `enrolled ${n === undefined ? 'students' : plural(n, 'student')} free during the trial`;
+  },
   'quote.students_added': (m) => `added students to ${nm(m) ? `quote ${nm(m)}` : 'a quote'}`,
   'requisition.approved': (m) => `approved ${the('requisition', m)}`,
   'requisition.created': (m) => `saved a draft of ${the('requisition', m)}`,
@@ -757,6 +778,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'section.created': (m) => `created ${the('section', m)}`,
   'section.deleted': (m) => `deleted ${the('section', m)}`,
   'session.created': (m) => `created ${the('academic year', m)}`,
+  'session.deleted': (m) => `deleted ${the('academic year', m)}`,
+  'session.updated': (m) => `updated ${the('academic year', m)}`,
   'session.set_current': (m) => `made ${nm(m) || 'an academic year'} the current academic year`,
   'settings.branding_saved': () => 'saved the organization’s branding (name, logo and colour)',
   'settings.domain_added': (m) =>
@@ -787,6 +810,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'subject.created': (m) => `added ${the('subject', m)}`,
   'subject.updated': (m) => `updated ${the('subject', m)}`,
   'term.created': (m) => `created ${the('term', m)}`,
+  'term.deleted': (m) => `deleted ${the('term', m)}`,
+  'term.updated': (m) => `updated ${the('term', m)}`,
   'term.set_current': (m) => `made ${nm(m) || 'a term'} the current term`,
   'timetable.entry_cleared': (m) =>
     `cleared a lesson from the timetable of ${nm(m) || 'a class'}${weekday(m)}`,

@@ -22,7 +22,7 @@ const doors = [
     'Teachers',
     'teacher',
     'Classes, attendance, assignments and marks',
-    'Use the email and password your organization’s administrator gave you.',
+    'Use your email or username, and the password your organization’s administrator gave you.',
     Edu.blue,
   ),
   Door(
@@ -46,7 +46,7 @@ const doors = [
     'Administrators',
     'building',
     'Run your institute or campus day to day',
-    'Use the email and password your organization’s Owner gave you.',
+    'Use your email or username, and the password your organization’s Owner gave you.',
     Edu.red,
   ),
   Door(
@@ -105,14 +105,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   bool get _student => _door?.slug == 'student';
-  bool get _guardian => _door?.slug == 'guardian';
 
-  /// Students always, guardians when they type a username rather than an email (spec 2026-12-15 §2.2).
-  bool get _byUsername =>
-      _student ||
-      (_guardian &&
-          _login.text.trim().isNotEmpty &&
-          !_login.text.contains('@'));
+  /// Students always; everyone else when they type a username rather than an email, which their
+  /// organization gave them when it had no email for them (spec 2026-12-15 §2.2).
+  bool get _byUsername => _student || (_login.text.trim().isNotEmpty && !_login.text.contains('@'));
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -349,28 +345,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            _Label(
-              _student
-                  ? 'Username'
-                  : (_guardian ? 'Email or username' : 'Email'),
-            ),
+            _Label(_student ? 'Username' : 'Email or username'),
             TextFormField(
               controller: _login,
-              keyboardType: _student || _guardian
-                  ? TextInputType.text
-                  : TextInputType.emailAddress,
+              keyboardType: _student ? TextInputType.text : TextInputType.emailAddress,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
-              onChanged: _guardian ? (_) => setState(() {}) : null,
+              onChanged: _student ? null : (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: _student ? null : 'you@institute.edu.pk',
               ),
               validator: (v) {
                 final s = (v ?? '').trim();
                 if (s.isEmpty)
-                  return _student
-                      ? 'Enter your username.'
-                      : 'Enter your email.';
+                  return _student ? 'Enter your username.' : 'Enter your email or username.';
                 final email = RegExp(
                   r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
                 ); // the backend refuses "a@b"
@@ -380,13 +368,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               },
             ),
             const SizedBox(height: 16),
-            if (_guardian && _byUsername) ...[
+            if (!_student && _byUsername) ...[
               const _Label('Organization code'),
               TextFormField(
                 controller: _school,
                 autofillHints: const [AutofillHints.organizationName],
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(hintText: 'alpha-academy'),
+                decoration: const InputDecoration(
+                  hintText: 'alpha-academy',
+                  helperText: 'Only needed with a username.',
+                ),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? 'Enter your organization code.'
                     : null,

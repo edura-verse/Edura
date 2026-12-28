@@ -21,10 +21,12 @@ export interface Session {
   mfaRequired: boolean;
   mfaVerified: boolean;
   mustChangePassword: boolean;
-  /** A username account that must confirm an email first (spec 2026-12-15 §2.3). */
+  /** Must confirm an email and number first (everyone but the Super Admin, spec 2026-12-15 §2.3). */
   mustVerifyEmail: boolean;
   /** "Do this later" is still on offer on the confirm-email screen. */
   canDeferEmail: boolean;
+  /** The server can send codes on WhatsApp, so the number is confirmed too. */
+  whatsappCodes: boolean;
   /** When an email put off with "Do this later" must be confirmed by (null otherwise). */
   emailDueAt: string | null;
   roles: string[];
@@ -115,9 +117,10 @@ export async function requireSession(
   const session = await getSession();
   if (!session) unauthorized(); // 401 page (proxy.ts normally sends signed-out visitors to sign in)
   if (session.mustChangePassword && !opts.allowPasswordChange) redirect('/change-password');
-  // Then a username account confirms an email (the API refuses everything else until then).
+  // Then a username account adds its number and email, in a pop-up over the dashboard (the API
+  // refuses everything else until then).
   if (session.mustVerifyEmail && !session.mustChangePassword && !opts.allowEmailVerification)
-    redirect('/verify-email');
+    redirect('/dashboard');
   const step = firstRunStep(session);
   if (step === 'two-step' && !opts.allowTwoStepSetup) redirect(stepPath(step));
   if (step === 'branding' && !opts.allowBranding) redirect(stepPath(step));

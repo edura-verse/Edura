@@ -341,6 +341,7 @@ describe('every audit action has wording', () => {
     // os-s2: what became of an online payment message
     'fees.online_payment_': ['received', 'applied', 'ignored', 'failed', 'duplicate'],
     'results.paper_': ['returned', 'approved'],
+    'identity.contact_change_': ['approved', 'rejected'],
   };
   // Passed through a helper (`repost(..., 'quote.students_added')`), which the scan cannot see into.
   const VIA_HELPER = [

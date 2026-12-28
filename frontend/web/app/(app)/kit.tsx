@@ -31,6 +31,9 @@ export interface Field {
   max?: number;
   maxLength?: number;
   step?: string;
+  /** The first and last day a date field offers (YYYY-MM-DD). */
+  minDate?: string;
+  maxDate?: string;
   defaultValue?: string | number | boolean | string[];
   /** Rupees typed by the person, sent as paisa. */
   money?: boolean;
@@ -106,9 +109,12 @@ export function DataForm({
   reset = true,
   campus,
   hint,
+  errors,
 }: {
   endpoint: string;
   method?: 'POST' | 'PUT' | 'PATCH';
+  /** This form's own wording for server error codes. */
+  errors?: Record<string, string>;
   fields: Field[];
   submit: string;
   /** Fixed values added to the body (ids from the page). */
@@ -184,7 +190,7 @@ export function DataForm({
       );
       setMsg({
         ok: false,
-        text: fieldProblems(res.data, labels) ?? messageFor(res.data.code),
+        text: fieldProblems(res.data, labels) ?? messageFor(res.data.code, errors),
       });
     }
   }
@@ -289,6 +295,8 @@ export function FieldInput({ fd }: { fd: Field }) {
           required={fd.required}
           placeholder={fd.placeholder}
           defaultValue={fd.defaultValue as string | undefined}
+          min={fd.minDate}
+          max={fd.maxDate}
         />
       ) : t === 'time' ? (
         <TimeInput

@@ -4,10 +4,11 @@ import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AuthContext, ResolveOpts, SessionResolver } from '../../../platform/authz/access.js';
 import { type Codec, SharedCache } from '../../../platform/cache/shared-cache.js';
 import type { Env } from '../../../platform/config/env.js';
-import { ENV } from '../../../platform/config/tokens.js';
+import { ENV, WHATSAPP_CODES } from '../../../platform/config/tokens.js';
 import { Db } from '../../../platform/db/db.js';
 import { contactEmailGateOn } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import type { WhatsAppCodePort } from '../../../platform/whatsapp/codes.js';
 import { TenancyService } from '../../tenancy/application/tenancy.service.js';
 import { institutions, memberships } from '../../tenancy/infrastructure/schema.js';
 import { credentials, sessions, users } from '../infrastructure/schema.js';
@@ -96,7 +97,7 @@ export interface NewSession {
 
 @Injectable()
 export class SessionService implements SessionResolver {
-  /** Whether username accounts must confirm an email (spec 2026-12-15 §2.3). */
+  /** Whether people confirm their email and number at first sign-in (spec 2026-12-15 §2.3). */
   private readonly emailGate: boolean;
 
   constructor(
@@ -104,6 +105,7 @@ export class SessionService implements SessionResolver {
     @Inject(TenancyService) private readonly tenancy: TenancyService,
     @Inject(AccessCache) private readonly accessCache: AccessCache,
     @Inject(ENV) env: Env,
+    @Inject(WHATSAPP_CODES) private readonly whatsapp: WhatsAppCodePort | null,
   ) {
     this.emailGate = contactEmailGateOn(env);
   }
@@ -148,7 +150,8 @@ export class SessionService implements SessionResolver {
           session: sessions,
           userStatus: users.status,
           mustChange: credentials.mustChangePassword,
-          noEmail: sql<boolean>`${users.email} is null and ${users.contactEmailVerifiedAt} is null`,
+          emailVerified: sql<boolean>`${users.contactEmailVerifiedAt} is not null`,
+          phoneVerified: sql<boolean>`${users.contactPhoneVerifiedAt} is not null`,
           emailDueAt: users.contactEmailDueAt,
           // Same effect as Db.withUser, without its extra round trip: the user context (which
           // memberships RLS reads) is set from the session row the token matched.
@@ -217,7 +220,8 @@ export class SessionService implements SessionResolver {
       return {
         session,
         mustChange: s.mustChange,
-        mustVerify: s.noEmail,
+        emailVerified: s.emailVerified,
+        phoneVerified: s.phoneVerified,
         emailDueAt: s.emailDueAt,
         live,
         institutionId,
@@ -229,7 +233,6 @@ export class SessionService implements SessionResolver {
     // A key always works at the member's default level (organization level when allowed).
     const campusChoice = session.kind === 'mcp' ? null : session.activeCampusId;
 
-    const emailPending = this.emailGate && (found.mustVerify ?? false);
     let ctx: AuthContext = {
       sessionId: session.id,
       userId: session.userId,
@@ -239,8 +242,7 @@ export class SessionService implements SessionResolver {
       mfaRequired: false,
       roles: [],
       mustChangePassword: found.mustChange ?? false,
-      mustVerifyEmail: emailPending && !(found.emailDueAt && found.emailDueAt > now),
-      ...(emailPending ? { emailDueAt: found.emailDueAt } : {}),
+      mustVerifyEmail: false,
       campusId: null,
       orgLevel: false,
       canOrgLevel: false,
@@ -257,6 +259,14 @@ export class SessionService implements SessionResolver {
       );
       ctx = { ...ctx, ...access, institutionId, institutionSlug: live.slug, membershipId };
       if (live.status === 'alumni') ctx.readOnly = true;
+      // Everyone but the Super Admin confirms an email, and a number too where codes can be sent
+      // to one. Decided after the roles are known, so an Owner is never held. (The names say
+      // "email" because the web and mobile apps already read them.)
+      const confirmed = found.emailVerified && (found.phoneVerified || !this.whatsapp);
+      if (this.emailGate && !confirmed && !ctx.roles.includes('owner')) {
+        ctx.mustVerifyEmail = !(found.emailDueAt && found.emailDueAt > now);
+        ctx.emailDueAt = found.emailDueAt;
+      }
     }
     return ctx;
   }

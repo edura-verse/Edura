@@ -20,7 +20,7 @@ export async function StoreView({ quote, forms }: { quote?: string; forms?: numb
   const owner = session.roles.includes('owner');
   const campusName = (id: string) =>
     session.campuses.length > 1 ? session.campuses.find((c) => c.id === id)?.name : undefined;
-  const [classes, students, defs, quotes] = await Promise.all([
+  const [classes, students, defs, quotes, trial] = await Promise.all([
     // The class field: the current year's classes (the student is placed there once paid for).
     apiGet<{ id: string; name: string; sectionName: string }[]>('/academics/classes'),
     apiGet<
@@ -40,7 +40,11 @@ export async function StoreView({ quote, forms }: { quote?: string; forms?: numb
     // for approval, so a campus administrator is only offered quotes still waiting for the super
     // admin: one already with Edura may be paid, and only the super admin sees how to pay.
     existing ? null : apiGet<(Quote & { campusId: string })[]>('/quotes'),
+    // Free places of a running trial: students who fit need no quote and sign in at once.
+    apiGet<{ left: number | null; limit: number }>('/quotes/trial'),
   ]);
+  const free =
+    trial?.left != null && trial.left > 0 ? { left: trial.left, limit: trial.limit } : null;
   const open: OpenQuote[] = (quotes ?? []).flatMap((q) =>
     q.kind === 'students' && (q.status === 'awaiting_owner' || (owner && q.status === 'submitted'))
       ? [
@@ -68,8 +72,12 @@ export async function StoreView({ quote, forms }: { quote?: string; forms?: numb
       <p>
         {existing
           ? `Tick students who are already added, or fill in new ones. ${existing.label} is re-priced${owner ? ' and stays with Edura' : ' and goes to your super admin again'}.`
-          : `Choose how many students you want to enrol, fill in a form for each, and post the quote.${owner ? ' Your quotes go straight to Edura for payment.' : ' Your super admin approves it before it goes to Edura for payment.'}`}{' '}
-        Students can sign in once the payment is approved.
+          : free
+            ? 'Choose how many students you want to enrol and fill in a form for each.'
+            : `Choose how many students you want to enrol, fill in a form for each, and post the quote.${owner ? ' Your quotes go straight to Edura for payment.' : ' Your super admin approves it before it goes to Edura for payment.'}`}{' '}
+        {free
+          ? 'While your free trial has places, they can sign in at once.'
+          : 'Students can sign in once the payment is approved.'}
       </p>
     </div>
   );
@@ -79,6 +87,9 @@ export async function StoreView({ quote, forms }: { quote?: string; forms?: numb
     <div className="page-head-row">
       {head}
       <div className="row">
+        <Link className="btn secondary" href="/students/import">
+          Import students
+        </Link>
         <Link className="btn ghost" href="/quotes">
           My quotes
         </Link>
@@ -93,7 +104,19 @@ export async function StoreView({ quote, forms }: { quote?: string; forms?: numb
         </Link>
       )}
       {header}
+      {free && (
+        <div className="trial-strip" role="status">
+          <strong>
+            Free during your trial: {free.left} of {free.limit} places left
+          </strong>
+          <span>
+            No quote and no payment. You are asked to pay for these students after the trial ends;
+            they keep signing in meanwhile.
+          </span>
+        </div>
+      )}
       <StoreForm
+        trialLeft={trial?.left ?? null}
         schoolCode={session.institutionSlug ?? ''}
         price={{
           ...priceToday(plan),

@@ -29,7 +29,7 @@ const STATUS: Record<string, [string, string]> = {
   active: ['Active', 'ok'],
   pending_payment: ['Pending payment', 'warn'],
   invited: ['Invited', ''],
-  suspended: ['Suspended', 'warn'],
+  suspended: ['Deactivated', 'warn'],
   removed: ['Removed', ''],
 };
 
@@ -104,9 +104,11 @@ export function PrintButton() {
 export function ResetPasswordButton({
   membershipId,
   name,
+  username,
 }: {
   membershipId: string;
   name: string;
+  username?: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState(false);
@@ -163,7 +165,10 @@ export function ResetPasswordButton({
           <>
             <CredentialsCard
               title={`New password for ${name}`}
-              rows={[{ label: 'Temporary password', value: password, secret: true }]}
+              rows={[
+                ...(username ? [{ label: 'Username', value: username }] : []),
+                { label: 'Temporary password', value: password, secret: true },
+              ]}
               note="Shown once. They must change it the next time they sign in."
             />
             <div className="row">

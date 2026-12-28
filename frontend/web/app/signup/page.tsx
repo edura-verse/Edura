@@ -35,7 +35,7 @@ export default async function SignUp({
             <ol>
               <li>Three quick questions about your size, so we can suggest a plan.</li>
               <li>Pick the plan. Every plan is free for 14 days.</li>
-              <li>Create your Owner login and confirm your email with a code.</li>
+              <li>Create your Owner login and confirm your email and number.</li>
             </ol>
             <MarginNote>takes about 2 minutes</MarginNote>
           </aside>

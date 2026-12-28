@@ -73,7 +73,16 @@ export function OwnerDecision({
 }
 
 /** Withdraws the quote and deletes its pending student accounts. */
-export function DeleteQuote({ id, label }: { id: string; label: string }) {
+export function DeleteQuote({
+  id,
+  label,
+  enrolled,
+}: {
+  id: string;
+  label: string;
+  /** Some are in school already (enrolled free during the trial): those are kept. */
+  enrolled: boolean;
+}) {
   const router = useRouter();
   const [err, setErr] = useState<string | null>(null);
   return (
@@ -84,7 +93,9 @@ export function DeleteQuote({ id, label }: { id: string; label: string }) {
         onClick={async () => {
           if (
             !window.confirm(
-              `Delete ${label}? Every student on it is removed (their accounts were never paid for).`,
+              enrolled
+                ? `Delete ${label}? Students enrolled free during the trial stay and can still sign in; you are asked to pay for them again. Any student still waiting for payment is removed.`
+                : `Delete ${label}? Every student on it is removed (their accounts were never paid for).`,
             )
           )
             return;
@@ -101,5 +112,115 @@ export function DeleteQuote({ id, label }: { id: string; label: string }) {
         </p>
       )}
     </>
+  );
+}
+
+const PROOF_MAX = 2 * 1024 * 1024;
+const PROOF_ERRORS: Record<string, string> = {
+  PAYLOAD_TOO_LARGE: 'That file is over 2 MB. Upload a smaller one.',
+  UNSUPPORTED_MEDIA_TYPE: 'Upload a PNG or JPEG screenshot, or a PDF.',
+  RESOURCE_NOT_FOUND: 'This quote is no longer waiting for payment. Reload the page.',
+};
+
+/** Super admin: the screenshot or PDF of the payment, kept on the quote for Edura. */
+export function ProofUpload({ id, uploadedOn }: { id: string; uploadedOn: string | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function upload(file: File) {
+    setErr(null);
+    if (file.size > PROOF_MAX) return setErr(PROOF_ERRORS.PAYLOAD_TOO_LARGE as string);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/quotes/${id}/proof`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: file,
+      });
+      if (res.ok) router.refresh();
+      else {
+        const body = (await res.json().catch(() => ({}))) as { code?: string };
+        setErr(messageFor(body.code, PROOF_ERRORS));
+      }
+    } catch {
+      setErr(messageFor('NETWORK'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack-sm">
+      <label>
+        Proof of payment (PNG, JPEG or PDF, up to 2 MB)
+        <input
+          type="file"
+          accept="image/png,image/jpeg,application/pdf"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void upload(file);
+          }}
+        />
+      </label>
+      <p role="status" className="muted">
+        {busy
+          ? 'Uploading…'
+          : uploadedOn && (
+              <>
+                Uploaded {uploadedOn} ·{' '}
+                <a href={`/api/quotes/${id}/proof`} target="_blank" rel="noreferrer">
+                  View
+                </a>
+              </>
+            )}
+      </p>
+      {err && (
+        <p role="alert" className="alert">
+          {err}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Free trial with places left: enrol this quote's students without paying. */
+export function TakeFree({ id }: { id: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <section className="card card-body stack-sm">
+      <h2>Your free trial has places for these students</h2>
+      <p>
+        Enrol them now without paying. This quote is withdrawn; you are asked to pay after the trial
+        ends.
+      </p>
+      <button
+        type="button"
+        className="btn fit"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          const r = await send('POST', `/quotes/${id}/free`, {});
+          if (r.ok) router.replace('/students');
+          else {
+            setBusy(false);
+            setErr(messageFor(r.data.code, OWN));
+          }
+        }}
+      >
+        Enrol free during trial
+      </button>
+      {err && (
+        <p role="alert" className="alert">
+          {err}
+        </p>
+      )}
+    </section>
   );
 }

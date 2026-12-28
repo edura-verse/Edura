@@ -96,6 +96,8 @@ const OPEN_ON_PURPOSE = new Set<string>([
   'POST /signup',
   'POST /signup/email-code', // owner 2026-12-16: the owner's email is confirmed first
   'POST /signup/email-code/verify',
+  'POST /signup/phone-code', // owner 2026-12-26: then the owner's number, on WhatsApp
+  'POST /signup/phone-code/verify',
   'POST /webhooks/comms/:channel/:institutionId',
 ]);
 

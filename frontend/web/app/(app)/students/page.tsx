@@ -20,6 +20,15 @@ export default async function StudentsPage() {
         </div>
         <div className="row">
           {canManage && (
+            <Link
+              className="btn secondary"
+              href="/students/import"
+              {...hintProps('students.import')}
+            >
+              Import students
+            </Link>
+          )}
+          {canManage && (
             <Link className="btn secondary" href="/students/tools" {...hintProps('students.tools')}>
               Import, export, bulk
             </Link>

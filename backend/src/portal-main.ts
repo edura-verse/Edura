@@ -18,6 +18,7 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -184,6 +185,19 @@ class PortalController {
   @Get('quotes/:id')
   quote(@StaffParam() s: Staff, @Param('id') id: string) {
     return this.svc.getQuote(s, uid.parse(id));
+  }
+
+  @UseGuards(StaffGuard)
+  @Get('quotes/:id/proof')
+  async quoteProof(
+    @StaffParam() s: Staff,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const p = await this.svc.quoteProof(s, uid.parse(id));
+    reply.header('content-type', p.type).header('content-disposition', 'inline');
+    reply.header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store');
+    return new StreamableFile(p.file);
   }
 
   @UseGuards(StaffGuard)

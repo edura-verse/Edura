@@ -3,13 +3,16 @@ import { hintProps } from '../../../../lib/hints';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PageHead } from '../../ui';
 import { BulkArchive, type Person } from './bulk-archive';
+import { SignInSheet } from './sign-in-sheet';
 
 export const metadata = { title: 'Import, export and bulk actions' };
 
 export default async function ToolsPage() {
-  await requirePermission('people:manage');
+  const session = await requirePermission('people:manage');
   const [active, archived] = await Promise.all([
-    apiGet<Person[]>('/people/students').then((r) => r ?? []),
+    apiGet<(Person & { className: string | null; sectionName: string | null; campusId: string })[]>(
+      '/people/students',
+    ).then((r) => r ?? []),
     apiGet<Person[]>('/people/students?archived=true').then((r) => r ?? []),
   ]);
   return (
@@ -20,7 +23,21 @@ export default async function ToolsPage() {
         </p>
       </div>
       <PageHead title="Import, export and bulk actions" />
-      <div className="grid-2">
+      <SignInSheet
+        schoolCode={session.institutionSlug ?? ''}
+        students={active.map((r) => ({
+          userId: r.userId,
+          group: [
+            r.className ? [r.className, r.sectionName].filter(Boolean).join(' · ') : null,
+            session.campuses.length > 1
+              ? session.campuses.find((c) => c.id === r.campusId)?.name
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }))}
+      />
+      <div className="grid-2 no-print">
         <section className="card">
           <header className="card-head">
             <h2>Export to Excel</h2>
@@ -53,8 +70,8 @@ export default async function ToolsPage() {
           </header>
           <div className="card-body stack-sm">
             <p className="muted">
-              Add many people from the list you already have, as a PDF or a CSV file, whatever its
-              columns are called. Every row is checked first and you see exactly what is wrong
+              Add many people from the list you already have, as an Excel, CSV or PDF file, whatever
+              its columns are called. Every row is checked first and you see exactly what is wrong
               before anything is added.
             </p>
             <div className="row">
@@ -68,7 +85,9 @@ export default async function ToolsPage() {
           </div>
         </section>
       </div>
-      <BulkArchive active={active} archived={archived} />
+      <div className="no-print">
+        <BulkArchive active={active} archived={archived} />
+      </div>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { SecurityService } from '../../../platform/security/security.service.js';
 import { PeopleService } from '../application/people.service.js';
+import { SignInService } from '../application/sign-in.service.js';
 
 // Pakistani mobile numbers: 03xx xxxxxxx, +92 3xx xxxxxxx, 0092 / 92 prefixes. Stored as +923xxxxxxxxx.
 const phone = z
@@ -57,7 +58,13 @@ const staffProfile = z.object({
 });
 /** Adding someone: the details are asked up front, and the monthly salary is compulsory. */
 const newStaffDetails = staffProfile.extend({ salaryMinor: salary });
-const teacherBody = z.object({ name, email, campusId, details: newStaffDetails });
+// Without an email a staff member gets a username; they add their own at first sign-in.
+const teacherBody = z.object({
+  name,
+  email: email.optional(),
+  campusId,
+  details: newStaffDetails,
+});
 /** A parent's details: all optional (spec 2026-12-15 §2.2); without an email the parent gets a username. */
 const guardianForm = z
   .object({ name: name.optional(), email: email.optional(), phone: phone.optional() })
@@ -79,6 +86,8 @@ export const importRow = z.object({
 /** One enrolment form (Add student, and each form in the Student Store). */
 export const studentForm = z.object({
   name,
+  email: email.optional(),
+  phone: phone.optional(),
   username: z
     .string()
     .trim()
@@ -95,6 +104,8 @@ export const studentForm = z.object({
 });
 const studentBody = z.object({
   name,
+  email: email.optional(),
+  phone: phone.optional(),
   username: z
     .string()
     .trim()
@@ -113,7 +124,7 @@ const studentBody = z.object({
 
 export const staffBody = z.object({
   name,
-  email,
+  email: email.optional(),
   roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   campusId,
   details: newStaffDetails,
@@ -153,6 +164,7 @@ export class PeopleController {
   constructor(
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(SecurityService) private readonly security: SecurityService,
+    @Inject(SignInService) private readonly signIn: SignInService,
   ) {}
 
   private actor = actorOf;
@@ -249,6 +261,40 @@ export class PeopleController {
   addStudent(@Auth() a: AuthContext, @Body() raw: unknown) {
     const { campusId: c, ...body } = studentBody.parse(raw);
     return this.people.addStudent(actorIn(a, c), body);
+  }
+
+  /** Printable sign-in details (new temporary passwords) for students who never set their own. */
+  @RequirePermission('people:manage')
+  @Post('students/sign-in-sheet')
+  @HttpCode(200)
+  signInSheet(@Auth() a: AuthContext, @Body() raw: unknown) {
+    const { userIds } = z.object({ userIds: z.array(uid).min(1).max(500) }).parse(raw);
+    return this.signIn.sheet(this.actor(a), a.permissions, userIds);
+  }
+
+  @RequirePermission('people:manage')
+  @Post('students/:userId/send-sign-in')
+  @HttpCode(200)
+  sendSignIn(@Auth() a: AuthContext, @Param('userId') id: string) {
+    return this.signIn.sendToParent(this.actor(a), a.permissions, uid.parse(id));
+  }
+
+  /** Name (staff and students) or email (Super Admin only) typed wrongly. */
+  @RequirePermission('people:manage')
+  @Patch(':userId/account')
+  @HttpCode(204)
+  async account(@Auth() a: AuthContext, @Param('userId') id: string, @Body() raw: unknown) {
+    const body = z
+      .object({ name: name.nullish(), email: email.nullish() })
+      .refine((b) => b.name || b.email, 'nothing to change')
+      .parse(raw);
+    await this.signIn.correct(
+      this.actor(a),
+      a.permissions,
+      a.roles.includes('owner'),
+      uid.parse(id),
+      { name: body.name ?? undefined, email: body.email ?? undefined },
+    );
   }
 
   @RequirePermission('people:manage')

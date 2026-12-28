@@ -177,7 +177,7 @@ export const FEATURES: Feature[] = [
     href: '/students/import',
     perm: 'people:manage',
     about:
-      'Adds a whole list of students, or of staff, at once from the list you already have: a PDF or a CSV file.',
+      'Adds a whole list of students, or of staff, at once from the list you already have: an Excel (.xlsx), CSV or PDF file.',
   },
   {
     title: 'Export, bulk archive and restore',
@@ -185,7 +185,7 @@ export const FEATURES: Feature[] = [
     href: '/students/tools',
     perm: 'people:manage',
     about:
-      'Downloads your student list as an Excel file, and lets you archive or restore many students in one go (for example, a graduating class).',
+      'Downloads your student list as an Excel file, prints sign-in details for a whole class, and lets you archive or restore many students in one go (for example, a graduating class).',
   },
   {
     title: 'Student profile, family and notes',
@@ -314,6 +314,13 @@ export const FEATURES: Feature[] = [
     href: '/hr/my',
     role: 'staff',
     about: 'Your own employment details and the documents HR holds for you, view only.',
+  },
+  {
+    title: 'Contact changes',
+    path: 'People → Contact Changes',
+    href: '/contact-changes',
+    perm: 'billing:manage',
+    about: 'Where a person asks for a correction when the email or number typed for them is wrong.',
   },
   {
     title: 'Academic periods (sessions and terms)',

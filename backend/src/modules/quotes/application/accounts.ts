@@ -58,6 +58,45 @@ async function dropMembership(tx: Tx, userId: string, membershipId: string) {
 }
 
 /**
+ * Free trial: pending students become active without a quote, their guardians with them. The
+ * placement trigger (migration 0018) puts each in the class chosen on their form. `free_trial_at`
+ * is what the owner is asked to pay for once the trial is over.
+ */
+export async function activateTrialStudents(tx: Tx, institutionId: string, userIds: string[]) {
+  if (!userIds.length) return;
+  const ids = sql.join(
+    userIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  await tx.execute(sql`
+    update students set free_trial_at = now()
+    where institution_id = ${institutionId} and user_id in (${ids})`);
+  await tx.execute(sql`
+    update memberships set status = 'active'
+    where institution_id = ${institutionId} and status = 'pending_payment'
+      and (user_id in (${ids}) or user_id in (
+        select guardian_user_id from guardian_links
+        where institution_id = ${institutionId} and student_user_id in (${ids})))`);
+}
+
+/**
+ * Takes a student off a quote that is not approved. One ordered and never paid for is deleted with
+ * it; one already studying free since the trial only leaves the quote.
+ */
+export async function releaseStudent(tx: Tx, institutionId: string, userId: string) {
+  const [s] = (
+    await tx.execute<{ free: boolean }>(sql`
+      select (s.free_trial_at is not null and m.status <> 'pending_payment') as free
+      from students s
+      join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
+      where s.institution_id = ${institutionId} and s.user_id = ${userId}`)
+  ).rows;
+  if (!s?.free) return deletePendingStudent(tx, institutionId, userId);
+  await tx.execute(sql`
+    delete from quote_lines where institution_id = ${institutionId} and student_user_id = ${userId}`);
+}
+
+/**
  * Approval (internal portal): the quote's students and their guardians become active. A trigger
  * places each student in the class chosen on their form (migration 0018).
  */

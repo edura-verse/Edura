@@ -108,7 +108,12 @@ export default async function CampusesPage() {
                 </ul>
               )}
               {c.status === 'active' && (
-                <AppointForm campusId={c.id} campusName={c.name} candidates={candidates} />
+                <AppointForm
+                  campusId={c.id}
+                  campusName={c.name}
+                  candidates={candidates}
+                  code={s.institutionSlug ?? ''}
+                />
               )}
               <details>
                 <summary>Rename or change address</summary>

@@ -37,4 +37,6 @@ export interface PortalQuote {
   returnedReason: string | null;
   paymentReference: string | null;
   decidedAt: string | null;
+  /** When the school uploaded its proof of payment. */
+  proofAt: string | null;
 }

@@ -6,7 +6,7 @@ import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../l
 import { PasswordInput } from '../password-input';
 import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
 
-type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 const STEPS = [
   'Organization details',
   'Students',
@@ -15,13 +15,17 @@ const STEPS = [
   'Choose a plan',
   'Create your login',
   'Confirm your email',
+  'Confirm your number',
 ] as const;
 const PLAN_STEP = 5;
 const LOGIN_STEP = 6;
 /** Owner 2026-12-16: a code goes to the owner's email before the organization is made. */
 const VERIFY_STEP = 7;
+/** The WhatsApp code; skipped where the server has no WhatsApp sender. */
+const PHONE_STEP = 8;
 /** This tab's sign-up code (lib/email-code.ts). */
 const CODE_KEY = 'signup';
+const PHONE_KEY = 'signup-phone';
 
 type SizeKey = 'students' | 'teachers' | 'campuses';
 /** Steps 2-4: one question per page, answered with range cards cut at the plans' limits. */
@@ -77,6 +81,19 @@ const MESSAGES: Record<string, [string, Step]> = {
     'We could not send the email. Check the address and try again in a few minutes.',
     LOGIN_STEP,
   ],
+  AUTH_PHONE_CODE_INCORRECT: [
+    'That code is wrong or has expired. Check WhatsApp, or press Send a new code.',
+    PHONE_STEP,
+  ],
+  AUTH_PHONE_VERIFICATION_REQUIRED: [
+    'Please confirm your number: press Create organization to get a code.',
+    LOGIN_STEP,
+  ],
+  WHATSAPP_NOT_SENT: [
+    'We could not send the WhatsApp message. Check the number and try again in a few minutes.',
+    LOGIN_STEP,
+  ],
+  WHATSAPP_NUMBER_NOT_FOUND: ['That number is not on WhatsApp. Check it.', LOGIN_STEP],
   ORIGIN_NOT_ALLOWED: ['This page is not allowed to sign up. Reload and try again.', LOGIN_STEP],
 };
 
@@ -94,6 +111,7 @@ const FIELD_MESSAGES: Record<string, [string, Step]> = {
   students: ['Please choose how many students you have.', 2],
   teachers: ['Please choose how many teachers you have.', 3],
   adminName: ['Please enter your name.', LOGIN_STEP],
+  ownerPhone: ['Please enter your WhatsApp number, like 0300 1234567.', LOGIN_STEP],
   email: ['Please enter a valid email address.', LOGIN_STEP],
   password: [
     'Your password must be at least 10 characters and different from your email.',
@@ -154,6 +172,10 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
     return () => clearTimeout(t);
   }, [resendIn]);
+  // The owner's own WhatsApp number (starts as the organization's) and its confirmed proof.
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [phoneEdited, setPhoneEdited] = useState(false);
+  const [phoneProof, setPhoneProof] = useState<{ phone: string; value: string } | null>(null);
   const details = useRef<HTMLFieldSetElement>(null);
   const chosen = plans.find((p) => p.key === planKey);
   const recommended = recommendPlan(plans, need);
@@ -209,7 +231,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (step !== LOGIN_STEP && step !== VERIFY_STEP) return next(); // Enter on step 1 = Next
+    // Enter on step 1 = Next
+    if (step !== LOGIN_STEP && step !== VERIFY_STEP && step !== PHONE_STEP) return next();
     setBusy(true);
     setError(null);
     const f = new FormData(e.currentTarget);
@@ -243,6 +266,31 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         rememberCode(CODE_KEY, null);
         setProof({ email, value: emailProof });
       }
+      const phone = ownerPhone.trim();
+      let numberProof = phoneProof?.phone === phone ? phoneProof.value : undefined;
+      // Came Back while the code for this number still works: don't send another.
+      if (!numberProof && step !== PHONE_STEP && liveCode(PHONE_KEY)?.email === phone) {
+        setResent(false);
+        return go(PHONE_STEP);
+      }
+      if (!numberProof && step === PHONE_STEP) {
+        const r = await post('/api/signup/phone-code/verify', { phone, code: text('phoneCode') });
+        if (!r.ok) return await fail(r);
+        numberProof = ((await r.json()) as { phoneProof: string }).phoneProof;
+        rememberCode(PHONE_KEY, null);
+        setPhoneProof({ phone, value: numberProof });
+      } else if (!numberProof) {
+        const r = await post('/api/signup/phone-code', { phone });
+        if (!r.ok) return await fail(r);
+        // required: false = no WhatsApp sender, so no code is asked.
+        if (((await r.json()) as { required: boolean }).required) {
+          // `email` is just "what the code went to" here (lib/email-code.ts).
+          rememberCode(PHONE_KEY, { email: phone, at: Date.now() });
+          setResent(false);
+          setResendIn(RESEND_WAIT_S);
+          return go(PHONE_STEP);
+        }
+      }
       const res = await post('/api/signup', {
         organizationName: text('organizationName'),
         type: text('type'),
@@ -258,6 +306,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         students: need.students,
         teachers: need.teachers,
         emailProof,
+        ownerPhone: phone,
+        phoneProof: numberProof,
       });
       if (res.ok) {
         rememberCode(CODE_KEY, null);
@@ -280,9 +330,14 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
     setError(null);
     setResent(false);
     try {
-      const r = await post('/api/signup/email-code', { email: sentTo });
+      const r =
+        step === PHONE_STEP
+          ? await post('/api/signup/phone-code', { phone: ownerPhone.trim() })
+          : await post('/api/signup/email-code', { email: sentTo });
       if (r.ok) {
-        rememberCode(CODE_KEY, { email: sentTo, at: Date.now() });
+        if (step === PHONE_STEP)
+          rememberCode(PHONE_KEY, { email: ownerPhone.trim(), at: Date.now() });
+        else rememberCode(CODE_KEY, { email: sentTo, at: Date.now() });
         setResent(true);
         setResendIn(RESEND_WAIT_S);
         return;
@@ -293,7 +348,8 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         setResendIn(wait);
         setError(`Too many codes asked for. You can ask for another in ${waitText(wait)}.`);
       } else {
-        setError((MESSAGES[body.code ?? ''] ?? MESSAGES.EMAIL_NOT_SENT)[0]);
+        const fallback = step === PHONE_STEP ? MESSAGES.WHATSAPP_NOT_SENT : MESSAGES.EMAIL_NOT_SENT;
+        setError((MESSAGES[body.code ?? ''] ?? fallback)[0]);
       }
     } catch {
       setError('Could not reach the server. Please try again.');
@@ -414,7 +470,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         method="post"
         onSubmit={onSubmit}
         className="form card card-body narrow signup-steps"
-        hidden={step !== 1 && step !== LOGIN_STEP && step !== VERIFY_STEP}
+        hidden={step !== 1 && step !== LOGIN_STEP && step !== VERIFY_STEP && step !== PHONE_STEP}
       >
         <fieldset ref={details} hidden={step !== 1}>
           <h2 data-form="FORM A-1 · REGISTRATION OF AN ORGANIZATION" data-no="0001">
@@ -498,6 +554,9 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
                 name="phone"
                 type="tel"
                 autoComplete="tel"
+                onChange={(e) => {
+                  if (!phoneEdited) setOwnerPhone(e.target.value);
+                }}
                 placeholder="0300 1234567"
                 pattern="\s*(\+92|0092|92|0)[\s\-]*3[\d\s\-]{9,13}\s*"
                 required
@@ -553,6 +612,23 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               required
             />
             <span className="hint">We will email you a code to confirm it.</span>
+          </label>
+          <label>
+            Your WhatsApp number
+            <input
+              name="ownerPhone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="0300 1234567"
+              pattern="\s*(\+92|0092|92|0)[\s\-]*3[\d\s\-]{9,13}\s*"
+              value={ownerPhone}
+              onChange={(e) => {
+                setPhoneEdited(true);
+                setOwnerPhone(e.target.value);
+              }}
+              required
+            />
+            <span className="hint">Your own number. We may send it a code on WhatsApp.</span>
           </label>
           <label>
             Password
@@ -624,6 +700,49 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
               </button>
               <button type="submit" className="btn" disabled={busy}>
                 {busy ? 'Creating your account…' : 'Confirm and create'}
+              </button>
+            </div>
+          </fieldset>
+        )}
+
+        {step === PHONE_STEP && (
+          <fieldset>
+            <h2 data-form="FORM A-4 · NUMBER CONFIRMATION">Confirm your number</h2>
+            <p className="muted">
+              We sent a 6-digit code on WhatsApp to <strong>{ownerPhone.trim()}</strong>. Enter it
+              to create your organization. It works for 10 minutes.
+            </p>
+            <label>
+              Code
+              <input
+                name="phoneCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\d{6}"
+                onInput={(e) => {
+                  e.currentTarget.value = digits(e.currentTarget.value);
+                }}
+                required
+              />
+            </label>
+            {alert}
+            <p className="muted" aria-live="polite">
+              {resent && <>A new code is on its way. Only the newest code works. </>}
+              <button
+                type="button"
+                className="link-button"
+                onClick={resend}
+                disabled={busy || resendIn > 0}
+              >
+                {resendIn > 0 ? `Send a new code (${resendIn}s)` : 'Send a new code'}
+              </button>
+            </p>
+            <div className="signup-nav">
+              <button type="button" className="btn secondary" onClick={() => go(LOGIN_STEP)}>
+                Back
+              </button>
+              <button type="submit" className="btn" disabled={busy}>
+                {busy ? 'Creating your account…' : 'Create organization'}
               </button>
             </div>
           </fieldset>

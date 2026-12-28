@@ -13,7 +13,7 @@ import type { EmailPort } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { dummyHash, verifyPassword } from '../../identity/application/password.js';
 import { base32, newSecret, otpauthUri, verifyTotp } from '../../identity/application/totp.js';
-import { activateQuote, deletePendingStudent } from '../../quotes/application/accounts.js';
+import { activateQuote, releaseStudent } from '../../quotes/application/accounts.js';
 import { quoteLinesOf, shapeQuote } from '../../quotes/application/quotes.service.js';
 
 export interface Staff {
@@ -42,7 +42,7 @@ const PORTAL_SELECT = sql`
   select q.id, q.number, q.status, q.campus_id, c.name as campus, q.enrollment_minor, q.monthly_minor,
     q.priced_on::text, q.created_at::text, u.display_name as created_by_name, q.returned_reason,
     q.returned_by, q.payment_reference, q.decided_at::text, q.institution_id,
-    q.kind, q.estimate_minor, q.headcount, null::text as plan_name, null::text as from_plan_name,
+    q.kind, q.estimate_minor, q.headcount, q.payment_proof_at::text as proof_at, null::text as plan_name, null::text as from_plan_name,
     i.legal_name as institution, i.slug as school_code,
     (select count(*)::int from quote_lines l where l.quote_id = q.id) as students
   from quotes q
@@ -342,6 +342,19 @@ export class PortalService {
     });
   }
 
+  /** The school's uploaded proof of payment (student quotes and plan upgrades). */
+  quoteProof(staff: Staff, id: string) {
+    return this.as(staff, 'portal.quote_proof_viewed', async (tx) => {
+      const [p] = (
+        await tx.execute<{ file: Buffer; type: string }>(sql`
+          select payment_proof as file, payment_proof_type as type from quotes
+          where id = ${id} and payment_proof is not null`)
+      ).rows;
+      if (!p) throw new AppError('RESOURCE_NOT_FOUND');
+      return p;
+    });
+  }
+
   /** Payment received: the students and their guardians become active. Approving twice is a no-op. */
   async approve(staff: Staff, id: string, input: { paymentReference: string; note?: string }) {
     const q = await this.locked(staff, id);
@@ -397,7 +410,7 @@ export class PortalService {
         if (!row) throw new AppError('RESOURCE_NOT_FOUND');
         if (row.status === 'approved') throw new AppError('QUOTE_LOCKED');
         for (const l of await quoteLinesOf(tx, id))
-          await deletePendingStudent(tx, q.institutionId, l.userId);
+          await releaseStudent(tx, q.institutionId, l.userId);
         await tx.execute(sql`delete from quotes where id = ${id}`);
       },
       q.institutionId,

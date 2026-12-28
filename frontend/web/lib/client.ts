@@ -76,6 +76,17 @@ const COMMON: Record<string, string> = {
   ACADEMICS_CLASS_IN_USE:
     'This class is already used by attendance, exams, homework, fees, the timetable or courses, so it cannot be deleted.',
   ACADEMICS_ROLL_NO_TAKEN: 'Another student in this class already has that roll no.',
+  ACADEMICS_DATES_REVERSED: 'The end date must be after the start date.',
+  ACADEMICS_TERM_OUTSIDE_SESSION: 'Term dates must fall within the session’s start and end dates.',
+  ACADEMICS_SESSION_EXCLUDES_TERMS:
+    'These dates would leave a term outside the session. Change that term first.',
+  ACADEMICS_SESSION_IS_CURRENT: 'This is the current session. Make another session current first.',
+  ACADEMICS_PERIOD_IN_USE:
+    'Classes, exams, attendance or other records already use it, so it cannot be deleted.',
+  TRIAL_NOT_AVAILABLE: 'The free trial has ended or has no free places left.',
+  PEOPLE_NO_GUARDIAN_EMAIL: 'No parent of this student has an email address.',
+  EMAIL_NOT_CONFIGURED: 'Email is not set up on this server, so nothing was sent.',
+  EMAIL_NOT_SENT: 'The email could not be sent. Try again in a few minutes.',
   ACADEMICS_WRONG_YEAR:
     'That class belongs to a different academic year. Choose a class of the same year.',
   ACADEMICS_ALREADY_ENROLLED:

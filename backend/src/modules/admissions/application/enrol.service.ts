@@ -80,6 +80,7 @@ export class AdmissionEnrolService extends TenantService {
         username: made.username,
         tempPassword: made.tempPassword,
         guardian: made.guardian,
+        free: made.free,
       };
     });
   }

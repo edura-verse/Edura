@@ -146,6 +146,28 @@ if [ -n "$RESEND" ]; then
     if [ -n "$MAIL_FROM_VALUE" ]; then echo "MAIL_FROM=$MAIL_FROM_VALUE"; fi
   } >>"$R/api.env"
 fi
+# The internal portal's settings (step 9): what the API has that it needs, plus the platform role.
+{
+  grep -E '^(DATABASE_URL|APP_ENCRYPTION_KEY|RESEND_API_KEY|MAIL_FROM)=' "$R/api.env"
+  echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
+} >"$R/portal.env"
+# Optional: WhatsApp codes at first sign-in (backend/src/platform/whatsapp), from $P/whatsapp-*
+# (SecureString for the key and the token). Without $P/whatsapp-codes (gateway or meta) the option is
+# not offered. Set them by hand with "aws ssm put-parameter": docs/integrations/whatsapp.md.
+if [ -n "$(param whatsapp-codes || true)" ]; then
+  for p in whatsapp-codes whatsapp-gateway-url whatsapp-gateway-key whatsapp-code-phone-number-id \
+    whatsapp-code-access-token whatsapp-code-template whatsapp-code-template-lang; do
+    v=$(param "$p" || true)
+    if [ -n "$v" ]; then echo "$(echo "$p" | tr 'a-z-' 'A-Z_')=$v" >>"$R/api.env"; fi
+  done
+  # The gateway on this server (whatsapp.sh) needs no address of its own in Parameter Store.
+  if grep -qx 'WHATSAPP_CODES=gateway' "$R/api.env" && ! grep -q '^WHATSAPP_GATEWAY_URL=' "$R/api.env"; then
+    echo "WHATSAPP_GATEWAY_URL=http://whatsapp-gateway:3100" >>"$R/api.env"
+  fi
+fi
+# The gateway runs only once "whatsapp.sh link" has made its password.
+WA_ADMIN=$(param whatsapp-admin-password || true)
+printf 'ADMIN_PASSWORD=%s\n' "$WA_ADMIN" >"$R/whatsapp.env"
 # Optional: Live Meetings video (Cloudflare Realtime), from $P/cf-* (infra/aws/meetings.tf).
 # Without them meetings have the whiteboard and chat, but no sound or video.
 for p in cf-realtime-app-id cf-realtime-app-secret cf-turn-key-id cf-turn-key-secret; do
@@ -163,17 +185,19 @@ fi
 
 # ---- 4. Which release, and which tunnel.
 # $P/image-tag is "api=<commit> web=<commit>" (aws.yml builds and releases only what changed), or
-# one <commit> for both (releases made before that).
+# one <commit> for both (releases made before that). "whatsapp=<hash>" names the gateway's image
+# (tag "whatsapp-<hash>" beside the API's) and may be absent.
 TAGS=$(aws ssm get-parameter --name "$P/image-tag" --query Parameter.Value --output text 2>/dev/null || true)
 if [ -z "$TAGS" ]; then
   log "no release yet: the first deploy starts the app"
   exit 0
 fi
-API_TAG="" WEB_TAG=""
+API_TAG="" WEB_TAG="" WA_TAG=""
 for t in $TAGS; do
   case $t in
     api=*) API_TAG=${t#api=} ;;
     web=*) WEB_TAG=${t#web=} ;;
+    whatsapp=*) WA_TAG=${t#whatsapp=} ;;
     *) API_TAG=$t WEB_TAG=$t ;;
   esac
 done
@@ -248,8 +272,20 @@ if [ -n "$TOKEN" ]; then
 else
   SITE_DOMAIN=""
 fi
+# Edura's internal portal (the staff sign-in): the address it answers on. $P/portal-path holds
+# "internalportal", a hidden "_..." path, or "off". Dev has it at /internalportal without being
+# asked; production only when the parameter is set (put Cloudflare Access in front first: edge.tf).
+PORTAL_PATH=$(param portal-path || true)
+if [ -z "$PORTAL_PATH" ] && [ "$P" = /edura-dev ]; then PORTAL_PATH=internalportal; fi
+if [[ ! $PORTAL_PATH =~ ^(internalportal|_[a-z0-9-]{12,})$ ]]; then
+  [[ -z $PORTAL_PATH || $PORTAL_PATH = off ]] || log "WARNING: $P/portal-path is not understood: the internal portal stays off"
+  PORTAL_PATH=""
+fi
 before=$(cat "$R/origin.env")
-printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
+{
+  printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN"
+  if [ -n "$PORTAL_PATH" ]; then echo "PORTAL_PATH=$PORTAL_PATH"; fi
+} >"$R/origin.env"
 # A new public address means new settings for both apps, even on the same release.
 moved=no
 [ "$before" = "$(cat "$R/origin.env")" ] || moved=yes
@@ -299,7 +335,13 @@ for c in blue green; do
   w=$(started "web-$c")
   if [ -n "$(running "web-$c")" ] && [[ $w < $(started gateway) ]]; then stale=yes; fi
 done
-swap api "$API_IMAGE" "$moved"
+# Compose would not recreate a running color for changed settings, so compare them with what the
+# last successful swap started with (a new key or switch in Parameter Store then reaches the API).
+envsum=$(sha256sum "$R/api.env" | cut -c1-64)
+reenv=no
+[ "$envsum" = "$(cat "$R/api.applied" 2>/dev/null || true)" ] || reenv=yes
+swap api "$API_IMAGE" "$([ "$moved$reenv" = nono ] && echo no || echo yes)"
+echo "$envsum" >"$R/api.applied"
 swap web "$WEB_IMAGE" "$([ "$moved$stale" = nono ] && echo no || echo yes)"
 
 # ---- 9. The rest: each is recreated only when its own image or settings changed. Containers
@@ -308,6 +350,28 @@ swap web "$WEB_IMAGE" "$([ "$moved$stale" = nono ] && echo no || echo yes)"
 # goes on, and webhooks wait in their queue (the watchdog keeps restarting it, within its budget).
 dc up -d --wait --wait-timeout 120 worker || log "WARNING: the worker is not healthy; webhooks wait in the queue"
 dc up -d --remove-orphans watchdog
+# The internal portal's own process: the only one given the platform database role. It emails the
+# sign-in codes, so it cannot run without Resend. Replaced on every run (its sessions are in the
+# database): that picks up a new release, new settings and a new gateway network.
+if [ -n "$PORTAL_PATH" ] && [ -n "$RESEND" ]; then
+  dc --profile portal up -d --no-deps --force-recreate --wait --wait-timeout 120 portal ||
+    log "WARNING: the internal portal did not start; nobody can sign in to it until it does"
+else
+  dc --profile portal rm -sf portal >/dev/null 2>&1 || true
+  if [ -n "$PORTAL_PATH" ]; then
+    log "WARNING: the internal portal's sign-in page shows, but nobody can sign in: set $P/resend-api-key"
+  fi
+fi
+# The WhatsApp gateway is optional: whatever goes wrong with it, the release stands.
+if [ -n "$WA_ADMIN" ]; then
+  if [[ $WA_TAG =~ ^[0-9a-f]{40}$ ]]; then
+    export WHATSAPP_IMAGE=$REGISTRY/edura-api:whatsapp-$WA_TAG
+    dc --profile whatsapp up -d --wait --wait-timeout 120 whatsapp-gateway ||
+      log "WARNING: the WhatsApp gateway did not start; codes cannot be sent until it does"
+  else
+    log "WARNING: this release has no WhatsApp gateway image"
+  fi
+fi
 if [ -n "$AXIOM" ]; then
   dc --profile logs up -d logs
 else

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { fmtDate, pkr } from '../../../lib/format';
 import { apiGet, requirePermission } from '../../../lib/session';
 import { Icon } from '../../icons';
+import { type Owed, TrialOwedCard } from '../trial-owed';
 import { PageHead, Table } from '../ui';
 import { QUOTE_STATUS, type Quote } from './quote-types';
 
@@ -9,7 +10,10 @@ export const metadata = { title: 'Quotes' };
 
 export default async function QuotesPage() {
   const session = await requirePermission('people:manage');
-  const quotes = (await apiGet<Quote[]>('/quotes')) ?? [];
+  const [quotes, owed] = await Promise.all([
+    apiGet<Quote[]>('/quotes').then((r) => r ?? []),
+    apiGet<Owed[]>('/quotes/trial-owed').then((r) => r ?? []),
+  ]);
   const owner = session.roles.includes('owner');
   const waiting = quotes.filter((q) => q.status === 'awaiting_owner').length;
   return (
@@ -29,6 +33,7 @@ export default async function QuotesPage() {
           Edura.
         </p>
       )}
+      {owed.length > 0 && <TrialOwedCard owed={owed} />}
       <Table
         rows={quotes}
         id={(q) => q.id}

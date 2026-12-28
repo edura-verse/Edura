@@ -175,7 +175,7 @@ void main() {
     expect(api.requests, isEmpty); // no saved session: nothing to ask the server
     await tapVisible(tester, find.text('Administrators'));
     await tapVisible(tester, find.text('Sign in'));
-    expect(find.text('Enter your email.'), findsOneWidget);
+    expect(find.text('Enter your email or username.'), findsOneWidget);
     expect(find.text('Enter your password.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'office@greenfield.edu.pk');
@@ -268,26 +268,103 @@ void main() {
     expect(find.text('Gradebook'), findsNothing);
   });
 
-  testWidgets('a username account confirms an email by code before the app opens', (tester) async {
-    var verified = false;
+  /// `GET /auth/contact` for someone signing in for the first time.
+  Map<String, Object?> contact({
+    String? email,
+    String? phone,
+    bool locked = false,
+    bool emailVerified = false,
+    bool whatsapp = true,
+  }) => {
+    'email': {'value': email, 'locked': locked, 'verified': emailVerified},
+    'phone': {'value': phone, 'locked': locked && phone != null, 'verified': false},
+    'whatsappCodes': whatsapp,
+    'requested': {'email': null, 'phone': null},
+  };
+
+  /// What was last sent to [path].
+  Object? sentTo(FakeApi api, String path) => api.requests.lastWhere((r) => r.path == path).data;
+
+  testWidgets('first sign-in confirms the email, then the number on WhatsApp, then opens', (tester) async {
+    var done = false;
     final api = await start(tester, {
       ...studentRoutes(),
-      'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': !verified}),
+      'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': !done, 'canDeferEmail': !done}),
+      'GET /auth/contact': (_) => ok(contact()),
       'POST /auth/contact-email/send': (_) => ok({'expiresInS': 600}),
-      'POST /auth/contact-email/confirm': (_) {
-        verified = true;
+      'POST /auth/contact-email/confirm': (_) => const Answer(204),
+      'POST /auth/contact-phone/send': (_) => ok({'expiresInS': 600, 'phone': '923001234567'}),
+      'POST /auth/contact-phone/confirm': (_) {
+        done = true;
         return const Answer(204);
       },
     }, secure: storedCookie);
 
-    expect(find.text('Confirm your email'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'Family@Example.com');
+    expect(find.text('Confirm your email and number.'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Family@Example.com');
+    await tester.enterText(find.byType(TextFormField).at(1), '0300 1234567');
     await tapVisible(tester, find.text('Send code'));
+    expect(find.text('CODE 1 OF 2'), findsOneWidget);
     expect(find.textContaining('family@example.com'), findsOneWidget);
+    expect(sentTo(api, '/auth/contact-email/send'), {'email': 'family@example.com'});
+
+    await tester.enterText(find.byType(TextFormField), '482 913');
+    await tapVisible(tester, find.text('Confirm and continue'));
+    expect(sentTo(api, '/auth/contact-email/confirm'), {'email': 'family@example.com', 'code': '482913'});
+    // Still shut: the number is next.
+    expect(find.text('CODE 2 OF 2'), findsOneWidget);
+    expect(find.textContaining('+92 300 1234567'), findsOneWidget);
+
     await tester.enterText(find.byType(TextFormField), '123456');
-    await tapVisible(tester, find.text('Confirm'));
-    expect(api.calls, contains('POST /auth/contact-email/confirm'));
+    await tapVisible(tester, find.text('Confirm and continue'));
+    expect(sentTo(api, '/auth/contact-phone/confirm'), {'phone': '923001234567', 'code': '123456'});
     expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+  });
+
+  testWidgets('without a WhatsApp sender only the email is checked and the number is saved', (tester) async {
+    var done = false;
+    final api = await start(tester, {
+      ...studentRoutes(),
+      'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': !done}),
+      'GET /auth/contact': (_) => ok(contact(whatsapp: false)),
+      'POST /auth/contact-email/send': (_) => ok({'expiresInS': 600}),
+      'POST /auth/contact-email/confirm': (_) {
+        done = true;
+        return const Answer(204);
+      },
+    }, secure: storedCookie);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'family@example.com');
+    await tester.enterText(find.byType(TextFormField).at(1), '0300 1234567');
+    await tapVisible(tester, find.text('Send code'));
+    await tester.enterText(find.byType(TextFormField), '123456');
+    await tapVisible(tester, find.text('Confirm and continue'));
+    expect(sentTo(api, '/auth/contact-email/confirm'), {
+      'email': 'family@example.com',
+      'code': '123456',
+      'phone': '0300 1234567',
+    });
+    expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+  });
+
+  testWidgets('what the school typed cannot be edited; the person asks for a change', (tester) async {
+    final api = await start(tester, {
+      ...studentRoutes(),
+      'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': true, 'canDeferEmail': true}),
+      'GET /auth/contact': (_) =>
+          ok(contact(email: 'wrong@school.edu.pk', phone: '+923001234567', locked: true)),
+      'POST /auth/contact-change': (_) => const Answer(204),
+    }, secure: storedCookie);
+
+    expect(find.text('Email · added by your school'), findsOneWidget);
+    expect(find.text('+92 300 1234567'), findsOneWidget);
+    expect(tester.widget<EditableText>(find.byType(EditableText).first).readOnly, isTrue);
+
+    await tapVisible(tester, find.text('Ask to change the email'));
+    await tester.enterText(find.byType(TextFormField), 'right@gmail.com');
+    await tapVisible(tester, find.text('Send request'));
+    expect(sentTo(api, '/auth/contact-change'), {'field': 'email', 'value': 'right@gmail.com'});
+    expect(find.textContaining('Asked to change your email to right@gmail.com'), findsOneWidget);
   });
 
   testWidgets('a code asked for too soon says how long to wait', (tester) async {
@@ -295,18 +372,20 @@ void main() {
     await start(tester, {
       ...studentRoutes(),
       'GET /auth/me': (_) => ok({...studentMe, 'mustVerifyEmail': true}),
+      'GET /auth/contact': (_) => ok(contact(whatsapp: false, phone: '+923001234567')),
       'POST /auth/contact-email/send': (_) => ++sends == 1
           ? ok({'expiresInS': 600})
           : const Answer(429, {'code': 'RATE_LIMITED'}, null, 24),
     }, secure: storedCookie);
 
-    await tester.enterText(find.byType(TextFormField), 'family@example.com');
+    await tester.enterText(find.byType(TextFormField).at(0), 'family@example.com');
     await tapVisible(tester, find.text('Send code'));
+    await tester.pump(const Duration(seconds: 30)); // the button counts down first
     await tapVisible(tester, find.text('Send a new code'));
     expect(find.textContaining('in 24 seconds'), findsOneWidget);
   });
 
-  testWidgets('the email step can be put off, and the app opens', (tester) async {
+  testWidgets('the first sign-in step can be put off, and the app opens', (tester) async {
     var later = false;
     final api = await start(tester, {
       ...studentRoutes(),
@@ -315,6 +394,7 @@ void main() {
         'mustVerifyEmail': !later,
         'canDeferEmail': !later,
       }),
+      'GET /auth/contact': (_) => ok(contact()),
       'POST /auth/contact-email/later': (_) {
         later = true;
         return ok({'dueAt': '2027-01-01T00:00:00Z'});
@@ -324,6 +404,25 @@ void main() {
     await tapVisible(tester, find.text('Do this later'));
     expect(api.calls, contains('POST /auth/contact-email/later'));
     expect(find.text('A good day to learn, Ayesha'), findsOneWidget);
+  });
+
+  testWidgets('staff with a username sign in with the organization code', (tester) async {
+    final api = await start(tester, {
+      'POST /auth/login': (_) => problem(401, 'AUTH_INVALID_CREDENTIALS'),
+    });
+    await tapVisible(tester, find.text('Teachers'));
+    expect(find.text('Organization code'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).at(0), 'sana.malik');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(1), 'Greenfield');
+    await tester.enterText(find.byType(TextFormField).at(2), 'secret-password');
+    await tapVisible(tester, find.text('Sign in'));
+    expect(sentTo(api, '/auth/login'), {
+      'school': 'greenfield',
+      'username': 'sana.malik',
+      'password': 'secret-password',
+      'door': 'teacher',
+    });
   });
 
   testWidgets('guardian sign-in: a username asks for the organization code too', (tester) async {

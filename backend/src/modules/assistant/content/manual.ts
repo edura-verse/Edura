@@ -21,21 +21,22 @@ export const MANUAL: Manual[] = [
       'Register your organization',
       'Edura website → Register your organization (also under Sign in)',
       "Creates your organization's private space in Edura and makes you its owner.",
-      'Whichever plan you pick (Basic, Standard or Enterprise), you get a free 14-day trial of that plan with all its features.',
+      'Whichever plan you pick (Basic, Standard or Enterprise), you get a free 14-day trial of that plan with all its features, and can enrol up to 50 students during it without paying (see 5.6).',
     ],
     lines: [
       'Where: Edura website → Register your organization (also under Sign in)',
-      "Creates your organization's private space in Edura and makes you its owner. Whichever plan you pick (Basic, Standard or Enterprise), you get a free 14-day trial of that plan with all its features.",
-      '1. Open the Edura website and choose Register in the top bar or Register your organization on the home page (also offered under Sign in). Registering takes a few short steps, ending with a code sent to your email; a tracker at the top shows the seven steps and which one you are on. Back keeps what you typed, and nothing is created until the last step.',
+      "Creates your organization's private space in Edura and makes you its owner. Whichever plan you pick (Basic, Standard or Enterprise), you get a free 14-day trial of that plan with all its features, and can enrol up to 50 students during it without paying (see 5.6).",
+      '1. Open the Edura website and choose Register in the top bar or Register your organization on the home page (also offered under Sign in). Registering takes a few short steps, ending with a code sent to your email and one to your number; a tracker at the top shows the eight steps and which one you are on. Back keeps what you typed, and nothing is created until the last step.',
       "2. Step 1, Organization details: on one page, enter your organization's name and a short organization code (suggested from the name, for example greenfield; students type it when they sign in, so keep it simple), tick its type (School is ticked to start with), address, city, a mobile number and an email for the office. Press Next. On any page of the website, the Edura logo in the top bar takes you back to the home page (on a phone, Home is also in the menu).",
       "3. Steps 2 to 4, Students, Teachers and Campuses: one question per page. Pick the card with your range (for example 181–450 students, 16–35 teachers, 1 campus); picking a card moves to the next question, and Back lets you change an answer. The ranges match the plans' limits.",
       '4. Step 5, Choose a plan: Edura shows all three plans and marks the cheapest one that fits your answers as Recommended. Basic is for up to 180 students, 15 teachers and one campus; Standard up to 450 students, 35 teachers and two campuses; Enterprise any number of students, up to 150 teachers and any number of campuses. You can claim any plan, even one smaller than your answers: you can then add students and teachers up to its limits and ask to move up later. Press Claim free trial on the plan you want; you try it free for 14 days. A plan picked on the Pricing page stays highlighted.',
-      '5. Step 6, Create your login: enter your name, your email and a strong password, then press Create organization. Change plan goes back to the plans.',
-      '6. Step 7, Confirm your email: Edura emails a 6-digit code to the email you entered. Type it and press Confirm and create. The code works for 10 minutes; if it does not arrive, check your spam folder, or press Send a new code (it can be pressed 30 seconds after the last code; up to 3 codes an hour). Only the newest code works. You can paste the code with spaces in it. If you go Back (or reload and fill the form again) with the same email while the code still works, Edura returns you to the code box without sending another. If you have asked for too many codes, the message says how long to wait. Only then is your organization created; you are now the owner (Super Admin) and are signed in.',
-      '7. The first time you sign in as the owner, Edura asks you to set up two-step verification before anything else (see 3.4). Owners cannot postpone it: scan the code, type the 6-digit code it shows, save your recovery codes and press Continue.',
-      '8. Edura then opens Admin → Settings → Branding (see 5.3). Choose the name, logo and colour that you, your teachers, students and guardians will see, check the live preview and press Save and open my portal. The rest of Edura opens only after you have saved this once.',
+      '5. Step 6, Create your login: enter your name, your email, your WhatsApp number (filled in with the office mobile number; change it if yours is different) and a strong password, then press Create organization. Change plan goes back to the plans.',
+      '6. Step 7, Confirm your email: Edura emails a 6-digit code to the email you entered. Type it and press Confirm and create. The code works for 10 minutes; if it does not arrive, check your spam folder, or press Send a new code (it can be pressed 30 seconds after the last code; up to 3 codes an hour). Only the newest code works. You can paste the code with spaces in it. If you go Back (or reload and fill the form again) with the same email while the code still works, Edura returns you to the code box without sending another. If you have asked for too many codes, the message says how long to wait.',
+      '7. Step 8, Confirm your number: after the email code, Edura sends a second 6-digit code to your number on WhatsApp. Type it and press Create organization. Only then is your organization created; you are now the owner (Super Admin) and are signed in, with both your email and your number confirmed. Where Edura cannot send on WhatsApp yet, this step is skipped and your number is saved unchecked.',
+      '8. The first time you sign in as the owner, Edura asks you to set up two-step verification before anything else (see 3.4). Owners cannot postpone it: scan the code, type the 6-digit code it shows, save your recovery codes and press Continue.',
+      '9. Edura then opens Admin → Settings → Branding (see 5.3). Choose the name, logo and colour that you, your teachers, students and guardians will see, check the live preview and press Save and open my portal. The rest of Edura opens only after you have saved this once.',
       'No paperwork, no card and no installation. You can start setting up the same day.',
-      "Tip: A banner at the top shows how many trial days are left. You can hide it for the day. If Edura says the email or organization code cannot be used, try another organization code, or sign in if you already have an Edura account. The address, city, phone and email become your organization's settings: change them any time in Admin → Settings. Registration is on the website only; the mobile app's New organization? Register shows its address.",
+      "Tip: A banner at the top shows how many trial days are left; on the last day it says the trial ends today, and afterwards that it has ended. You can hide it for the day. If Edura says the email or organization code cannot be used, try another organization code, or sign in if you already have an Edura account. The address, city, phone and email become your organization's settings: change them any time in Admin → Settings. Registration is on the website only; the mobile app's New organization? Register shows its address.",
     ],
   },
   {
@@ -51,7 +52,7 @@ export const MANUAL: Manual[] = [
       'Lets each person into their own part of Edura.',
       '1. Open the Edura website and choose Sign in (or pick your door under Already with us? Pick your door on the home page).',
       '2. Pick your door: Teachers, Students, Guardians, Administrators or Super Admin or Owner.',
-      '3. Staff: type your email and password.',
+      '3. Staff: type your email and password. If your organization added you without an email, type the username it gave you instead, and then the organization code.',
       '4. Guardians: type your email, or your username if the organization gave you one (then also the organization code), and your password.',
       '5. Students: type the organization code, your username and your password.',
       '6. If two-step verification is on for your account, type the 6-digit code from your authenticator app.',
@@ -74,11 +75,13 @@ export const MANUAL: Manual[] = [
       '1. Sign in with the temporary password you were given.',
       '2. Edura opens the Change password page. Type the temporary password, then your new password twice.',
       '3. Save. Use the new password from now on.',
-      '4. Students and guardians who sign in with a username and have no email yet are asked to confirm an email next: type an email address you can open, press Send code, then type the 6-digit code from the email and press Confirm. The code works for 10 minutes; Send a new code sends another (30 seconds after the last one). Pasting the code with spaces is fine, and reloading the page brings you back to the code box. A family can use one email for a parent and all their children.',
-      '5. Not now? Choose Do this later. You can do this once: the portal opens and you have 7 days. A yellow bar at the top shows the date, with a Confirm email button (on the website). After 7 days Edura asks again and the portal stays closed until the email is confirmed.',
-      '6. To change it later, open My Account → Change Password in the left menu (or your name at the top right, then Change password).',
+      '4. Next, a pop-up over the portal asks everyone except the owner (administrators, teachers, students and guardians) to confirm their email and number: type your email and your WhatsApp number (a Pakistani number can start with 03 or +92), press Send code, type the 6-digit code from the email and press Confirm and continue. A second code then arrives on WhatsApp for the number. Where your Edura cannot send on WhatsApp yet, only the email is checked and the number is saved as typed.',
+      '5. If your organization typed your email or number when it added you, the field is already filled in and cannot be edited (added by your school); you still confirm it with its code. If it is wrong, choose Ask to change the email or Ask to change the number, type the correct one and press Send request. The owner (Super Admin) gets it (see 6.26); once it is approved, you confirm the new one.',
+      '6. A code works for 10 minutes; Send a new code sends another (30 seconds after the last one). Pasting the code with spaces is fine. A family can use one email and one number for a parent and all their children. Confirming does not change how you sign in. If you sign in by email and the owner approves a new email for you, use the new address to sign in from then on.',
+      '7. Not now? Choose Do this later. You can do this once: the portal opens and you have 7 days. A yellow bar at the top shows the date, with an Add now button that opens the pop-up again (on the website). After 7 days the pop-up comes back and the portal stays closed until it is done. The mobile app asks the same things on its own screen.',
+      '8. To change it later, open My Account → Change Password in the left menu (or your name at the top right, then Change password).',
       'Only the person themselves knows their final password, not the office.',
-      'Tip: Forgot your password? Ask your administrator to reset it. They will give you a new temporary password. No email arrived? Check your spam folder, or send a new code. Each account can ask for up to 3 codes an hour (7 a day), and one family email address up to 10 an hour (20 a day); an email that could not be sent does not count. If you reach a limit, the message says how long to wait.',
+      "Tip: Forgot your password? Ask your administrator to reset it. They will give you a new temporary password. No code arrived? Check that the number is on WhatsApp, or check your spam folder, or send a new code. Each account can ask for up to 3 email codes and 3 WhatsApp codes an hour (7 of each a day); one family email address or number up to 10 an hour (20 a day). A code that could not be sent does not count, except for a number that is not on WhatsApp: those tries do count. If you reach a limit, the message says how long to wait. No WhatsApp of your own? Use a family member's number.",
     ],
   },
   {
@@ -366,7 +369,7 @@ export const MANUAL: Manual[] = [
       '8. Use your own domain (optional): shown under the branding from your second visit. If your organization owns a domain, such as zenithofficial.com, type it there and press Connect domain. Edura shows two records to add at the company that manages that domain: a TXT record that proves the domain is yours, and a CNAME record that points edura.zenithofficial.com at Edura. Each line has a Copy button.',
       '9. Press Check now. Until Edura finds the TXT record the tag reads Waiting for DNS; changes can take a few minutes, sometimes a day, so check again later. Once it is found the tag reads Connected, and https://edura.zenithofficial.com opens your sign-in page with your logo, name and colour, just like your Edura address, which keeps working too. Remove domain switches it off again.',
       '10. Students sign in there with just their username and password: the address already tells Edura the organization, so there is no organization code to type.',
-      '11. Teachers, guardians and administrators sign in with their email as usual. Someone from another organization who tries it is told This account is not part of your organization, and to use the main Edura address instead.',
+      '11. Teachers, guardians and administrators sign in with their email or username as usual. Someone from another organization who tries it is told This account is not part of your organization, and to use the main Edura address instead.',
       '12. Sign-up, pricing and the public home page stay on the main Edura address; opening them on your address takes you there.',
       'Families and staff see your organization first, and students never mistype the organization code.',
       "Tip: Your own pages change the moment you save. The public sign-in page can take up to 5 minutes to show a new name or logo. Signing in on your organization's address does not sign you in on the main Edura address, and the other way round. Your organization code is your address, so it cannot be changed after sign-up. An own domain is switched on only after Edura finds your TXT record, and a domain another organization has already connected cannot be used. Until own domains are switched on for your Edura, the Use your own domain section says so. Only the owner and administrators with the settings permission can change the branding.",
@@ -388,7 +391,7 @@ export const MANUAL: Manual[] = [
       'Lets one organization run several branches. Each campus keeps its own classes, students, staff and fees, and you can still see all of them together. Free and Basic have the main campus only, Standard adds one sub-campus, and Enterprise has no limit.',
       '1. Open Admin → Campuses and choose New campus.',
       '2. Give it a name and save.',
-      '3. Appoint a vice administrator (campus administrator). They can run everything inside that campus, but not other campuses or organization settings.',
+      '3. Appoint a vice administrator (campus administrator): an existing staff member, or a new account with a name and an optional email. With no email, Edura shows the organization code and a username with the temporary password. They can run everything inside that campus, but not other campuses or organization settings.',
       '4. Switch campus from the organization card in the left menu to work inside one campus, or choose Whole organization.',
       '5. To close a branch, choose Archive campus. You can bring it back later with Restore campus.',
       '6. If Edura says your plan allows fewer campuses, archive a campus or upgrade under Finance → Upgrade Plan.',
@@ -413,7 +416,7 @@ export const MANUAL: Manual[] = [
       '1. Open Finance → Upgrade Plan.',
       '2. Press Ask for ... (a bigger plan) or Switch to ... (a smaller plan) on the one you want.',
       "3. Edura counts your students and teachers itself, so there is nothing to type. A box shows the numbers it found and what happens next; press OK to confirm. If your numbers are over the plan's limits, the plan shows them instead of a button.",
-      "4. A bigger plan is a request: a Waiting for Edura box appears and you stay on your current plan. The request gets its own code (for example Q-10004), the same kind of number your student quotes have, and it is listed in People → Quotes as a Plan upgrade. The box shows How to pay: Edura's payment QR code, the number to send a screenshot of your payment to (with the code) and a guide to what your students will cost a month on the new plan. Only the Super Admin sees it. Once Edura confirms your payment the code shows Approved, you move to the new plan and its features open. You can withdraw the request until then, which removes its code. If Edura declines it, the code stays in Quotes as Returned with the reason, and the reason also appears in the history.",
+      "4. A bigger plan is a request: a Waiting for Edura box appears and you stay on your current plan. The request gets its own code (for example Q-10004), the same kind of number your student quotes have, and it is listed in People → Quotes as a Plan upgrade. The box shows How to pay: Edura's payment QR code or payment details, the number to send a screenshot of your payment to (with the code) and a guide to what your students will cost a month on the new plan; you can also upload the proof on the quote itself. If Edura has not set up payment details, the box says so instead. Only the Super Admin sees it. Once Edura confirms your payment the code shows Approved, you move to the new plan and its features open. You can withdraw the request until then, which removes its code. If Edura declines it, the code stays in Quotes as Returned with the reason, and the reason also appears in the history.",
       '5. A smaller plan happens straight away: features it does not include lock at once. It is refused while you have more campuses, students or teachers than it allows, so archive the extra ones first.',
       '6. The new per-student price applies from your next bill on the 1st and to new quotes. Free has no price.',
       "Pay only for what your organization uses and move up when you grow. Teachers and staff are free, up to your plan's teacher limit.",
@@ -428,24 +431,25 @@ export const MANUAL: Manual[] = [
       'Enrol students and pay: Student Store and quotes',
       'People → Student Store, People → Quotes',
       'Edura is paid per student.',
-      'New students first wait for payment: they cannot sign in yet.',
-      'You group them into a quote, pay Edura, and Edura approves the quote.',
-      'The students and their guardians then become active at once.',
+      'During your free trial you can enrol up to 50 students without paying: they and their guardians can sign in at once, with no quote, and you pay for them after the trial ends.',
+      'Otherwise new students first wait for payment: you group them into a quote, pay Edura, and Edura approves the quote, which makes the students and their guardians active.',
     ],
     lines: [
       'Where: People → Student Store, People → Quotes',
-      'Edura is paid per student. New students first wait for payment: they cannot sign in yet. You group them into a quote, pay Edura, and Edura approves the quote. The students and their guardians then become active at once.',
-      '1. Open People → Student Store. A row of three steps near the top shows where you are: How many, Fill in the forms and Post the quote. My quotes, at the top right, opens your list of quotes.',
-      '2. Choose how many students you are enrolling with the − and + buttons, or type a number (1 to 200), and press Fill in ... enrolment forms. The Your quote, today box beside the counter updates as you go: the price per student, the enrolment fee, the rest of this month (charged by the day) and the estimated total.',
-      '3. The forms open on their own page: fill one short form for each (student details and guardian details). Change how many students takes you back, and so does choosing the finished first step in the row of steps.',
-      '4. Press Post quote. If an earlier quote of the same campus is not approved yet, Edura first asks Have you paid your earlier quote? Choose No, not paid yet to add the new students to that quote: you get one quote, one total and one payment to make, instead of several. Choose Yes, it is paid to post a new quote only for the new students, or Keep them as a separate quote anyway. If several quotes are waiting, pick which one you mean. A quote Edura returned is not offered: fix it on its own page first.',
-      "5. Merging re-prices the whole quote at today's price and sends it for approval again. A campus administrator can only merge into a quote still waiting for the super admin; once the super admin has sent a quote on to Edura, only the super admin can merge into it. You can add more students to a quote until it is approved.",
-      '6. People → Quotes lists everything you buy from Edura, each with its code: student quotes and plan upgrades (see 5.5). A plan upgrade is paid and approved like a quote, but it has no students on it and cannot be merged into.',
-      '7. Or: add students one by one (see 6.2), then open People → Quotes, tick the waiting students and create a quote.',
-      '8. Forward the quote to Edura and pay using the payment QR code and WhatsApp contact shown on screen.',
-      '9. When Edura approves the quote, the students and guardians can sign in. If Edura sends a quote back, it shows the reason; fix it and forward again.',
-      'You only pay for students who are actually enrolled, and you can see exactly what each quote covers.',
-      'Tip: If students on a quote stay unpaid for more than 24 hours, owners and campus administrators see a reminder when they sign in.',
+      'Edura is paid per student. During your free trial you can enrol up to 50 students without paying: they and their guardians can sign in at once, with no quote, and you pay for them after the trial ends. Otherwise new students first wait for payment: you group them into a quote, pay Edura, and Edura approves the quote, which makes the students and their guardians active.',
+      '1. In the free trial: the Student Store shows how many of the 50 free places are left. Fill in the forms and press Enrol ... free: there is nothing to pay today. The 50 count across the whole organization. If an order is larger than the places left, the whole order becomes a quote. If a quote you already posted now fits, open it and press Enrol free during trial.',
+      '2. After the trial, the Super Admin is asked to pay for the students enrolled free: press Make the quote in the pop-up, or Create quote under Enrolled free during the trial on the Quotes page. Those students keep signing in meanwhile.',
+      '3. Open People → Student Store. A row of three steps near the top shows where you are: How many, Fill in the forms and Post the quote. My quotes, at the top right, opens your list of quotes.',
+      '4. Choose how many students you are enrolling with the − and + buttons, or type a number (1 to 200), and press Fill in ... enrolment forms. The Your quote, today box beside the counter updates as you go: the price per student, the enrolment fee, the rest of this month (charged by the day) and the estimated total.',
+      "5. The forms open on their own page: fill one short form for each (student details and guardian details). The student's email and phone, and the guardian's email and phone, are optional: whatever you type, that person confirms with a code at first sign-in and cannot change it themselves (see 3.3). Change how many students takes you back, and so does choosing the finished first step in the row of steps.",
+      '6. Press Post quote. If an earlier quote of the same campus is not approved yet, Edura first asks Have you paid your earlier quote? Choose No, not paid yet to add the new students to that quote: you get one quote, one total and one payment to make, instead of several. Choose Yes, it is paid to post a new quote only for the new students, or Keep them as a separate quote anyway. If several quotes are waiting, pick which one you mean. A quote Edura returned is not offered: fix it on its own page first.',
+      "7. Merging re-prices the whole quote at today's price and sends it for approval again. A campus administrator can only merge into a quote still waiting for the super admin; once the super admin has sent a quote on to Edura, only the super admin can merge into it. You can add more students to a quote until it is approved.",
+      '8. People → Quotes lists everything you buy from Edura, each with its code: student quotes and plan upgrades (see 5.5). A plan upgrade is paid and approved like a quote, but it has no students on it and cannot be merged into.',
+      '9. Or: add students one by one (see 6.2), then open People → Quotes, tick the waiting students and create a quote.',
+      "10. Forward the quote to Edura. The quote then shows how to pay (Edura's QR code or payment details). Pay, then under Proof of payment choose a screenshot or PDF of the payment (PNG, JPEG or PDF, up to 2 MB); View shows what you uploaded. If Edura has not set up its payment details, the quote says so and offers to contact Edura support instead.",
+      '11. When Edura approves the quote, the students and guardians can sign in. If Edura sends a quote back, it shows the reason; fix it and forward again.',
+      'You can try Edura with real students before paying, you only pay for students who are actually enrolled, and you can see exactly what each quote covers.',
+      'Tip: If students on a quote stay unpaid for more than 24 hours, owners and campus administrators see a reminder when they sign in. It shows how to pay, or says so if Edura has not set up its payment details yet.',
     ],
   },
   {
@@ -489,7 +493,7 @@ export const MANUAL: Manual[] = [
       'Groups several institutes (schools, academies, colleges) under one organization. Each institute has its own campuses, staff, students, settings and its own institute administrator. The Super Admin runs the whole organization: they are Owner of every institute, manage the plan and pay one bill for all institutes. Every organization starts with one institute; adding more needs the Enterprise plan.',
       '1. Open Admin → Organization.',
       '2. Under Add an institute, enter its name, type and a new organization code, and press Add institute. You become its Owner straight away.',
-      "3. On the institute's card, appoint an institute administrator with their name and email. A new email gets an account with a temporary password, shown once. They can run everything in that institute (campuses, people, roles, settings) except the plan and payments, and must turn on two-step verification.",
+      "3. On the institute's card, appoint an institute administrator with their name and, if you know it, their email. A new account gets a temporary password, shown once; with no email, also the institute's code and a username to sign in with. They can run everything in that institute (campuses, people, roles, settings) except the plan and payments, and must turn on two-step verification.",
       '4. Use the institute menu at the top (next to the campus menu) to move between institutes.',
       '5. Under Super Admins, make another staff member a Super Admin, or remove one. The organization always keeps at least one.',
       '6. Rename the organization at the bottom of the page.',
@@ -657,12 +661,12 @@ export const MANUAL: Manual[] = [
       'Where: People → Staff → Add teacher',
       'Creates an account for a member of staff. Staff accounts are free and active straight away. Edura gives each one an employee ID automatically.',
       '1. Open People → Staff and choose Add teacher (or add another kind of staff).',
-      '2. Enter name, email, job details and the subjects they teach.',
+      '2. Enter name, job details and the subjects they teach. Email is optional: enter it if you know it. They confirm what you typed with a code at first sign-in and cannot change it themselves.',
       '3. Choose their role, for example Teacher, Principal or Accountant.',
-      '4. Save. Edura shows a temporary password once. Write it down or share it privately with the staff member.',
-      '5. They sign in through the Teachers or Administrators door and choose their own password.',
+      '4. Save. Edura shows a temporary password once. Write it down or share it privately with the staff member. With no email, it also shows the organization code and a username they sign in with; the username stays visible in the staff list.',
+      '5. They sign in through the Teachers or Administrators door, choose their own password, then confirm their email and number (see 3.3).',
       'New staff can start working the same day, with only the access their job needs.',
-      'Tip: Your plan sets how many teachers you can have: 15 on Basic, 35 on Standard, 150 on Enterprise. Archived teachers do not count. If Edura says your plan allows fewer teachers, archive teachers who have left or ask for a bigger plan under Finance → Upgrade Plan.',
+      'Tip: To change someone later, press Edit on their row: Account holds the name and email (only the Super Admin can change an email, and the person confirms it again with a code), Employment details the employee ID, designation, department and subjects, and Change role opens Users & Roles. Deactivate stops someone signing in and keeps their records; Reactivate lets them back. Archive staff member, on their page, also takes them off the lists. Your plan sets how many teachers you can have: 15 on Basic, 35 on Standard, 150 on Enterprise. Archived teachers do not count. If Edura says your plan allows fewer teachers, archive teachers who have left or ask for a bigger plan under Finance → Upgrade Plan.',
     ],
   },
   {
@@ -680,9 +684,10 @@ export const MANUAL: Manual[] = [
       '1. Open People → Students and add a new student.',
       '2. Enter name, admission number, date of birth, class and roll number.',
       "3. Choose the student's username (they sign in with organization code + username).",
-      "4. Enter the guardian's name, email and mobile number if you have them; all three are optional. If that guardian already has a child at the institute, Edura links them to the same guardian. With no email, Edura makes the guardian a username login: the student's username followed by .parent (for example ayesha.khan.parent), and the guardian confirms an email at first sign-in.",
-      '5. Save. Temporary passwords for the student and guardian are shown once. Keep them to hand out.',
-      '6. The student waits for payment. Add them to a quote (see 5.6) so they become active.',
+      "4. Enter the guardian's name, email and mobile number if you have them; all three are optional. If that guardian already has a child at the institute, Edura links them to the same guardian. With no email, Edura makes the guardian a username login: the student's username followed by .parent (for example ayesha.khan.parent), and the guardian confirms an email and number at first sign-in.",
+      "5. The student's own email and phone are optional too. Whatever you type for the student or the guardian, that person confirms with a code at first sign-in and cannot change it themselves (see 3.3).",
+      '6. Save. Temporary passwords for the student and guardian are shown once. Keep them to hand out; you can make new ones later (see 6.5).',
+      '7. During a free trial with places left the student can sign in at once. Otherwise they wait for payment: add them to a quote (see 5.6) so they become active.',
       'One form creates the student, the guardian and the family link, with no double typing.',
       'Tip: Waiting (unpaid) students cannot sign in, be added to courses or be billed for fees until their quote is approved. Your plan sets how many students you can have (180 on Basic, 450 on Standard, no limit on Enterprise); waiting students count, archived students do not.',
     ],
@@ -694,22 +699,23 @@ export const MANUAL: Manual[] = [
     asks: [
       'Import many students or staff from a PDF or spreadsheet',
       'People → Students → Import, export and bulk actions → Import students or staff',
-      'Adds a whole list of students, or of staff, at once from the list you already have: a PDF or a CSV file.',
+      'Adds a whole list of students, or of staff, at once from the list you already have: an Excel (.xlsx), CSV or PDF file.',
+      'For Excel, the first sheet is read.',
       'The file does not need to follow a template.',
       'The simplest student list has four columns: name, class, section and campus.',
     ],
     lines: [
       'Where: People → Students → Import, export and bulk actions → Import students or staff',
-      'Adds a whole list of students, or of staff, at once from the list you already have: a PDF or a CSV file. The file does not need to follow a template. The simplest student list has four columns: name, class, section and campus.',
-      '1. Open Import, export and bulk actions and choose Import students or Import staff (Import staff is also on the Staff page).',
-      '2. Upload your PDF or CSV. The columns can be in any order and under your own names, for example Father Name, Contact No or E-mail ID: Edura works out which is which. It reads tables, plain lists and forms with one person on each page.',
+      'Adds a whole list of students, or of staff, at once from the list you already have: an Excel (.xlsx), CSV or PDF file. For Excel, the first sheet is read. The file does not need to follow a template. The simplest student list has four columns: name, class, section and campus.',
+      '1. Press Import students on the Students page or in the Student Store, or open Import, export and bulk actions and choose Import students or Import staff (Import staff is also on the Staff page).',
+      '2. Upload your Excel, CSV or PDF file. The columns can be in any order and under your own names, for example Father Name, Contact No or E-mail ID: Edura works out which is which. It reads tables, plain lists and forms with one person on each page.',
       "3. A student list needs only each student's name; Download a sample file shows the four-column layout (name, class, section, campus). Guardian name, email and mobile number are optional: a student with no guardian email gets a guardian username login (username.parent). If the list has no usernames, Edura makes one from each name. The admission number, gender, date of birth and address are saved too when the file has them.",
       '4. Edura matches each class, section and campus in the file to yours, even when spelled differently (for example Grade 5 and Class 5). Odd spellings are matched with AI. Check each match on the review page and change it with the drop-down if it is wrong; rows with no match need a class chosen.',
       '5. A student whose name is already in the same class is flagged. Tick the row to add them anyway, or leave it to skip.',
       "6. A staff list needs each person's name and email. The role comes from the file's role or designation when it matches one of your roles; otherwise you choose the role, and the monthly salary, for the rows that do not give one.",
       '7. The list Edura read opens on its own page. Look over it and how each column was understood, then press Check the file. Every row is checked and any problems are shown, without saving anything. Upload another file takes you back.',
       '8. Confirm the import. A student list is added all together or not at all: if any row has a problem, nothing is added until you fix it. Staff rows with problems are skipped. Download the temporary passwords (a sheet with each username and password, for students and guardians); they are shown only now.',
-      '9. New students wait for payment: add them to a quote so they become active. Staff can sign in straight away.',
+      '9. During a free trial, a list that fits in the places left is added free and those students can sign in at once. Otherwise new students wait for payment: add them to a quote so they become active. Staff can sign in straight away.',
       'Move a whole institute into Edura in minutes instead of typing each person.',
       "Tip: A student file can hold up to 2,000 students, and a staff file up to 300 people; either can be up to 5 MB and 300 pages. A scanned page (a photo of paper) has no text to read, so upload the original file. Password-protected or secured PDFs cannot be read; save an unprotected copy first. Rows beyond your plan's student or teacher limit are flagged when you check the file and are not added. If the file has no column for a required detail, Edura tells you which one. Import each list once: a student list with no usernames gets new usernames every time. If you import it again, its students are flagged as already in their class; leave them unticked so they are not added twice.",
     ],
@@ -721,14 +727,15 @@ export const MANUAL: Manual[] = [
     asks: [
       'Export, bulk archive and restore',
       'People → Students → Import, export and bulk actions',
-      'Downloads your student list as an Excel file, and lets you archive or restore many students in one go (for example, a graduating class).',
+      'Downloads your student list as an Excel file, prints sign-in details for a whole class, and lets you archive or restore many students in one go (for example, a graduating class).',
     ],
     lines: [
       'Where: People → Students → Import, export and bulk actions',
-      'Downloads your student list as an Excel file, and lets you archive or restore many students in one go (for example, a graduating class).',
+      'Downloads your student list as an Excel file, prints sign-in details for a whole class, and lets you archive or restore many students in one go (for example, a graduating class).',
       '1. Open Import, export and bulk actions.',
       '2. Choose Export to Excel to download the list.',
-      '3. Choose Archive or restore several students, tick the students and confirm.',
+      "3. Under Print sign-in details, choose a class and press Make the sheet, then Print. Each student who has not yet chosen their own password gets a new temporary one, as does a parent who has not; an earlier printout stops working. Nobody's own password is replaced.",
+      '4. Choose Archive or restore several students, tick the students and confirm.',
       'End-of-year clean-up takes one step, and you always have your data in a spreadsheet when you need it.',
     ],
   },
@@ -746,11 +753,13 @@ export const MANUAL: Manual[] = [
       "One page with everything about a student: profile, class, guardians and emergency contact, your organization's own custom fields, family (brothers and sisters), private staff notes, letters, history and account actions.",
       '1. Open the student from the list or the search box.',
       '2. Family: see linked guardians and their relationship (father, mother and so on), and brothers and sisters at the institute.',
-      "3. Profile: administrators fill in or change the organization's own fields, such as blood group (see 5.11), in the profile form and press Save profile. More details is the read-only view everyone else sees.",
-      '4. Notes (private to staff): add a note about the student. Students and guardians never see these notes.',
-      '5. Letters: issue a leaving, character or other letter for this student (see 6.13). History: every change to this student, in plain words (see 5.7).',
-      '6. View as student: preview what this student sees in Edura, to help them over the phone.',
-      '7. Reset password if the student forgot it, or Archive student when they leave.',
+      "3. Contact details: the number and email a student or guardian confirms at first sign-in appear here on their own: the number as the student's or guardian's phone, the student's email as Student's email. If you later change a confirmed number here, the person is asked to confirm the new one.",
+      "4. Profile: administrators fill in or change the organization's own fields, such as blood group (see 5.11), in the profile form and press Save profile. More details is the read-only view everyone else sees.",
+      '5. Notes (private to staff): add a note about the student. Students and guardians never see these notes.',
+      '6. Letters: issue a leaving, character or other letter for this student (see 6.13). History: every change to this student, in plain words (see 5.7).',
+      '7. View as student: preview what this student sees in Edura, to help them over the phone.',
+      '8. Sign-in details: the organization code, username and what the parent signs in with. Passwords are never stored readably, so to hand them out again press Reset password (a new temporary password, shown once) or Email details to parent (also a new temporary password). Save name corrects a misspelt name.',
+      '9. Archive student when they leave.',
       'Staff have the full story of a student in one place, and support calls are easier when you can see what the student sees.',
       'Tip: Also in the mobile app: open a student from the attendance register or from Collect fee to see the details and custom fields, Letters and History.',
     ],
@@ -770,7 +779,7 @@ export const MANUAL: Manual[] = [
       '1. Open People → Users & Roles and find the person.',
       '2. Add or remove roles.',
       '3. Limit a staff member to one or more campuses if needed.',
-      '4. Suspend a person to block sign-in at once, or reactivate them later.',
+      '4. Deactivate a person to block sign-in at once, or activate them again later.',
       '5. Open their login history to see when and from where they signed in.',
       'You control exactly who can enter and what they can reach, and you can stop access at once when needed.',
       "Tip: You can only manage people whose permissions you also hold. For example, a campus administrator cannot reset, suspend, archive or change the roles of an institute administrator, and only an Owner can change an Owner's roles. Giving someone the Student role counts against your plan's student limit.",
@@ -805,12 +814,12 @@ export const MANUAL: Manual[] = [
       'Staff attendance',
       'People → Staff Attendance',
       'Records when staff arrive and leave.',
-      'Edura asks staff to check in when they open it.',
+      'Edura asks teachers and other staff to check in when they open it; the owner and administrators are not asked.',
       'Once the campus location is set, staff check in with their face and location (see Face check-in).',
     ],
     lines: [
       'Where: People → Staff Attendance',
-      'Records when staff arrive and leave. Edura asks staff to check in when they open it. Once the campus location is set, staff check in with their face and location (see Face check-in).',
+      'Records when staff arrive and leave. Edura asks teachers and other staff to check in when they open it; the owner and administrators are not asked. Once the campus location is set, staff check in with their face and location (see Face check-in).',
       '1. Staff: tap Check in when you arrive and Check out when you leave.',
       '2. Administrators: open People → Staff Attendance to mark someone absent, on leave or late, or to correct a day.',
       '3. The monthly summary shows days present, late, absent and on leave, hours worked, minutes late and not checked in (class days so far with no record).',
@@ -1172,6 +1181,26 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
+    id: 'm6.26',
+    perm: 'billing:manage',
+    title: 'Contact changes',
+    asks: [
+      'Contact changes',
+      'People → Contact Changes',
+      'Where a person asks for a correction when the email or number typed for them is wrong.',
+    ],
+    lines: [
+      'Where: People → Contact Changes',
+      'Where a person asks for a correction when the email or number typed for them is wrong.',
+      '1. You get a notification when someone asks. Open People → Contact Changes.',
+      '2. Each card shows who is asking, what is there Now, and the new value they typed.',
+      '3. Correct the new value if needed, then press Approve, or press Decline.',
+      '4. After approval the person confirms the new email or number with a code. If they sign in by email, the new address is also their sign-in from then on, so tell them if you corrected what they typed.',
+      'A wrong address can be put right without anyone else being able to change where a code goes.',
+      'Tip: A declined request is not reported back to the person, so tell them if it matters. The sign-in email of someone who also belongs to another institute cannot be changed here.',
+    ],
+  },
+  {
     id: 'm7.1',
     perm: 'academics:read',
     title: 'Academic periods (sessions and terms)',
@@ -1184,10 +1213,11 @@ export const MANUAL: Manual[] = [
     lines: [
       'Where: Academics → Academic Periods',
       'Defines your academic year (session) and its terms or semesters. Exams, classes and fees all belong to a session.',
-      '1. Open Academics → Academic Periods and choose New academic session.',
-      '2. Add its terms with New term or semester.',
-      '3. Mark the current session and term.',
-      "4. Next year, use Copy from another year to bring last year's structure forward in one step. You can also copy it to other campuses.",
+      '1. Open Academics → Academic Periods and fill in New academic session.',
+      "2. Add its terms with Add term on the session. A term's dates must fall within the session's dates, and the date pickers offer only those days.",
+      "3. Edit changes the name or dates of a session or term (a session's new dates must still cover its terms). Delete removes one; it is refused, with the reason, once classes, exams or other records use it, and for the current session while others exist.",
+      '4. Mark the current session and term.',
+      "5. Next year, use Copy from another year to bring last year's structure forward in one step. You can also copy it to other campuses.",
       'Setting up a new year takes minutes instead of days.',
     ],
   },
@@ -1208,8 +1238,9 @@ export const MANUAL: Manual[] = [
       '1. Open Academics → Classes & Year Groups.',
       '2. Add a section, then Add a class inside it. Pick its Level (PG, Nursery, KG, Grade 1 to Grade 12); leave the name blank to use the level, or type one such as "Grade 5 A".',
       '3. Classes without a level show Not set: open the class and choose its level under Class details, so year-end promotion knows where its students go.',
-      '4. Add a room for each classroom or lab.',
-      '5. Open a class to see its students and courses. New course there adds a course with that class already ticked.',
+      '4. Edit on a class row changes its section, level, name or capacity. Delete first tells you how many students and courses it has; only a class that has never been used can be deleted.',
+      '5. Add a room for each classroom or lab.',
+      '6. Open a class to see its students and courses. New course there adds a course with that class already ticked.',
       'A clear structure that every other part of Edura (attendance, timetable, fees, results) uses.',
     ],
   },
@@ -2413,8 +2444,8 @@ export const MANUAL: Manual[] = [
       'Students sign in with three things: the organization code, their username and their password.',
       '1. Choose the Students door.',
       '2. Type the organization code, your username and password (from your institute).',
-      '3. The first time, choose your own new password.',
-      'Students do not need an email address to use Edura.',
+      '3. The first time, choose your own new password, then confirm your email and WhatsApp number (see 3.3). A family can share one of each.',
+      'Students sign in with a username, so they never need an email address to sign in.',
     ],
   },
   {
@@ -2702,7 +2733,7 @@ export const MANUAL: Manual[] = [
       'The institute creates your account when it enrols your child, using your email, or a username if it has no email for you.',
       '1. Choose the Guardians door.',
       '2. Type your email, or your username and the organization code, and the temporary password from the institute, then choose your own password.',
-      '3. If you signed in with a username, confirm an email next: Edura sends a 6-digit code to it. You can choose Do this later once, and confirm within 7 days.',
+      '3. Next, a pop-up asks you to confirm your email and your WhatsApp number with a code for each (see 3.3). Both are saved on your record at the institute. You can choose Do this later once, and do it within 7 days.',
       'One account for all your children at the institute.',
     ],
   },
@@ -3522,7 +3553,7 @@ export const MANUAL: Manual[] = [
       'Records the decision to offer or refuse a place, and turns an approved enquiry into a student and a guardian in one step.',
       '1. On an enquiry, use the Decision box: Approve offers a place; Reject needs a note with the reason.',
       '2. If your organization turned on Decisions need approval in Admission Settings, the decision is sent for approval and the enquiry stays where it is until a second person approves it. Nobody approves their own decision.',
-      "3. After approval, press Enrol as a student. Check the details copied from the enquiry, choose the class and roll number and the student's username, then press Enrol student.",
+      "3. After approval, press Enrol as a student. Check the details copied from the enquiry, choose the class and roll number and the student's username (the email and phone fields are optional), then press Enrol student.",
       '4. Edura creates the student and the guardian once. If a guardian with the same email already has a child at the institute, that guardian is reused.',
       '5. Temporary passwords are shown once. The student waits for payment like any new student; the Student Store approves the quote and activates them.',
       'Enrolment is one click with no retyping, and a double click can never create a second student.',
@@ -4183,7 +4214,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq205',
+    id: 'faq206',
     title: 'A payslip shows no income tax.',
     asks: ['A payslip shows no income tax.'],
     lines: [
@@ -4191,7 +4222,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq206',
+    id: 'faq207',
     title: 'A staff member is missing from the payroll run.',
     asks: ['A staff member is missing from the payroll run.'],
     lines: [
@@ -4199,7 +4230,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq207',
+    id: 'faq208',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -4207,7 +4238,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq208',
+    id: 'faq209',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -4215,7 +4246,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq209',
+    id: 'faq210',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -4223,7 +4254,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq210',
+    id: 'faq211',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
@@ -4231,7 +4262,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq211',
+    id: 'faq212',
     title: 'Why can I not issue stock, or why does Edura say there is not enough?',
     asks: ['Why can I not issue stock, or why does Edura say there is not enough?'],
     lines: [
@@ -4239,7 +4270,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq212',
+    id: 'faq213',
     title: 'I cannot assign an asset.',
     asks: ['I cannot assign an asset.'],
     lines: [
@@ -4247,7 +4278,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq213',
+    id: 'faq214',
     title: 'Is there a free plan?',
     asks: ['Is there a free plan?'],
     lines: [
@@ -4255,7 +4286,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq214',
+    id: 'faq215',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -4263,7 +4294,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq215',
+    id: 'faq216',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -4271,13 +4302,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq216',
+    id: 'faq217',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq217',
+    id: 'faq218',
     title: 'How do I see who changed a mark or a fee?',
     asks: ['How do I see who changed a mark or a fee?'],
     lines: [
@@ -4285,7 +4316,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq218',
+    id: 'faq219',
     title: 'How do I give a student a leaving or character certificate?',
     asks: ['How do I give a student a leaving or character certificate?'],
     lines: [
@@ -4293,7 +4324,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq219',
+    id: 'faq220',
     title: 'I issued a letter by mistake.',
     asks: ['I issued a letter by mistake.'],
     lines: [
@@ -4301,7 +4332,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq220',
+    id: 'faq221',
     title: 'Can I keep extra details such as blood group on a student profile?',
     asks: ['Can I keep extra details such as blood group on a student profile?'],
     lines: [
@@ -4309,7 +4340,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq221',
+    id: 'faq222',
     title: 'My webhook says Paused.',
     asks: ['My webhook says Paused.'],
     lines: [
@@ -4317,7 +4348,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq222',
+    id: 'faq223',
     title: 'Read aloud does not sound right in Urdu.',
     asks: ['Read aloud does not sound right in Urdu.'],
     lines: [
@@ -4325,7 +4356,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq223',
+    id: 'faq224',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -4333,7 +4364,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq224',
+    id: 'faq225',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -4341,13 +4372,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq225',
+    id: 'faq226',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq226',
+    id: 'faq227',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -4355,7 +4386,15 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq227',
+    id: 'faq228',
+    title: 'The email or number my organization typed for me is wrong.',
+    asks: ['The email or number my organization typed for me is wrong.'],
+    lines: [
+      'On the pop-up at first sign-in, choose Ask to change the email or Ask to change the number. The owner (Super Admin) approves it under People → Contact Changes, then you confirm the new one with a code.',
+    ],
+  },
+  {
+    id: 'faq229',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -4363,13 +4402,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq228',
+    id: 'faq230',
     title: 'Can the API change data, like recording a payment?',
     asks: ['Can the API change data, like recording a payment?'],
     lines: ['Not yet: the API only reads.'],
   },
   {
-    id: 'faq229',
+    id: 'faq231',
     title: 'Can we have our own web address?',
     asks: ['Can we have our own web address?'],
     lines: [
@@ -4377,7 +4416,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq230',
+    id: 'faq232',
     title: 'Edura shows “Edura will be back in a moment”.',
     asks: ['Edura shows “Edura will be back in a moment”.'],
     lines: [
@@ -4385,7 +4424,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq231',
+    id: 'faq233',
     title: 'Why can I not apply for as much leave as I want?',
     asks: ['Why can I not apply for as much leave as I want?'],
     lines: [
@@ -4393,7 +4432,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq232',
+    id: 'faq234',
     title: 'A teacher has resigned. How do I remove them properly?',
     asks: ['A teacher has resigned. How do I remove them properly?'],
     lines: [
@@ -4401,7 +4440,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq233',
+    id: 'faq235',
     title: 'What cookies does Edura use?',
     asks: ['What cookies does Edura use?'],
     lines: [
@@ -4409,7 +4448,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq234',
+    id: 'faq236',
     title: 'The cookie notice keeps coming back.',
     asks: ['The cookie notice keeps coming back.'],
     lines: [
@@ -4417,7 +4456,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq235',
+    id: 'faq237',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -4425,7 +4464,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq236',
+    id: 'faq238',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -4503,21 +4542,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-240',
+    id: 'qr-242',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-241',
+    id: 'qr-243',
     perm: 'meetings:host',
     title: 'Teach a class online',
     asks: ['Teach a class online', 'how do I teach a class online'],
     lines: ['Go to: Academics → Live Meetings → New meeting', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-242',
+    id: 'qr-244',
     role: 'student',
     title: 'Join an online class',
     asks: ['Join an online class', 'how do I join an online class'],
@@ -4527,42 +4566,42 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-243',
+    id: 'qr-245',
     perm: 'meetings:host',
     title: 'Record a class',
     asks: ['Record a class', 'how do I record a class'],
     lines: ['Go to: In a live meeting → Record', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-244',
+    id: 'qr-246',
     perm: 'meetings:host',
     title: 'Watch a class recording',
     asks: ['Watch a class recording', 'how do I watch a class recording'],
     lines: ['Go to: Academics → Live Meetings → Recordings', 'Usually done by: Student, teacher'],
   },
   {
-    id: 'qr-245',
+    id: 'qr-247',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-246',
+    id: 'qr-248',
     perm: 'payroll:read',
     title: 'Set up a salary profile',
     asks: ['Set up a salary profile', 'how do I set up a salary profile'],
     lines: ['Go to: Finance → Salary Profiles → open a person', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-247',
+    id: 'qr-249',
     perm: 'payroll:manage',
     title: 'Run payroll for a month',
     asks: ['Run payroll for a month', 'how do I run payroll for a month'],
     lines: ['Go to: Finance → Run Payroll', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-248',
+    id: 'qr-250',
     perm: 'payroll:approve',
     title: 'Approve a payroll run',
     asks: ['Approve a payroll run', 'how do I approve a payroll run'],
@@ -4572,7 +4611,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-249',
+    id: 'qr-251',
     perm: 'payroll:manage',
     title: 'Download the bank transfer file',
     asks: ['Download the bank transfer file', 'how do I download the bank transfer file'],
@@ -4582,7 +4621,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-250',
+    id: 'qr-252',
     perm: 'payroll:manage',
     title: 'Correct a locked payroll run',
     asks: ['Correct a locked payroll run', 'how do I correct a locked payroll run'],
@@ -4592,70 +4631,70 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-251',
+    id: 'qr-253',
     perm: 'payroll:read',
     title: 'Give a salary advance',
     asks: ['Give a salary advance', 'how do I give a salary advance'],
     lines: ['Go to: Finance → Loans & Advances', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-252',
+    id: 'qr-254',
     perm: 'payroll:read',
     title: 'Enter the income tax slabs',
     asks: ['Enter the income tax slabs', 'how do I enter the income tax slabs'],
     lines: ['Go to: Finance → Payroll Settings', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-253',
+    id: 'qr-255',
     role: 'staff',
     title: 'Read my payslip',
     asks: ['Read my payslip', 'how do I read my payslip'],
     lines: ['Go to: My Account → My Payslips', 'Usually done by: Every staff member'],
   },
   {
-    id: 'qr-254',
+    id: 'qr-256',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-255',
+    id: 'qr-257',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-256',
+    id: 'qr-258',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-257',
+    id: 'qr-259',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
-    lines: ['Go to: People → Users & Roles → Suspend', 'Usually done by: Admin'],
+    lines: ['Go to: People → Users & Roles → Deactivate', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-258',
+    id: 'qr-260',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-259',
+    id: 'qr-261',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-260',
+    id: 'qr-262',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -4665,28 +4704,28 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-261',
+    id: 'qr-263',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-262',
+    id: 'qr-264',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-263',
+    id: 'qr-265',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-264',
+    id: 'qr-266',
     perm: 'comms:send',
     title: 'Send a message to chosen families or staff',
     asks: [
@@ -4696,14 +4735,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Communication → Compose', 'Usually done by: Admin, staff'],
   },
   {
-    id: 'qr-265',
+    id: 'qr-267',
     perm: 'comms:configure',
     title: 'Connect email, WhatsApp or SMS',
     asks: ['Connect email, WhatsApp or SMS', 'how do I connect email, whatsapp or sms'],
     lines: ['Go to: Communication → Provider Settings', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-266',
+    id: 'qr-268',
     title: 'Stop email, WhatsApp or SMS messages to me',
     asks: [
       'Stop email, WhatsApp or SMS messages to me',
@@ -4712,21 +4751,21 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: My Account → Account → Notification preferences', 'Usually done by: Everyone'],
   },
   {
-    id: 'qr-267',
+    id: 'qr-269',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-268',
+    id: 'qr-270',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-269',
+    id: 'qr-271',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
@@ -4736,126 +4775,126 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-270',
+    id: 'qr-272',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-271',
+    id: 'qr-273',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-272',
+    id: 'qr-274',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-273',
+    id: 'qr-275',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-274',
+    id: 'qr-276',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-275',
+    id: 'qr-277',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-276',
+    id: 'qr-278',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-277',
+    id: 'qr-279',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-278',
+    id: 'qr-280',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-279',
+    id: 'qr-281',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Create Vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-280',
+    id: 'qr-282',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Collect Fee', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-281',
+    id: 'qr-283',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-282',
+    id: 'qr-284',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-283',
+    id: 'qr-285',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-284',
+    id: 'qr-286',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-285',
+    id: 'qr-287',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-286',
+    id: 'qr-288',
     role: 'staff',
     title: 'Approve or reject a request',
     asks: ['Approve or reject a request', 'how do I approve or reject a request'],
     lines: ['Go to: Admin → Approvals → To decide', 'Usually done by: Staff named in the rule'],
   },
   {
-    id: 'qr-287',
+    id: 'qr-289',
     role: 'staff',
     title: 'Hand my approvals to a colleague while I am away',
     asks: [
@@ -4865,7 +4904,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Approvals → While I am away', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-288',
+    id: 'qr-290',
     perm: 'approvals:manage',
     title: 'Change who approves a kind of request',
     asks: [
@@ -4875,28 +4914,28 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Approval Rules', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-289',
+    id: 'qr-291',
     perm: 'settings:manage',
     title: 'Try a failed background task again',
     asks: ['Try a failed background task again', 'how do I try a failed background task again'],
     lines: ['Go to: Admin → Background Tasks', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-290',
+    id: 'qr-292',
     perm: 'admissions:manage',
     title: 'Record an admission enquiry',
     asks: ['Record an admission enquiry', 'how do I record an admission enquiry'],
     lines: ['Go to: Admissions → Enquiries → Add enquiry', 'Usually done by: Admission officer'],
   },
   {
-    id: 'qr-291',
+    id: 'qr-293',
     perm: 'admissions:read',
     title: 'See whom to call today',
     asks: ['See whom to call today', 'how do I see whom to call today'],
     lines: ['Go to: Admissions → Follow-ups', 'Usually done by: Admission officer'],
   },
   {
-    id: 'qr-292',
+    id: 'qr-294',
     perm: 'admissions:manage',
     title: 'Enrol an approved child',
     asks: ['Enrol an approved child', 'how do I enrol an approved child'],
@@ -4906,21 +4945,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-293',
+    id: 'qr-295',
     role: 'guardian',
     title: "Check my child's application",
     asks: ["Check my child's application", "how do I check my child's application"],
     lines: ['Go to: Admissions → Application Status', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-294',
+    id: 'qr-296',
     perm: 'requisitions:request',
     title: 'Request supplies',
     asks: ['Request supplies', 'how do I request supplies'],
     lines: ['Go to: /requisitions → New requisition', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-295',
+    id: 'qr-297',
     perm: 'inventory:manage',
     title: 'Buy items for an approved request',
     asks: ['Buy items for an approved request', 'how do I buy items for an approved request'],
@@ -4930,7 +4969,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-296',
+    id: 'qr-298',
     perm: 'inventory:manage',
     title: 'Count the stock',
     asks: ['Count the stock', 'how do I count the stock'],
@@ -4940,7 +4979,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-297',
+    id: 'qr-299',
     perm: 'inventory:manage',
     title: 'Give equipment to a teacher',
     asks: ['Give equipment to a teacher', 'how do I give equipment to a teacher'],
@@ -4950,21 +4989,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-298',
+    id: 'qr-300',
     perm: 'requisitions:request',
     title: 'See what equipment I hold',
     asks: ['See what equipment I hold', 'how do I see what equipment i hold'],
     lines: ['Go to: My Account → My Assets', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-299',
+    id: 'qr-301',
     perm: 'inventory:read',
     title: 'Print asset labels',
     asks: ['Print asset labels', 'how do I print asset labels'],
     lines: ['Go to: Admin → Inventory → Asset Labels', 'Usually done by: Store keeper'],
   },
   {
-    id: 'qr-300',
+    id: 'qr-302',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
@@ -4974,7 +5013,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-301',
+    id: 'qr-303',
     perm: 'letters:issue',
     title: 'Issue a leaving or character certificate',
     asks: [
@@ -4984,14 +5023,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: People → Students → open the student → Letters', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-302',
+    id: 'qr-304',
     perm: 'letters:manage',
     title: 'Change the wording of a letter',
     asks: ['Change the wording of a letter', 'how do I change the wording of a letter'],
     lines: ['Go to: People → Letter Templates', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-303',
+    id: 'qr-305',
     perm: 'settings:manage',
     title: 'Add my own details to student or staff profiles',
     asks: [
@@ -5001,7 +5040,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Custom Fields', 'Usually done by: Owner, institute administrator'],
   },
   {
-    id: 'qr-304',
+    id: 'qr-306',
     perm: 'integrations:manage',
     title: 'Connect another system with an API key',
     asks: [
@@ -5011,7 +5050,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → API keys', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-305',
+    id: 'qr-307',
     perm: 'integrations:manage',
     title: 'Get told when a student or payment is added',
     asks: [
@@ -5021,14 +5060,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → Webhooks', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-306',
+    id: 'qr-308',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-307',
+    id: 'qr-309',
     perm: 'settings:read',
     title: 'Add a school, academy or college to your organization',
     asks: [
@@ -5038,7 +5077,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-308',
+    id: 'qr-310',
     perm: 'billing:manage',
     title: 'Set the bank account or payment note on fee vouchers',
     asks: [
@@ -5048,35 +5087,35 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Where families pay', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-309',
+    id: 'qr-311',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-310',
+    id: 'qr-312',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-311',
+    id: 'qr-313',
     role: 'family',
     title: 'Message a teacher',
     asks: ['Message a teacher', 'how do I message a teacher'],
     lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
   },
   {
-    id: 'qr-312',
+    id: 'qr-314',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'qr-313',
+    id: 'qr-315',
     perm: 'results:enter',
     title: 'Give students certificates',
     asks: ['Give students certificates', 'how do I give students certificates'],
@@ -5086,56 +5125,56 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-314',
+    id: 'qr-316',
     perm: 'results:manage',
     title: 'Use our own certificate design',
     asks: ['Use our own certificate design', 'how do I use our own certificate design'],
     lines: ['Go to: Results → Certificate Designs → New design', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-315',
+    id: 'qr-317',
     perm: 'results:read',
     title: 'See who leads a class',
     asks: ['See who leads a class', 'how do I see who leads a class'],
     lines: ['Go to: Results → Class Leaderboard', 'Usually done by: Teacher, admin'],
   },
   {
-    id: 'qr-316',
+    id: 'qr-318',
     role: 'staff',
     title: 'Apply for leave',
     asks: ['Apply for leave', 'how do I apply for leave'],
     lines: ['Go to: HR → My Leave → Apply for leave', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-317',
+    id: 'qr-319',
     perm: 'leave:approve',
     title: 'Approve or reject leave',
     asks: ['Approve or reject leave', 'how do I approve or reject leave'],
     lines: ['Go to: HR → Leave Applications', 'Usually done by: Admin, HR'],
   },
   {
-    id: 'qr-318',
+    id: 'qr-320',
     perm: 'leave:approve',
     title: 'See who is on leave today',
     asks: ['See who is on leave today', 'how do I see who is on leave today'],
     lines: ['Go to: HR → Leave Calendar', 'Usually done by: Admin, HR'],
   },
   {
-    id: 'qr-319',
+    id: 'qr-321',
     role: 'staff',
     title: 'Rate myself in an appraisal',
     asks: ['Rate myself in an appraisal', 'how do I rate myself in an appraisal'],
     lines: ['Go to: HR → My Appraisals', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-320',
+    id: 'qr-322',
     perm: 'appraisals:manage',
     title: 'Run a staff appraisal',
     asks: ['Run a staff appraisal', 'how do I run a staff appraisal'],
     lines: ['Go to: HR → Appraisal Cycles → New cycle', 'Usually done by: Admin, HR'],
   },
   {
-    id: 'qr-321',
+    id: 'qr-323',
     perm: 'hr:manage',
     title: 'Record a contract or probation end',
     asks: ['Record a contract or probation end', 'how do I record a contract or probation end'],
@@ -5145,7 +5184,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-322',
+    id: 'qr-324',
     perm: 'hr:manage',
     title: 'Let a staff member leave properly',
     asks: ['Let a staff member leave properly', 'how do I let a staff member leave properly'],
@@ -5155,28 +5194,28 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-323',
+    id: 'qr-325',
     role: 'staff',
     title: 'See my own HR documents',
     asks: ['See my own HR documents', 'how do I see my own hr documents'],
     lines: ['Go to: HR → My HR Record', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-324',
+    id: 'qr-326',
     perm: 'ai:use',
     title: 'Draft a lesson plan with AI',
     asks: ['Draft a lesson plan with AI', 'how do I draft a lesson plan with ai'],
     lines: ['Go to: AI Teacher → Lesson Planner', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-325',
+    id: 'qr-327',
     perm: 'ai:use',
     title: 'Make a worksheet with an answer key',
     asks: ['Make a worksheet with an answer key', 'how do I make a worksheet with an answer key'],
     lines: ['Go to: AI Teacher → Worksheet Generator', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-326',
+    id: 'qr-328',
     perm: 'results:read',
     title: 'Add questions to an exam paper',
     asks: ['Add questions to an exam paper', 'how do I add questions to an exam paper'],
@@ -5186,14 +5225,14 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-327',
+    id: 'qr-329',
     perm: 'settings:manage',
     title: 'Limit or switch off the AI tools',
     asks: ['Limit or switch off the AI tools', 'how do I limit or switch off the ai tools'],
     lines: ['Go to: AI Teacher → AI Settings', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-328',
+    id: 'qr-330',
     perm: 'fees:read',
     title: 'Download a report as a file',
     asks: ['Download a report as a file', 'how do I download a report as a file'],
@@ -5203,7 +5242,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-329',
+    id: 'qr-331',
     role: 'staff',
     title: 'Get a report sent to me every week',
     asks: ['Get a report sent to me every week', 'how do I get a report sent to me every week'],
@@ -5213,14 +5252,14 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-330',
+    id: 'qr-332',
     perm: 'org:reports',
     title: 'Compare my campuses',
     asks: ['Compare my campuses', 'how do I compare my campuses'],
     lines: ['Go to: Admin → Campus Comparison', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-331',
+    id: 'qr-333',
     perm: 'org:reports',
     title: 'Send a policy or letter template to every institute',
     asks: [
@@ -5230,14 +5269,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Shared Library', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-332',
+    id: 'qr-334',
     perm: 'org:reports',
     title: 'Bill a franchise institute',
     asks: ['Bill a franchise institute', 'how do I bill a franchise institute'],
     lines: ['Go to: Admin → Franchise Billing → Issue an invoice', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-333',
+    id: 'qr-335',
     perm: 'fees:manage',
     title: 'Split a voucher into installments',
     asks: ['Split a voucher into installments', 'how do I split a voucher into installments'],
@@ -5247,7 +5286,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-334',
+    id: 'qr-336',
     perm: 'fees:read',
     title: 'Give a student a scholarship or discount',
     asks: [
@@ -5257,7 +5296,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Finance → Concessions & Scholarships', 'Usually done by: Accountant, admin'],
   },
   {
-    id: 'qr-335',
+    id: 'qr-337',
     perm: 'finance:read',
     title: 'Refund a family',
     asks: ['Refund a family', 'how do I refund a family'],
@@ -5267,7 +5306,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-336',
+    id: 'qr-338',
     perm: 'fees:manage',
     title: 'Take one payment for several vouchers',
     asks: [
@@ -5277,42 +5316,42 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Finance → Collect Fee → choose a student', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-337',
+    id: 'qr-339',
     perm: 'finance:read',
     title: 'See who has not paid',
     asks: ['See who has not paid', 'how do I see who has not paid'],
     lines: ['Go to: Finance → Defaulters', 'Usually done by: Accountant, admin'],
   },
   {
-    id: 'qr-338',
+    id: 'qr-340',
     perm: 'finance:read',
     title: 'Match the bank statement to payments',
     asks: ['Match the bank statement to payments', 'how do I match the bank statement to payments'],
     lines: ['Go to: Finance → Bank Reconciliation', 'Usually done by: Accountant, admin'],
   },
   {
-    id: 'qr-339',
+    id: 'qr-341',
     perm: 'academics:manage',
     title: 'Make the timetable automatically',
     asks: ['Make the timetable automatically', 'how do I make the timetable automatically'],
     lines: ['Go to: Academics → Timetable Generator → Make a timetable', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-340',
+    id: 'qr-342',
     perm: 'payroll:manage',
     title: 'Run payroll for the month',
     asks: ['Run payroll for the month', 'how do I run payroll for the month'],
     lines: ['Go to: Finance → Run Payroll', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-341',
+    id: 'qr-343',
     role: 'staff',
     title: 'See my payslip',
     asks: ['See my payslip', 'how do I see my payslip'],
     lines: ['Go to: My Account → My Payslips', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-342',
+    id: 'qr-344',
     role: 'staff',
     title: 'See which cookies Edura uses',
     asks: ['See which cookies Edura uses', 'how do I see which cookies edura uses'],
@@ -5322,7 +5361,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-343',
+    id: 'gk-345',
     title: 'Admissions',
     asks: ['Admissions'],
     lines: [
@@ -5330,7 +5369,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-344',
+    id: 'gk-346',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -5338,7 +5377,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-345',
+    id: 'gk-347',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -5346,15 +5385,15 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-346',
+    id: 'gk-348',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
-      'Pay for a quote using the payment QR code and WhatsApp contact shown in Edura; Edura then approves the quote.',
+      'Pay for a quote using the payment QR code or details shown in Edura and upload the proof on the quote; Edura then approves it. During the free trial, up to 50 students need no payment until the trial ends.',
     ],
   },
   {
-    id: 'gk-347',
+    id: 'gk-349',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -5362,7 +5401,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-348',
+    id: 'gk-350',
     title: 'Urdu on certificates',
     asks: ['Urdu on certificates'],
     lines: [
@@ -5370,13 +5409,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-349',
+    id: 'gk-351',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-350',
+    id: 'gk-352',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -5384,7 +5423,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-351',
+    id: 'gk-353',
     title: 'Sounds',
     asks: ['Sounds'],
     lines: [
@@ -5392,7 +5431,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-352',
+    id: 'gk-354',
     title: 'Read aloud',
     asks: ['Read aloud'],
     lines: [
@@ -5400,7 +5439,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-353',
+    id: 'gk-355',
     title: 'Cookies',
     asks: ['Cookies'],
     lines: [
@@ -5408,7 +5447,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-354',
+    id: 'gk-356',
     title: 'Payroll',
     asks: ['Payroll'],
     lines: [
@@ -5416,7 +5455,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-355',
+    id: 'gk-357',
     title: 'Inventory',
     asks: ['Inventory'],
     lines: [
@@ -5424,7 +5463,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-356',
+    id: 'gk-358',
     title: 'Integrations',
     asks: ['Integrations'],
     lines: [
@@ -5432,7 +5471,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-357',
+    id: 'gk-359',
     title: 'Leave and HR',
     asks: ['Leave and HR'],
     lines: [
@@ -5440,7 +5479,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-358',
+    id: 'gk-360',
     title: 'Exited staff',
     asks: ['Exited staff'],
     lines: [
@@ -5448,7 +5487,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-359',
+    id: 'gk-361',
     title: 'AI teacher tools',
     asks: ['AI teacher tools'],
     lines: [
@@ -5456,7 +5495,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-360',
+    id: 'gk-362',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [
@@ -5579,7 +5618,9 @@ export const MANUAL: Manual[] = [
       'explain Organization code',
       'Organization code',
     ],
-    lines: ['The short name of your organization; students type it when they sign in'],
+    lines: [
+      'The short name of your organization; students, and anyone else with a username, type it when they sign in',
+    ],
   },
   {
     id: 'gl-organization-address',

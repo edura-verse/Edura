@@ -1,0 +1,116 @@
+diff --git a/src/index.js b/src/index.js
+index a25033b..53def6b 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -61,6 +61,7 @@ import {
+   updateSenderLabel,
+   removeSender,
+   sendWhatsAppMessage,
++  PROVIDER,
+ } from './whatsapp.js';
+ 
+ const __filename = fileURLToPath(import.meta.url);
+@@ -69,6 +70,13 @@ const ROOT_DIR = path.resolve(__dirname, '..');
+ const DIST_DIR = path.join(ROOT_DIR, 'dist');
+ 
+ const PORT = Number(process.env.PORT || 3000);
++// Edura: only this machine unless HOST says otherwise.
++const HOST = process.env.HOST || '127.0.0.1';
++// Edura: without a password the dashboard (link a number, make API keys) is open to anyone.
++if (!process.env.ADMIN_PASSWORD) {
++  console.error('Set ADMIN_PASSWORD before starting the gateway.');
++  process.exit(1);
++}
+ const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
+ 
+ if (isProductionMissingPassword()) {
+@@ -411,6 +419,41 @@ app.post('/api/v1/verify-otp', enforceApiIpAllowlist, verifyLimiter, authenticat
+   handleVerifyOtpForApp(req.targetApp, req.body?.phone, req.body?.otp, res);
+ });
+ 
++// ---------- Edura: send a message the caller wrote ----------
++// Edura makes, stores and checks its own codes, so it needs delivery only. The text is never logged.
++const messageLimiter = rateLimit({
++  windowMs: 15 * 60 * 1000,
++  max: 300,
++  standardHeaders: true,
++  legacyHeaders: false,
++  message: { ok: false, error: 'Too many messages. Please try again later.' },
++});
++
++app.post('/api/v1/send-message', enforceApiIpAllowlist, messageLimiter, authenticateByKeyOnly, async (req, res) => {
++  const phone = String(req.body?.phone ?? '');
++  const text = String(req.body?.text ?? '');
++  // The number is used as given: digits with the country code, no guessing of a country.
++  if (!/^\d{10,15}$/.test(phone) || !text || text.length > 500) {
++    return res.status(400).json({ ok: false, error: 'Send phone (digits with country code) and text.' });
++  }
++  if (PROVIDER === 'meta') {
++    return res.status(400).json({ ok: false, error: 'Plain messages need the baileys provider.' });
++  }
++  const entry = { appId: req.targetApp.id, appName: req.targetApp.name, phone };
++  try {
++    const result = await sendWhatsAppMessage({ to: phone, text });
++    addLog({ ...entry, event: 'message_sent', status: 'ok', senderLabel: result.senderLabel || '' });
++    return res.json({ ok: true, messageId: result.id });
++  } catch (err) {
++    addLog({ ...entry, event: 'send_failed', status: 'err', detail: err?.message || 'Send error' });
++    return res.status(err?.status || 502).json({
++      ok: false,
++      ...(err?.isRecipientError ? { code: 'NOT_ON_WHATSAPP' } : {}),
++      error: 'The message was not sent.',
++    });
++  }
++});
++
+ // ---------- Protected Admin Dashboard API ----------
+ app.get('/api/admin/overview', requireAdminAuth, (req, res) => {
+   res.json({
+@@ -628,7 +671,7 @@ app.get('*', (_req, res) => {
+   res.sendFile(path.join(DIST_DIR, 'index.html'));
+ });
+ 
+-app.listen(PORT, () => {
++app.listen(PORT, HOST, () => {
+   console.log(`OpenWA-OTP running on port ${PORT} (env: ${process.env.NODE_ENV || 'development'})`);
+   initWhatsApp().catch((err) => console.error('WhatsApp startup failed:', err));
+ });
+diff --git a/src/whatsapp.js b/src/whatsapp.js
+index 4b2f856..bf7284c 100644
+--- a/src/whatsapp.js
++++ b/src/whatsapp.js
+@@ -6,6 +6,7 @@ import makeWASocket, {
+   useMultiFileAuthState,
+   DisconnectReason,
+   fetchLatestBaileysVersion,
++  Browsers,
+ } from '@whiskeysockets/baileys';
+ import pino from 'pino';
+ import {
+@@ -158,7 +159,8 @@ async function createBaileysSocketForSender(senderId, { onQrReady } = {}) {
+     auth: authState,
+     logger: pino({ level: 'silent' }),
+     printQRInTerminal: false,
+-    browser: ['OpenWA-OTP', 'Chrome', '1.0.0'],
++    // Edura: WhatsApp refuses a linking code from a system name it does not know.
++    browser: Browsers.ubuntu('Chrome'),
+   });
+   rt.sock = nextSock;
+ 
+@@ -171,7 +173,15 @@ async function createBaileysSocketForSender(senderId, { onQrReady } = {}) {
+ 
+   nextSock.ev.on('connection.update', (update) => {
+     if (gen !== rt.gen) return;
+-    const { connection, lastDisconnect, qr } = update;
++    const { connection, lastDisconnect, qr, isNewLogin } = update;
++
++    // Edura: say why a link or a connection failed. Never a number.
++    if (isNewLogin) console.log(`Sender accepted by the phone [${senderId}]`);
++    if (connection === 'close') {
++      const why = String(lastDisconnect?.error?.message || '').replace(/\d{6,}/g, '<number>');
++      const status = lastDisconnect?.error?.output?.statusCode ?? '-';
++      console.log(`Sender closed [${senderId}]: code ${status} ${why}`);
++    }
+ 
+     if (qr && !qrNotified) {
+       qrNotified = true;

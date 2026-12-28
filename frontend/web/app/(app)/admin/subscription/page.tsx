@@ -3,7 +3,8 @@ import { fmtDate, pkr } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { PlanCards, type PlanView } from '../../../plan-cards';
 import { ActionButton } from '../../kit';
-import { Card, PageHead, Pill, Stat, Tel } from '../../ui';
+import { canPay, NoPayment, PayDetails, type Payment } from '../../pay-box';
+import { Card, PageHead, Pill, Stat } from '../../ui';
 
 export const metadata = { title: 'Your plan' };
 
@@ -32,7 +33,7 @@ interface B {
     quote: { id: string; label: string } | null;
   } | null;
   /** How to pay Edura for the waiting upgrade; only for those who manage billing. */
-  payment: { contact: string | null; instructions: string | null; qr: string | null } | null;
+  payment: Payment | null;
   availablePlans: PlanView[];
   events: {
     event: string;
@@ -103,48 +104,39 @@ export default async function Subscription() {
               . Quote it when you pay: it is also listed in People → Quotes.
             </p>
           )}
-          {b.payment && (
-            <div className="pay-box">
-              {b.payment.qr ? (
-                // biome-ignore lint/performance/noImgElement: a data URL from Edura's payment settings
-                <img src={b.payment.qr} alt="Edura payment QR code" className="pay-qr" />
-              ) : (
-                <p className="muted">Edura's payment QR code is not available yet.</p>
-              )}
-              <div className="stack-sm">
-                <p>
-                  <strong>How to pay</strong>
-                </p>
-                <ol className="pay-steps">
-                  <li>
-                    {b.payment.qr
-                      ? 'Scan the QR code and pay.'
-                      : 'Pay Edura as the details below say, or ask Edura how to pay.'}{' '}
-                    On {name(b.request.plan)} your students come to about{' '}
-                    <strong>{pkr(b.request.estimatedMonthlyMinor)}</strong> a month; Edura confirms
-                    the exact amount when it receives your proof.
-                  </li>
-                  <li>
-                    Send a screenshot of the payment with your code{' '}
-                    <strong>{b.request.quote?.label ?? name(b.request.plan)}</strong>
-                    {b.payment.contact ? (
-                      <>
-                        {' '}
-                        to{' '}
-                        <strong>
-                          <Tel n={b.payment.contact} />
-                        </strong>{' '}
-                        (WhatsApp or SMS)
-                      </>
-                    ) : null}
-                    .
-                  </li>
-                  <li>Edura confirms it and moves you to {name(b.request.plan)}.</li>
-                </ol>
-                {b.payment.instructions && <p className="muted">{b.payment.instructions}</p>}
+          {b.payment &&
+            (canPay(b.payment) ? (
+              <div className="pay-box">
+                <PayDetails payment={b.payment} />
+                <div className="stack-sm">
+                  <p>
+                    <strong>How to pay</strong>
+                  </p>
+                  <ol className="pay-steps">
+                    <li>
+                      Pay Edura using the details here. On {name(b.request.plan)} your students come
+                      to about <strong>{pkr(b.request.estimatedMonthlyMinor)}</strong> a month;
+                      Edura confirms the exact amount when it receives your proof.
+                    </li>
+                    <li>
+                      Send a screenshot of the payment with your code{' '}
+                      <strong>{b.request.quote?.label ?? name(b.request.plan)}</strong>
+                      {b.request.quote &&
+                        s.roles.includes('owner') &&
+                        ', or upload it on the quote'}
+                      .
+                    </li>
+                    <li>Edura confirms it and moves you to {name(b.request.plan)}.</li>
+                  </ol>
+                </div>
               </div>
-            </div>
-          )}
+            ) : (
+              <NoPayment
+                payment={b.payment}
+                keeps="your request stays open"
+                message={`Assalam o Alaikum Edura support. How do we pay for the ${name(b.request.plan)} plan?`}
+              />
+            ))}
           {can(s, 'billing:manage') && (
             <ActionButton
               label="Withdraw request"

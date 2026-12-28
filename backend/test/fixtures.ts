@@ -59,7 +59,7 @@ export interface Tenant {
 export async function seedTenant(
   db: Db,
   label: string,
-  opts: { keepMfa?: boolean; plan?: 'basic' | 'standard' | 'enterprise' } = {},
+  opts: { keepMfa?: boolean; plan?: 'basic' | 'standard' | 'enterprise'; trial?: boolean } = {},
 ): Promise<Tenant> {
   const slug = `${label}-${rand()}`;
   const ownerEmail = `owner-${slug}@example.test`;
@@ -83,6 +83,16 @@ export async function seedTenant(
   }
   // Feature tests exercise everything, so test schools are on Enterprise unless a test says otherwise.
   await new BillingService(db).start(r.institutionId, r.ownerUserId, opts.plan ?? 'enterprise');
+  // Test schools pay as they go (new students wait for a quote) unless a test is about the trial.
+  if (!opts.trial)
+    await db.withPlatform(
+      { actor: 'test-suite', action: 'test.end_trial', reason: 'fixture' },
+      (tx) =>
+        tx.execute(
+          sql`update subscriptions set status = 'active' where organization_id =
+            (select organization_id from institutions where id = ${r.institutionId})`,
+        ),
+    );
   return {
     institutionId: r.institutionId,
     slug,

@@ -75,7 +75,7 @@ variable "dev_resend_api_key" {
   type        = string
   default     = ""
   sensitive   = true
-  description = "Resend API key for the dev server (GitHub secret RESEND_API_KEY_DEV). Empty = no email step on dev."
+  description = "Resend API key for the dev server (GitHub secret RESEND_API_KEY_DEV, else EDURA_RESEND_API). Empty = no email step on dev."
 }
 
 variable "dev_mail_from" {

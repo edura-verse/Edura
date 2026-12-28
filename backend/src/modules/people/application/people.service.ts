@@ -11,7 +11,12 @@ import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.
 import { AppError } from '../../../platform/errors/app-error.js';
 import { FILE_STORE, type FileStore } from '../../../platform/storage/storage.js';
 import { currentSessionId } from '../../academics/application/academics.service.js';
-import { assertHeadroom, assertRoomToRestore } from '../../billing/application/billing.service.js';
+import {
+  assertHeadroom,
+  assertRoomToRestore,
+  trialPlacesLeft,
+} from '../../billing/application/billing.service.js';
+import { toInternational } from '../../communications/domain/phone.js';
 import {
   generateTempPassword,
   hashPassword,
@@ -20,7 +25,7 @@ import {
 } from '../../identity/application/password.js';
 import { credentials, sessions, users } from '../../identity/infrastructure/schema.js';
 import { emitEvent, emitEvents } from '../../integrations/application/webhooks.js';
-import { deletePendingStudent } from '../../quotes/application/accounts.js';
+import { activateTrialStudents, deletePendingStudent } from '../../quotes/application/accounts.js';
 import { ensureTemplateRole } from '../../tenancy/application/tenancy.service.js';
 import { campuses, memberships } from '../../tenancy/infrastructure/schema.js';
 import { cleanCustom, loadFields } from '../domain/custom-fields.js';
@@ -37,6 +42,9 @@ export type { Actor } from '../../../platform/authz/actor.js';
 
 export interface NewStudent {
   name: string;
+  /** The student's own, if the school knows them: confirmed by the student at first sign-in. */
+  email?: string;
+  phone?: string;
   username: string;
   guardian: { name?: string; email?: string; phone?: string };
   /** Class and roll no. for the class's academic year; applied when the student is activated. */
@@ -70,6 +78,8 @@ export interface BatchMade {
   userId: string;
   tempPassword: string;
   parentTempPassword: string | null;
+  /** Enrolled free under the trial: active already, no quote needed. */
+  free: boolean;
 }
 
 const CHUNK = 500; // rows per INSERT: well under Postgres's 65,535 parameters
@@ -92,6 +102,38 @@ const SEALED_STUDENT: ('phone' | 'address' | 'emergencyName' | 'emergencyPhone')
   'emergencyName',
   'emergencyPhone',
 ];
+
+/** "Tariq Ahmed" -> "tariq.ahmed": short enough to take a number after it. */
+export function staffBase(name: string): string {
+  const base = name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+/, '')
+    .slice(0, 24)
+    .replace(/\.+$/, '');
+  return base.length < 3 ? 'staff' : base;
+}
+
+/** A staff member added without an email signs in with their organization code and a username. */
+export async function giveStaffUsername(
+  tx: Tx,
+  institutionId: string,
+  userId: string,
+  name: string,
+): Promise<string> {
+  const base = staffBase(name);
+  const taken = await tx
+    .select({ username: loginIdentifiers.username })
+    .from(loginIdentifiers)
+    .where(sql`${loginIdentifiers.username} like ${`${base}%`}`);
+  const used = new Set(taken.map((t) => t.username));
+  let username = base;
+  for (let n = 2; used.has(username); n++) username = `${base}${n}`;
+  await tx.insert(loginIdentifiers).values({ institutionId, userId, username });
+  return username;
+}
 
 @Injectable()
 export class PeopleService {
@@ -161,6 +203,7 @@ export class PeopleService {
         user_id: string;
         name: string;
         email: string | null;
+        username: string | null;
         status: string;
         role: string;
         employee_id: string | null;
@@ -180,7 +223,8 @@ export class PeopleService {
         select * from (
           -- One row per person (their most senior role here), even when they hold roles in
           -- several campuses or several roles in one.
-          select distinct on (m.id) m.id as membership_id, m.user_id, u.display_name as name, u.email, m.status, r.key as role,
+          select distinct on (m.id) m.id as membership_id, m.user_id, u.display_name as name,
+            coalesce(u.email, u.contact_email) as email, li.username, m.status, r.key as role,
             p.employee_id, p.designation, p.department, p.phone, p.qualifications, p.joined_on::text, p.archived_at::text,
             p.salary_minor, p.specialization, coalesce(p.custom, '{}'::jsonb) as custom,
             (select coalesce(json_agg(json_build_object('id', s.id, 'name', s.name) order by s.name), '[]')
@@ -199,6 +243,7 @@ export class PeopleService {
           join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
           join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
           left join staff_profiles p on p.institution_id = m.institution_id and p.user_id = m.user_id
+          left join login_identifiers li on li.institution_id = m.institution_id and li.user_id = m.user_id
           where r.key not in ('student', 'guardian') and ((p.archived_at is not null) = ${Boolean(opts.archived)})
             and ${memberInScope('m')}
           order by m.id, r.key = 'owner' desc, r.key = 'campus_admin' desc, r.key = 'administrator' desc, r.key
@@ -209,6 +254,7 @@ export class PeopleService {
         userId: x.user_id,
         name: x.name,
         email: x.email,
+        username: x.username,
         status: x.status,
         role: x.role,
         employeeId: x.employee_id,
@@ -294,6 +340,7 @@ export class PeopleService {
         .where(eq(students.userId, userId))
         .returning({ userId: students.userId });
       if (!r.length) throw new AppError('RESOURCE_NOT_FOUND');
+      await this.unconfirmIfChanged(tx, userId, input.phone);
       const { custom, ...plain } = patch;
       const diff = {
         ...changes(this.opened(a, userId, was, SEALED_STUDENT), plain, { secret: SEALED_STUDENT }),
@@ -413,6 +460,7 @@ export class PeopleService {
         .where(eq(staffProfiles.userId, userId));
       rest.custom = await this.mergeCustom(tx, 'staff', cur?.custom, rest.custom);
     }
+    await this.unconfirmIfChanged(tx, userId, rest.phone);
     const profile = this.seal(a, userId, rest, ['phone']);
     if (Object.keys(profile).length)
       await tx
@@ -433,6 +481,18 @@ export class PeopleService {
           })),
         );
     }
+  }
+
+  /** A number the school changes has to be confirmed by its owner again, like a new one. */
+  private async unconfirmIfChanged(tx: Tx, userId: string, phone: string | null | undefined) {
+    const next = toInternational(phone);
+    if (!next) return;
+    const [u] = await tx
+      .select({ phone: users.contactPhone, confirmed: users.contactPhoneVerifiedAt })
+      .from(users)
+      .where(eq(users.id, userId));
+    if (!u?.confirmed || this.box.openPii(u.phone, 'account', userId) === next) return;
+    await tx.update(users).set({ contactPhoneVerifiedAt: null }).where(eq(users.id, userId));
   }
 
   /**
@@ -467,7 +527,7 @@ export class PeopleService {
 
   async addStaff(
     a: Actor,
-    input: { name: string; email: string; roleKey: string; details?: StaffDetails },
+    input: { name: string; email?: string; roleKey: string; details?: StaffDetails },
     held: ReadonlySet<string>,
   ) {
     if (input.roleKey === 'teacher') return this.addTeacher(a, input);
@@ -475,7 +535,7 @@ export class PeopleService {
     // Not a template: must be one of the institution's own custom roles (checked inside the transaction).
     if (tpl && !tpl.permissions.every((p) => held.has(p)))
       throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
-    const email = input.email.trim().toLowerCase();
+    const email = input.email?.trim().toLowerCase() || null;
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPasswordBulk(tempPassword);
     if (tpl) await ensureTemplateRole(this.db, a.institutionId, a.userId, tpl);
@@ -495,9 +555,12 @@ export class PeopleService {
           .where(eq(rolePermissions.roleId, role.id));
         if (!perms.every((p) => held.has(p.k))) throw new AppError('ROLE_GRANT_EXCEEDS_HELD');
       }
-      await this.assertEmailFree(tx, email);
+      if (email) await this.assertEmailFree(tx, email);
       const userId = await this.createUser(tx, { name: input.name, email, passwordHash });
       const membershipId = await this.createMembership(tx, a, userId, input.roleKey, 'active');
+      const username = email
+        ? null
+        : await giveStaffUsername(tx, a.institutionId, userId, input.name);
       const employeeId = await this.createStaffProfile(tx, a, userId, input.details ?? {});
       await recordAudit(tx, {
         institutionId: a.institutionId,
@@ -507,7 +570,7 @@ export class PeopleService {
         entityId: membershipId,
         meta: { role: input.roleKey },
       });
-      return { membershipId, email, tempPassword, employeeId };
+      return { membershipId, email, username, tempPassword, employeeId };
     });
   }
 
@@ -519,6 +582,7 @@ export class PeopleService {
         name: string;
         username: string | null;
         status: string;
+        contact_email: string | null;
         admission_no: string | null;
         gender: string | null;
         date_of_birth: string | null;
@@ -533,9 +597,15 @@ export class PeopleService {
         roll_no: string | null;
         campus_id: string;
         quote: { id: string; number: number } | null;
-        guardians: { userId: string; name: string; email: string | null; phone: string | null }[];
+        guardians: {
+          userId: string;
+          name: string;
+          email: string | null;
+          phone: string | null;
+          username: string | null;
+        }[];
       }>(sql`
-        select m.id as membership_id, s.user_id, s.campus_id, u.display_name as name, li.username, m.status,
+        select m.id as membership_id, s.user_id, s.campus_id, u.display_name as name, li.username, m.status, u.contact_email,
           (select json_build_object('id', q.id, 'number', q.number) from quote_lines ql
              join quotes q on q.id = ql.quote_id
              where ql.institution_id = s.institution_id and ql.student_user_id = s.user_id) as quote,
@@ -553,7 +623,9 @@ export class PeopleService {
             (select e.roll_no from class_enrolments e join academic_sessions x on x.id = e.session_id and x.is_current
                where e.student_user_id = s.user_id and e.status = 'enrolled' limit 1),
             s.placement_roll_no) as roll_no,
-          coalesce(json_agg(json_build_object('userId', g.user_id, 'name', gu.display_name, 'email', gu.email, 'phone', g.phone))
+          coalesce(json_agg(json_build_object('userId', g.user_id, 'name', gu.display_name, 'email', coalesce(gu.email, gu.contact_email), 'phone', g.phone,
+              'username', (select gli.username from login_identifiers gli
+                 where gli.institution_id = g.institution_id and gli.user_id = g.user_id limit 1)))
             filter (where g.user_id is not null), '[]') as guardians
         from students s
         join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
@@ -563,7 +635,7 @@ export class PeopleService {
         left join guardians g on g.institution_id = gl.institution_id and g.user_id = gl.guardian_user_id
         left join users gu on gu.id = g.user_id
         where ((s.archived_at is not null) = ${Boolean(opts.archived)})
-        group by m.id, s.institution_id, s.user_id, s.campus_id, u.display_name, li.username, m.status
+        group by m.id, s.institution_id, s.user_id, s.campus_id, u.display_name, u.contact_email, li.username, m.status
         order by u.display_name`);
       return r.rows.map((x) => ({
         membershipId: x.membership_id,
@@ -571,6 +643,7 @@ export class PeopleService {
         name: x.name,
         username: x.username,
         status: x.status,
+        contactEmail: x.contact_email,
         admissionNo: x.admission_no,
         gender: x.gender,
         dateOfBirth: x.date_of_birth,
@@ -608,16 +681,19 @@ export class PeopleService {
     });
   }
 
-  async addTeacher(a: Actor, input: { name: string; email: string; details?: StaffDetails }) {
-    const email = input.email.trim().toLowerCase();
+  async addTeacher(a: Actor, input: { name: string; email?: string; details?: StaffDetails }) {
+    const email = input.email?.trim().toLowerCase() || null;
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPasswordBulk(tempPassword);
     return this.db.withTenant(tenantCtx(a), async (tx) => {
       // The plan caps teachers (plans.limits.max_teachers).
       await assertHeadroom(tx, a.institutionId, 'teachers');
-      await this.assertEmailFree(tx, email);
+      if (email) await this.assertEmailFree(tx, email);
       const userId = await this.createUser(tx, { name: input.name, email, passwordHash });
       const membershipId = await this.createMembership(tx, a, userId, 'teacher', 'active');
+      const username = email
+        ? null
+        : await giveStaffUsername(tx, a.institutionId, userId, input.name);
       const employeeId = await this.createStaffProfile(tx, a, userId, input.details ?? {});
       await recordAudit(tx, {
         institutionId: a.institutionId,
@@ -626,7 +702,7 @@ export class PeopleService {
         entityType: 'membership',
         entityId: membershipId,
       });
-      return { membershipId, email, tempPassword, employeeId };
+      return { membershipId, email, username, tempPassword, employeeId };
     });
   }
 
@@ -663,12 +739,15 @@ export class PeopleService {
     a: Actor,
     input: NewStudent,
     secrets: Awaited<ReturnType<PeopleService['studentSecrets']>>,
+    /** True: stays pending whatever the trial says (the caller decides for its whole order). */
+    hold = false,
   ) {
     const username = input.username.trim().toLowerCase();
     const guardianEmail = input.guardian.email?.trim().toLowerCase() || null;
     const { studentPassword, studentHash, guardianPassword, guardianHash } = secrets;
     // The plan caps students (plans.limits.max_students), pending ones included.
     await assertHeadroom(tx, a.institutionId, 'students');
+    const free = !hold && (await trialPlacesLeft(tx, a.institutionId)) >= 1;
     {
       const [taken] = await tx
         .select({ id: loginIdentifiers.id })
@@ -734,9 +813,15 @@ export class PeopleService {
       await tx
         .insert(loginIdentifiers)
         .values({ institutionId: a.institutionId, userId: studentUserId, username });
+      if (input.email)
+        await tx
+          .update(users)
+          .set({ contactEmail: input.email.trim().toLowerCase() })
+          .where(eq(users.id, studentUserId));
       await tx.insert(students).values({
         institutionId: a.institutionId,
         userId: studentUserId,
+        phone: input.phone ? this.box.sealPii(input.phone, a.institutionId, studentUserId) : null,
         placementSessionId: placement?.sessionId ?? null,
         placementClassId: placement?.classId ?? null,
         placementRollNo: placement?.rollNo ?? null,
@@ -758,7 +843,9 @@ export class PeopleService {
         id: studentUserId,
         name: input.name,
       });
+      if (free) await activateTrialStudents(tx, a.institutionId, [studentUserId]);
       return {
+        free,
         membershipId,
         username,
         tempPassword: studentPassword,
@@ -782,6 +869,8 @@ export class PeopleService {
     if (!rows.length) return [];
     const inst = a.institutionId;
     await assertHeadroom(tx, inst, 'students', rows.length);
+    // All or none free: a file that does not fit the places left goes the quote route whole.
+    const free = (await trialPlacesLeft(tx, inst)) >= rows.length;
     const roleId = new Map(
       (
         await tx
@@ -917,7 +1006,14 @@ export class PeopleService {
       'student.created',
       kids.map((s) => ({ id: s.userId, name: s.r.name })),
     );
+    if (free)
+      await activateTrialStudents(
+        tx,
+        inst,
+        kids.map((s) => s.userId),
+      );
     return kids.map((s) => ({
+      free,
       row: s.r.row,
       userId: s.userId,
       tempPassword: s.password,
@@ -951,19 +1047,18 @@ export class PeopleService {
 
   /**
    * Administrators can reset teachers, students and guardians, never owners or anyone above them
-   * (assertNotAbove), and never an account still pending payment (it cannot sign in, so nothing
-   * about it is usable until approval).
+   * (assertNotAbove). An account still pending payment may be reset too: the school can hand out its
+   * details early, and it still cannot sign in until approval.
    */
   async resetPassword(a: Actor, held: ReadonlySet<string>, membershipId: string) {
     const userId = await this.db.withTenant(tenantCtx(a), async (tx) => {
       const [m] = await tx
-        .select({ userId: memberships.userId, status: memberships.status })
+        .select({ userId: memberships.userId })
         .from(memberships)
         .where(and(eq(memberships.id, membershipId), memberInScope('memberships')));
       if (!m) throw new AppError('RESOURCE_NOT_FOUND');
       if (await assertNotAbove(tx, a, membershipId, held))
         throw new AppError('AUTHZ_PERMISSION_DENIED');
-      if (m.status === 'pending_payment') throw new AppError('STUDENT_NOT_ACTIVE');
       return m.userId;
     });
     // The account must belong to this institution only: a reset must never lock someone out of,

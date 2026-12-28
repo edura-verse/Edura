@@ -58,9 +58,15 @@ Every error is `application/problem+json` (RFC 9457):
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | `FAILED_PRECONDITION` | The temporary password must be changed before using the application |
 | `AUTH_CURRENT_PASSWORD_INCORRECT` | 400 | `INVALID_ARGUMENT` | The current password is incorrect |
 | `AUTH_EMAIL_VERIFICATION_REQUIRED` | 403 | `FAILED_PRECONDITION` | Confirm an email address before using the application |
+| `AUTH_PHONE_VERIFICATION_REQUIRED` | 403 | `FAILED_PRECONDITION` | Confirm your phone number before using the application |
 | `AUTH_EMAIL_CODE_INCORRECT` | 400 | `INVALID_ARGUMENT` | The code is wrong or has expired |
 | `EMAIL_NOT_CONFIGURED` | 503 | `FAILED_PRECONDITION` | Email is not set up on this server |
 | `EMAIL_NOT_SENT` | 503 | `UNAVAILABLE` | The email could not be sent. Try again in a few minutes |
+| `WHATSAPP_NOT_CONFIGURED` | 503 | `FAILED_PRECONDITION` | WhatsApp codes are not set up on this server |
+| `WHATSAPP_NOT_SENT` | 503 | `UNAVAILABLE` | The WhatsApp message could not be sent. Try again in a few minutes |
+| `WHATSAPP_NUMBER_NOT_FOUND` | 400 | `INVALID_ARGUMENT` | That number is not on WhatsApp |
+| `AUTH_PHONE_CODE_INCORRECT` | 400 | `INVALID_ARGUMENT` | That code is wrong or has expired |
+| `AUTH_CONTACT_LOCKED` | 409 | `FAILED_PRECONDITION` | Your school added this. Ask the Super Admin to change it. |
 | `MCP_CONNECTION_LIMIT` | 409 | `RESOURCE_EXHAUSTED` | You already have 5 AI app connections; remove one first |
 
 ## People
@@ -68,6 +74,7 @@ Every error is `application/problem+json` (RFC 9457):
 | Code | HTTP | Google | Meaning |
 | ---- | ---- | ------ | ------- |
 | `PEOPLE_USERNAME_TAKEN` | 409 | `ALREADY_EXISTS` | That username is already used in this institution |
+| `PEOPLE_ACCOUNT_SHARED` | 409 | `FAILED_PRECONDITION` | This person also belongs to another institute, so their sign-in email cannot be changed here |
 | `PEOPLE_EMAIL_IN_USE` | 409 | `ALREADY_EXISTS` | That email address already belongs to another account |
 | `LETTER_TEMPLATE_INVALID` | 400 | `INVALID_ARGUMENT` | The letter template uses an unknown placeholder |
 | `HR_EXITED_USE_REHIRE` | 409 | `FAILED_PRECONDITION` | This person has left; rehire them to bring them back |
@@ -178,6 +185,13 @@ Every error is `application/problem+json` (RFC 9457):
 | `ACADEMICS_CLASS_FULL` | 409 | `FAILED_PRECONDITION` | The class has reached its capacity |
 | `ACADEMICS_CLASS_HAS_STUDENTS` | 409 | `FAILED_PRECONDITION` | The class has (or had) students |
 | `ACADEMICS_CLASS_IN_USE` | 409 | `FAILED_PRECONDITION` | Records already use this class |
+| `ACADEMICS_DATES_REVERSED` | 400 | `INVALID_ARGUMENT` | The end date must be after the start date |
+| `ACADEMICS_TERM_OUTSIDE_SESSION` | 400 | `INVALID_ARGUMENT` | Term dates must fall within the session |
+| `ACADEMICS_SESSION_EXCLUDES_TERMS` | 400 | `INVALID_ARGUMENT` | The session dates would leave one of its terms outside |
+| `ACADEMICS_SESSION_IS_CURRENT` | 409 | `FAILED_PRECONDITION` | Make another session current before deleting this one |
+| `ACADEMICS_PERIOD_IN_USE` | 409 | `FAILED_PRECONDITION` | Records already use this session or term |
+| `TRIAL_NOT_AVAILABLE` | 409 | `FAILED_PRECONDITION` | The free trial has ended or has no places left |
+| `PEOPLE_NO_GUARDIAN_EMAIL` | 409 | `FAILED_PRECONDITION` | No parent of this student has an email address |
 | `ACADEMICS_ROLL_NO_TAKEN` | 409 | `ALREADY_EXISTS` | That roll no. is already used in this class |
 | `HOMEWORK_ALREADY_GRADED` | 409 | `FAILED_PRECONDITION` | This homework has already been marked, so it can no longer be changed |
 | `ACADEMICS_ALREADY_ENROLLED` | 409 | `ALREADY_EXISTS` | The student already has a class in that academic year |

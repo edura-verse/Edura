@@ -25,6 +25,8 @@ const FIELD_ERRORS: Record<string, string> = {
   guardian: 'guardian details',
   phone: "guardian's phone (a Pakistani mobile number, e.g. 0300 1234567)",
   email: "guardian's email",
+  'student.phone': "student's phone (a Pakistani mobile number, e.g. 0300 1234567)",
+  'student.email': "student's email",
   rollNo: 'roll no.',
   classId: 'class',
 };
@@ -82,6 +84,8 @@ export interface OpenQuote {
 interface Created {
   label: string;
   id: string;
+  /** Taken free during the trial: active at once, on no quote. */
+  free?: boolean;
   /** Set when the students were merged into an earlier quote: how big that one bill now is. */
   merged?: { students: number; totalMinor: number | null };
   students: {
@@ -90,6 +94,31 @@ interface Created {
     tempPassword: string;
     guardian: { email: string | null; username: string | null; tempPassword: string | null };
   }[];
+}
+
+/** The sign-in details of students just enrolled. */
+function NewSignIns({
+  schoolCode,
+  students,
+}: {
+  schoolCode: string;
+  students: Created['students'];
+}) {
+  return students.map((s) => (
+    <CredentialsCard
+      key={s.username}
+      title={s.name}
+      rows={[
+        { label: 'Organization code', value: schoolCode },
+        { label: 'Username', value: s.username },
+        { label: 'Temporary password', value: s.tempPassword, secret: true },
+        { label: 'Guardian sign-in', value: s.guardian.email ?? s.guardian.username ?? '' },
+        s.guardian.tempPassword
+          ? { label: 'Guardian password', value: s.guardian.tempPassword, secret: true }
+          : { label: 'Guardian password', value: 'Already has an account: their current password' },
+      ]}
+    />
+  ));
 }
 
 export function StoreForm({
@@ -101,6 +130,7 @@ export function StoreForm({
   waiting,
   forms,
   open,
+  trialLeft,
 }: {
   schoolCode: string;
   price: {
@@ -122,6 +152,8 @@ export function StoreForm({
   forms?: number;
   /** Quotes not approved yet. Posting a new quote asks whether to merge into one of these. */
   open: OpenQuote[];
+  /** Free places of a running trial (null: no trial). */
+  trialLeft: number | null;
 }) {
   const { perStudentMinor } = price;
   const breakdown = `${pkr(price.enrollmentMinor)} enrolment + ${pkr(price.monthShareMinor)} for the ${price.daysLeft} day${price.daysLeft === 1 ? '' : 's'} left in ${price.month}`;
@@ -133,6 +165,9 @@ export function StoreForm({
   const [started] = useState(Boolean(quote) || forms !== undefined);
   const [picked, setPicked] = useState<string[]>([]);
   const total = keys.length + picked.length;
+  // The same test the server makes: the new forms must fit (waiting students already count).
+  const fits = (n: number) => trialLeft !== null && n <= trialLeft;
+  const freeNow = fits(keys.length) && total > 0;
   const [count, setCount] = useState(quote ? 1 : 10);
   const [error, setError] = useState<{ row?: number; existing?: number; text: string } | null>(
     null,
@@ -165,10 +200,12 @@ export function StoreForm({
       return {
         name: v(k, 'name'),
         username: v(k, 'username'),
+        email: v(k, 'semail') || undefined,
+        phone: v(k, 'sphone') || undefined,
         guardian: {
           name: v(k, 'gname'),
           email: v(k, 'gemail') || undefined,
-          phone: v(k, 'gphone'),
+          phone: v(k, 'gphone') || undefined,
         },
         ...(v(k, 'classId')
           ? { placement: { classId: v(k, 'classId'), rollNo: v(k, 'rollNo') } }
@@ -179,7 +216,10 @@ export function StoreForm({
     const campusId = String(f.get('campusId') ?? '') || undefined;
     draft.current = { students, campusId };
     // A new quote while an earlier one is not approved yet: ask whether it was paid before posting.
-    const earlier = quote ? [] : open.filter((q) => !campusId || q.campusId === campusId);
+    const earlier =
+      quote || fits(students.length)
+        ? []
+        : open.filter((q) => !campusId || q.campusId === campusId);
     if (earlier.length) {
       setAsk(earlier);
       setPick(0);
@@ -210,10 +250,11 @@ export function StoreForm({
         id?: string;
         label?: string;
         students?: Created['students'];
+        free?: boolean;
       };
       if (res.ok) {
         let merged: Created['merged'];
-        if (target) {
+        if (target && !body.free) {
           // The quote as it now stands: its students and re-priced total.
           const now = (await fetch(`/api/quotes/${target.id}`, { credentials: 'same-origin' })
             .then((r) => (r.ok ? r.json() : null))
@@ -228,6 +269,7 @@ export function StoreForm({
           label: body.label ?? into?.label ?? '',
           students: body.students ?? [],
           merged,
+          free: body.free,
         });
         window.scrollTo({ top: 0 });
         return;
@@ -246,7 +288,9 @@ export function StoreForm({
         });
       } else if (m) {
         const row = Number(m[1]);
-        const field = m[2]?.split('.').pop() ?? '';
+        const last = m[2]?.split('.').pop() ?? '';
+        // "students.6.phone" is the student's own; "students.6.guardian.phone" the guardian's.
+        const field = m[2] === 'phone' || m[2] === 'email' ? `student.${last}` : last;
         const why =
           ROW_ERRORS[body.detail?.[0]?.message ?? ''] ??
           (field ? `please check the ${FIELD_ERRORS[field] ?? field}.` : 'please check this form.');
@@ -261,7 +305,7 @@ export function StoreForm({
                 ? target
                   ? `${target.label} was approved in the meantime. Post these students as a new quote.`
                   : 'This quote is already approved; start a new quote for more students.'
-                : 'Could not post the quote. Please check the forms and try again.',
+                : 'Could not enrol these students. Please check the forms and try again.',
         });
       }
     } catch {
@@ -271,7 +315,34 @@ export function StoreForm({
     }
   }
 
-  const steps = quote ? null : <StoreSteps current={created ? 3 : started ? 2 : 1} />;
+  // The quote steps are not shown while the order is free.
+  const steps =
+    quote || created?.free || (!created && fits(started ? keys.length : count)) ? null : (
+      <StoreSteps current={created ? 3 : started ? 2 : 1} />
+    );
+
+  if (created?.free) {
+    return (
+      <section className="stack">
+        <div className="card card-body stack-sm">
+          <p className="status ok fit">Enrolled free during your trial</p>
+          <p>
+            These students can sign in now. You are asked to pay for them after the trial ends.
+            {created.students.length > 0
+              ? ' Print or save their sign-in details now: the passwords are shown only once. You can make new ones later under Students, Import, export, bulk.'
+              : ''}
+          </p>
+          <div className="row no-print">
+            <PrintButton />
+            <Link className="btn" href="/students">
+              Open students
+            </Link>
+          </div>
+        </div>
+        <NewSignIns schoolCode={schoolCode} students={created.students} />
+      </section>
+    );
+  }
 
   if (created) {
     return (
@@ -309,24 +380,7 @@ export function StoreForm({
             </Link>
           </div>
         </div>
-        {created.students.map((s) => (
-          <CredentialsCard
-            key={s.username}
-            title={s.name}
-            rows={[
-              { label: 'Organization code', value: schoolCode },
-              { label: 'Username', value: s.username },
-              { label: 'Temporary password', value: s.tempPassword, secret: true },
-              { label: 'Guardian sign-in', value: s.guardian.email ?? s.guardian.username ?? '' },
-              s.guardian.tempPassword
-                ? { label: 'Guardian password', value: s.guardian.tempPassword, secret: true }
-                : {
-                    label: 'Guardian password',
-                    value: 'Already has an account: their current password',
-                  },
-            ]}
-          />
-        ))}
+        <NewSignIns schoolCode={schoolCode} students={created.students} />
       </section>
     );
   }
@@ -404,36 +458,51 @@ export function StoreForm({
               </button>
             </div>
           </form>
-          <aside className="store-slip" aria-label="Your quote today">
-            <p className="mono-label store-slip-kicker">Your quote, today</p>
-            <p className="store-slip-per">
-              {pkr(perStudentMinor)} <small>per student today</small>
-            </p>
-            <hr />
-            <div className="store-line">
-              <span>
-                Enrolment
-                <small>
-                  {count} × {pkr(price.enrollmentMinor)}
-                </small>
-              </span>
-              <b>{pkr(enrolment)}</b>
-            </div>
-            <div className="store-line">
-              <span>
-                Rest of {price.month}
-                <small>
-                  {count} × {pkr(price.monthShareMinor)} · {days}
-                </small>
-              </span>
-              <b>{pkr(monthShare)}</b>
-            </div>
-            <p className="hint">{pkr(price.monthlyMinor)} a month, charged by the day.</p>
-            <p className="store-sum">
-              <span className="mono-label">Estimated total</span>
-              <strong>{pkr(count * perStudentMinor)}</strong>
-            </p>
-          </aside>
+          {fits(count) && count > 0 ? (
+            <aside className="store-slip" aria-label="What you pay today">
+              <p className="mono-label store-slip-kicker">Today</p>
+              <p className="store-slip-per">{pkr(0)}</p>
+              <hr />
+              <p>
+                {count} student{count === 1 ? '' : 's'}, free during your trial
+              </p>
+              <p className="hint">
+                {(trialLeft ?? 0) - count} place{(trialLeft ?? 0) - count === 1 ? '' : 's'} left
+                after this
+              </p>
+            </aside>
+          ) : (
+            <aside className="store-slip" aria-label="Your quote today">
+              <p className="mono-label store-slip-kicker">Your quote, today</p>
+              <p className="store-slip-per">
+                {pkr(perStudentMinor)} <small>per student today</small>
+              </p>
+              <hr />
+              <div className="store-line">
+                <span>
+                  Enrolment
+                  <small>
+                    {count} × {pkr(price.enrollmentMinor)}
+                  </small>
+                </span>
+                <b>{pkr(enrolment)}</b>
+              </div>
+              <div className="store-line">
+                <span>
+                  Rest of {price.month}
+                  <small>
+                    {count} × {pkr(price.monthShareMinor)} · {days}
+                  </small>
+                </span>
+                <b>{pkr(monthShare)}</b>
+              </div>
+              <p className="hint">{pkr(price.monthlyMinor)} a month, charged by the day.</p>
+              <p className="store-sum">
+                <span className="mono-label">Estimated total</span>
+                <strong>{pkr(count * perStudentMinor)}</strong>
+              </p>
+            </aside>
+          )}
         </div>
       </>
     );
@@ -522,6 +591,16 @@ export function StoreForm({
                 />
               </label>
               <label>
+                Student's email (optional)
+                <input name={`${k}.semail`} type="email" autoComplete="off" />
+                <span className="hint">They confirm it when they first sign in.</span>
+              </label>
+              <label>
+                Student's phone (optional)
+                <input name={`${k}.sphone`} type="tel" placeholder="0300 1234567" />
+                <span className="hint">They confirm it when they first sign in.</span>
+              </label>
+              <label>
                 Class <span className="hint">(optional)</span>
                 <select name={`${k}.classId`} defaultValue="">
                   <option value="">— choose later —</option>
@@ -555,8 +634,8 @@ export function StoreForm({
                 </span>
               </label>
               <label>
-                Guardian's phone
-                <input name={`${k}.gphone`} type="tel" required placeholder="0300 1234567" />
+                Guardian's phone (optional)
+                <input name={`${k}.gphone`} type="tel" placeholder="0300 1234567" />
               </label>
               {customFormFields(customFields).map((fd) => (
                 <FieldInput key={fd.name} fd={{ ...fd, name: `${k}.${fd.name}` }} />
@@ -578,14 +657,21 @@ export function StoreForm({
           >
             + Add a new student
           </button>
-          <p>
-            {total} student{total === 1 ? '' : 's'} × {pkr(perStudentMinor)} ={' '}
-            <strong>{pkr(total * perStudentMinor)}</strong>
-            <span className="hint" title={breakdown}>
-              {' '}
-              ({breakdown}; final price is worked out when you post)
-            </span>
-          </p>
+          {freeNow ? (
+            <p>
+              {total} student{total === 1 ? '' : 's'}: <strong>{pkr(0)}</strong> today, free during
+              your trial
+            </p>
+          ) : (
+            <p>
+              {total} student{total === 1 ? '' : 's'} × {pkr(perStudentMinor)} ={' '}
+              <strong>{pkr(total * perStudentMinor)}</strong>
+              <span className="hint" title={breakdown}>
+                {' '}
+                ({breakdown}; final price is worked out when you post)
+              </span>
+            </p>
+          )}
           {error && error.row === undefined && (
             <p role="alert" className="alert">
               {error.text}
@@ -593,10 +679,14 @@ export function StoreForm({
           )}
           <button type="submit" className="btn" disabled={busy || total === 0}>
             {busy
-              ? 'Posting…'
-              : quote
-                ? `Add ${total} to ${quote.label}`
-                : `Post quote for ${total} student${total === 1 ? '' : 's'}`}
+              ? freeNow
+                ? 'Enrolling…'
+                : 'Posting…'
+              : freeNow
+                ? `Enrol ${total} student${total === 1 ? '' : 's'} free`
+                : quote
+                  ? `Add ${total} to ${quote.label}`
+                  : `Post quote for ${total} student${total === 1 ? '' : 's'}`}
           </button>
         </div>
       </form>

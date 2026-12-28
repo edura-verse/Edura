@@ -4,16 +4,18 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Public } from '../../../platform/authz/access.js';
 import type { Env } from '../../../platform/config/env.js';
-import { EMAIL, ENV } from '../../../platform/config/tokens.js';
+import { EMAIL, ENV, WHATSAPP_CODES } from '../../../platform/config/tokens.js';
 import { SecretBox } from '../../../platform/crypto/secretbox.js';
 import type { EmailPort } from '../../../platform/email/email.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { ipKey } from '../../../platform/http/rate-limit.js';
 import { RateLimits } from '../../../platform/http/rate-limits.js';
+import { NotOnWhatsAppError, type WhatsAppCodePort } from '../../../platform/whatsapp/codes.js';
 import { phone } from '../../academics/http/schemas.js';
 import { BillingService } from '../../billing/application/billing.service.js';
 import { headcount, planKey } from '../../billing/http/billing.controller.js';
 import { AuthService } from '../../identity/application/auth.service.js';
+import { ContactStateService } from '../../identity/application/contact-state.service.js';
 import { OtpService } from '../../identity/application/otp.service.js';
 import { sessionCookieOptions } from '../../identity/http/auth.controller.js';
 import { TenancyService } from '../application/tenancy.service.js';
@@ -37,6 +39,7 @@ export const RESERVED = new Set([
   'billing',
   'change-password',
   'communications',
+  'contact-changes',
   'courses',
   'dashboard',
   'edura',
@@ -74,6 +77,7 @@ export const RESERVED = new Set([
   'docs',
   'ftp',
   'imap',
+  'internalportal',
   'ns1',
   'ns2',
   'pop',
@@ -107,6 +111,10 @@ const signupBody = z
     // From POST /signup/email-code/verify: proves the owner's email got the code (needed when the
     // server can send email).
     emailProof: z.string().max(200).optional(),
+    // The owner's own WhatsApp number and the proof it got the code (needed when the server has a
+    // WhatsApp sender).
+    ownerPhone: phone.optional(),
+    phoneProof: z.string().max(200).optional(),
     // The plan picked at registration: the organization starts a 14-day free trial of it (owner
     // 2026-12-09; there is no Free plan).
     planKey: planKey.default('basic'),
@@ -120,12 +128,14 @@ const signupBody = z
 
 const email = z.string().trim().toLowerCase().email().max(254);
 const CODE_PURPOSE = 'signup_email';
-/** How long a confirmed email stays good for finishing the sign-up. */
+const PHONE_CODE_PURPOSE = 'signup_phone';
+/** How long a confirmed email or number stays good for finishing the sign-up. */
 const PROOF_TTL_MS = 60 * 60 * 1000;
 
 @Controller('signup')
 export class SignupController {
   private readonly proofKey: Buffer;
+  private readonly phoneProofKey: Buffer;
 
   constructor(
     @Inject(TenancyService) private readonly tenancy: TenancyService,
@@ -137,8 +147,12 @@ export class SignupController {
     // Null when email cannot be sent (production without a Resend key): then no code is asked.
     @Inject(EMAIL) private readonly mail: EmailPort | null,
     @Inject(SecretBox) box: SecretBox,
+    // Null without a WhatsApp sender: then no number is asked to be confirmed.
+    @Inject(WHATSAPP_CODES) private readonly whatsapp: WhatsAppCodePort | null,
+    @Inject(ContactStateService) private readonly contact: ContactStateService,
   ) {
     this.proofKey = box.derive('signup-email-proof:v1');
+    this.phoneProofKey = box.derive('signup-phone-proof:v1');
   }
 
   /** The sender, when sign-up asks for a code; null when it does not (off, or cannot send). */
@@ -146,14 +160,19 @@ export class SignupController {
     return this.env.SIGNUP_EMAIL_CODE === 'on' ? this.mail : null;
   }
 
-  private sign(address: string, exp: number) {
-    return createHmac('sha256', this.proofKey).update(`${address}\0${exp}`).digest('hex');
+  private sign(key: Buffer, value: string, exp: number) {
+    return createHmac('sha256', key).update(`${value}\0${exp}`).digest('hex');
   }
 
-  private proofOk(address: string, proof?: string) {
+  private proof(key: Buffer, value: string) {
+    const exp = Date.now() + PROOF_TTL_MS;
+    return `${exp}.${this.sign(key, value, exp)}`;
+  }
+
+  private proofOk(key: Buffer, value: string, proof?: string) {
     const [exp, mac] = (proof ?? '').split('.');
     if (!exp || !mac || !(Number(exp) > Date.now())) return false;
-    const want = Buffer.from(this.sign(address.toLowerCase(), Number(exp)), 'hex');
+    const want = Buffer.from(this.sign(key, value, Number(exp)), 'hex');
     const got = Buffer.from(mac, 'hex');
     return got.length === want.length && timingSafeEqual(got, want);
   }
@@ -206,8 +225,51 @@ export class SignupController {
       .parse(raw);
     if (!(await this.otp.verify({ purpose: CODE_PURPOSE, destination: b.email }, b.code)))
       throw new AppError('AUTH_EMAIL_CODE_INCORRECT');
-    const exp = Date.now() + PROOF_TTL_MS;
-    return { emailProof: `${exp}.${this.sign(b.email, exp)}` };
+    return { emailProof: this.proof(this.proofKey, b.email) };
+  }
+
+  /** The same for the owner's number, on WhatsApp. `required: false` = no sender, no code. */
+  @Public()
+  @Post('phone-code')
+  @HttpCode(200)
+  async sendPhoneCode(@Body() raw: unknown, @Req() req: FastifyRequest) {
+    const { phone: to } = z.object({ phone }).parse(raw);
+    if (!this.whatsapp) return { required: false };
+    const wait = this.limits.signupCodeEmail.check(to);
+    if (!wait.allowed) throw new AppError('RATE_LIMITED', undefined, wait.retryAfterS);
+    const limit = this.limits.signupCodeIp.check(ipKey(req.ip));
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    const { id, code, expiresInS } = await this.otp.issue({
+      purpose: PHONE_CODE_PURPOSE,
+      destination: to,
+    });
+    try {
+      await this.whatsapp.send({ to: to.slice(1), code, minutes: expiresInS / 60 });
+    } catch (e) {
+      // A number with no WhatsApp keeps counting, so numbers cannot be tried one after another.
+      if (e instanceof NotOnWhatsAppError) throw new AppError('WHATSAPP_NUMBER_NOT_FOUND');
+      await this.otp.sendFailed(id);
+      throw new AppError('WHATSAPP_NOT_SENT');
+    }
+    return { required: true, expiresInS };
+  }
+
+  @Public()
+  @Post('phone-code/verify')
+  @HttpCode(200)
+  async verifyPhoneCode(@Body() raw: unknown) {
+    const b = z
+      .object({
+        phone,
+        code: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/),
+      })
+      .parse(raw);
+    const request = { purpose: PHONE_CODE_PURPOSE, destination: b.phone };
+    if (!(await this.otp.verify(request, b.code))) throw new AppError('AUTH_PHONE_CODE_INCORRECT');
+    return { phoneProof: this.proof(this.phoneProofKey, b.phone) };
   }
 
   /** Registers an organization and its administrator, then signs the administrator in. */
@@ -220,8 +282,13 @@ export class SignupController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const body = signupBody.parse(raw);
-    if (this.codeSender() && !this.proofOk(body.email, body.emailProof))
+    const address = body.email.toLowerCase();
+    if (this.codeSender() && !this.proofOk(this.proofKey, address, body.emailProof))
       throw new AppError('AUTH_EMAIL_VERIFICATION_REQUIRED');
+    const phoneChecked = Boolean(
+      body.ownerPhone && this.proofOk(this.phoneProofKey, body.ownerPhone, body.phoneProof),
+    );
+    if (this.whatsapp && !phoneChecked) throw new AppError('AUTH_PHONE_VERIFICATION_REQUIRED');
     const limit = this.limits.signupIp.check(ipKey(req.ip));
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
 
@@ -241,6 +308,12 @@ export class SignupController {
       email: body.contactEmail.toLowerCase(),
     });
     await this.billing.signUp(org.institutionId, org.userId, body.planKey, count);
+    await this.contact.keepFromSignup(org.userId, {
+      ...(this.codeSender() ? { email: address } : {}),
+      // Kept even where it cannot be checked (no sender); it stays unconfirmed there.
+      phone: body.ownerPhone?.slice(1),
+      phoneChecked,
+    });
     const r = await this.auth.login(
       { email: body.email, password: body.password, institutionSlug: body.schoolCode },
       { ip: req.ip, userAgent: req.headers['user-agent'] },

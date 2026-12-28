@@ -58,6 +58,7 @@ GATE = {
  "6.23": P("appraisals:manage"),  # Appraisal cycles
  "6.24": R("staff"),  # My Appraisals
  "6.25": R("staff"),  # My HR record
+ "6.26": P("billing:manage"),  # Contact changes (billing:manage is the Owner's alone)
  # 7. Academics
  "7.1": P("academics:read"),  # Academic periods (sessions and terms)
  "7.2": P("academics:read"),  # Sections, classes and rooms

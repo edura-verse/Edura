@@ -96,7 +96,7 @@ describe('students and parents confirm an email at first sign-in', () => {
     }
   });
 
-  it('comes after the temporary password, and never applies to staff', async () => {
+  it('comes after the temporary password, and never applies to the Super Admin', async () => {
     const s = await h.student(h.adminA);
     const first = await h.login({
       school: h.A.slug,
@@ -191,6 +191,52 @@ describe('students and parents confirm an email at first sign-in', () => {
     await sendNow(s.cookie, to);
     expect((await confirm(s.cookie, to, codeFor(to))).statusCode).toBe(204);
     expect(await me()).toMatchObject({ mustVerifyEmail: false, emailDueAt: null });
+  });
+
+  it('holds staff at the address their school typed, with no number needed here', async () => {
+    const t = await h.teacher(h.adminA);
+    const blocked = await h.call('GET', '/communications/notifications', t.cookie);
+    expect(blocked.json().code).toBe('AUTH_EMAIL_VERIFICATION_REQUIRED');
+    expect((await h.call('GET', '/auth/contact', t.cookie)).json()).toEqual({
+      email: { value: t.email, locked: true, verified: false },
+      phone: { value: null, locked: false, verified: false },
+      whatsappCodes: false,
+      requested: { email: null, phone: null },
+    });
+    await sendNow(t.cookie, t.email);
+    expect((await confirm(t.cookie, t.email, codeFor(t.email))).statusCode).toBe(204);
+    // This server has no WhatsApp sender, so nothing else is asked of them.
+    expect((await h.call('GET', '/communications/notifications', t.cookie)).statusCode).toBe(200);
+  });
+
+  it('saves the number typed beside the email, unchecked, on the record', async () => {
+    const s = await student();
+    const phoneOf = async () => {
+      const rows = (await h.call('GET', '/people/students', h.adminA)).json() as {
+        userId: string;
+        phone: string | null;
+      }[];
+      return rows.find((r) => r.userId === s.userId)?.phone;
+    };
+    const confirmWith = async (phone: string) => {
+      const email = `p-${uniq()}@example.test`;
+      await sendNow(s.cookie, email);
+      return h.call('POST', '/auth/contact-email/confirm', s.cookie, {
+        email,
+        phone,
+        code: codeFor(email),
+      });
+    };
+    expect((await confirmWith('0300 1111111')).statusCode).toBe(204);
+    expect(await phoneOf()).toBe('+923001111111');
+    // A second one changes nothing, and the first is still theirs to change, not the school's.
+    expect((await confirmWith('0300 2222222')).statusCode).toBe(204);
+    expect(await phoneOf()).toBe('+923001111111');
+    expect((await h.call('GET', '/auth/contact', s.cookie)).json().phone).toEqual({
+      value: '+923001111111',
+      locked: false,
+      verified: false,
+    });
   });
 
   it('cannot be put off before the temporary password is changed', async () => {

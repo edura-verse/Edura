@@ -6,15 +6,19 @@ import { todayPk } from '../../lib/format';
 import { Icon } from '../icons';
 
 /** The free-trial band. Closing it hides it for the rest of today (Pakistan time); the layout reads the cookie. */
-export function TrialBand({ days }: { days: number }) {
+export function TrialBand({ days, ended }: { days: number; ended: boolean }) {
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
   return (
     <div className="trial-band">
       <span>
         <Icon name="cap" size={20} />
-        <strong>Free trial:</strong> {days} day{days === 1 ? '' : 's'} remaining on your Edura
-        trial.
+        <strong>Free trial:</strong>{' '}
+        {ended
+          ? 'your Edura trial has ended.'
+          : days === 0
+            ? 'ends today.'
+            : `${days} day${days === 1 ? '' : 's'} remaining on your Edura trial.`}
       </span>
       <span className="trial-actions">
         <Link className="btn" href="/admin/subscription">

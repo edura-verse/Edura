@@ -18,7 +18,10 @@ import { send } from '../lib/client';
 
 const pdf = () => new File(['%PDF-1.4'], 'class-6.pdf', { type: 'application/pdf' });
 const upload = async () =>
-  userEvent.upload(screen.getByLabelText('PDF or CSV file') as HTMLInputElement, pdf());
+  userEvent.upload(
+    screen.getByLabelText('Excel (.xlsx), CSV or PDF file') as HTMLInputElement,
+    pdf(),
+  );
 /** What the server answers after reading the uploaded file. */
 const reads = (body: object, ok = true) =>
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok, json: async () => body }));
@@ -68,7 +71,10 @@ const STUDENTS = {
   ],
 };
 const studentUpload = async () =>
-  userEvent.upload(screen.getByLabelText('CSV or PDF file') as HTMLInputElement, pdf());
+  userEvent.upload(
+    screen.getByLabelText('CSV, Excel (.xlsx) or PDF file') as HTMLInputElement,
+    pdf(),
+  );
 beforeEach(() => {
   vi.mocked(send).mockReset();
   push.mockReset();

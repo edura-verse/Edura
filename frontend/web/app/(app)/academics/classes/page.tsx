@@ -3,6 +3,7 @@ import { CLASS_LEVELS, levelOptions } from '../../../../lib/class-levels';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { Icon } from '../../../icons';
 import { ActionButton, DataForm } from '../../kit';
+import { ModalButton } from '../../modal-button';
 import { campusCol, opts, PageHead, Pill, SideCard, Table, type Year, yearLabel } from '../../ui';
 import { AssignTeacher } from './assign-teacher';
 
@@ -40,7 +41,9 @@ export default async function ClassesPage({
   const q = year ? `?sessionId=${year.id}` : '';
   const [classes, sections, staff] = await Promise.all([
     apiGet<Cls[]>(`/academics/classes${q}`),
-    apiGet<{ id: string; name: string; classes: number }[]>(`/academics/sections${q}`),
+    apiGet<{ id: string; name: string; campusId: string | null; classes: number }[]>(
+      `/academics/sections${q}`,
+    ),
     manage ? apiGet<Staff[]>('/people/staff') : Promise.resolve(null),
   ]);
   const others = years.filter((y) => y.id !== year?.id);
@@ -140,13 +143,71 @@ export default async function ClassesPage({
                   {
                     h: 'Actions',
                     r: (c: Cls) => (
-                      <ActionButton
-                        label="Delete"
-                        tone="danger"
-                        method="DELETE"
-                        endpoint={`/academics/classes/${c.id}`}
-                        confirm={`Delete ${c.name} (${c.sectionName})? Only a class that has never been used can be deleted.`}
-                      />
+                      <span className="row">
+                        <ModalButton
+                          label="Edit"
+                          title={`Edit ${c.name}`}
+                          className="btn small secondary"
+                          icon={null}
+                        >
+                          <DataForm
+                            method="PATCH"
+                            endpoint={`/academics/classes/${c.id}`}
+                            submit="Save changes"
+                            fields={[
+                              {
+                                name: 'sectionId',
+                                label: 'Section',
+                                type: 'select',
+                                required: true,
+                                // Only sections of the class's own campus.
+                                options: opts(
+                                  (sections ?? []).filter(
+                                    (x) => !c.campusId || x.campusId === c.campusId,
+                                  ),
+                                  (x) => x.id,
+                                  (x) => x.name,
+                                ),
+                                defaultValue: (sections ?? []).find(
+                                  (x) =>
+                                    x.name === c.sectionName &&
+                                    (!c.campusId || x.campusId === c.campusId),
+                                )?.id,
+                              },
+                              {
+                                name: 'level',
+                                label: 'Level',
+                                type: 'select',
+                                numeric: true,
+                                options: levelOptions,
+                                defaultValue: c.level === null ? '' : String(c.level),
+                              },
+                              {
+                                name: 'name',
+                                label: 'Class name',
+                                required: true,
+                                maxLength: 100,
+                                defaultValue: c.name,
+                              },
+                              {
+                                name: 'capacity',
+                                label: 'Capacity',
+                                type: 'number',
+                                min: 1,
+                                max: 500,
+                                defaultValue: c.capacity ?? undefined,
+                              },
+                            ]}
+                          />
+                        </ModalButton>
+                        <ActionButton
+                          label="Delete"
+                          tone="danger"
+                          method="DELETE"
+                          endpoint={`/academics/classes/${c.id}`}
+                          confirm={`Delete ${c.name} (${c.sectionName})? It has ${c.students} student${c.students === 1 ? '' : 's'} and ${c.courses} course${c.courses === 1 ? '' : 's'}. Only a class that has never been used can be deleted.`}
+                        />
+                      </span>
                     ),
                   },
                 ]

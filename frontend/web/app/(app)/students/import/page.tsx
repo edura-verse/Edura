@@ -16,7 +16,7 @@ export default async function ImportPage() {
       </div>
       <PageHead
         title="Import students"
-        sub="Added exactly like the Add student form: each student waits for payment approval and gets a temporary password."
+        sub="Added exactly like the enrolment form, each with a temporary password. During a free trial with places left they can sign in at once; otherwise they wait for payment approval."
       />
       <StudentImporter />
     </div>
