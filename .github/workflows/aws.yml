@@ -140,7 +140,7 @@ jobs:
           # Email codes through Resend (infra/aws/email.tf, infra/aws/dev); empty = no email step.
           TF_VAR_resend_api_key: ${{ secrets.RESEND_API_KEY }}
           TF_VAR_mail_from: ${{ vars.MAIL_FROM }}
-          TF_VAR_dev_resend_api_key: ${{ secrets.RESEND_API_KEY_DEV }}
+          TF_VAR_dev_resend_api_key: ${{ secrets.RESEND_API_KEY_DEV || secrets.EDURA_RESEND_API }}
           TF_VAR_dev_mail_from: ${{ vars.MAIL_FROM_DEV }}
           # "true" makes a Bedrock API key (infra/aws/ai.tf). Edura no longer uses Bedrock: leave it unset.
           TF_VAR_bedrock_ai: ${{ vars.BEDROCK_AI == 'true' }}

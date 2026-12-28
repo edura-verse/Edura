@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { fmtDate, pkr } from '../../../lib/format';
-import { PORTAL_PATH, portalGet } from '../../../lib/portal';
+import { fmtDate, pkr } from '../../../../lib/format';
+import { PORTAL_PATH, portalGet } from '../../../../lib/portal';
 import { PlanRequestActions } from './plan-actions';
 
 export const metadata = { title: 'Plan requests · Edura internal' };

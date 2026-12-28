@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Icon, type IconName } from '../icons';
+import { Icon, type IconName } from '../../icons';
 
 const ITEMS: { path: string; label: string; icon: IconName }[] = [
   { path: 'registrations', label: 'Registrations', icon: 'clipboard' },

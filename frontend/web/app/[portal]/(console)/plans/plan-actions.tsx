@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { portalMessage, portalSend } from '../portal-client';
+import { portalMessage, portalSend } from '../../portal-client';
 
 /** Approve (payment verified) or decline one school's upgrade request. */
 export function PlanRequestActions({

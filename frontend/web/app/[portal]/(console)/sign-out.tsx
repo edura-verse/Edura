@@ -1,7 +1,7 @@
 'use client';
 
-import { Icon } from '../icons';
-import { portalSend } from './portal-client';
+import { Icon } from '../../icons';
+import { portalSend } from '../portal-client';
 
 export function SignOut({ slug }: { slug: string }) {
   return (

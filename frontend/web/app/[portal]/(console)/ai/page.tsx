@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { PORTAL_PATH, portalGet } from '../../../lib/portal';
+import { PORTAL_PATH, portalGet } from '../../../../lib/portal';
 
 export const metadata = { title: 'AI usage · Edura internal' };
 

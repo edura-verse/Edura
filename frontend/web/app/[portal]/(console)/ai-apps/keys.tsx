@@ -1,8 +1,8 @@
 'use client';
 
 import { type FormEvent, useEffect, useState } from 'react';
-import { mcpSetups } from '../../../lib/mcp-setup';
-import { portalMessage, portalSend } from '../portal-client';
+import { mcpSetups } from '../../../../lib/mcp-setup';
+import { portalMessage, portalSend } from '../../portal-client';
 
 export interface PortalKey {
   id: string;

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { PORTAL_PATH, portalGet } from '../../../lib/portal';
+import { PORTAL_PATH, portalGet } from '../../../../lib/portal';
 import { SettingsForm } from './settings-form';
 
 export const metadata = { title: 'Payment settings · Edura internal' };

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { portalMessage, portalSend } from '../../portal-client';
+import { portalMessage, portalSend } from '../../../portal-client';
 
 /** Approve (payment received), return to the school, or delete. Approved quotes are locked. */
 export function QuoteActions({

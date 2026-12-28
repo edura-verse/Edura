@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { portalMessage, portalSend } from '../portal-client';
+import { portalMessage, portalSend } from '../../portal-client';
 
 const MAX_BYTES = 500 * 1024;
 

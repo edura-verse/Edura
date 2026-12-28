@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { fmtDate, pkr } from '../../../lib/format';
-import { PORTAL_PATH, type PortalQuote, portalGet } from '../../../lib/portal';
+import { fmtDate, pkr } from '../../../../lib/format';
+import { PORTAL_PATH, type PortalQuote, portalGet } from '../../../../lib/portal';
 
 export const metadata = { title: 'Quotes · Edura internal' };
 

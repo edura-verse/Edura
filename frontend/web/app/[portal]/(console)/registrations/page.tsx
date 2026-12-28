@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { fmtDate } from '../../../lib/format';
-import { PORTAL_PATH, portalGet } from '../../../lib/portal';
+import { fmtDate } from '../../../../lib/format';
+import { PORTAL_PATH, portalGet } from '../../../../lib/portal';
 
 export const metadata = { title: 'Registrations · Edura internal' };
 
