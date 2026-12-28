@@ -51,6 +51,9 @@ On AWS each variable is an SSM parameter named after it in lower case with dashe
     aws ssm put-parameter --name /edura/whatsapp-codes --type String --value meta
     aws ssm put-parameter --name /edura/whatsapp-code-access-token --type SecureString --value '...'
 
+The free gateway needs none of that on AWS: the server runs it, and `whatsapp.sh` there links the
+number and sets the parameters (`tools/whatsapp-gateway/README.md`, "On the AWS server").
+
 ### Who gets codes
 
 - **Registration:** the new owner confirms the email, then their number

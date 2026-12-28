@@ -72,7 +72,7 @@ VPC `10.30.0.0/16`, one `/20` block per tier (room for 16 `/24` subnets each), t
 | --- | --- | --- |
 | Instance | **t4g.small** (2 vCPU burstable ARM, 2 GiB), Amazon Linux 2023 arm64 | Cheapest size that fits web + API + PostgreSQL; Graviton is cheaper per hour than x86 **[U]** |
 | CPU credits | **standard** | `unlimited` can bill for sustained bursts; standard throttles instead |
-| Memory | limits: api 384 MiB (×2 for a minute during a release), web 384 MiB (same), worker 160 MiB, gateway 64 MiB, watchdog 32 MiB, cloudflared 128 MiB, logs 96 MiB; + 1 GiB swap | Measured use and the 2 GiB budget: §16 |
+| Memory | limits: api 384 MiB (×2 for a minute during a release), web 384 MiB (same), worker 160 MiB, gateway 64 MiB, watchdog 32 MiB, cloudflared 128 MiB, logs 96 MiB, WhatsApp gateway 224 MiB (only once linked); + 1 GiB swap | Measured use and the 2 GiB budget: §16 |
 | Boot | `cloud-init.sh` (first boot only): Docker, Compose v5.7.0 (checksum-pinned), log rotation, swap, `edura.service` | Everything that changes lives in S3 (`compose.yml`, `up.sh`), so changes never need a new server |
 | Every boot and deploy | `edura-up` → syncs `host/` from S3 → `up.sh` | Mounts the data volume, writes runtime env files from Parameter Store, pulls the release, migrates only if needed, then starts or blue/green-swaps only what changed (§16) |
 | Containers | `cap_drop: ALL`, `no-new-privileges`, read-only filesystems, memory limits, no published ports | A compromised app process can do very little |
@@ -388,6 +388,18 @@ The dev release needs one IAM grant that only a production Terraform run can app
 3. **Check on dev:** smoke test green; `docker ps` shows `gateway api-blue web-blue worker watchdog tunnel logs`; `docker stats --no-stream`; release again with a web-only change and confirm `api: unchanged` in the output and that `api-blue` kept its uptime; `docker kill --signal STOP edura-api-blue-1` (freeze) and watch the watchdog restart it within ~1 min; `docker restart edura-gateway-1` and watch web come back; Axiom shows `gateway`, `worker`, `watchdog`.
 4. **Production (owner approval):** merge the PR, Run workflow **AWS → prod from `main`**. Terraform uploads the new host files, then the release does the same one-time move as on dev. Expect one short blip when the old containers are removed (the tunnel's open connections to the old `api` drop and reconnect). Prod's quick tunnel is not restarted, so its address does not change.
 5. **Undo:** revert the PR and Run workflow AWS → prod from `main`. The old release job records a single commit, which the old `up.sh` reads, and its `--remove-orphans` takes the new containers away (with the old 10–30 s restart).
+
+### WhatsApp gateway (optional, added 2026-12-27)
+
+`whatsapp-gateway` sends the sign-in codes from an ordinary WhatsApp number (`tools/whatsapp-gateway`: third-party OpenWA-OTP plus Edura's patch, an unofficial client that WhatsApp's rules prohibit, so the number can be banned).
+
+- **Reach:** its own Docker network `whatsapp`, shared only with `api-blue`/`api-green`. No published port; no access to web, the gateway (Caddy), the tunnel or the database credentials. It reaches the internet (WhatsApp).
+- **State:** volumes `whatsapp-session` (the linked session: whoever has it can use the number) and `whatsapp-data`, on the server's encrypted root disk. Not snapshotted; a replaced server is linked again.
+- **On and off:** `sudo bash /opt/edura/whatsapp.sh link|test|on|off|status` in a Session Manager shell. It keeps `whatsapp-admin-password` and `whatsapp-gateway-key` (SecureString) and `whatsapp-codes` in Parameter Store. The container runs only while the password exists.
+- **Releases:** its image is `edura-api:whatsapp-<tree hash of tools/whatsapp-gateway>` (so no new repository or IAM grant), built by its own job when ECR does not have it; `image-tag` carries `whatsapp=<hash>`. A failed build, pull or start warns and never holds back a release. It counts towards ECR's "keep 10" for `edura-api`.
+- **Settings reach the API:** `up.sh` now replaces the API (blue/green) whenever its settings differ from what the last swap started with, not only when the image or address changed.
+- **Memory:** about 125 MB measured with no number linked, 134 MB peak on a developer machine with one linked.
+- **Logs:** only its start, connect and start-failure lines are shipped to Axiom.
 
 ### What this does not fix
 

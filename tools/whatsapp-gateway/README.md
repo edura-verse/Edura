@@ -6,7 +6,8 @@ A small server that sends Edura's one-time codes from an ordinary WhatsApp numbe
 - `POST /api/v1/send-message` sends text Edura wrote (upstream can only send codes it makes itself);
 - it refuses to start without `ADMIN_PASSWORD`;
 - it reports a standard browser name to WhatsApp (linking by code can be refused otherwise);
-- it listens on `127.0.0.1` unless `HOST` is set.
+- it listens on `127.0.0.1` unless `HOST` is set;
+- it prints why a connection closed (with no numbers).
 
 **Know the risk before using it.** It drives WhatsApp with an unofficial client, which WhatsApp's
 rules prohibit. The number can be banned at any time, and then no codes go out until another number
@@ -46,6 +47,31 @@ In production the address must be `https`, or a container or `localhost` name on
 Edura's API runs in a container in production, so `127.0.0.1` there means the container itself: run
 the gateway as a container on the same network (`http://whatsapp-gateway:3100`, with `HOST=0.0.0.0`
 inside it) or behind `https`.
+
+## On the AWS server
+
+Each release builds the gateway from `Dockerfile` (image `edura-api:whatsapp-<hash of this folder>`)
+and `infra/aws/host/compose.yml` runs it as `whatsapp-gateway`: only the API can reach it, it
+publishes no port, and its dashboard is not reachable from outside. It does not start until a number
+is linked for the first time. Steps 1 to 5 above are replaced by one command.
+
+After a release that includes it, open a shell on the server (AWS console, EC2, the server,
+**Connect**, **Session Manager**) and run:
+
+    sudo bash /opt/edura/whatsapp.sh link 923001234567    # prints the code to type on that phone
+    sudo bash /opt/edura/whatsapp.sh test 923007654321    # another phone: did the message arrive?
+    sudo bash /opt/edura/whatsapp.sh on                   # Edura starts asking for WhatsApp codes
+
+`off` stops asking and `status` shows where things stand. The same steps run from GitHub without a
+shell: **Actions**, **Power**, action `whatsapp-…` (the linking code appears in the run's log; then
+run `whatsapp-wait`). Asking at first sign-in also needs email codes on that server
+(`RESEND_API_KEY`); without them only registering an organization asks. Before `on`: release the phone app that
+knows the WhatsApp step, and test, because with codes on a gateway that cannot send stops new
+organizations from registering.
+
+The link lives in a Docker volume on the server's disk. It survives releases and the server being
+switched off; a replaced server needs `link` again. WhatsApp drops linked devices when the phone
+itself stays unused for about two weeks.
 
 ## Limits
 

@@ -4,6 +4,8 @@ name: Power
 # this file is on main; until then use the EC2 console (Instances > edura-host > Instance state).
 # However it is started, a server switches itself off later: production 3.5 h, dev/staging 3 h
 # (auto_off_minutes, dev_auto_off_minutes in infra/aws).
+# The whatsapp-* actions run infra/aws/host/whatsapp.sh on a server that is on (through SSM).
+# "number" is read from the event, never from the step's environment, so it is masked in the log.
 on:
   workflow_dispatch:
     inputs:
@@ -13,10 +15,29 @@ on:
         options: [dev, prod]
         default: dev
       action:
-        description: on, off or status
+        description: on, off, status, or a step of the WhatsApp gateway
         type: choice
-        options: ["status", "on", "off"] # quoted: bare on/off are YAML booleans
+        # quoted: bare on/off are YAML booleans
+        options:
+          [
+            "status",
+            "on",
+            "off",
+            "whatsapp-status",
+            "whatsapp-start",
+            "whatsapp-link",
+            "whatsapp-wait",
+            "whatsapp-check",
+            "whatsapp-test",
+            "whatsapp-on",
+            "whatsapp-off",
+            "whatsapp-logs",
+          ]
         default: status
+      number:
+        description: For whatsapp-link and whatsapp-test, the number with its country code (digits)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -51,6 +72,32 @@ jobs:
             Name=instance-state-name,Values=pending,running,stopping,stopped \
             --query 'Reservations[0].Instances[0].InstanceId' --output text)
           case "$ACTION" in
+            whatsapp-*)
+              command=${ACTION#whatsapp-} number=""
+              if [ "$command" = link ] || [ "$command" = test ]; then
+                number=$(jq -r '.inputs.number // empty' "$GITHUB_EVENT_PATH")
+                [[ $number =~ ^[1-9][0-9]{10,14}$ ]] || { echo "::error::number: digits with the country code"; exit 1; }
+                echo "::add-mask::$number"
+              fi
+              # "link" prints the code and returns: this log shows only when the job ends, and the
+              # code does not last. "whatsapp-wait" then says whether it worked.
+              remote="LINK_WAIT_MS=$([ "$command" = link ] && echo 0 || echo 120000) bash /opt/edura/whatsapp.sh $command $number"
+              if [ "$command" = logs ]; then
+                # Why the gateway is not connected: its own event list and output, numbers hidden.
+                js='const d=require("./data/db.json");for(const s of d.senders)console.log("sender",s.status,"|",s.lastError||"-");for(const l of (d.logs||[]).slice(0,25).reverse())console.log(l.timestamp||l.ts||l.at||"",l.event,l.status,l.detail||"")'
+                remote="{ docker exec edura-whatsapp-gateway-1 node -e '$js'; docker logs --tail 40 edura-whatsapp-gateway-1 2>&1; } | sed -E 's/[0-9]{9,}/<number>/g'"
+              fi
+              cmd=$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript \
+                --comment "$ACTION" --timeout-seconds 600 \
+                --parameters "$(jq -nc --arg c "$remote" '{commands: [$c]}')" --query Command.CommandId --output text)
+              while :; do
+                sleep 5
+                st=$(aws ssm get-command-invocation --command-id "$cmd" --instance-id "$id" --query Status --output text 2>/dev/null || echo Pending)
+                case "$st" in Pending | InProgress | Delayed) ;; *) break ;; esac
+              done
+              aws ssm get-command-invocation --command-id "$cmd" --instance-id "$id" \
+                --query '[StandardOutputContent,StandardErrorContent]' --output text
+              [ "$st" = Success ] || { echo "::error::$ACTION: $st"; exit 1; } ;;
             on)
               before=$(date -u +%s)
               aws ec2 start-instances --instance-ids "$id" >/dev/null
