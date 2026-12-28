@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { EMAIL } from '../src/platform/config/tokens.js';
 import type { EmailPort } from '../src/platform/email/email.js';
@@ -27,8 +28,9 @@ const post = (url: string, payload: object) =>
     headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
     payload,
   });
-const signup = (email: string, emailProof?: string) =>
+const signup = (email: string, emailProof?: string, ownerPhone?: string) =>
   post('/signup', {
+    ownerPhone,
     organizationName: 'Code Test School',
     type: 'school',
     schoolCode: `code-${uniq()}`,
@@ -71,7 +73,16 @@ it('creates the organization only after a code sent to the email is entered', as
   expect((await signup(email, `${Number(exp) + 1}.${mac}`)).statusCode).toBe(403);
   expect((await signup(email, `${exp}.${'0'.repeat(64)}`)).statusCode).toBe(403);
 
-  expect((await signup(email, emailProof)).statusCode).toBe(201);
+  expect((await signup(email, emailProof, '0301 2345678')).statusCode).toBe(201);
+  // This server has no WhatsApp sender: the email is kept as confirmed, the number is not asked.
+  const [row] = (
+    await h.db.global((tx) =>
+      tx.execute<{ e: boolean; p: boolean; kept: boolean }>(sql`
+        select contact_email_verified_at is not null as e, contact_phone is not null as kept,
+          contact_phone_verified_at is not null as p from users where email = ${email}`),
+    )
+  ).rows;
+  expect(row).toEqual({ e: true, p: false, kept: true });
   // A used code does not verify twice.
   expect((await post('/signup/email-code/verify', { email, code })).statusCode).toBe(400);
 });

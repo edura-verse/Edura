@@ -105,6 +105,16 @@ const schema = z.object({
   // Backend only. MAIL_FROM must be on a domain verified in Resend to reach anyone but the account owner.
   RESEND_API_KEY: z.preprocess(blank, z.string().min(10).optional()),
   MAIL_FROM: z.preprocess(blank, z.string().optional()),
+  // Codes on WhatsApp as another way to do the first sign-in step (platform/whatsapp/codes.ts).
+  // off = not offered. gateway = OpenWA-OTP (free, unofficial). meta = WhatsApp Cloud API.
+  // log = print the code instead of sending (development only).
+  WHATSAPP_CODES: z.enum(['off', 'log', 'gateway', 'meta']).default('off'),
+  WHATSAPP_GATEWAY_URL: z.preprocess(blank, z.string().url().optional()),
+  WHATSAPP_GATEWAY_KEY: z.preprocess(blank, z.string().min(20).optional()),
+  WHATSAPP_CODE_PHONE_NUMBER_ID: z.preprocess(blank, z.string().optional()),
+  WHATSAPP_CODE_ACCESS_TOKEN: z.preprocess(blank, z.string().min(20).optional()),
+  WHATSAPP_CODE_TEMPLATE: z.preprocess(blank, z.string().optional()),
+  WHATSAPP_CODE_TEMPLATE_LANG: z.preprocess(blank, z.string().default('en_US')),
   // Students and parents (username sign-in) confirm an email before using Edura (spec 2026-12-15 §2.3).
   // Tests turn it off and the suites that test it turn it on.
   CONTACT_EMAIL_GATE: z.enum(['on', 'off']).default('on'),

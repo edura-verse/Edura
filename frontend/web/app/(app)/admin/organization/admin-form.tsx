@@ -14,16 +14,22 @@ const MESSAGES: Record<string, string> = {
 export function InstituteAdminForm({
   instituteId,
   instituteName,
+  instituteCode,
 }: {
   instituteId: string;
   instituteName: string;
+  /** Typed at sign-in with a username. */
+  instituteCode: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ name: string; email: string; password: string } | null>(
-    null,
-  );
+  const [created, setCreated] = useState<{
+    name: string;
+    email: string;
+    username: string | null;
+    password: string;
+  } | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,13 +40,18 @@ export function InstituteAdminForm({
     const name = String(f.get('name') ?? '').trim();
     const res = await send('POST', `/org/institutes/${instituteId}/admins`, {
       name,
-      email: String(f.get('email') ?? '').trim(),
+      email: String(f.get('email') ?? '').trim() || undefined,
     });
     setBusy(false);
     if (!res.ok) return setError(messageFor(res.data.code, MESSAGES));
     form.reset();
     if (typeof res.data.tempPassword === 'string') {
-      setCreated({ name, email: String(res.data.email ?? ''), password: res.data.tempPassword });
+      setCreated({
+        name,
+        email: String(res.data.email ?? ''),
+        username: typeof res.data.username === 'string' ? res.data.username : null,
+        password: res.data.tempPassword,
+      });
     }
     router.refresh();
   }
@@ -51,7 +62,12 @@ export function InstituteAdminForm({
         <CredentialsCard
           title={`${created.name}, administrator of ${instituteName}`}
           rows={[
-            { label: 'Sign in with email', value: created.email },
+            ...(created.username
+              ? [
+                  { label: 'Organization code', value: instituteCode },
+                  { label: 'Username', value: created.username },
+                ]
+              : [{ label: 'Sign in with email', value: created.email }]),
             { label: 'Temporary password', value: created.password, secret: true },
           ]}
           note="Give these to them. The password is shown only now; they must change it and turn on two-step verification the first time they sign in."
@@ -73,11 +89,12 @@ export function InstituteAdminForm({
         <input name="name" autoComplete="off" minLength={2} maxLength={100} required />
       </label>
       <label>
-        Email
-        <input name="email" type="email" autoComplete="off" required />
+        Email (optional)
+        <input name="email" type="email" autoComplete="off" />
         <span className="hint">
           A new email gets a new account with a temporary password. Someone already in this
-          institute keeps their account and gains the role.
+          institute keeps their account and gains the role. Without one, Edura makes them a
+          username.
         </span>
       </label>
       {error && (

@@ -58,13 +58,25 @@ What exists today (read on `origin/main`):
 - Web: a `/verify-email` page like `/change-password` (email field, Send code, code field, Confirm, Send again). `requireSession` redirects there.
 - Flutter: the `/action` screen does this step in the app (email field, code field). The password step there still points to the website, as today.
 
-**Changed 2026-12-25 (owner):**
+**Changed 2026-12-26 (owner):** the step is a pop-up over the portal (`app/(app)/contact-prompt.tsx`;
+`/verify-email` redirects to it; Flutter `features/auth/contact_step.dart`), Figma "edura" page 06,
+O24–O38 and MO1–MO3.
 
-- **Do this later.** `POST /auth/contact-email/later` puts the step off once, for 7 days (`users.contact_email_due_at`; asking again does not move the date). Until then the portal is open and shows a reminder; afterwards the step is required again. `/auth/me` carries `canDeferEmail` and `emailDueAt`.
-- **Family addresses.** Contact-email codes are limited to 10 an hour and 20 a day per address, counted apart from every other code. Each account keeps 3 an hour and 7 a day, plus 30 seconds between codes. A code is tied to the account that asked for it.
-- **Failed sends** do not count against these limits (`otp_codes.send_failed_at`). The code stays valid, in case the email still arrives.
-- **Separate switches.** `CONTACT_EMAIL_GATE` controls only this step; `SIGNUP_EMAIL_CODE` controls the organization owner's code at registration.
-- **Screens.** Back or reload returns to the code box (only the address and time are kept, per account, in the tab); waits are stated; pasted spaces are accepted. Figma "edura": page 02 "Confirm email" frames, T36, T37, T38.
+- **Who.** Everyone except the Super Admin (Owner role), including staff who sign in by email. The
+  Super Admin confirms email and number while registering.
+- **What.** Both the email and the number are confirmed, each with its own code (email, then
+  WhatsApp). Without a WhatsApp sender (`WHATSAPP_CODES`) only the email is checked and the number is
+  saved unchecked. `/auth/me` keeps the names `mustVerifyEmail` and `canDeferEmail`.
+- **Optional at creation.** Email is optional for new teachers, staff, campus administrators and
+  institute administrators (they then get a username and sign in with the organization code). Student email and phone, and guardian email and phone, are
+  optional. The spreadsheet staff import still requires an email.
+- **Locked values.** What the office typed cannot be edited by the person. They ask for a change
+  (`contact_change_requests`, one pending per field); the Super Admin approves, corrects or declines it
+  under People → Contact Changes.
+- **Limits.** Codes are counted per account and per purpose. One family email or number: 10 an hour,
+  20 a day.
+
+See `docs/integrations/whatsapp.md`.
 
 ### 2.4 Left out (add later)
 

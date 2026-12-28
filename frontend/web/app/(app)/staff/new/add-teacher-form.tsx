@@ -44,7 +44,10 @@ export function AddTeacherForm({
   customRoles,
   subjects,
   fields,
+  code,
 }: {
+  /** The organization code, given with a username. */
+  code: string;
   customRoles: { key: string; name: string }[];
   /** Subjects to choose from for "Subjects they will teach". */
   subjects: { id: string; name: string; code: string | null }[];
@@ -54,7 +57,7 @@ export function AddTeacherForm({
   const router = useRouter();
   const [created, setCreated] = useState<{
     name: string;
-    email: string;
+    login: { label: string; value: string }[];
     password: string;
     employeeId: string;
   } | null>(null);
@@ -92,7 +95,7 @@ export function AddTeacherForm({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           name,
-          email: String(f.get('email') ?? ''),
+          email: text('email'),
           roleKey: String(f.get('roleKey') ?? 'teacher'),
           campusId: String(f.get('campusId') ?? '') || undefined,
           details,
@@ -101,14 +104,20 @@ export function AddTeacherForm({
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
         detail?: unknown;
-        email?: string;
+        email?: string | null;
+        username?: string | null;
         tempPassword?: string;
         employeeId?: string;
       };
       if (res.ok && body.tempPassword) {
         setCreated({
           name,
-          email: body.email ?? '',
+          login: body.username
+            ? [
+                { label: 'Organization code', value: code },
+                { label: 'Username', value: body.username },
+              ]
+            : [{ label: 'Sign in with email', value: body.email ?? '' }],
           password: body.tempPassword,
           employeeId: body.employeeId ?? '',
         });
@@ -138,7 +147,7 @@ export function AddTeacherForm({
           title={created.name}
           rows={[
             { label: 'Employee ID', value: created.employeeId },
-            { label: 'Sign in with email', value: created.email },
+            ...created.login,
             { label: 'Temporary password', value: created.password, secret: true },
           ]}
           note="Give these to the teacher. The password is shown only now, and they must change it the first time they sign in."
@@ -181,16 +190,11 @@ export function AddTeacherForm({
         </select>
       </label>
       <label>
-        Email
-        <input
-          name="email"
-          type="email"
-          autoComplete="off"
-          placeholder="teacher@example.edu.pk"
-          required
-        />
+        Email (optional)
+        <input name="email" type="email" autoComplete="off" placeholder="teacher@example.edu.pk" />
         <span className="hint">
-          They sign in with this email. We create a temporary password for you to hand over.
+          They sign in with it and confirm it. Without one, Edura makes them a username. We create a
+          temporary password for you to hand over.
         </span>
       </label>
       <p className="hint">

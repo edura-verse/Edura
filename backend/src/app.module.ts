@@ -111,6 +111,8 @@ import { HrController, MyHrController } from './modules/hr/http/hr.controller.js
 import { LeaveController, MyLeaveController } from './modules/hr/http/leave.controller.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
 import { ContactEmailService } from './modules/identity/application/contact-email.service.js';
+import { ContactPhoneService } from './modules/identity/application/contact-phone.service.js';
+import { ContactStateService } from './modules/identity/application/contact-state.service.js';
 import { MfaService } from './modules/identity/application/mfa.service.js';
 import { OtpService } from './modules/identity/application/otp.service.js';
 import { AccessCache, SessionService } from './modules/identity/application/sessions.service.js';
@@ -169,9 +171,12 @@ import { PayrollReportsService } from './modules/payroll/application/reports.ser
 import { PayrollRunsService } from './modules/payroll/application/runs.service.js';
 import { PayrollController } from './modules/payroll/http/payroll.controller.js';
 import { PayslipsController } from './modules/payroll/http/payslips.controller.js';
+import { ContactChangesService } from './modules/people/application/contact-changes.service.js';
+import { ContactRecordsService } from './modules/people/application/contact-records.service.js';
 import { MembersService } from './modules/people/application/members.service.js';
 import { PeopleService } from './modules/people/application/people.service.js';
 import { PeopleToolsService } from './modules/people/application/people-tools.service.js';
+import { ContactChangesController } from './modules/people/http/contact-changes.controller.js';
 import { CustomFieldsController } from './modules/people/http/custom-fields.controller.js';
 import { MembersController } from './modules/people/http/members.controller.js';
 import { PeopleController } from './modules/people/http/people.controller.js';
@@ -206,7 +211,7 @@ import { AccessCheck } from './platform/authz/access-check.js';
 import { RolesController } from './platform/authz/roles.controller.js';
 import { SharedCache } from './platform/cache/shared-cache.js';
 import type { Env } from './platform/config/env.js';
-import { EMAIL, ENV } from './platform/config/tokens.js';
+import { EMAIL, ENV, WHATSAPP_CODES } from './platform/config/tokens.js';
 import { SecretBox } from './platform/crypto/secretbox.js';
 import { createDb, Db } from './platform/db/db.js';
 import { DnsResolver } from './platform/dns/dns-resolver.js';
@@ -228,6 +233,7 @@ import {
   FILE_STORE,
   RECORDING_STORE,
 } from './platform/storage/storage.js';
+import { createWhatsAppCodes } from './platform/whatsapp/codes.js';
 
 @Module({})
 // biome-ignore lint/complexity/noStaticOnlyClass: NestJS dynamic modules are classes with a static forRoot
@@ -241,6 +247,7 @@ export class AppModule {
         AuthController,
         SignupController,
         PeopleController,
+        ContactChangesController,
         CoursesController,
         AttendanceController,
         AssessmentsController,
@@ -463,6 +470,12 @@ export class AppModule {
         ContactEmailService,
         // Contact-email codes (spec 2026-12-15 §2.3); null when the gate is off, so nothing is sent.
         { provide: EMAIL, useValue: canSendEmail(env) ? createEmail(env) : null },
+        ContactPhoneService,
+        ContactRecordsService,
+        ContactStateService,
+        ContactChangesService,
+        // The same step on WhatsApp; null when not set up, so the option is not offered.
+        { provide: WHATSAPP_CODES, useValue: createWhatsAppCodes(env) },
         { provide: SecretBox, useFactory: () => new SecretBox(env.APP_ENCRYPTION_KEY) },
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },

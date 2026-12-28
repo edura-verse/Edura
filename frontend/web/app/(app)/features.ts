@@ -316,6 +316,13 @@ export const FEATURES: Feature[] = [
     about: 'Your own employment details and the documents HR holds for you, view only.',
   },
   {
+    title: 'Contact changes',
+    path: 'People → Contact Changes',
+    href: '/contact-changes',
+    perm: 'billing:manage',
+    about: 'Where a person asks for a correction when the email or number typed for them is wrong.',
+  },
+  {
     title: 'Academic periods (sessions and terms)',
     path: 'Academics → Academic Periods',
     href: '/academics/periods',

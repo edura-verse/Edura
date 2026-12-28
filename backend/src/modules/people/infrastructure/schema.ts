@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
@@ -33,6 +34,37 @@ const tenantMember = (t: { institutionId: unknown; userId: unknown }) =>
     columns: [t.institutionId as never, t.userId as never],
     foreignColumns: [memberships.institutionId, memberships.userId],
   });
+
+/**
+ * "The email (or number) the school typed for me is wrong": sent by the person at first sign-in,
+ * decided by the Super Admin. The value is sealed like every contact value.
+ */
+export const contactChangeRequests = pgTable(
+  'contact_change_requests',
+  {
+    institutionId: tenantCol(),
+    id: idCol().primaryKey(),
+    userId: uuid('user_id').notNull(),
+    field: text('field').notNull(),
+    value: text('value').notNull(),
+    status: text('status').notNull().default('pending'),
+    createdAt: createdAt(),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    memberFk(t, t.userId),
+    check('contact_change_requests_field', sql`${t.field} in ('email', 'phone')`),
+    check(
+      'contact_change_requests_status',
+      sql`${t.status} in ('pending', 'approved', 'rejected')`,
+    ),
+    check('contact_change_requests_sealed', sql`${t.value} like 'v1.%'`),
+    uniqueIndex('contact_change_requests_one_pending')
+      .on(t.institutionId, t.userId, t.field)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
 
 /** Username login (students have no email). Unique per institution, stored lower-case. */
 export const loginIdentifiers = pgTable(

@@ -52,9 +52,24 @@ export const ERROR_CATALOG = {
     status: 403,
     title: 'Confirm your email address before using the application',
   },
+  AUTH_PHONE_VERIFICATION_REQUIRED: {
+    status: 403,
+    title: 'Confirm your phone number before using the application',
+  },
   AUTH_EMAIL_CODE_INCORRECT: { status: 400, title: 'The code is wrong or has expired' },
   EMAIL_NOT_CONFIGURED: { status: 503, title: 'Email is not set up on this server' },
   EMAIL_NOT_SENT: { status: 503, title: 'The email could not be sent. Try again in a few minutes' },
+  WHATSAPP_NOT_CONFIGURED: { status: 503, title: 'WhatsApp codes are not set up on this server' },
+  WHATSAPP_NOT_SENT: {
+    status: 503,
+    title: 'The WhatsApp message could not be sent. Try again in a few minutes',
+  },
+  WHATSAPP_NUMBER_NOT_FOUND: { status: 400, title: 'That number is not on WhatsApp' },
+  AUTH_PHONE_CODE_INCORRECT: { status: 400, title: 'That code is wrong or has expired' },
+  AUTH_CONTACT_LOCKED: {
+    status: 409,
+    title: 'Your school added this. Ask the Super Admin to change it.',
+  },
   MCP_CONNECTION_LIMIT: {
     status: 409,
     title: 'You already have 5 AI app connections; remove one first',
@@ -64,6 +79,11 @@ export const ERROR_CATALOG = {
   PEOPLE_USERNAME_TAKEN: {
     status: 409,
     title: 'That username is already used in this institution',
+  },
+  PEOPLE_ACCOUNT_SHARED: {
+    status: 409,
+    title:
+      'This person also belongs to another institute, so their sign-in email cannot be changed here',
   },
   PEOPLE_EMAIL_IN_USE: {
     status: 409,
@@ -636,6 +656,7 @@ const CANONICAL_BY_STATUS: Record<number, CanonicalCode> = {
 const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   AUTH_MFA_ALREADY_ENABLED: 'ALREADY_EXISTS',
   PEOPLE_USERNAME_TAKEN: 'ALREADY_EXISTS',
+  PEOPLE_ACCOUNT_SHARED: 'FAILED_PRECONDITION',
   PEOPLE_EMAIL_IN_USE: 'ALREADY_EXISTS',
   ACADEMICS_ROLL_NO_TAKEN: 'ALREADY_EXISTS',
   ACADEMICS_ALREADY_ENROLLED: 'ALREADY_EXISTS',
@@ -651,8 +672,14 @@ const CANONICAL_OVERRIDES: Partial<Record<ErrorCode, CanonicalCode>> = {
   PLAN_INSTITUTE_LIMIT: 'RESOURCE_EXHAUSTED',
   AUTH_PASSWORD_CHANGE_REQUIRED: 'FAILED_PRECONDITION',
   AUTH_EMAIL_VERIFICATION_REQUIRED: 'FAILED_PRECONDITION',
+  AUTH_PHONE_VERIFICATION_REQUIRED: 'FAILED_PRECONDITION',
   EMAIL_NOT_CONFIGURED: 'FAILED_PRECONDITION',
   EMAIL_NOT_SENT: 'UNAVAILABLE',
+  WHATSAPP_NOT_CONFIGURED: 'FAILED_PRECONDITION',
+  WHATSAPP_NOT_SENT: 'UNAVAILABLE',
+  WHATSAPP_NUMBER_NOT_FOUND: 'INVALID_ARGUMENT',
+  AUTH_PHONE_CODE_INCORRECT: 'INVALID_ARGUMENT',
+  AUTH_CONTACT_LOCKED: 'FAILED_PRECONDITION',
   TENANT_NOT_SELECTED: 'FAILED_PRECONDITION',
   CAMPUS_NOT_SELECTED: 'FAILED_PRECONDITION',
   STORAGE_NOT_CONFIGURED: 'FAILED_PRECONDITION',

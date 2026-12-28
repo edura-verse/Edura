@@ -47,6 +47,7 @@ const PAGES = new Set([
   'attendance',
   'change-password',
   'communications',
+  'contact-changes',
   'courses',
   'dashboard',
   'fees',
@@ -115,7 +116,7 @@ h1{margin:0 0 8px;font-size:1.6rem}p{margin:0;color:var(--muted)}
 interface Me {
   institutionSlug: string | null;
   mustChangePassword: boolean;
-  /** A username account that has not confirmed an email yet (spec 2026-12-15 §2.3). */
+  /** A username account that has not added its number and email yet (spec 2026-12-15 §2.3). */
   mustVerifyEmail?: boolean;
 }
 
@@ -280,7 +281,7 @@ export async function proxy(req: NextRequest) {
         : null;
     if (next) view = next;
     if (me?.mustChangePassword) view = '/change-password';
-    else if (me?.mustVerifyEmail) view = '/verify-email';
+    else if (me?.mustVerifyEmail) view = '/dashboard';
     const res = remember(NextResponse.rewrite(new URL(view, req.url), withView(view)), view);
     if (next) res.cookies.delete(NEXT);
     return res;
@@ -299,8 +300,8 @@ export async function proxy(req: NextRequest) {
     if (!PUBLIC.test(pathname)) return NextResponse.redirect(new URL('/login', req.url));
   } else if (me.mustChangePassword && pathname !== '/change-password') {
     return NextResponse.redirect(new URL('/change-password', req.url));
-  } else if (!me.mustChangePassword && me.mustVerifyEmail && pathname !== '/verify-email') {
-    return NextResponse.redirect(new URL('/verify-email', req.url));
+  } else if (!me.mustChangePassword && me.mustVerifyEmail && pathname !== '/dashboard') {
+    return NextResponse.redirect(new URL('/dashboard', req.url));
   }
   return remember(NextResponse.next(withView(pathname + search)));
 }

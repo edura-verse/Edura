@@ -1228,6 +1228,110 @@ html:has(.app.rgp) body {
 .app.rgp .modal-head {
   border-bottom: 1.5px solid var(--ink);
 }
+/* First sign-in: number and email (Figma "edura" page 06, O24–O29). */
+.app.rgp .modal.contact-prompt {
+  width: min(92vw, 520px);
+  padding: 28px 32px;
+}
+.app.rgp .contact-prompt p {
+  margin: 0;
+}
+.app.rgp .contact-prompt .contact-kicker {
+  font: 500 0.6875rem / 1.4 var(--rmono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--margin-red);
+}
+.app.rgp .modal.contact-prompt h2 {
+  margin: 0;
+  font-size: 2.375rem;
+  line-height: 1.1;
+}
+.app.rgp .contact-prompt .contact-lead {
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.app.rgp .contact-prompt .form {
+  display: grid;
+  gap: 16px;
+}
+.app.rgp .contact-requests {
+  max-width: 900px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app.rgp .contact-prompt input:read-only {
+  color: var(--ink-soft);
+}
+.app.rgp .contact-prompt .contact-waiting {
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  background: var(--board-soft);
+  border: 1px solid var(--chalkboard);
+}
+.app.rgp .contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+.app.rgp .contact-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.app.rgp .contact-actions .rg-arrow {
+  width: 16px;
+  height: 16px;
+}
+.app.rgp .contact-prompt button.contact-later,
+.app.rgp .contact-prompt .contact-foot button {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  font: 500 0.9375rem / 1.6 var(--sans);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.app.rgp .contact-prompt button.contact-later {
+  border-bottom: 2px solid var(--margin-red);
+}
+.app.rgp .contact-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.app.rgp .contact-prompt .contact-foot button {
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+.app.rgp .contact-prompt .contact-foot button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.app.rgp .contact-prompt .contact-foot button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.app.rgp .contact-prompt .rg-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 1.25rem / 1.25 var(--hand);
+  color: var(--margin-red);
+}
+.app.rgp .contact-prompt .rg-note svg {
+  width: 28px;
+  height: 18px;
+  flex-shrink: 0;
+}
 .app.rgp .modal.search-palette {
   padding: 0;
 }

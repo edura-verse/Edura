@@ -389,7 +389,14 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'games.file_read': (m) =>
     `read a teaching document for Play and Learn${nm(m) ? ` in ${nm(m)}` : ''}${num(m, 'topics') === undefined ? '' : ` (${plural(num(m, 'topics') as number, 'topic')} found)`}`,
   'games.topic_published': (m) => `published ${the('game topic', m)}`,
+  'identity.contact_change_approved': (m) =>
+    `approved a change of ${person(m, 'someone')}'s ${m.field === 'phone' ? 'phone number' : 'email'}`,
+  'identity.contact_change_rejected': (m) =>
+    `declined a change of ${person(m, 'someone')}'s ${m.field === 'phone' ? 'phone number' : 'email'}`,
+  'identity.contact_change_requested': (m) =>
+    `asked to change their ${m.field === 'phone' ? 'phone number' : 'email'}`,
   'identity.contact_email_confirmed': () => 'confirmed their email',
+  'identity.contact_phone_confirmed': () => 'confirmed their WhatsApp number',
   'homework.created': (m) => `set ${the('homework', m)}`,
   'homework.graded': (m) => `graded ${the('homework', m)} for ${person(m, 'a student')}`,
   'homework.submitted': (m) => `handed in ${the('homework', m)}${m.late ? ' late' : ''}`,

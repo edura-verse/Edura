@@ -28,9 +28,10 @@ export function LoginForm({
   const student = door === 'student';
   const guardian = door === 'guardian';
   const router = useRouter();
-  // Guardians type an email, or a username their child's organization gave them (spec 2026-12-15 §2.2).
+  // Everyone but students types an email, or the username their organization gave them when it had
+  // no email for them (spec 2026-12-15 §2.2).
   const [login, setLogin] = useState('');
-  const byUsername = student || (guardian && login.trim() !== '' && !login.includes('@'));
+  const byUsername = student || (login.trim() !== '' && !login.includes('@'));
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +54,7 @@ export function LoginForm({
                 username: String(form.get(student ? 'username' : 'login') ?? '').trim(),
               }
             : {
-                email: String(form.get(guardian ? 'login' : 'email') ?? '').trim(),
+                email: String(form.get('login') ?? '').trim(),
                 ...(school ? { institutionSlug: school.code } : {}),
               }),
           password: String(form.get('password') ?? ''),
@@ -124,14 +125,14 @@ export function LoginForm({
             <input name="username" autoComplete="username" required />
           </label>
         </>
-      ) : guardian ? (
+      ) : (
         <>
           <label>
             Email or username
             <input
               name="login"
               autoComplete="username"
-              placeholder="you@example.com or amna.khan.parent"
+              placeholder={guardian ? 'you@example.com or amna.khan.parent' : 'you@school.edu.pk'}
               value={login}
               onChange={(e) => setLogin(e.target.value)}
               required
@@ -146,20 +147,10 @@ export function LoginForm({
                 placeholder="alpha-school"
                 required
               />
+              <span className="hint">Only needed with a username.</span>
             </label>
           )}
         </>
-      ) : (
-        <label>
-          Email
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            placeholder="you@school.edu.pk"
-            required
-          />
-        </label>
       )}
       <label>
         Password

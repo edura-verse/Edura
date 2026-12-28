@@ -57,7 +57,13 @@ const staffProfile = z.object({
 });
 /** Adding someone: the details are asked up front, and the monthly salary is compulsory. */
 const newStaffDetails = staffProfile.extend({ salaryMinor: salary });
-const teacherBody = z.object({ name, email, campusId, details: newStaffDetails });
+// Without an email a staff member gets a username; they add their own at first sign-in.
+const teacherBody = z.object({
+  name,
+  email: email.optional(),
+  campusId,
+  details: newStaffDetails,
+});
 /** A parent's details: all optional (spec 2026-12-15 §2.2); without an email the parent gets a username. */
 const guardianForm = z
   .object({ name: name.optional(), email: email.optional(), phone: phone.optional() })
@@ -79,6 +85,8 @@ export const importRow = z.object({
 /** One enrolment form (Add student, and each form in the Student Store). */
 export const studentForm = z.object({
   name,
+  email: email.optional(),
+  phone: phone.optional(),
   username: z
     .string()
     .trim()
@@ -95,6 +103,8 @@ export const studentForm = z.object({
 });
 const studentBody = z.object({
   name,
+  email: email.optional(),
+  phone: phone.optional(),
   username: z
     .string()
     .trim()
@@ -113,7 +123,7 @@ const studentBody = z.object({
 
 export const staffBody = z.object({
   name,
-  email,
+  email: email.optional(),
   roleKey: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   campusId,
   details: newStaffDetails,

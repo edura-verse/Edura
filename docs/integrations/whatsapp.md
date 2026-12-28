@@ -31,3 +31,52 @@ Status: **real adapter written, blocked on credentials.** `application/channels/
 ## Not verified
 
 Nothing in this file has been exercised against Meta's servers. Run the real check once credentials exist: send one template to your own number, confirm the `delivered` receipt arrives and the delivery report changes to Delivered.
+
+## One-time codes (registration and first sign-in)
+
+This is separate from the hub above: one sender for all of Edura, set on the server
+(`backend/src/platform/whatsapp/codes.ts`). Edura makes, stores and checks every code itself.
+
+`WHATSAPP_CODES` chooses the sender. Unset or `off`: numbers are saved but never checked.
+
+| Value | Needs | Notes |
+|---|---|---|
+| `meta` | `WHATSAPP_CODE_PHONE_NUMBER_ID`, `WHATSAPP_CODE_ACCESS_TOKEN`, `WHATSAPP_CODE_TEMPLATE`, optional `WHATSAPP_CODE_TEMPLATE_LANG` (`en_US`) | Official and paid per message. The template must be an approved **Authentication** template with a copy-code button |
+| `gateway` | `WHATSAPP_GATEWAY_URL`, `WHATSAPP_GATEWAY_KEY` | Free, unofficial, the number can be banned: `tools/whatsapp-gateway/README.md` |
+| `log` | nothing | Development only: the code is printed by the API |
+
+On AWS each variable is an SSM parameter named after it in lower case with dashes, under `/edura/`
+(dev: `/edura-dev/`), read by `infra/aws/host/up.sh`. For example:
+
+    aws ssm put-parameter --name /edura/whatsapp-codes --type String --value meta
+    aws ssm put-parameter --name /edura/whatsapp-code-access-token --type SecureString --value '...'
+
+### Who gets codes
+
+- **Registration:** the new owner confirms the email, then their number
+  (`/signup/phone-code`, `/signup/phone-code/verify`).
+- **First sign-in:** everyone else confirms the email, then the number
+  (`/auth/contact-email/*`, `/auth/contact-phone/*`). The portal stays shut until both are done,
+  apart from one 7-day "Do this later".
+
+**With a sender set, the number is mandatory.** If the sender stops working (for example the gateway
+number is banned), new users are stuck once their 7 days end and **new organizations cannot
+register**. Set `WHATSAPP_CODES=off` until it is fixed: only the email is checked then.
+
+`/signup/phone-code` is public, so it can send a message to any number. It is limited per number and
+per caller's address.
+
+A confirmed number also goes on the person's student, guardian or staff record at each institute, and
+the email shows on the record from the account. The step itself is on only where the email step is
+(`CONTACT_EMAIL_GATE`, and email set up in production).
+
+### Values the office typed
+
+An email or number typed by the office is locked: codes go only to it. The person asks for a change
+(`/auth/contact-change`), and the Super Admin approves, corrects or declines it under **People →
+Contact Changes** (`/people/contact-changes`).
+
+### Not verified
+
+No real message has been sent through either sender. With Meta, check the first real send: its guide
+also mentions a "handshake" between the app and WhatsApp that this has not looked into.

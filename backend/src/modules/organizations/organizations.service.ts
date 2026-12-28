@@ -12,6 +12,7 @@ import { AppError } from '../../platform/errors/app-error.js';
 import { currentPlan, instituteCounts } from '../billing/application/billing.service.js';
 import { generateTempPassword, hashPassword } from '../identity/application/password.js';
 import { AccessCache } from '../identity/application/sessions.service.js';
+import { giveStaffUsername } from '../people/application/people.service.js';
 import { ensureTemplateRole, TenancyService } from '../tenancy/application/tenancy.service.js';
 import { orgPaymentDetails } from '../tenancy/infrastructure/schema.js';
 
@@ -245,18 +246,19 @@ export class OrganizationsService {
   async appointInstituteAdmin(
     a: Actor,
     institutionId: string,
-    input: { name: string; email: string },
+    input: { name: string; email?: string },
   ) {
     await this.run(a, (tx) => this.switchTo(tx, institutionId));
     const roleId = await ensureTemplateRole(this.db, institutionId, a.userId, INSTITUTE_ADMIN);
-    const email = input.email.trim().toLowerCase();
+    const email = input.email?.trim().toLowerCase() || null;
     const tempPassword = generateTempPassword();
     const passwordHash = await hashPassword(tempPassword);
     const result = await this.run(a, async (tx) => {
       await this.switchTo(tx, institutionId);
-      const [u] = (
-        await tx.execute<{ id: string }>(sql`select id from users where email = ${email}`)
-      ).rows;
+      const [u] = email
+        ? (await tx.execute<{ id: string }>(sql`select id from users where email = ${email}`)).rows
+        : [];
+      let username: string | null = null;
       let userId: string;
       let membershipId: string;
       let created = false;
@@ -292,6 +294,7 @@ export class OrganizationsService {
         userId = nu.id;
         membershipId = nm.id;
         created = true;
+        if (!email) username = await giveStaffUsername(tx, institutionId, nu.id, input.name);
       }
       await tx.execute(sql`
         insert into membership_roles (institution_id, membership_id, role_id, campus_id)
@@ -303,7 +306,7 @@ export class OrganizationsService {
         entityType: 'user',
         entityId: userId,
       });
-      return { userId, email, tempPassword: created ? tempPassword : null };
+      return { userId, email, username, tempPassword: created ? tempPassword : null };
     });
     await this.accessCache.forgetInstitution(institutionId);
     return result;

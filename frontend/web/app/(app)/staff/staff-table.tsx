@@ -16,6 +16,8 @@ export interface StaffRow {
   phone?: string | null;
   name: string;
   email: string | null;
+  /** Staff added without an email sign in with this. */
+  username: string | null;
   status: string;
   role: string;
   specialization?: string | null;
@@ -49,6 +51,7 @@ export function StaffTable({
   const shown = search(q, rows, (r) => [
     r.name,
     r.email,
+    r.username,
     r.employeeId,
     r.designation,
     r.department,
@@ -95,7 +98,7 @@ export function StaffTable({
                   >
                     <Person
                       name={r.name}
-                      sub={[r.email, r.employeeId, r.designation, campusOf(r)]
+                      sub={[r.email, r.username, r.employeeId, r.designation, campusOf(r)]
                         .filter(Boolean)
                         .join(' · ')}
                     />

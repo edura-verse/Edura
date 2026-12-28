@@ -19,6 +19,8 @@ interface S {
   userId: string;
   name: string;
   username: string | null;
+  /** The address the student added at first sign-in; not a sign-in email. */
+  contactEmail: string | null;
   status: string;
   admissionNo: string | null;
   gender: string | null;
@@ -143,6 +145,11 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
               </li>
             ))}
           </ul>
+          {x.contactEmail && (
+            <p>
+              Student&apos;s email: <Mail to={x.contactEmail} />
+            </p>
+          )}
           <p>
             Status: <Pill tone={accountTone}>{accountLabel}</Pill>
           </p>

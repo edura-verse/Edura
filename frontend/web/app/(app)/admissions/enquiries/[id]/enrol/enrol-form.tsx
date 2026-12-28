@@ -13,7 +13,12 @@ interface Done {
   studentUserId: string;
   username?: string;
   tempPassword?: string;
-  guardian?: { email: string; existing: boolean; tempPassword: string | null };
+  guardian?: {
+    email: string | null;
+    username: string | null;
+    existing: boolean;
+    tempPassword: string | null;
+  };
 }
 
 export function EnrolForm({
@@ -54,7 +59,13 @@ export function EnrolForm({
       student: {
         name: v('name'),
         username: v('username'),
-        guardian: { name: v('gname'), email: v('gemail'), phone: v('gphone') },
+        ...(v('semail') ? { email: v('semail') } : {}),
+        ...(v('sphone') ? { phone: v('sphone') } : {}),
+        guardian: {
+          name: v('gname'),
+          ...(v('gemail') ? { email: v('gemail') } : {}),
+          ...(v('gphone') ? { phone: v('gphone') } : {}),
+        },
         ...(v('classId') ? { placement: { classId: v('classId'), rollNo: v('rollNo') } } : {}),
         ...(Object.keys(custom).length ? { custom } : {}),
       },
@@ -112,7 +123,10 @@ export function EnrolForm({
               { label: 'Temporary password', value: done.tempPassword, secret: true },
               ...(done.guardian
                 ? [
-                    { label: 'Guardian sign-in', value: done.guardian.email },
+                    {
+                      label: 'Guardian sign-in',
+                      value: done.guardian.email ?? done.guardian.username ?? '',
+                    },
                     done.guardian.tempPassword
                       ? {
                           label: 'Guardian password',
@@ -153,6 +167,23 @@ export function EnrolForm({
           hint: '3 to 30 letters, numbers, dot, dash or underscore. The student signs in with it.',
         }}
       />
+      <FieldInput
+        fd={{
+          name: 'semail',
+          label: "Student's email (optional)",
+          type: 'email',
+          maxLength: 254,
+          hint: 'They confirm it when they first sign in.',
+        }}
+      />
+      <FieldInput
+        fd={{
+          name: 'sphone',
+          label: "Student's phone (optional)",
+          type: 'tel',
+          hint: 'They confirm it when they first sign in.',
+        }}
+      />
       {classes.length > 0 && (
         <>
           <FieldInput
@@ -189,20 +220,18 @@ export function EnrolForm({
       <FieldInput
         fd={{
           name: 'gemail',
-          label: "Guardian's email",
+          label: "Guardian's email (optional)",
           type: 'email',
-          required: true,
           maxLength: 254,
           defaultValue: draft.guardian.email,
-          hint: 'A guardian who already has an account here (a sibling) is reused.',
+          hint: 'A guardian who already has an account here (a sibling) is reused. Without an email, Edura makes them a username.',
         }}
       />
       <FieldInput
         fd={{
           name: 'gphone',
-          label: "Guardian's mobile",
+          label: "Guardian's mobile (optional)",
           type: 'tel',
-          required: true,
           defaultValue: draft.guardian.phone,
         }}
       />
