@@ -891,6 +891,7 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
               </p>
             )}
             <div className="sx-views">
+              {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add its own border and spacing to this toolbar */}
               <div className="sx-seg" role="group" aria-label="How to look at the date sheet">
                 <button
                   type="button"
@@ -937,6 +938,7 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
               </button>
             </div>
             {view === 'all' && colGrades.length > 1 && (
+              // biome-ignore lint/a11y/useSemanticElements: a fieldset would add its own border and spacing to this toolbar
               <div className="sx-gradepick" role="group" aria-label="Show one grade">
                 <span className="sx-label">SHOW</span>
                 <button
@@ -962,6 +964,7 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
             )}
             {view === 'one' && one && (
               <div className="sx-onepick">
+                {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add its own border and spacing to this toolbar */}
                 <div className="sx-gradepick" role="group" aria-label="Pick a class">
                   {cols.map((c) => (
                     <button

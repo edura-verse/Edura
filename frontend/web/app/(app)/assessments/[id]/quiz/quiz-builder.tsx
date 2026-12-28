@@ -341,7 +341,8 @@ export function QuizBuilder({ data }: { data: QuizData }) {
           </div>
           <div className="stack-sm">
             <label className="check">
-              <input className="switch"
+              <input
+                className="switch"
                 type="checkbox"
                 disabled={a.published}
                 checked={s.shuffleQuestions}
@@ -350,7 +351,8 @@ export function QuizBuilder({ data }: { data: QuizData }) {
               Shuffle the order of questions for each student
             </label>
             <label className="check">
-              <input className="switch"
+              <input
+                className="switch"
                 type="checkbox"
                 disabled={a.published}
                 checked={s.shuffleOptions}
@@ -359,7 +361,8 @@ export function QuizBuilder({ data }: { data: QuizData }) {
               Shuffle answer choices for each student
             </label>
             <label className="check">
-              <input className="switch"
+              <input
+                className="switch"
                 type="checkbox"
                 disabled={a.published}
                 checked={s.showAnswers}

@@ -543,7 +543,8 @@ export function ComposeForm({
           </dl>
           {canEmergency && (
             <label className="check">
-              <input className="switch"
+              <input
+                className="switch"
                 type="checkbox"
                 checked={emergency}
                 onChange={(e) => setEmergency(e.target.checked)}

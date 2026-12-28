@@ -105,7 +105,12 @@ export function LeaveApplyForm({ types, today }: { types: LeaveType[]; today: st
       </label>
       {type?.halfDayAllowed && single && (
         <label className="check">
-          <input className="switch" type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} />
+          <input
+            className="switch"
+            type="checkbox"
+            checked={half}
+            onChange={(e) => setHalf(e.target.checked)}
+          />
           Half day only
         </label>
       )}

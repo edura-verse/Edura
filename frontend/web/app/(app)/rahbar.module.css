@@ -1,15 +1,13 @@
-/* Rahbar the robot + its floating button. Colours from the owner's Rahbar design (2026-12-02). */
+/* Rahbar the professor owl + its floating button (Figma "Rahbar owl", 2026-12-25). */
 .bot {
-  --rb-dark: #0b5e34;
-  --rb-mid: #1f8a4c;
-  --rb-light: #8fd19e;
   display: block;
+  flex-shrink: 0;
   overflow: visible;
-  filter: drop-shadow(0 3px 2.5px rgb(6 63 34 / 0.3));
+  filter: drop-shadow(0 2px 2px rgb(20 54 40 / 0.25));
 }
 .bot g,
 .bot path,
-.bot rect,
+.bot ellipse,
 .bot circle {
   transform-box: fill-box;
 }
@@ -27,27 +25,34 @@
   transform: translate(var(--lx, 0), var(--ly, 0));
   transition: transform 0.15s ease-out;
 }
-.arm {
-  transform-origin: 10% 90%;
+.wingLeft {
+  transform-origin: 63% 7%;
+}
+.wingRight {
+  transform-origin: 0% 100%;
   animation: wave 7s ease-in-out infinite;
 }
+.cap {
+  transform-origin: 50% 44%;
+}
 .tassel {
-  transform-origin: 100% 0%;
+  transform-origin: 50% 0%;
   animation: sway 2.4s ease-in-out infinite alternate;
 }
-.head {
-  transform-origin: 50% 100%;
-}
+.smile,
+.lids,
 .spark,
+.drop,
 .dots {
   opacity: 0;
 }
 
-/* thinking: head tilts, eyes scan, dots pulse */
-.thinking .head {
-  animation: tilt 1.4s ease-in-out infinite alternate;
+/* thinking: looks up and side to side (not at the pointer, or the pupils leave the eyes), dots pulse */
+.thinking .look {
+  transform: none;
 }
 .thinking .scan {
+  transform: translateY(-3px);
   animation: scan 1.2s ease-in-out infinite alternate;
 }
 .thinking .dots {
@@ -63,19 +68,38 @@
   animation-delay: 0.3s;
 }
 
-/* happy (an answer arrived): hop and sparkle */
+/* happy (an answer arrived): smiling eyes, hop, both wings flap, sparks */
+.happy .eyes {
+  opacity: 0;
+}
+.happy .smile,
+.happy .spark {
+  opacity: 1;
+}
 .happy .whole {
   animation: hop 0.7s ease-out;
 }
 .happy .spark {
-  animation: flash 0.9s ease-out;
+  transform-origin: center;
+  animation: flash 1.6s ease-out;
 }
-.happy .arm {
-  animation: wave-fast 0.5s ease-in-out 2;
+.happy .wingLeft {
+  transform: rotate(62deg);
+  animation: flap-left 0.35s ease-in-out 4 alternate;
+}
+.happy .wingRight {
+  animation: flap-right 0.35s ease-in-out 4 alternate;
 }
 
-/* oops (error or not allowed): head shake */
-.oops .head {
+/* oops (error or not allowed): drooping lids, crooked cap, head shake */
+.oops .lids,
+.oops .drop {
+  opacity: 1;
+}
+.oops .cap {
+  transform: rotate(-9deg);
+}
+.oops .whole {
   animation: shake 0.5s ease-in-out;
 }
 
@@ -87,16 +111,14 @@
 .hop .whole {
   animation: hop 0.7s ease-out;
 }
-.hop .arm {
-  animation: wave-fast 0.35s ease-in-out 2;
+.hop .wingLeft {
+  animation: flap-left 0.35s ease-in-out 2 alternate;
+}
+.hop .wingRight {
+  animation: flap-right 0.35s ease-in-out 2 alternate;
 }
 .giggle .whole {
   animation: giggle 0.6s ease-in-out;
-}
-.spin .spark,
-.hop .spark,
-.giggle .spark {
-  animation: flash 0.9s ease-out;
 }
 
 @keyframes float {
@@ -136,28 +158,42 @@
     transform: rotate(-18deg);
   }
 }
-@keyframes sway {
+@keyframes flap-left {
   from {
-    transform: rotate(-6deg);
+    transform: rotate(10deg);
   }
   to {
-    transform: rotate(6deg);
+    transform: rotate(75deg);
   }
 }
-@keyframes tilt {
+@keyframes flap-right {
   from {
-    transform: rotate(-6deg);
+    transform: rotate(10deg);
   }
   to {
-    transform: rotate(6deg);
+    transform: rotate(-22deg);
+  }
+}
+@keyframes tip {
+  30%,
+  60% {
+    transform: translate(2px, -6px) rotate(14deg);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
   }
 }
 @keyframes scan {
   from {
-    transform: translateX(-3px);
+    transform: translate(-2px, -3px);
   }
   to {
-    transform: translateX(3px);
+    transform: translate(2px, -3px);
   }
 }
 @keyframes pulse {
@@ -235,46 +271,54 @@
   }
 }
 
-/* Floating button: the robot in a soft green circle, cap popping out of the top. */
+/* Floating button: the owl on a soft green disc, its cap poking out of the top. */
 .fab {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 40;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 68px;
   height: 68px;
   padding: 0;
-  background: radial-gradient(circle at 32% 26%, #fff, #e3f3e7 45%, #b7dcc2);
+  font-family: inherit; /* a button would otherwise give the greeting the browser's font */
+  background: #dce7e0;
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow:
-    0 6px 18px rgb(11 94 52 / 0.28),
-    inset 0 -4px 8px rgb(11 94 52 / 0.15);
+  box-shadow: 0 6px 18px rgb(20 54 40 / 0.28);
   cursor: grab;
-  touch-action: none; /* phones: drag the robot instead of scrolling the page */
+  touch-action: none; /* phones: drag the owl instead of scrolling the page */
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease;
 }
 .fab:hover {
   transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 10px 24px rgb(11 94 52 / 0.32);
+  box-shadow: 0 10px 24px rgb(20 54 40 / 0.32);
 }
 .fab:active {
   cursor: grabbing;
   transform: scale(0.94);
 }
+.fab[hidden] {
+  display: none; /* the open panel has its own owl, and the button would cover Ask */
+}
 .fab:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
-.fab:hover .arm {
+.fab:hover .wingRight {
   animation: wave-fast 0.6s ease-in-out infinite;
 }
+/* says hello: tips the cap on hover and with the greeting bubble */
+.fab:hover .cap,
+.hello.show ~ .bot .cap {
+  animation: tip 1.2s ease-in-out;
+}
 .fab .bot {
-  margin-top: -20px;
+  margin-top: -12px;
 }
 
 /* "Need help?" bubble: shown once per visit, and on hover */
@@ -285,7 +329,7 @@
   translate: 0 -50%;
   padding: 8px 12px;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
   color: #0b5e34;
   background: #fff;
@@ -311,127 +355,10 @@
   transform: none;
 }
 
-/* Panel sits above the taller button and pops out of it */
-section.panel {
-  bottom: 96px;
-  transform-origin: bottom right;
-  animation: pop 0.22s ease-out;
-}
-.title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.title button {
-  padding: 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.92);
-  }
-}
-
-/* typing dots while Rahbar works out an answer */
-.typing {
-  display: flex;
-  gap: 4px;
-}
-.typing i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted, #667085);
-  animation: pulse 1s ease-in-out infinite;
-}
-.typing i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.typing i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-.card {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-  min-width: min(300px, 100%);
-}
-.card label {
-  display: grid;
-  gap: 4px;
-  font-size: 0.85rem;
-  color: var(--muted, #667085);
-}
-.card input,
-.card select,
-.card textarea {
-  width: 100%;
-  min-width: 0;
-  height: 34px;
-  padding: 0 10px;
-  font: inherit;
-  color: var(--text, inherit);
-  background: var(--surface, #fff);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-}
-.card textarea {
-  height: auto;
-  min-height: 64px;
-  padding: 6px 10px;
-  resize: vertical;
-}
-.cardHint {
-  margin: 0;
-  font-size: 0.85rem;
-}
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.choices legend {
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 0;
-  font-size: 0.85rem;
-  color: var(--muted, #667085);
-}
-.choice[aria-pressed="true"] {
-  color: #fff;
-  background: var(--primary);
-  border-color: var(--primary);
-}
-.bad input,
-.bad select,
-.bad textarea,
-.bad .choice {
-  border-color: var(--danger, #b42318);
-}
-.badNote {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--danger, #b42318);
-}
-.cardButtons {
-  display: flex;
-  gap: 8px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bot *,
   .fab,
-  .hello,
-  section.panel,
-  .typing i {
+  .hello {
     /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every mood rule */
     animation: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: same */

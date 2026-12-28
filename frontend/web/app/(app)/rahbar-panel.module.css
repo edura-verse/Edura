@@ -1,0 +1,316 @@
+/*
+ * Rahbar's chat: a full-height panel on the right (Figma O06 "Rahbar assistant open" and
+ * O06b "panel states", page 06). Rendered inside .app.rgp, so the Register colours apply.
+ * `section.panel` outweighs the portal's shared label and input rules.
+ */
+section.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100vw);
+  height: 100dvh; /* iOS: the visible height, not behind the toolbar */
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  box-shadow: 6px 8px 0 rgb(18 26 23 / 0.22);
+  animation: slide 0.22s ease-out;
+}
+section.panel p {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 20px 14px;
+  background: var(--chalkboard);
+}
+.avatar {
+  --owl-dots: var(--highlighter);
+  position: relative;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: var(--board-soft);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.avatar svg {
+  position: absolute;
+  top: -4px;
+  left: 0;
+}
+.name {
+  display: block;
+  font: 400 1.5rem / 1.55 var(--hand);
+  color: var(--highlighter);
+}
+.sub {
+  display: block;
+  margin-top: 2px;
+  font: 500 0.5625rem / 1.3 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--chalk);
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-inline-start: auto;
+  padding: 0;
+  color: var(--chalk);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.head button:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+.log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.log > * {
+  flex-shrink: 0;
+}
+.label {
+  display: block;
+  font: 500 0.5625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.me {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  background: var(--pen-soft);
+}
+.me .label {
+  color: var(--pen-blue);
+}
+.reply {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.block,
+.denied,
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--chalkboard);
+}
+.denied {
+  background: var(--ochre-soft);
+  border-color: var(--ochre);
+}
+.error {
+  color: var(--margin-red);
+  background: var(--red-soft);
+  border-color: var(--margin-red);
+}
+.block .label {
+  color: var(--chalkboard);
+}
+.denied .label {
+  color: var(--ochre);
+}
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* the read-aloud speaker, without the browser's button box */
+.labelRow button {
+  width: 26px;
+  height: 26px;
+  margin-block: -7px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.reply ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block > a,
+.denied > a {
+  align-self: flex-start;
+}
+
+.also {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.also .label {
+  font-size: 0.625rem;
+  color: var(--ink-faint);
+}
+.chip {
+  padding: 8px 12px;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  text-align: start;
+  color: var(--ink);
+  background: none;
+  border: 1.2px solid var(--line);
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--chalkboard);
+}
+
+/* three dots while Rahbar works out an answer */
+.typing {
+  display: flex;
+  gap: 4px;
+}
+.typing i {
+  width: 7px;
+  height: 7px;
+  background: var(--ink-soft);
+  border-radius: 50%;
+  animation: pulse 1s ease-in-out infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1.5px solid var(--ink);
+}
+section.panel .foot input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  font-size: 0.875rem;
+  background: none;
+  border-color: transparent;
+}
+
+/* the proposed change, as one quiz card */
+.card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+section.panel .card label {
+  display: grid;
+  gap: 4px;
+  font: 500 0.5625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+section.panel .card :is(input, select, textarea):not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+}
+section.panel .card textarea:not([type="checkbox"]) {
+  height: auto;
+  min-height: 64px;
+  padding: 6px 10px;
+  resize: vertical;
+}
+.cardHint {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  font: 500 0.5625rem / 1.4 var(--rmono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.choice[aria-pressed="true"] {
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border-color: var(--chalkboard);
+}
+section.panel .bad :is(input, select, textarea):not([type="checkbox"]),
+.bad .choice {
+  border-color: var(--margin-red);
+}
+section.panel .badNote {
+  font-size: 0.8125rem;
+  color: var(--margin-red);
+}
+.cardButtons {
+  display: flex;
+  gap: 8px;
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes pulse {
+  50% {
+    transform: translateY(-3px);
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  section.panel,
+  .typing i {
+    animation: none;
+  }
+}

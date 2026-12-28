@@ -701,7 +701,8 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
               {info.video ? (
                 <div className="row">
                   <label className="mt-check">
-                    <input className="switch"
+                    <input
+                      className="switch"
                       type="checkbox"
                       checked={wantMic}
                       onChange={(e) => setWantMic(e.target.checked)}
@@ -709,7 +710,8 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
                     Microphone on
                   </label>
                   <label className="mt-check">
-                    <input className="switch"
+                    <input
+                      className="switch"
                       type="checkbox"
                       checked={wantCam}
                       onChange={(e) => setWantCam(e.target.checked)}
@@ -914,7 +916,8 @@ export function MeetingRoom({ info, code }: { info: JoinInfo; code: string }) {
                       ] as const
                     ).map(([action, key, label]) => (
                       <label key={action} className="mt-check">
-                        <input className="switch"
+                        <input
+                          className="switch"
                           type="checkbox"
                           checked={room.settings[key]}
                           onChange={(e) => void act({ action, on: e.target.checked })}

@@ -11,6 +11,7 @@ export function SoundsSwitch() {
     <input
       type="checkbox"
       role="switch"
+      aria-checked={on === true}
       className="switch"
       aria-label="Sounds"
       checked={on === true}

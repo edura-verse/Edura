@@ -25,6 +25,8 @@ describe('a lesson fills the daily register', () => {
   beforeAll(async () => {
     h = await harness();
     const c = h.adminA;
+    // The lessons are timetabled for today, so today must be a working day, Sunday included.
+    await h.ok(h.call('PUT', '/settings', c, { workingDays: [1, 2, 3, 4, 5, 6, 7] }), 204);
     const y = new Date().getFullYear();
     const session = id(
       await h.ok(

@@ -116,7 +116,8 @@ export function NewMeetingForm({ audience }: { audience: Audience }) {
           </label>
         </div>
         <label className="mt-check">
-          <input className="switch" type="checkbox" name="waitingRoom" /> Waiting room: I let each student in
+          <input className="switch" type="checkbox" name="waitingRoom" /> Waiting room: I let each
+          student in
         </label>
 
         <fieldset className="stack-sm">
