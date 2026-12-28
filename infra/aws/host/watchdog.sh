@@ -3,8 +3,8 @@
 # leaves one that hangs running forever, marked "unhealthy". Every 15 s this restarts:
 #   - an Edura container Docker marks unhealthy (health checks are liveness only, never "is the
 #     database up", so an outage elsewhere never triggers restarts here);
-#   - a web container started before the gateway: web lives in the gateway's network namespace,
-#     and Docker does not move it into the new one when the gateway restarts;
+#   - a web or portal container started before the gateway: both live in the gateway's network
+#     namespace, and Docker does not move them into the new one when the gateway restarts;
 #   - a named tunnel whose /ready fails for a minute (a quick tunnel would come back on a new
 #     address, so it is only reported).
 # Budget, so it can never cause a restart storm: at most 3 restarts of one container in 30 minutes,
@@ -64,7 +64,7 @@ while :; do
   gw=$(started edura-gateway-1)
   if [ -n "$gw" ]; then
     for c in $(d -G "$API/containers/json" \
-      --data-urlencode 'filters={"label":["com.docker.compose.project=edura"],"name":["edura-web-"]}' | names); do
+      --data-urlencode 'filters={"label":["com.docker.compose.project=edura"],"name":["edura-web-","edura-portal-"]}' | names); do
       w=$(started "$c")
       if [ -n "$w" ] && awk -v w="$w" -v g="$gw" 'BEGIN { exit !(w < g) }'; then
         restart "$c" "older than the gateway's network"

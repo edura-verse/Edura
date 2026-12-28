@@ -16,7 +16,7 @@ x-locked-down: &locked-down
 
 services:
   # One-shot: roles (as the Supabase admin), then migrations (as app_migrator). Only this
-  # container ever sees the admin, migrator and platform credentials.
+  # container ever sees the admin and migrator credentials; only it and "portal" see the platform ones.
   migrate:
     image: ${API_IMAGE}
     <<: *locked-down
@@ -107,7 +107,8 @@ services:
     image: ${WEB_BLUE_IMAGE}
     <<: *locked-down
     network_mode: service:gateway
-    # The public address and domain only (no secrets): SITE_DOMAIN turns school addresses on.
+    # The public address, domain and the internal portal's address (no secrets): SITE_DOMAIN turns
+    # school addresses on, PORTAL_PATH the staff sign-in.
     env_file: [run/origin.env]
     environment: &web-env
       API_ORIGIN: http://127.0.0.1:4000
@@ -144,6 +145,39 @@ services:
     <<: *web
     image: ${WEB_GREEN_IMAGE}
     environment: { <<: *web-env, PORT: "3002" }
+
+  # Edura's internal portal API (backend/src/portal-main.ts): the staff sign-in. It listens on
+  # loopback only, so it shares the gateway's namespace with web, which forwards the portal's
+  # address to 127.0.0.1:4100. up.sh starts it only while the portal is on (step 9 there).
+  portal:
+    image: ${API_IMAGE}
+    <<: *locked-down
+    profiles: [portal]
+    network_mode: service:gateway
+    env_file: [run/portal.env, run/origin.env]
+    environment:
+      NODE_ENV: production
+      DATABASE_SSL: require
+      NODE_OPTIONS: --max-old-space-size=96
+    command: ["node", "dist/portal-main.js"]
+    volumes: ["./run/ca.pem:/run/edura/ca.pem:ro"]
+    mem_limit: 256m # room for "portal-add-staff.js" run inside it
+    stop_grace_period: 20s
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck: # any answer (401 when signed out) means alive: never "is the database up"
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4100/v1/portal/auth/me').then(()=>process.exit(0),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
 
   # The single entry point (gateway/Caddyfile). Pinned image: it changes only when this file does.
   gateway:

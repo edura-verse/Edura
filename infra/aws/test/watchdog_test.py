@@ -66,6 +66,8 @@ os.utime(f'{STATE}/deploying', (now - 1900, now - 1900)); reset(**{'edura_api_bl
 check('a deploy marker older than 30 min is ignored', r == ['edura-api-blue-1'], (r, log)); os.remove(f'{STATE}/deploying')
 reset(**{'edura_gateway_1': {'started': now - 10}}); r, log = run(3.5)
 check('web older than the gateway is restarted', r == ['edura-web-blue-1'], (r, log))
+reset(); world['edura-portal-1'] = {'health': 'healthy', 'started': now - 900}; r, log = run(3.5)
+check('portal older than the gateway is restarted', r == ['edura-portal-1'], (r, log))
 reset(); tunnel_ok[0] = False; world['edura-tunnel-1'] = {'health': 'none', 'started': now - 600}; r, log = run(6.5)
 check('named tunnel down for 4 checks is restarted', r == ['edura-tunnel-1'], (r, log))
 reset(); world['edura-tunnel-1'] = {'health': 'none', 'started': now - 600}; r, log = run(6.5, tunnel_args='--url http://api:8080')

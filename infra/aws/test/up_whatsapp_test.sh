@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The whole of host/up.sh and host/whatsapp.sh with AWS and Docker stubbed out: when the WhatsApp
-# gateway runs, what reaches the API, and that the gateway never fails a release.
+# gateway and the internal portal run, what reaches them and the API, and that neither ever fails
+# a release.
 # Run: bash infra/aws/test/up_whatsapp_test.sh (needs jq and python3)
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -196,6 +197,46 @@ check "new settings the API cannot start with fail the release" [ "$rc" != 0 ]
 rm "$T/fail-api-green" "$T/fail-api-blue"
 up
 check "and are tried again on the next run" called 'force-recreate --wait --wait-timeout 300 api'
+
+# The internal portal: off unless asked for, except on dev.
+origin_has() { grep -qx -- "$1" "$T/host/run/origin.env"; }
+portal_up='up -d --no-deps --force-recreate --wait --wait-timeout 120 portal'
+check "production without the parameter: no portal" not called "$portal_up"
+check "and web is told no address" not grep -q PORTAL_PATH "$T/host/run/origin.env"
+
+set_param portal-path internalportal
+up
+check "no email key: the portal is not started" not called "$portal_up"
+check "and the release stands, with a warning" said 'nobody can sign in'
+
+set_param resend-api-key re_key
+up
+check "with email: the portal starts" called "$portal_up"
+check "web is told the address" origin_has PORTAL_PATH=internalportal
+check "it gets the platform role and the email key" \
+  [ "$(grep -cE '^(DATABASE_URL|PLATFORM_DATABASE_URL|APP_ENCRYPTION_KEY|RESEND_API_KEY)=' "$T/host/run/portal.env")" = 4 ]
+check "the API never gets the platform role" not grep -q PLATFORM_DATABASE_URL "$T/host/run/api.env"
+
+set_param portal-path off
+up
+check "off stops it" called 'rm -sf portal'
+check "and takes the address away" not grep -q PORTAL_PATH "$T/host/run/origin.env"
+
+set_param portal-path /admin
+up
+check "an address that is not understood keeps it off" said 'is not understood'
+check "without failing the release" [ "$rc" = 0 ]
+
+rm "$T/params/portal-path"
+sed -i 's#^PARAMS=.*#PARAMS=/edura-dev#' "$T/host/host.env"
+up
+check "dev has it at /internalportal without being asked" origin_has PORTAL_PATH=internalportal
+check "and runs it" called "$portal_up"
+
+touch "$T/fail-portal"
+up
+check "a portal that does not start does not fail the release" [ "$rc" = 0 ]
+check "and is warned about" said 'internal portal did not start'
 
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

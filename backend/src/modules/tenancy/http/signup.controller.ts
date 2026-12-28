@@ -77,6 +77,7 @@ export const RESERVED = new Set([
   'docs',
   'ftp',
   'imap',
+  'internalportal',
   'ns1',
   'ns2',
   'pop',

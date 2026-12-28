@@ -146,6 +146,11 @@ if [ -n "$RESEND" ]; then
     if [ -n "$MAIL_FROM_VALUE" ]; then echo "MAIL_FROM=$MAIL_FROM_VALUE"; fi
   } >>"$R/api.env"
 fi
+# The internal portal's settings (step 9): what the API has that it needs, plus the platform role.
+{
+  grep -E '^(DATABASE_URL|APP_ENCRYPTION_KEY|RESEND_API_KEY|MAIL_FROM)=' "$R/api.env"
+  echo "PLATFORM_DATABASE_URL=$(url app_platform "$PLAT")"
+} >"$R/portal.env"
 # Optional: WhatsApp codes at first sign-in (backend/src/platform/whatsapp), from $P/whatsapp-*
 # (SecureString for the key and the token). Without $P/whatsapp-codes (gateway or meta) the option is
 # not offered. Set them by hand with "aws ssm put-parameter": docs/integrations/whatsapp.md.
@@ -267,8 +272,20 @@ if [ -n "$TOKEN" ]; then
 else
   SITE_DOMAIN=""
 fi
+# Edura's internal portal (the staff sign-in): the address it answers on. $P/portal-path holds
+# "internalportal", a hidden "_..." path, or "off". Dev has it at /internalportal without being
+# asked; production only when the parameter is set (put Cloudflare Access in front first: edge.tf).
+PORTAL_PATH=$(param portal-path || true)
+if [ -z "$PORTAL_PATH" ] && [ "$P" = /edura-dev ]; then PORTAL_PATH=internalportal; fi
+if [[ ! $PORTAL_PATH =~ ^(internalportal|_[a-z0-9-]{12,})$ ]]; then
+  [[ -z $PORTAL_PATH || $PORTAL_PATH = off ]] || log "WARNING: $P/portal-path is not understood: the internal portal stays off"
+  PORTAL_PATH=""
+fi
 before=$(cat "$R/origin.env")
-printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN" >"$R/origin.env"
+{
+  printf 'WEB_ORIGINS=%s\nSITE_DOMAIN=%s\n' "$PUBLIC_URL" "$SITE_DOMAIN"
+  if [ -n "$PORTAL_PATH" ]; then echo "PORTAL_PATH=$PORTAL_PATH"; fi
+} >"$R/origin.env"
 # A new public address means new settings for both apps, even on the same release.
 moved=no
 [ "$before" = "$(cat "$R/origin.env")" ] || moved=yes
@@ -333,6 +350,18 @@ swap web "$WEB_IMAGE" "$([ "$moved$stale" = nono ] && echo no || echo yes)"
 # goes on, and webhooks wait in their queue (the watchdog keeps restarting it, within its budget).
 dc up -d --wait --wait-timeout 120 worker || log "WARNING: the worker is not healthy; webhooks wait in the queue"
 dc up -d --remove-orphans watchdog
+# The internal portal's own process: the only one given the platform database role. It emails the
+# sign-in codes, so it cannot run without Resend. Replaced on every run (its sessions are in the
+# database): that picks up a new release, new settings and a new gateway network.
+if [ -n "$PORTAL_PATH" ] && [ -n "$RESEND" ]; then
+  dc --profile portal up -d --no-deps --force-recreate --wait --wait-timeout 120 portal ||
+    log "WARNING: the internal portal did not start; nobody can sign in to it until it does"
+else
+  dc --profile portal rm -sf portal >/dev/null 2>&1 || true
+  if [ -n "$PORTAL_PATH" ]; then
+    log "WARNING: the internal portal's sign-in page shows, but nobody can sign in: set $P/resend-api-key"
+  fi
+fi
 # The WhatsApp gateway is optional: whatever goes wrong with it, the release stands.
 if [ -n "$WA_ADMIN" ]; then
   if [[ $WA_TAG =~ ^[0-9a-f]{40}$ ]]; then
