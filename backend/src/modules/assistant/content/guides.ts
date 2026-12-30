@@ -300,39 +300,6 @@ export const GUIDES: Guide[] = [
     },
   },
   {
-    id: 'send_announcement',
-    perm: 'comms:send',
-    href: '/communications',
-    title: { en: 'Send an announcement', ru: 'Announcement bhejna', ur: 'اعلان بھیجنا' },
-    asks: {
-      en: ['send an announcement', 'send a message to students', 'notify parents', 'post a notice'],
-      ru: [
-        'announcement bhejna',
-        'students ko message bhejna',
-        'parents ko notify karna',
-        'notice lagana',
-      ],
-      ur: ['اعلان بھیجیں', 'طلبہ کو پیغام بھیجنا', 'والدین کو اطلاع دینا', 'نوٹس لگانا'],
-    },
-    steps: {
-      en: [
-        'Open Communications (use the link below).',
-        'Choose the kind (announcement, notice, class message, event or exam), the audience, and optionally one class.',
-        'Write the title and message, then send. Recipients see it in their Inbox.',
-      ],
-      ru: [
-        'Communications kholein (neeche diye link se).',
-        'Kism (announcement, notice, class message, event ya exam), audience, aur chahein to ek class chunein.',
-        'Title aur message likhein, phir bhejein. Wasool karne walon ko Inbox mein nazar aata hai.',
-      ],
-      ur: [
-        'Communications کھولیں (نیچے دیے لنک سے)۔',
-        'قسم (announcement، notice، class message، event یا exam)، سامعین، اور چاہیں تو ایک کلاس چنیں۔',
-        'عنوان اور پیغام لکھیں، پھر بھیجیں۔ وصول کرنے والوں کو Inbox میں نظر آتا ہے۔',
-      ],
-    },
-  },
-  {
     id: 'roles_permissions',
     perm: 'roles:manage',
     href: '/people/roles',
@@ -579,25 +546,25 @@ export const GUIDES: Guide[] = [
   },
   {
     id: 'inbox',
-    href: '/communications/inbox',
-    title: { en: 'Read your messages', ru: 'Messages parhna', ur: 'پیغامات پڑھنا' },
+    href: '/dashboard',
+    title: { en: 'Read your notifications', ru: 'Notifications parhna', ur: 'اطلاعات پڑھنا' },
     asks: {
-      en: ['read my messages', 'see notifications', 'open my inbox', 'where are announcements'],
-      ru: ['messages parhna', 'notifications dekhna', 'inbox kholna', 'announcements kahan hain'],
-      ur: ['میرے پیغامات پڑھیں', 'اطلاعات دیکھنا', 'ان باکس کھولنا', 'اعلانات کہاں ہیں'],
+      en: ['read my notifications', 'see notifications', 'open the bell'],
+      ru: ['meri notifications parhni hain', 'notifications dekhna', 'ghanti kholna'],
+      ur: ['میری اطلاعات پڑھیں', 'اطلاعات دیکھنا', 'گھنٹی کھولنا'],
     },
     steps: {
       en: [
-        'Open Communications, then Inbox (use the link below).',
-        'Click a message to open it; Mark all as read clears the unread count.',
+        'Press the bell at the top of any page.',
+        'Press a notification to open what it is about; Mark all as read clears the unread count.',
       ],
       ru: [
-        'Communications, phir Inbox kholein (neeche diye link se).',
-        'Message par click karke kholein; Mark all as read se unread ginti saaf ho jati hai.',
+        'Kisi bhi page ke upar ghanti (bell) dabayen.',
+        'Notification dabane se us ka page khulta hai; Mark all as read se unread ginti saaf ho jati hai.',
       ],
       ur: [
-        'Communications، پھر Inbox کھولیں (نیچے دیے لنک سے)۔',
-        'پیغام پر کلک کر کے کھولیں؛ Mark all as read سے نہ پڑھے ہوئے کی گنتی صاف ہو جاتی ہے۔',
+        'کسی بھی صفحے کے اوپر گھنٹی دبائیں۔',
+        'اطلاع دبانے سے متعلقہ صفحہ کھلتا ہے؛ Mark all as read سے نہ پڑھے ہوئے کی گنتی صاف ہو جاتی ہے۔',
       ],
     },
   },

@@ -10,7 +10,6 @@ import {
   UNKNOWN_AFTER_MS,
 } from '../domain/delivery.js';
 import { toInternational } from '../domain/phone.js';
-import { completeCampaigns, startCampaign } from './campaign-runner.js';
 import { type AdapterEnv, resolveAdapter } from './channels/registry.js';
 import type { ChannelAdapter } from './channels/types.js';
 import { wakeDispatcher } from './notify.js';
@@ -26,7 +25,6 @@ export interface DispatchDeps {
 }
 
 export interface DispatchResult {
-  started: number;
   claimed: number;
   sent: number;
   delivered: number;
@@ -62,11 +60,10 @@ type Outcome =
   | { kind: 'not_configured'; error: string };
 
 /**
- * One pass for one institute: start scheduled campaigns that are due, claim queued deliveries,
- * send them, record what happened, and ask to be woken again when something is still waiting.
+ * One pass for one institute: claim queued deliveries, send them, record what happened, and ask to be woken again when something is still waiting.
  *
  * Safe to run in two workers at once: a delivery is claimed with FOR UPDATE SKIP LOCKED and a
- * committed lease before anything is sent, and a campaign is started under a row lock.
+ * committed lease before anything is sent.
  * `asOf` is "now" (tests move it to step through backoff without waiting).
  */
 export async function dispatchTenant(
@@ -77,7 +74,6 @@ export async function dispatchTenant(
   const asOf = opts.asOf ?? new Date();
   const ctx = { tenantId: institutionId, campus: ALL_CAMPUSES };
   const r: DispatchResult = {
-    started: 0,
     claimed: 0,
     sent: 0,
     delivered: 0,
@@ -88,7 +84,6 @@ export async function dispatchTenant(
   const sleep = deps.sleep ?? defaultSleep;
 
   await deps.db.withTenant(ctx, (tx) => maintenance(tx, asOf));
-  r.started = await startDueCampaigns(deps, institutionId, asOf);
 
   for (let round = 0; round < 200 && !opts.signal?.aborted; round++) {
     const claimed = await deps.db.withTenant(ctx, (tx) => claim(tx, asOf));
@@ -101,31 +96,10 @@ export async function dispatchTenant(
   }
 
   await deps.db.withTenant(ctx, async (tx) => {
-    await completeCampaigns(tx);
     const next = await nextWake(tx, asOf);
     if (next) await wakeDispatcher(tx, institutionId, next);
   });
   return r;
-}
-
-async function startDueCampaigns(deps: DispatchDeps, institutionId: string, asOf: Date) {
-  const ctx = { tenantId: institutionId, campus: ALL_CAMPUSES };
-  let n = 0;
-  for (let i = 0; i < 100; i++) {
-    const started = await deps.db.withTenant(ctx, async (tx) => {
-      // The row lock is taken by startCampaign; skip locked here keeps two workers off the same campaign.
-      const due = (
-        await tx.execute<{ id: string }>(sql`
-          select id from message_campaigns where status = 'scheduled' and scheduled_at <= ${asOf.toISOString()}
-          order by scheduled_at limit 1 for update skip locked`)
-      ).rows[0];
-      if (!due) return null;
-      return (await startCampaign(tx, due.id, ['scheduled'])) ?? { recipients: 0 };
-    });
-    if (!started) break;
-    n++;
-  }
-  return n;
 }
 
 /** Expired leases (a worker died mid-send) and sent messages that never got a receipt. */
@@ -326,7 +300,6 @@ async function nextWake(tx: Tx, asOf: Date): Promise<Date | null> {
         (select min(next_attempt_at) from notification_deliveries where status = 'queued' and channel <> 'in_app' and locked_until is null),
         (select min(sent_at + case channel when 'sms' then interval '6 hours' else interval '24 hours' end)
            from notification_deliveries where status = 'sent'),
-        (select min(scheduled_at) from message_campaigns where status = 'scheduled'),
         (select min(locked_until) from notification_deliveries where status = 'queued' and locked_until is not null)
       )::text as at`)
   ).rows[0]?.at;

@@ -1,54 +1,18 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  Auth,
-  type AuthContext,
-  RequirePermission,
-  SessionOnly,
-} from '../../../platform/authz/access.js';
+import { Auth, type AuthContext, SessionOnly } from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
 import { uuid } from '../../academics/http/schemas.js';
-import { RequireFeature } from '../../billing/http/require-feature.js';
 import { CommunicationsService } from '../application/communications.service.js';
-
-const channels = z
-  .array(z.enum(['email', 'sms', 'whatsapp']))
-  .max(3)
-  .optional();
-const send = z.object({
-  kind: z.enum(['announcement', 'notice', 'class_message', 'event', 'exam']),
-  title: z.string().trim().min(2).max(120),
-  body: z.string().trim().min(2).max(2000),
-  audience: z.array(z.enum(['staff', 'students', 'guardians'])).min(1),
-  classId: uuid.optional(),
-  channels,
-});
+import { PreferencesService } from '../application/preferences.service.js';
+import { EXTERNAL_CHANNELS } from '../domain/delivery.js';
 
 @Controller('communications')
 export class CommunicationsController {
-  constructor(@Inject(CommunicationsService) private readonly svc: CommunicationsService) {}
-
-  @RequirePermission('comms:send')
-  @Post()
-  @HttpCode(201)
-  send(@Auth() a: AuthContext, @Body() raw: unknown) {
-    const b = send.parse(raw);
-    return this.svc.send(actorOf(a), b);
-  }
-
-  @RequirePermission('comms:send')
-  @Get('history')
-  history(@Auth() a: AuthContext) {
-    return this.svc.history(actorOf(a));
-  }
-
-  @RequirePermission('finance:manage')
-  @RequireFeature('finance')
-  @Post('fee-reminders')
-  @HttpCode(200)
-  reminders(@Auth() a: AuthContext, @Body() raw: unknown) {
-    return this.svc.feeReminders(actorOf(a), z.object({ channels }).parse(raw ?? {}).channels);
-  }
+  constructor(
+    @Inject(CommunicationsService) private readonly svc: CommunicationsService,
+    @Inject(PreferencesService) private readonly prefs: PreferencesService,
+  ) {}
 
   /** Your own notifications: the scope is the session user, never an id from the client. */
   @SessionOnly()
@@ -75,5 +39,20 @@ export class CommunicationsController {
   @HttpCode(204)
   async read(@Auth() a: AuthContext, @Param('id') id: string) {
     await this.svc.markRead(actorOf(a), uuid.parse(id));
+  }
+
+  /** Which outside channels may reach you (in-app notices always do). */
+  @SessionOnly()
+  @Get('preferences')
+  myPrefs(@Auth() a: AuthContext) {
+    return this.prefs.mine(actorOf(a));
+  }
+
+  @SessionOnly()
+  @Put('preferences/:channel')
+  @HttpCode(204)
+  async setPref(@Auth() a: AuthContext, @Param('channel') ch: string, @Body() raw: unknown) {
+    const b = z.object({ optedOut: z.boolean() }).parse(raw);
+    await this.prefs.set(actorOf(a), z.enum(EXTERNAL_CHANNELS).parse(ch), b.optedOut);
   }
 }

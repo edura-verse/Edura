@@ -190,10 +190,8 @@ export const HINTS = {
   'dashboard.continue_learning': { text: 'Opens your learning, where you left off.' },
   'dashboard.continue_lesson': { text: 'Opens the next lesson of this course.' },
   'dashboard.pathway': { text: 'Shows your learning pathway and what comes next.' },
-  'dashboard.message_teacher': { text: "Opens Messages to write to your child's teachers." },
   'dashboard.open_menu': { text: 'Opens the menu with every screen your role can use.' },
   'dashboard.notifications': { text: 'Opens all your notifications.' },
-  'dashboard.messages': { text: 'Opens your messages.' },
 } as const satisfies Record<string, Hint>;
 
 export type HintId = keyof typeof HINTS;

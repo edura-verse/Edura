@@ -24,7 +24,7 @@ const WHAT: Record<string, string> = {
 export default async function RolesPage() {
   const s = await requirePermission('roles:read');
   const roles = (await apiGet<Role[]>('/roles')) ?? [];
-  const all = [...s.permissions].sort();
+  const all = s.permissions.filter((p) => !p.startsWith('comms:')).sort();
   const manage = can(s, 'roles:manage');
   return (
     <div className="stack">

@@ -67,7 +67,6 @@ export function Topbar({
   const bar = useRef<HTMLElement>(null);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Note[] | null>(null);
-  const [inbox, setInbox] = useState(0);
   const router = useRouter();
   const [adFor, setAdFor] = useState<{ href: string; label: string } | null>(null);
 
@@ -90,13 +89,6 @@ export function Topbar({
     // On a wide screen the drawer is docked beside the page, so it stays open while you move
     // between its pages; on a phone it covers the page and closes.
     if (!window.matchMedia('(min-width: 901px)').matches) setDrawer(null);
-  }, [view]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: recount unread messages on navigation
-  useEffect(() => {
-    fetch('/api/messages/unread', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : { count: 0 }))
-      .then((r: { count: number }) => setInbox(r.count))
-      .catch(() => undefined);
   }, [view]);
   useEffect(() => {
     const away = (e: MouseEvent) => {
@@ -137,7 +129,7 @@ export function Topbar({
       setUnread((u) => Math.max(0, u - 1));
     }
     setOpen(null);
-    router.push(n.link ?? '/communications/inbox');
+    if (n.link) router.push(n.link);
   };
 
   const groups = NAV.map((g) => {
@@ -147,7 +139,7 @@ export function Topbar({
     return { ...g, items, split };
   }).filter((g) => g.href || g.items.length);
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
-  // The deepest menu entry this page is under (on /communications/inbox: Notifications, not Communications).
+  // The deepest menu entry this page is under.
   const current = groups
     .flatMap((g) => g.items)
     .filter((i) => active(i.href))
@@ -413,7 +405,7 @@ export function Topbar({
                 <p className="bell-empty">You have no notifications.</p>
               ) : (
                 <ul>
-                  {items.slice(0, 8).map((n) => (
+                  {items.map((n) => (
                     <li key={n.id}>
                       <button
                         type="button"
@@ -436,22 +428,9 @@ export function Topbar({
                   ))}
                 </ul>
               )}
-              <Link className="bell-all" href="/communications/inbox">
-                See all notifications
-              </Link>
             </div>
           )}
         </div>
-        <Link
-          href="/messages"
-          className="inbox-btn"
-          aria-label={inbox ? `Messages, ${inbox} unread` : 'Messages'}
-          aria-current={active('/messages') ? 'page' : undefined}
-          title="Messages"
-        >
-          <Icon name="chat" size={21} />
-          {inbox > 0 && <span className="inbox-count">{inbox > 99 ? '99+' : inbox}</span>}
-        </Link>
         <div className="dd account-dd">
           <button
             type="button"
@@ -488,14 +467,6 @@ export function Topbar({
                 ))}
               </ul>
               <ul>
-                <li>
-                  <Link href="/communications/inbox">
-                    <Icon name="bell" size={16} /> Notifications
-                    {unread > 0 && (
-                      <span className="count-badge">{unread > 99 ? '99+' : unread}</span>
-                    )}
-                  </Link>
-                </li>
                 <li>
                   <Link href="/account">
                     <Icon name="user" size={16} /> My account
@@ -544,7 +515,6 @@ const GROUP_ICON: Record<string, IconName> = {
   People: 'students',
   HR: 'staff',
   Admissions: 'cap',
-  Communication: 'chat',
   Finance: 'fees',
   Reports: 'chart',
   Admin: 'settings',

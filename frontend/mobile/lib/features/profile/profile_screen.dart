@@ -287,7 +287,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: TextStyle(fontWeight: FontWeight.w500),
                   ),
                   subtitle: Text(
-                    'Soft sounds for taps, messages, notifications and results, on this phone.',
+                    'Soft sounds for taps, notifications and results, on this phone.',
                     style: t.bodySmall,
                   ),
                   value: Sounds.on,

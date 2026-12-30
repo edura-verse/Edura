@@ -175,9 +175,9 @@ export default async function Pricing() {
 
           <div className="rg-small-print">
             <p className="rg-body-s">
-              Every plan includes sign-in with two-step verification, the dashboard, messages,
-              notifications, the calendar, the Rahbar assistant, and the student and guardian
-              portals. Teacher and staff accounts are free. Prices are in Pakistani rupees.
+              Every plan includes sign-in with two-step verification, the dashboard, notifications,
+              the calendar, the Rahbar assistant, and the student and guardian portals. Teacher and
+              staff accounts are free. Prices are in Pakistani rupees.
             </p>
             <span className="rg-hand">no card needed for the trial</span>
           </div>

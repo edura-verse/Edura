@@ -14,7 +14,7 @@ export interface PlanView {
 }
 
 // What each plan offers, in plain words. Every card lists everything its plan includes. The API (plans.features + PlanGuard) is
-// what enforces it; ungated features (certificates, letters, messages...) belong in BASIC.
+// what enforces it; ungated features (certificates, letters, notifications...) belong in BASIC.
 // ponytail: copy lives here; move it to the plans table if the owner wants to edit it without a release.
 const BASIC = [
   'Students, guardians, staff and alumni',
@@ -23,7 +23,7 @@ const BASIC = [
   'Courses, assignments and quizzes with marks',
   'Exam results, class leaderboard and certificates in your own designs',
   "Bank-challan fee vouchers, Collect Fee and each student's fee record",
-  'Messages with voice messages and files, announcements and notifications',
+  'Notifications',
   'Rahbar assistant, letters, custom fields and year-end promotion',
   'Staff leave: apply, balances and approval', // os-s3
 ];
@@ -36,7 +36,6 @@ const STANDARD = [
   'Library and incidents',
   'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
   'Admissions: enquiries, pipeline, follow-ups, public enquiry form and enrolment', // os-s5
-  'Communication hub: templates, audiences, scheduled messages, email, SMS and WhatsApp with delivery reports', // os-s6
   'Timetable Generator: a clash-free timetable made for you, checked, approved and published', // os-s7
 ];
 const ENTERPRISE = [

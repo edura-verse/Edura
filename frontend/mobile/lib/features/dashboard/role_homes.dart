@@ -39,12 +39,11 @@ typedef Item = ({String title, String note, String? pill, Tone tone});
 typedef Lesson = ({String subject, String place, String starts, String ends});
 
 class TeacherHome {
-  const TeacherHome(this.lessons, this.next, this.toMark, this.toReview, this.unread);
+  const TeacherHome(this.lessons, this.next, this.toMark, this.toReview);
   final List<Lesson> lessons;
   final Lesson? next;
   final List<(String name, int students)> toMark;
   final List<(String title, String className, int waiting)> toReview;
-  final int unread;
   int get reviewCount => toReview.fold(0, (n, h) => n + h.$3);
 }
 
@@ -58,7 +57,6 @@ final teacherHomeProvider = FutureProvider<TeacherHome?>((ref) async {
     ('/timetable/periods', null),
     ('/academics/classes', null),
     s.can('homework:manage') ? ('/homework', null) : null,
-    ('/messages/unread', null),
   ]);
   final period = {for (final p in _rows(r[1])) p['id']: p};
   // Class names repeat across sections, so the website labels them "Grade 1 · A".
@@ -98,7 +96,7 @@ final teacherHomeProvider = FutureProvider<TeacherHome?>((ref) async {
       if (n(h['submitted']) > n(h['graded']))
         (_s(h['title']), _s(h['className']), (n(h['submitted']) - n(h['graded'])).toInt()),
   ];
-  return TeacherHome(lessons, next, toMark, toReview, n((r[4] as Map?)?['count']).toInt());
+  return TeacherHome(lessons, next, toMark, toReview);
 });
 
 class TeacherHomeScreen extends ConsumerWidget {
@@ -165,12 +163,9 @@ class TeacherHomeScreen extends ConsumerWidget {
               pill: 'Review',
               tone: Tone.warn,
             ),
-          if (d.unread > 0) (title: 'Messages', note: '${d.unread} unread', pill: 'Unread', tone: Tone.info),
         ],
         action: d.toMark.isNotEmpty && s.can('attendance:mark')
             ? ('check', 'Take attendance', Hints.attendanceTake, () => context.go('/attendance'))
-            : d.unread > 0
-            ? ('chat', 'Open messages', Hints.dashboardMessages, () => context.go('/messages'))
             : null,
       ),
     ];
@@ -430,12 +425,6 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
         place: 'Guardian',
         title: '$name’s day',
         sub: 'Stay close to the little things that matter.',
-        action: (
-          'chat',
-          'Message a teacher',
-          Hints.dashboardMessageTeacher,
-          () => context.go('/messages/new'),
-        ),
       ),
       if (d.children.length > 1)
         Wrap(
@@ -490,7 +479,6 @@ class _GuardianHomeState extends ConsumerState<GuardianHomeScreen> {
       _Items(
         title: 'From the organization',
         empty: 'Nothing new from the organization.',
-        action: ('chat', 'Open messages', Hints.dashboardMessages, () => context.go('/messages')),
         items: [
           for (final e in d.events.take(4))
             (
@@ -552,10 +540,8 @@ class _Head extends StatelessWidget {
     required this.place,
     required this.title,
     required this.sub,
-    this.action,
   });
   final String school, place, title, sub;
-  final (String icon, String label, String hint, VoidCallback onTap)? action;
 
   @override
   Widget build(BuildContext context) {
@@ -568,17 +554,6 @@ class _Head extends StatelessWidget {
         Text(title, style: t.displaySmall),
         const SizedBox(height: 6),
         Text(sub, style: t.bodyMedium?.copyWith(color: Edu.muted)),
-        if (action case (final icon, final label, final hint, final onTap)) ...[
-          const SizedBox(height: 16),
-          Tooltip(
-            message: hint,
-            child: FilledButton.icon(
-              onPressed: onTap,
-              icon: EduIcon(icon, size: 18, color: Colors.white),
-              label: Text(label),
-            ),
-          ),
-        ],
       ],
     );
   }

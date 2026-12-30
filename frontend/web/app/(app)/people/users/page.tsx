@@ -40,7 +40,7 @@ export default async function UsersPage() {
     can(s, 'roles:manage') ? apiGet<string[]>('/roles/permissions') : Promise.resolve(null),
   ]);
   // Only offer permissions the signed-in person holds themselves (the server enforces this too).
-  const grantable = (catalog ?? []).filter((p) => can(s, p));
+  const grantable = (catalog ?? []).filter((p) => can(s, p) && !p.startsWith('comms:'));
   return (
     <div className="stack">
       <PageHead

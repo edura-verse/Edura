@@ -86,7 +86,7 @@ export function NotificationToasts({ onUnread }: { onUnread: (n: number) => void
   const open = async (n: Note) => {
     dismiss(n.id);
     await send('POST', `/communications/notifications/${n.id}/read`);
-    router.push(n.link ?? '/communications/inbox');
+    if (n.link) router.push(n.link);
   };
 
   return (

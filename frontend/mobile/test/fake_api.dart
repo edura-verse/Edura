@@ -169,7 +169,7 @@ Map<String, Object?> roleMe(
 int get todayPk => nowPk().weekday;
 
 /// What a teacher's home reads: two lessons today (shown in time order), one on another day, one
-/// register still open, homework with work to review and unread messages.
+/// register still open and homework with work to review.
 Map<String, Answer Function(RequestOptions)> teacherRoutes() => {
   'GET /auth/me': (_) => ok(
     roleMe(
@@ -258,7 +258,6 @@ Map<String, Answer Function(RequestOptions)> teacherRoutes() => {
       'graded': 4,
     },
   ]),
-  'GET /messages/unread': (_) => ok({'count': 2}),
 };
 
 /// What a student's home reads, with the school's learning switched on.

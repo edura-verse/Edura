@@ -61,10 +61,7 @@ class AppShell extends ConsumerWidget {
       body: child,
       bottomNavigationBar: _BottomBar(location),
       // Rahbar: flat green with a soft green shadow (Material's default shadow reads as a dark outline).
-      // Hidden in a conversation, where it would cover the message box.
-      floatingActionButton: location.startsWith('/messages/')
-          ? null
-          : DecoratedBox(
+      floatingActionButton: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Edu.radiusLg),
                 boxShadow: const [BoxShadow(color: Color(0x33285C49), blurRadius: 18, offset: Offset(0, 6))],

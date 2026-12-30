@@ -265,7 +265,7 @@ describe('totals and panel', () => {
     });
   });
 
-  it('notifications, messages and incidents never send their text', () => {
+  it('notifications and incidents never send their text', () => {
     const n = render(
       protect(
         POLICIES.notifications,
@@ -279,13 +279,6 @@ describe('totals and panel', () => {
             at: 'x',
           },
         ],
-        code,
-      ),
-    );
-    const m = render(
-      protect(
-        POLICIES.message_threads,
-        [{ id: 't', with: { id: ALI, name: 'Ali Raza' }, last: 'secret', lastAt: 'x', unread: 2 }],
         code,
       ),
     );
@@ -306,11 +299,10 @@ describe('totals and panel', () => {
         code,
       ),
     );
-    for (const s of [n, m, i]) {
+    for (const s of [n, i]) {
       expect(leaks(s)).toEqual([]);
       expect(s).not.toContain('secret');
     }
-    expect(JSON.parse(m).data).toEqual({ threads: 1, threadsWithUnread: 1, unreadMessages: 2 });
   });
 
   it('countBy counts every row, including list values and missing ones', () => {

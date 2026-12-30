@@ -48,7 +48,14 @@ interface C {
 type Body = Pick<Reply, 'title' | 'lines'>;
 
 const SHOW = 20;
-const ANNOUNCEMENT_KINDS = new Set(['announcement', 'notice', 'class_message', 'event', 'exam']);
+// School news: calendar events and exam dates. The first three kinds are older notices people still have.
+const ANNOUNCEMENT_KINDS = new Set([
+  'calendar_event',
+  'exam_dates',
+  'announcement',
+  'notice',
+  'class_message',
+]);
 
 const cap = (lines: string[], t: T): string[] =>
   lines.length > SHOW ? [...lines.slice(0, SHOW), t('more', lines.length - SHOW)] : lines;

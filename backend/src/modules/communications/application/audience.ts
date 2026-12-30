@@ -1,8 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../../platform/db/db.js';
-import { memberInScope, roleApplies } from '../../../platform/db/tenant-service.js';
-import { type Audience, type FeeStatus } from '../domain/audience.js';
-import { EXTERNAL_CHANNELS, type ExternalChannel } from '../domain/delivery.js';
+import type { FeeStatus } from '../domain/audience.js';
 import { placeholdersOf } from '../domain/placeholders.js';
 
 export type RecipientKind = 'staff' | 'student' | 'guardian' | 'picked';
@@ -19,23 +17,6 @@ export interface Recipient {
 const uuidArray = (ids: readonly string[]): SQL =>
   sql`array(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::uuid)`;
 
-function feeCondition(f: FeeStatus, today: string): SQL {
-  const owes = (extra: SQL) =>
-    sql`exists (select 1 from fee_voucher_balances b where b.student_user_id = s.user_id and b.balance_minor > 0 and ${extra})`;
-  switch (f.state) {
-    case 'overdue':
-      return owes(sql`b.due_on < ${today}::date`);
-    case 'outstanding':
-      return owes(sql`true`);
-    case 'due_in':
-      return owes(sql`b.due_on = ${today}::date + ${f.days}::int`);
-    case 'overdue_by':
-      return owes(sql`b.due_on = ${today}::date - ${f.days}::int`);
-    case 'paid_up':
-      return sql`not exists (select 1 from fee_voucher_balances b where b.student_user_id = s.user_id and b.balance_minor > 0)`;
-  }
-}
-
 /** The fee vouchers that make a student match a fee condition (for {amount_due} and friends). */
 export function voucherCondition(f: FeeStatus, today: string): SQL {
   switch (f.state) {
@@ -50,167 +31,6 @@ export function voucherCondition(f: FeeStatus, today: string): SQL {
     case 'paid_up':
       return sql`false`;
   }
-}
-
-const FALLBACK_CAMPUS = sql`(select id from campuses where status = 'active' order by created_at limit 1)`;
-
-/**
- * Everyone an audience reaches, today. Runs under the caller's campus scope (RLS), so a campus
- * administrator can only ever reach their own campus. Active accounts only.
- */
-export async function resolveAudience(
-  tx: Tx,
-  a: Audience,
-  today: string,
-  campaignCampusId: string | null,
-): Promise<Recipient[]> {
-  const out = new Map<string, Recipient>();
-  const add = (
-    userId: string,
-    kind: RecipientKind,
-    children: string[],
-    campusId: string | null,
-  ) => {
-    const have = out.get(userId);
-    if (have) {
-      for (const c of children) if (!have.children.includes(c)) have.children.push(c);
-      return;
-    }
-    out.set(userId, { userId, kind, children: [...children], campusId });
-  };
-
-  if (a.roles.includes('students') || a.roles.includes('guardians')) {
-    const conds: SQL[] = [sql`s.archived_at is null`, sql`m.status = 'active'`];
-    if (a.campusIds.length) conds.push(sql`s.campus_id = any(${uuidArray(a.campusIds)})`);
-    if (a.classIds.length || a.sectionIds.length)
-      conds.push(sql`exists (
-        select 1 from class_enrolments e
-        join academic_sessions x on x.id = e.session_id and x.is_current
-        join classes c on c.id = e.class_id
-        where e.student_user_id = s.user_id and e.status = 'enrolled'
-          ${a.classIds.length ? sql`and e.class_id = any(${uuidArray(a.classIds)})` : sql``}
-          ${a.sectionIds.length ? sql`and c.section_id = any(${uuidArray(a.sectionIds)})` : sql``})`);
-    if (a.feeStatus) conds.push(feeCondition(a.feeStatus, today));
-    const students = (
-      await tx.execute<{ u: string; campus: string | null }>(sql`
-        select s.user_id as u, s.campus_id as campus from students s
-        join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
-        where ${sql.join(conds, sql` and `)}`)
-    ).rows;
-    const campusOf = new Map(students.map((s) => [s.u, s.campus]));
-    if (a.roles.includes('students'))
-      for (const s of students) add(s.u, 'student', [s.u], s.campus);
-    if (a.roles.includes('guardians') && students.length) {
-      const links = (
-        await tx.execute<{ g: string; s: string }>(sql`
-          select gl.guardian_user_id as g, gl.student_user_id as s from guardian_links gl
-          join memberships m on m.institution_id = gl.institution_id and m.user_id = gl.guardian_user_id and m.status = 'active'
-          where gl.student_user_id = any(${uuidArray(students.map((s) => s.u))})`)
-      ).rows;
-      for (const l of links) add(l.g, 'guardian', [l.s], campusOf.get(l.s) ?? null);
-    }
-  }
-
-  if (a.roles.includes('staff')) {
-    const classFilter = a.classIds.length || a.sectionIds.length;
-    const teachers = classFilter
-      ? sql`and m.user_id in (
-          select c.class_teacher_user_id from classes c where c.class_teacher_user_id is not null
-            ${a.classIds.length ? sql`and c.id = any(${uuidArray(a.classIds)})` : sql``}
-            ${a.sectionIds.length ? sql`and c.section_id = any(${uuidArray(a.sectionIds)})` : sql``}
-          union select cs.teacher_user_id from class_subjects cs join classes c on c.id = cs.class_id
-            where cs.teacher_user_id is not null
-            ${a.classIds.length ? sql`and c.id = any(${uuidArray(a.classIds)})` : sql``}
-            ${a.sectionIds.length ? sql`and c.section_id = any(${uuidArray(a.sectionIds)})` : sql``})`
-      : sql``;
-    const staff = (
-      await tx.execute<{ u: string; campus: string | null }>(sql`
-        select m.user_id as u, min(mr.campus_id::text)::uuid as campus from memberships m
-        join membership_roles mr on mr.membership_id = m.id
-        join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
-        where m.status = 'active' and r.key not in ('student', 'guardian') and ${roleApplies('mr')}
-          ${a.campusIds.length ? sql`and (mr.campus_id is null or mr.campus_id = any(${uuidArray(a.campusIds)}))` : sql``}
-          ${teachers}
-        group by m.user_id`)
-    ).rows;
-    for (const s of staff) add(s.u, 'staff', [], s.campus);
-  }
-
-  if (a.userIds.length) {
-    const picked = (
-      await tx.execute<{ u: string }>(sql`
-        select m.user_id as u from memberships m
-        where m.status = 'active' and m.user_id = any(${uuidArray(a.userIds)}) and ${memberInScope('m')}`)
-    ).rows;
-    const kids = picked.length
-      ? (
-          await tx.execute<{ g: string; s: string }>(sql`
-            select guardian_user_id as g, student_user_id as s from guardian_links
-            where guardian_user_id = any(${uuidArray(picked.map((p) => p.u))})`)
-        ).rows
-      : [];
-    for (const p of picked)
-      add(
-        p.u,
-        'picked',
-        kids.filter((k) => k.g === p.u).map((k) => k.s),
-        null,
-      );
-  }
-
-  // Everyone needs a campus for their notification: their child's, else the campaign's, else the first.
-  const fallback =
-    campaignCampusId ??
-    (await tx.execute<{ id: string }>(sql`select ${FALLBACK_CAMPUS} as id`)).rows[0]?.id ??
-    null;
-  for (const r of out.values()) r.campusId ??= fallback;
-  return [...out.values()];
-}
-
-export interface ChannelReach {
-  reachable: number;
-  optedOut: number;
-  noContact: number;
-}
-export interface Preview {
-  total: number;
-  byKind: Record<RecipientKind, number>;
-  reach: Record<ExternalChannel, ChannelReach>;
-}
-
-/** Counts only (no names): how many people, and for each outside channel who can really be reached. */
-export async function previewAudience(
-  tx: Tx,
-  a: Audience,
-  today: string,
-  campaignCampusId: string | null,
-): Promise<Preview & { recipients: Recipient[] }> {
-  const recipients = await resolveAudience(tx, a, today, campaignCampusId);
-  const byKind: Record<RecipientKind, number> = { staff: 0, student: 0, guardian: 0, picked: 0 };
-  for (const r of recipients) byKind[r.kind]++;
-  const reach = Object.fromEntries(
-    EXTERNAL_CHANNELS.map((c) => [c, { reachable: 0, optedOut: 0, noContact: 0 }]),
-  ) as Record<ExternalChannel, ChannelReach>;
-  if (recipients.length) {
-    const rows = (
-      await tx.execute<{ id: string; email: boolean; phone: boolean; out: string[] }>(sql`
-        select u.id, (coalesce(u.email, '') <> '') as email,
-          (coalesce(
-            (select nullif(phone, '') from guardians g where g.user_id = u.id),
-            (select nullif(phone, '') from students s where s.user_id = u.id),
-            (select nullif(phone, '') from staff_profiles p where p.user_id = u.id)) is not null) as phone,
-          coalesce((select array_agg(cp.channel) from comms_preferences cp where cp.user_id = u.id and cp.opted_out), '{}') as out
-        from users u where u.id = any(${uuidArray(recipients.map((r) => r.userId))})`)
-    ).rows;
-    for (const r of rows)
-      for (const c of EXTERNAL_CHANNELS) {
-        const has = c === 'email' ? r.email : r.phone;
-        if (!has) reach[c].noContact++;
-        else if (r.out.includes(c)) reach[c].optedOut++;
-        else reach[c].reachable++;
-      }
-  }
-  return { total: recipients.length, byKind, reach, recipients };
 }
 
 const money = (minor: number) => `PKR ${(minor / 100).toLocaleString('en-PK')}`;

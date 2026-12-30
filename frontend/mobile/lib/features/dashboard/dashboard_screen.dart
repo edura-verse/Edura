@@ -346,8 +346,6 @@ class _QuickActions extends StatelessWidget {
     final actions = [
       if (s.can('attendance:mark')) ('attendance', 'Take attendance', '/attendance'),
       if (s.can('fees:manage')) ('fees', 'Collect fee', '/collect-fee'),
-      if (s.can('comms:send')) ('megaphone', 'Send a notice', null),
-      ('chat', 'Messages', '/messages'),
     ];
     return SectionCard(
       title: 'Quick actions',

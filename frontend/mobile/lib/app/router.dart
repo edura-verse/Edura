@@ -7,7 +7,6 @@ import '../features/approvals/approvals.dart'; // os-s1
 import '../features/admissions/admissions.dart'; // os-s5
 import '../features/ai/ai.dart';
 import '../features/attendance/attendance.dart';
-import '../features/messages/messages.dart';
 import '../features/auth/action_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/session.dart';
@@ -204,26 +203,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/collect-fee',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: CollectFeeScreen()),
-          ),
-          GoRoute(
-            path: '/messages',
-            pageBuilder: (_, _) =>
-                const NoTransitionPage(child: MessagesScreen()),
-            routes: [
-              // Before :id, so "new" is never read as a conversation id.
-              GoRoute(
-                path: 'new',
-                pageBuilder: (_, _) =>
-                    const NoTransitionPage(child: NewMessageScreen()),
-              ),
-              GoRoute(
-                path: ':id',
-                pageBuilder: (_, state) => NoTransitionPage(
-                  key: state.pageKey,
-                  child: ThreadScreen(state.pathParameters['id']!),
-                ),
-              ),
-            ],
           ),
           GoRoute(
             path: '/results/leaderboard',

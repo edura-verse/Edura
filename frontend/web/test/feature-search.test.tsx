@@ -107,10 +107,6 @@ describe('the left menu', () => {
       ['incidents'],
     );
     for (const p of [
-      'Communication/Messages',
-      'Communication/Communications',
-      'Communication/Notifications',
-      'Communication/Review Chats',
       'Admin/Incidents',
       'Academics/Attendance',
       'My Account/Security',
@@ -121,13 +117,9 @@ describe('the left menu', () => {
     // Requisitions were taken out of the portal (QA R1).
     expect(owner).not.toContain('Admin/Requisitions');
     const student = menu([], ['student']);
-    expect(student).toContain('Communication/Messages');
     expect(student).toContain('My Account/Change Password');
-    for (const p of [
-      'Communication/Communications',
-      'Communication/Review Chats',
-      'Admin/Incidents',
-    ])
-      expect(student).not.toContain(p);
+    expect(student).not.toContain('Admin/Incidents');
+    // The Communication section was taken out of the portal (QA R6).
+    expect([...owner, ...student].filter((p) => p.startsWith('Communication/'))).toEqual([]);
   });
 });
