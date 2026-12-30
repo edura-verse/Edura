@@ -19,7 +19,7 @@ export interface PlanView {
 const BASIC = [
   'Students, guardians, staff and alumni',
   'Classes, courses, timetables and the calendar',
-  'Daily and course attendance, and homework',
+  'Daily class attendance and homework',
   'Courses, assignments and quizzes with marks',
   'Exam results, class leaderboard and certificates in your own designs',
   "Bank-challan fee vouchers, Collect Fee and each student's fee record",

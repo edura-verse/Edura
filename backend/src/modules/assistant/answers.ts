@@ -104,9 +104,9 @@ const T = {
     ur: 'تازہ ترین اعلانات',
   },
   classAttTitle: {
-    en: 'Attendance by course',
-    ru: 'Course ke hisab se hazri',
-    ur: 'کورس کے لحاظ سے حاضری',
+    en: 'Attendance by class',
+    ru: 'Class ke hisab se hazri',
+    ur: 'کلاس کے لحاظ سے حاضری',
   },
   classAttLine: {
     en: '{0}: {1}, {2}% ({3} present, {4} absent of {5} days)',

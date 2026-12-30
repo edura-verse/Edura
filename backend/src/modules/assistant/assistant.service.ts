@@ -7,7 +7,7 @@ import { Db } from '../../platform/db/db.js';
 import { TenantService } from '../../platform/db/tenant-service.js';
 import { TimetableService } from '../academics/application/timetable.service.js';
 import { AssessmentsService } from '../assessments/application/assessments.service.js';
-import { AttendanceService } from '../attendance/application/attendance.service.js';
+import { DailyAttendanceService } from '../attendance/application/daily-attendance.service.js';
 import { CommunicationsService } from '../communications/application/communications.service.js';
 import { CoursesService, type Scope } from '../courses/application/courses.service.js';
 import { FeesService } from '../fees/application/fees.service.js';
@@ -74,7 +74,7 @@ export class AssistantService extends TenantService {
     @Inject(Db) db: Db,
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(CoursesService) private readonly courses: CoursesService,
-    @Inject(AttendanceService) private readonly attendance: AttendanceService,
+    @Inject(DailyAttendanceService) private readonly attendance: DailyAttendanceService,
     @Inject(AssessmentsService) private readonly assessments: AssessmentsService,
     @Inject(FeesService) private readonly fees: FeesService,
     @Inject(TimetableService) private readonly timetable: TimetableService,
@@ -215,26 +215,19 @@ export class AssistantService extends TenantService {
       lines: [c.t('capsGuide'), c.t('capsData'), ...suggest(c.ctx, c.lang)],
     }),
     my_attendance: async (c) => {
-      const { ids, named: n } = await this.kids(c);
-      const rows = await this.attendance.forStudents({ ...c.a, all: false }, ids);
-      return this.list(
-        c,
-        c.t('attTitle'),
-        rows,
-        (r) =>
-          this.who(n, r.name) +
-          (r.total
-            ? c.t(
-                'attLine',
-                r.course,
-                r.percent ?? 0,
-                r.present,
-                r.absent,
-                r.late,
-                r.leave,
-                r.total,
-              )
-            : c.t('attNone', r.course)),
+      const { ids } = await this.kids(c);
+      const rows = await this.attendance.forStudents({ ...c.a, all: false } as Actor, ids);
+      return this.list(c, c.t('attTitle'), rows, (r) =>
+        c.t(
+          'attLine',
+          r.studentName,
+          r.percent ?? 0,
+          r.present,
+          r.absent,
+          r.late,
+          r.leave,
+          r.present + r.absent + r.late + r.leave,
+        ),
       );
     },
     my_results: async (c) => {
@@ -321,15 +314,33 @@ export class AssistantService extends TenantService {
       );
     },
     class_attendance: async (c) => {
-      const all = await this.courses.list(c.scope);
+      // The classes of the courses this person may see; each class's daily register is the source.
+      const classes = new Map<string, string>();
+      for (const k of await this.courses.list(c.scope))
+        if (k.classId)
+          classes.set(k.classId, [k.className, k.sectionName].filter(Boolean).join(' '));
+      const all = [...classes].map(([id, name]) => ({ id, name }));
       const picked = named(c.words, all, (r) => r.name);
       const lines: string[] = [];
-      for (const course of (picked.length ? picked : all).slice(0, 10)) {
-        const s = await this.attendance.summary(c.scope, course.id);
-        const who = named(c.words, s.students, (r) => r.name);
-        for (const r of who.length ? who : s.students)
+      for (const cls of (picked.length ? picked : all).slice(0, 10)) {
+        const students = await this.attendance.report(
+          { ...c.a, admin: c.scope.all },
+          cls.id,
+          '1900-01-01',
+          '9999-12-31',
+        );
+        const who = named(c.words, students, (r) => r.name);
+        for (const r of who.length ? who : students)
           lines.push(
-            c.t('classAttLine', course.name, r.name, r.percent ?? 0, r.present, r.absent, r.total),
+            c.t(
+              'classAttLine',
+              cls.name,
+              r.name,
+              r.percent ?? 0,
+              r.present,
+              r.absent,
+              r.present + r.absent + r.late + r.leave,
+            ),
           );
       }
       return this.list(c, c.t('classAttTitle'), lines, (l) => l);

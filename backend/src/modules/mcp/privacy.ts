@@ -372,16 +372,6 @@ export const POLICIES: Record<string, Policy> = {
       }),
     ),
   ),
-  my_attendance: coded(
-    list(
-      obj({
-        studentUserId: ID,
-        name: nameOf('studentUserId'),
-        ...keep('courseId', 'course', 'total', 'percent'),
-        ...COUNTS,
-      }),
-    ),
-  ),
   my_class_attendance: coded(
     list(obj({ studentUserId: ID, studentName: nameOf('studentUserId'), ...COUNTS, percent: K })),
   ),
@@ -549,20 +539,6 @@ export const POLICIES: Record<string, Policy> = {
           teacherUserId: ID,
           teacherName: nameOf('teacherUserId'),
         }),
-      ),
-    }),
-  ),
-  attendance_summary: coded(
-    obj({
-      course: obj(keep('id', 'name')),
-      students: list(
-        obj({
-          studentUserId: ID,
-          name: nameOf('studentUserId'),
-          ...keep('courseId', 'course', 'total', 'percent'),
-          ...COUNTS,
-        }),
-        [],
       ),
     }),
   ),

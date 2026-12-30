@@ -91,7 +91,7 @@ export class DailyAttendanceService extends TenantService {
     return this.tenant(s, async (tx) => {
       await this.assertClass(tx, s, input.classId);
       if (input.date > (await todayFor(tx))) throw new AppError('ATTENDANCE_DATE_IN_FUTURE');
-      return (await saveRegister(tx, s, input)) as { saved: number; finalized: boolean };
+      return saveRegister(tx, s, input);
     });
   }
 
@@ -292,8 +292,6 @@ export class DailyAttendanceService extends TenantService {
 /**
  * Saves a class register inside the caller's transaction: marks, phone alerts, finalising, guardian
  * absence notices, audit and webhook. The caller has already checked the class and the date.
- * `fromCourseId`: the copy made when the lesson that fills the class's register is marked (course
- * attendance, see registerLesson). It never touches a finalised day (returns null) and skips students not in the class.
  */
 export async function saveRegister(
   tx: Tx,
@@ -304,7 +302,6 @@ export async function saveRegister(
     marks: { studentUserId: string; status: Status }[];
     finalize?: boolean;
   },
-  fromCourseId?: string,
 ) {
   const fin =
     (
@@ -312,7 +309,6 @@ export async function saveRegister(
         sql`select 1 from class_attendance_days where class_id = ${input.classId} and on_date = ${input.date}::date`,
       )
     ).rows.length > 0;
-  if (fin && fromCourseId) return null;
   if (fin && !s.admin) throw new AppError('ATTENDANCE_FINALIZED');
   const sid = await classYear(tx, input.classId);
   const enrolled = new Set(
@@ -324,9 +320,8 @@ export async function saveRegister(
     ).rows.map((r) => r.student_user_id),
   );
   const inClass = (m: { studentUserId: string }) => enrolled.has(m.studentUserId);
-  if (!fromCourseId && !input.marks.every(inClass)) throw new AppError('STUDENT_NOT_IN_CLASS');
-  const marks = input.marks.filter(inClass);
-  if (fromCourseId && !marks.length) return null;
+  if (!input.marks.every(inClass)) throw new AppError('STUDENT_NOT_IN_CLASS');
+  const marks = input.marks;
   const prevAbsent = new Set(
     (
       await tx.execute<{ student_user_id: string }>(
@@ -407,7 +402,6 @@ export async function saveRegister(
       date: input.date,
       count: marks.length,
       finalized: Boolean(input.finalize),
-      ...(fromCourseId && { fromCourseId }),
     },
   });
   await emitEvent(tx, s.institutionId, 'attendance.marked', {
@@ -416,55 +410,4 @@ export async function saveRegister(
     count: marks.length,
   });
   return { saved: marks.length, finalized: fin || Boolean(input.finalize) };
-}
-
-/** Why a course's lesson also fills its class's daily register (owner rules 2026-12-12/13). */
-export type RegisterVia = 'classTeacher' | 'firstLesson';
-
-/**
- * The class whose daily register this course's lesson on `date` fills, or null. The class teacher's
- * course counts on days it is timetabled (the earliest if they teach several), and on any day the
- * class has no timetable. Otherwise, or with no class teacher, the class's first lesson of the day
- * counts (earliest timetabled period, breaks and empty periods skipped). A lesson belongs to a course
- * when it names the course's class and a subject of the course's name, as the timetable links them.
- */
-export async function registerLesson(
-  tx: Tx,
-  courseId: string,
-  date: string,
-): Promise<{ classId: string; via: RegisterVia } | null> {
-  const [co] = (
-    await tx.execute<{
-      class_id: string;
-      name: string;
-      teacher: string | null;
-      ct: string | null;
-    }>(sql`
-      select co.class_id, lower(co.name) as name, co.teacher_user_id as teacher, k.class_teacher_user_id as ct
-      from courses co join classes k on k.id = co.class_id where co.id = ${courseId}`)
-  ).rows;
-  if (!co) return null;
-  // The class's lessons that day, earliest first, by subject name.
-  const slots = (
-    await tx.execute<{ subject: string }>(sql`
-      select lower(sub.name) as subject from timetable_entries e
-      join timetable_periods p on p.id = e.period_id
-      join subjects sub on sub.id = e.subject_id
-      where e.class_id = ${co.class_id} and e.day = extract(isodow from ${date}::date) and not p.is_break
-      order by p.starts_at, p.period_no`)
-  ).rows.map((r) => r.subject);
-  const ctCourses = co.ct
-    ? (
-        await tx.execute<{ id: string; name: string }>(sql`
-          select id, lower(name) as name from courses
-          where class_id = ${co.class_id} and teacher_user_id = ${co.ct} order by lower(name), id`)
-      ).rows
-    : [];
-  const on = (via: RegisterVia, yes: boolean) => (yes ? { classId: co.class_id, via } : null);
-  if (ctCourses.length) {
-    const ctSlot = slots.find((n) => ctCourses.some((c) => c.name === n));
-    if (ctSlot) return on('classTeacher', co.teacher === co.ct && co.name === ctSlot);
-    if (!slots.length) return on('classTeacher', ctCourses[0]?.id === courseId);
-  }
-  return on('firstLesson', slots.length > 0 && slots[0] === co.name);
 }

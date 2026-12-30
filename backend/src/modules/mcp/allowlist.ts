@@ -38,11 +38,6 @@ export const ROUTE_TOOLS: RouteTool[] = [
     description: "Your (or your children's) weekly timetable.",
   },
   {
-    name: 'my_attendance',
-    path: '/me/attendance',
-    description: "Your (or your children's) attendance per course.",
-  },
-  {
     name: 'my_class_attendance',
     path: '/me/class-attendance',
     description: "Your (or your children's) daily class attendance.",
@@ -124,13 +119,6 @@ export const ROUTE_TOOLS: RouteTool[] = [
     path: '/academics/classes/:id',
     params: { id: ID('class') },
     description: 'Staff: one class with its students.',
-  },
-  {
-    name: 'attendance_summary',
-    path: '/attendance/summary',
-    query: { courseId: ID('course') },
-    required: ['courseId'],
-    description: 'Teachers: attendance summary of one course.',
   },
   {
     name: 'class_attendance_report',

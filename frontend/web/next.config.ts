@@ -53,6 +53,7 @@ const config: NextConfig = {
       ['/requisitions/:path*', '/approvals'],
       ['/admin/approval-rules/:path*', '/approvals'],
       ['/admin/background-tasks', '/dashboard'],
+      ['/attendance/:path*', '/academics/attendance'],
     ];
     return gone.map(([source, destination]) => ({ source, destination, permanent: false }));
   },

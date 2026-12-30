@@ -44,11 +44,9 @@ import { AssessmentsController } from './modules/assessments/http/assessments.co
 import { RahbarAgent } from './modules/assistant/agent.js';
 import { AssistantController } from './modules/assistant/assistant.controller.js';
 import { AssistantService } from './modules/assistant/assistant.service.js';
-import { AttendanceService } from './modules/attendance/application/attendance.service.js';
 import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
 import { FaceCheckInService } from './modules/attendance/application/face-check-in.service.js';
 import { PhoneAlertsService } from './modules/attendance/application/phone-alerts.service.js';
-import { AttendanceController } from './modules/attendance/http/attendance.controller.js';
 import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
 import {
   PhoneSightingInterceptor,
@@ -249,7 +247,6 @@ export class AppModule {
         PeopleController,
         ContactChangesController,
         CoursesController,
-        AttendanceController,
         AssessmentsController,
         FeesController,
         CollectionsController, // os-s2
@@ -341,7 +338,6 @@ export class AppModule {
         PeopleService,
         QuotesService,
         CoursesService,
-        AttendanceService,
         AssessmentsService,
         QuizzesService,
         QuizTakingService,
