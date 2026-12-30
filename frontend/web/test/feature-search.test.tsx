@@ -106,11 +106,7 @@ describe('the left menu', () => {
       ['owner'],
       ['incidents'],
     );
-    for (const p of [
-      'Admin/Incidents',
-      'Academics/Attendance',
-      'My Account/Security',
-    ])
+    for (const p of ['Admin/Incidents', 'Academics/Attendance', 'My Account/Security'])
       expect(owner).toContain(p);
     // A plan without the feature hides it (the server would refuse it anyway).
     expect(menu(['incidents:report'], ['owner'], [])).not.toContain('Admin/Incidents');
