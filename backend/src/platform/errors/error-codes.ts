@@ -497,7 +497,6 @@ export const ERROR_CATALOG = {
     title: 'Each step needs a different approver; you already approved an earlier step',
   }, // os-s1
   JOB_KIND_UNKNOWN: { status: 400, title: 'That kind of background task is not registered' }, // os-s1
-  JOB_NOT_RETRYABLE: { status: 409, title: 'Only a failed or dead task can be retried' }, // os-s1
   PROVIDER_SECRETS_NOT_CONFIGURED: {
     status: 503,
     title: 'Provider credentials cannot be stored: the server has no secrets key',

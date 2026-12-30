@@ -137,7 +137,6 @@ Every error is `application/problem+json` (RFC 9457):
 | `APPROVAL_NOT_ELIGIBLE` | 403 | `PERMISSION_DENIED` | You are not an approver for the current step of this request |
 | `APPROVAL_SAME_APPROVER` | 403 | `PERMISSION_DENIED` | Each step needs a different approver; you already approved an earlier step |
 | `JOB_KIND_UNKNOWN` | 400 | `INVALID_ARGUMENT` | That kind of background task is not registered |
-| `JOB_NOT_RETRYABLE` | 409 | `FAILED_PRECONDITION` | Only a failed or dead task can be retried |
 | `PROVIDER_SECRETS_NOT_CONFIGURED` | 503 | `UNAVAILABLE` | Provider credentials cannot be stored: the server has no secrets key |
 | `WEBHOOK_SIGNATURE_INVALID` | 401 | `UNAUTHENTICATED` | The webhook signature is not valid |
 | `WEBHOOK_TOO_OLD` | 400 | `INVALID_ARGUMENT` | The webhook is outside the allowed time window |

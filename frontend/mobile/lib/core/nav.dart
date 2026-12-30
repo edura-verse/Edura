@@ -296,7 +296,6 @@ const nav = [
     NavItem('Incidents', feature: 'incidents', perm: 'incidents:report'),
     NavItem('Audit Log', perm: 'audit:read'),
     NavItem('Approvals', route: '/approvals', staff: true), // os-s1
-    NavItem('Background Tasks', perm: 'settings:manage'), // os-s1: website only
     // os-s8: Inventory (Enterprise), as the website's Inventory section. Stock levels, receiving,
     // purchase orders and reports are website-only; the app has the asset scan and the stock count.
     NavItem('Inventory', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),

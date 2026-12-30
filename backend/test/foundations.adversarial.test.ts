@@ -68,8 +68,6 @@ describe('who can call at all', () => {
     ['GET', '/approvals/delegates'],
     ['GET', `/approvals/${randomUUID()}`],
     ['POST', `/approvals/${randomUUID()}/approve`],
-    ['GET', '/jobs'],
-    ['POST', `/jobs/${randomUUID()}/retry`],
   ];
   it('no session, a forged cookie and a garbage cookie all get 401 on every route', async () => {
     for (const [m, u] of routes)
@@ -78,12 +76,6 @@ describe('who can call at all', () => {
           await status(h.call(m as 'GET', u, cookie, m === 'POST' ? {} : undefined)),
           `${m} ${u}`,
         ).toBe(401);
-  });
-
-  it('background tasks need settings:manage; nobody else gets in', async () => {
-    for (const who of ['requester', 'fin', 'mgr', 'nobody'])
-      expect(await status(h.call('GET', '/jobs', c[who] as string)), who).toBe(403);
-    expect(await status(h.call('GET', '/jobs', c.admin as string))).toBe(200);
   });
 
   it('a signed-in person with no part in a request, here or in another institute, sees and decides nothing', async () => {
@@ -346,26 +338,7 @@ describe('delegations: hostile bodies', () => {
   });
 });
 
-describe('background tasks: hostile input and other institutes', () => {
-  it('bad filters are 400, retry of a job that is not failed is 409, other institutes get 404', async () => {
-    for (const q of [
-      'status=bogus',
-      'pageSize=1000000',
-      'page=0',
-      'kind=Bad Kind',
-      "kind=x'--",
-      'sort=nope',
-    ])
-      expect(await status(h.call('GET', `/jobs?${q}`, c.admin as string)), q).toBe(400);
-    const made = await h.db.withTenant(ctxA(), (tx) =>
-      enqueueJob(tx, { institutionId: h.A.institutionId }, { kind: 'adv.job' }),
-    );
-    expect(await status(h.call('POST', `/jobs/${made.id}/retry`, c.admin as string))).toBe(409); // queued
-    expect(await status(h.call('POST', `/jobs/${made.id}/retry`, h.adminB))).toBe(404);
-    expect(await status(h.call('POST', '/jobs/not-a-uuid/retry', c.admin as string))).toBe(400);
-    expect(await status(h.call('POST', `/jobs/${made.id}/retry`, c.fin as string))).toBe(403);
-  });
-
+describe('background tasks: hostile input', () => {
   it('a job’s payload and key are data: nothing in them runs, a bad key kind is refused', async () => {
     const payload = {
       a: "'; drop table jobs; --",

@@ -14,7 +14,7 @@ import { campusDefaultCol, campusFk, createdAt, idCol, tenantCol } from '../db/c
 
 /**
  * The durable job queue (spec 4.4). queued -> running -> done; a failed attempt with retries left is
- * `failed` with a later run_at (the backoff); no retries left is `dead` (shown on Background Tasks).
+ * `failed` with a later run_at (the backoff); no retries left is `dead` (kept for support to look at).
  */
 export const jobs = pgTable(
   'jobs',

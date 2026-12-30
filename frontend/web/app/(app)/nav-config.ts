@@ -562,7 +562,6 @@ export const NAV: NavGroup[] = [
         perm: 'integrations:manage',
       },
       { label: 'Approvals', href: '/approvals', staff: true }, // os-s1
-      { label: 'Background Tasks', href: '/admin/background-tasks', perm: 'settings:manage' }, // os-s1
       // os-s8: Inventory (Enterprise). The sub-pages are reached from the Inventory page's own tabs.
       {
         label: 'Inventory',

@@ -222,8 +222,7 @@ import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
-import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
-import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
+import { JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
 import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // os-s2
 import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
 import { HoneypotController } from './platform/security/honeypot.controller.js';
@@ -303,7 +302,6 @@ export class AppModule {
         PublicApiController,
         LettersController,
         ApprovalsController, // os-s1
-        JobsController, // os-s1
         // os-s3
         HrController,
         MyHrController,
@@ -487,7 +485,6 @@ export class AppModule {
         IntegrationsService,
         WebhookWorker,
         ApprovalsService, // os-s1
-        JobsService, // os-s1
         JobsWorker, // os-s1
         { provide: ProviderSecrets, useFactory: () => new ProviderSecrets(env) }, // os-s1
         ...MCP_PROVIDERS,

@@ -308,7 +308,6 @@ describe('deciding over HTTP', () => {
     const c = (await h.login({ email: T.ownerEmail, password: PASSWORD })).cookie;
     const res = await h.call('GET', '/approvals', c);
     expect(res.statusCode).toBe(200);
-    expect((await h.call('GET', '/jobs', c)).statusCode).toBe(200);
   });
 });
 
@@ -396,90 +395,10 @@ describe('delegations over HTTP', () => {
   });
 });
 
-describe('Background Tasks over HTTP', () => {
-  const dead = async (label: string, status: 'dead' | 'failed' | 'done' | 'queued' = 'dead') =>
-    h.db.withTenant(
-      { tenantId: h.A.institutionId, campus: ALL_CAMPUSES },
-      async (tx) =>
-        (
-          await tx.execute<{ id: string }>(
-            sql`insert into jobs (institution_id, kind, status, attempts, max_attempts, last_error) values (${h.A.institutionId}, 'approvals.escalate', ${status}, 6, 6, ${label}) returning id`,
-          )
-        ).rows[0]?.id as string,
-    );
-  type JobPage = Page & {
-    items: { id: string; status: string; lastError: string | null; title: string }[];
-    counts: Record<string, number>;
-  };
-
-  it('lists what needs attention, with counts, and retry puts it back', async () => {
-    const d = await dead('Connection refused');
-    const done = await dead('fine', 'done');
-    const list = await h.ok<JobPage>(h.call('GET', '/jobs', h.adminA));
-    expect(list.items.map((x) => x.id)).toContain(d);
-    expect(list.items.map((x) => x.id)).not.toContain(done); // "attention" = failed and dead only
-    expect(list.items.find((x) => x.id === d)).toMatchObject({
-      status: 'dead',
-      lastError: 'Connection refused',
-      title: 'Escalate overdue approvals',
-    });
-    expect(list.counts.dead).toBeGreaterThanOrEqual(1);
-    expect(
-      (await h.ok<JobPage>(h.call('GET', '/jobs?status=all', h.adminA))).items.map((x) => x.id),
-    ).toContain(done);
-    expect(
-      (await h.ok<JobPage>(h.call('GET', '/jobs?status=done&q=fine', h.adminA))).items.map(
-        (x) => x.id,
-      ),
-    ).toEqual([done]);
-    expect(await h.ok(h.call('POST', `/jobs/${d}/retry`, h.adminA))).toEqual({
-      id: d,
-      status: 'queued',
-    });
-    const after = await h.db.withTenant(
-      { tenantId: h.A.institutionId, campus: ALL_CAMPUSES },
-      async (tx) =>
-        (
-          await tx.execute<{ status: string; attempts: number }>(
-            sql`select status, attempts from jobs where id = ${d}`,
-          )
-        ).rows[0],
-    );
-    expect(after).toMatchObject({ status: 'queued', attempts: 0 });
-    expect((await h.call('POST', `/jobs/${d}/retry`, h.adminA)).json().code).toBe(
-      'JOB_NOT_RETRYABLE',
-    );
-    expect((await h.call('POST', `/jobs/${done}/retry`, h.adminA)).json().code).toBe(
-      'JOB_NOT_RETRYABLE',
-    );
+describe('background tasks, taken out of the portal (QA R3)', () => {
+  it('can no longer be listed or retried', async () => {
+    expect((await h.call('GET', '/jobs', h.adminA)).statusCode).toBe(404);
     expect((await h.call('POST', `/jobs/${randomUUID()}/retry`, h.adminA)).statusCode).toBe(404);
-    const audit = await h.db.withTenant(
-      ctxA(),
-      async (tx) =>
-        (
-          await tx.execute(
-            sql`select 1 from audit_log where action = 'job.retried' and entity_id = ${d}`,
-          )
-        ).rows.length,
-    );
-    expect(audit).toBe(1);
-  });
-
-  it("needs settings:manage, and never shows another institute's tasks", async () => {
-    const d = await dead('mine');
-    for (const who of ['fin', 'mgr', 'nobody']) {
-      expect((await h.call('GET', '/jobs', cookies[who] as string)).statusCode, who).toBe(403);
-      expect(
-        (await h.call('POST', `/jobs/${d}/retry`, cookies[who] as string)).statusCode,
-        who,
-      ).toBe(403);
-    }
-    expect(
-      (await h.ok<JobPage>(h.call('GET', '/jobs?status=all', h.adminB))).items.map((x) => x.id),
-    ).not.toContain(d);
-    expect((await h.call('POST', `/jobs/${d}/retry`, h.adminB)).statusCode).toBe(404);
-    for (const q of ['status=zzz', 'sort=payload', 'kind=Bad Kind!'])
-      expect((await h.call('GET', `/jobs?${q}`, h.adminA)).statusCode, q).toBe(400);
   });
 });
 
