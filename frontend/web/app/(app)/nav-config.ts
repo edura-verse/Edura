@@ -561,12 +561,6 @@ export const NAV: NavGroup[] = [
         feature: 'integrations',
         perm: 'integrations:manage',
       },
-      {
-        label: 'Requisitions',
-        href: '/requisitions',
-        feature: 'requisitions',
-        perm: 'requisitions:request',
-      },
       { label: 'Approvals', href: '/approvals', staff: true }, // os-s1
       { label: 'Approval Rules', href: '/admin/approval-rules', perm: 'approvals:manage' }, // os-s1
       { label: 'Background Tasks', href: '/admin/background-tasks', perm: 'settings:manage' }, // os-s1

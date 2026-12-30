@@ -112,7 +112,7 @@ export default async function WriteOffs({
         ))}
       </p>
       <p className="muted">
-        Decisions are made on the <Link href="/admin/approvals">Approvals</Link> page.
+        Decisions are made on the <Link href="/approvals">Approvals</Link> page.
       </p>
       {list ? (
         <>

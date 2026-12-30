@@ -191,8 +191,6 @@ import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { ReportsService } from './modules/reports/application/reports.service.js'; // os-s10
 import { ReportsController } from './modules/reports/http/reports.controller.js'; // os-s10
-import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
-import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
 import { LeaderboardService } from './modules/results/application/leaderboard.service.js';
 import { PapersService } from './modules/results/application/papers.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
@@ -281,7 +279,6 @@ export class AppModule {
         CommunicationsController,
         CommsHubController, // os-s6
         CommsWebhooksController, // os-s6
-        RequisitionsController,
         IncidentsController,
         BillingController,
         AuditController,
@@ -459,7 +456,6 @@ export class AppModule {
             return secrets;
           },
         },
-        RequisitionsService,
         IncidentsService,
         BillingService,
         SessionService,

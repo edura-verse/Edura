@@ -34,7 +34,7 @@ const STANDARD = [
   'Staff attendance with face and location check-in',
   'Phone alerts: phone use in class hours',
   'Custom roles and permissions',
-  'Library, incidents and requisitions',
+  'Library and incidents',
   'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
   'Admissions: enquiries, pipeline, follow-ups, public enquiry form and enrolment', // os-s5
   'Communication hub: templates, audiences, scheduled messages, email, SMS and WhatsApp with delivery reports', // os-s6

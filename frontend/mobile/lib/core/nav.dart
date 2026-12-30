@@ -295,7 +295,6 @@ const nav = [
     NavItem('Campuses', perm: 'campuses:manage'),
     NavItem('Incidents', feature: 'incidents', perm: 'incidents:report'),
     NavItem('Audit Log', perm: 'audit:read'),
-    NavItem('Requisitions', feature: 'requisitions', perm: 'requisitions:request'),
     NavItem('Approvals', route: '/approvals', staff: true), // os-s1
     NavItem('Approval Rules', perm: 'approvals:manage'), // os-s1: website only
     NavItem('Background Tasks', perm: 'settings:manage'), // os-s1: website only

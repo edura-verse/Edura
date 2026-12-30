@@ -47,6 +47,10 @@ const config: NextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_ORIGIN}/v1/:path*` }];
   },
+  // Pages that have been taken out of the portal: old bookmarks and stored notification links.
+  async redirects() {
+    return [{ source: '/requisitions/:path*', destination: '/approvals', permanent: false }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

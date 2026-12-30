@@ -52,7 +52,7 @@ const AREA: Record<string, string> = {
   homework: 'Homework',
   incidents: 'Incidents',
   comms: 'Messages',
-  requisitions: 'Requisitions',
+  requisitions: 'Equipment',
   staffattendance: 'Staff attendance',
   faces: 'Face check-in data',
 };

@@ -192,7 +192,6 @@ export const ROUTE_TOOLS: RouteTool[] = [
     description: 'Library: books lent out.',
   },
   { name: 'incidents', path: '/incidents', description: 'Incidents reported.' },
-  { name: 'requisitions', path: '/requisitions', description: 'Requisitions (purchase requests).' },
   { name: 'members', path: '/members', description: 'Admins: users and their roles.' },
   { name: 'campuses', path: '/campuses', description: 'Campuses of the institute.' },
   {

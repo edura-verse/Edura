@@ -89,7 +89,6 @@ const FEATURE_NAMES: Record<string, string> = {
   custom_roles: 'Custom roles',
   library: 'Library',
   incidents: 'Incidents',
-  requisitions: 'Requisitions',
   learning: 'Learning',
   games: 'Play & Learn',
   organizations: 'More than one institute',

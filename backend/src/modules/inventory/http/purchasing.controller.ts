@@ -4,16 +4,7 @@ import { Auth, type AuthContext, RequirePermission } from '../../../platform/aut
 import { actorOf } from '../../../platform/authz/actor.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
 import { PurchasingService } from '../application/purchasing.service.js';
-import {
-  pageQuery,
-  paging,
-  poBody,
-  poFromRequisition,
-  poPatch,
-  receiptBody,
-  text,
-  uuid,
-} from './schemas.js';
+import { pageQuery, paging, poBody, poPatch, receiptBody, text, uuid } from './schemas.js';
 
 @RequireFeature('inventory')
 @Controller('inventory')
@@ -55,22 +46,6 @@ export class PurchasingController {
   @HttpCode(201)
   create(@Auth() a: AuthContext, @Body() raw: unknown) {
     return this.svc.create(actorOf(a), poBody.parse(raw));
-  }
-
-  /** "Create PO" on an approved requisition. */
-  @RequirePermission('inventory:manage')
-  @Post('purchase-orders/from-requisition/:requisitionId')
-  @HttpCode(201)
-  fromRequisition(
-    @Auth() a: AuthContext,
-    @Param('requisitionId') requisitionId: string,
-    @Body() raw: unknown,
-  ) {
-    return this.svc.fromRequisition(
-      actorOf(a),
-      uuid.parse(requisitionId),
-      poFromRequisition.parse(raw),
-    );
   }
 
   @RequirePermission('inventory:manage')

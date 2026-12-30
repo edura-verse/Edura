@@ -674,17 +674,6 @@ export const POLICIES: Record<string, Policy> = {
       byStatus: by('status'),
     }),
   },
-  requisitions: coded(
-    list(
-      obj({
-        ...keep('id', 'title', 'category', 'quantity', 'estimatedCostMinor', 'status', 'updatedAt'),
-        requesterUserId: ID,
-        requester: nameOf('requesterUserId'),
-        reviewer: NAME,
-        rejectionReason: X,
-      }),
-    ),
-  ),
   members: {
     level: 'panel',
     shape: summary({
