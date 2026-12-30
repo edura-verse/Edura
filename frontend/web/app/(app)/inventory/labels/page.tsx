@@ -39,9 +39,9 @@ export default async function Labels({
     )) ?? [];
   const codes = await Promise.all(
     labels.map((l) =>
-      QRCode.toString(qrText(origin, l.tagNo), {
-        type: 'svg',
+      QRCode.toDataURL(qrText(origin, l.tagNo), {
         margin: 0,
+        width: 320,
         errorCorrectionLevel: 'M',
       }),
     ),
