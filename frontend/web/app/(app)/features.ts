@@ -43,7 +43,7 @@ export const FEATURES: Feature[] = [
     path: 'My Account → My Account → Sounds (mobile app: Profile → Settings → Sounds)',
     href: '/account',
     about:
-      'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play & Learn games.',
+      'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification, and right, wrong and level-cleared sounds in Play & Learn games.',
   },
   {
     title: 'Cookies and the cookie notice',
@@ -86,7 +86,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions, the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -122,8 +122,7 @@ export const FEATURES: Feature[] = [
     path: 'Admin → Campuses',
     href: '/admin/campuses',
     perm: 'settings:manage',
-    about:
-      'Tells Edura where each campus is, which internet connections belong to the campus and when classes start and end.',
+    about: 'Tells Edura where each campus is, and which internet connections belong to the campus.',
   },
   {
     title: 'Custom fields',
@@ -393,13 +392,6 @@ export const FEATURES: Feature[] = [
     about: 'Teachers set homework for a class.',
   },
   {
-    title: 'Phones on campus',
-    path: 'Academics → Phones on Campus',
-    href: '/academics/phones',
-    perm: 'attendance:mark',
-    about: 'Shows students who used Edura on a phone or tablet during class hours.',
-  },
-  {
     title: 'Fee structures',
     path: 'Finance → Fee Structures',
     href: '/finance/structures',
@@ -447,10 +439,10 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Fee reminders',
-    path: 'Communication → Communications → Fee reminders',
-    href: '/communications#fee-reminders',
-    perm: 'comms:send',
-    about: 'Sends an in-app reminder to families with overdue vouchers.',
+    path: 'Finance → Defaulters → Send reminder',
+    href: '/finance/defaulters',
+    perm: 'finance:manage',
+    about: 'Sends an in-app reminder to the family of a student with overdue vouchers.',
   },
   {
     title: 'Fee collectors',
@@ -663,14 +655,6 @@ export const FEATURES: Feature[] = [
     about: 'Marks each student present, late or absent for the day.',
   },
   {
-    title: 'Course attendance',
-    path: 'Academics → Course Attendance, or Academics → Courses → open a course → Attendance',
-    href: '/attendance',
-    perm: 'attendance:read',
-    about:
-      'Attendance for one lesson of a course, useful in colleges and academies where students change rooms.',
-  },
-  {
     title: 'Your timetable',
     path: 'Academics → Timetables',
     href: '/academics/timetable',
@@ -820,11 +804,11 @@ export const FEATURES: Feature[] = [
       'Your own timetable, attendance record, published results and report cards, and your fee vouchers and balance (download any voucher as a PDF from Fees).',
   },
   {
-    title: 'Discussions and messages',
-    path: 'Academics → Discussions, Messages',
+    title: 'Course discussions for students',
+    path: 'Academics → Discussions',
     href: '/discussions',
     role: 'student',
-    about: 'Ask questions in your course discussion, or message your teacher directly.',
+    about: 'Ask questions in your course discussion.',
   },
   {
     title: 'My certificates',
@@ -902,13 +886,6 @@ export const FEATURES: Feature[] = [
     about: "See your child's homework and due dates, weekly timetable and courses.",
   },
   {
-    title: "Message your child's teachers",
-    path: 'Communication → Messages',
-    href: '/messages#new-message',
-    role: 'guardian',
-    about: 'Private messages with the teachers who teach your child and with the office.',
-  },
-  {
     title: "Your child's certificates and class place",
     path: 'Results → My Certificates, Results → My Class Rank',
     href: '/results/my-certificates',
@@ -924,28 +901,6 @@ export const FEATURES: Feature[] = [
       "The date sheet the institute announced for each of your children: every paper's day, time, length and format.",
   },
   {
-    title: 'Notifications',
-    path: 'Bell in the top bar, or Communication → Notifications',
-    href: '/communications/inbox',
-    about:
-      'Edura tells you about new events: an absence, a published result, a new calendar event, a fee reminder, a message and more.',
-  },
-  {
-    title: 'Messages',
-    path: 'Communication → Messages (or the messages icon in the top bar)',
-    href: '/messages#new-message',
-    about:
-      'Private one-to-one conversations inside Edura, and one message to a whole group at once.',
-  },
-  {
-    title: 'Announcements',
-    path: 'Communication → Communications',
-    href: '/communications',
-    perm: 'comms:send',
-    about:
-      'Send a notice, class message, event or exam message to staff, students and guardians, or to one class only.',
-  },
-  {
     title: 'Incidents',
     path: 'Admin → Incidents',
     href: '/admin/incidents',
@@ -954,72 +909,11 @@ export const FEATURES: Feature[] = [
       'Records behaviour, safety, bullying and other incidents, and tracks them until they are resolved.',
   },
   {
-    title: 'Requisitions (supply requests)',
-    path: 'Admin → Requisitions',
-    href: '/requisitions',
-    perm: 'requisitions:request',
-    about:
-      'Staff ask for supplies: stationery, equipment, furniture, maintenance, books, IT, event items and more.',
-  },
-  {
     title: 'Approvals',
     path: 'Admin → Approvals',
     href: '/approvals',
     role: 'staff',
     about: "Where requests that need someone's sign-off are decided.",
-  },
-  {
-    title: 'Approval Rules',
-    path: 'Admin → Approval Rules',
-    href: '/admin/approval-rules',
-    perm: 'approvals:manage',
-    about:
-      'Choose who has to approve each kind of request, in what order, from what amount, and after how many days a waiting request is flagged.',
-  },
-  {
-    title: 'Background Tasks',
-    path: 'Admin → Background Tasks',
-    href: '/admin/background-tasks',
-    perm: 'settings:manage',
-    about: 'Edura does some work by itself in the background, such as reminders and daily checks.',
-  },
-  {
-    title: 'Compose a message (Communications hub)',
-    path: 'Communication → Compose',
-    href: '/communications/compose',
-    perm: 'comms:send',
-    about:
-      'Builds a message for exactly the people you choose and sends it inside Edura, and by email, WhatsApp or SMS where your organization has connected them.',
-  },
-  {
-    title: 'Message templates',
-    path: 'Communication → Message Templates',
-    href: '/communications/templates',
-    perm: 'comms:send',
-    about:
-      'Saves the wording you use again and again: fee due soon, fee overdue, absence, exam schedule, result published, holiday and emergency.',
-  },
-  {
-    title: 'Campaigns and the delivery report',
-    path: 'Communication → Campaigns, and Communication → Communications (dashboard)',
-    href: '/communications/campaigns',
-    perm: 'comms:send',
-    about: 'Every message you send is a campaign.',
-  },
-  {
-    title: 'Scheduled messages',
-    path: 'Communication → Scheduled',
-    href: '/communications/scheduled',
-    perm: 'comms:send',
-    about: 'Lists the messages waiting for their date and time.',
-  },
-  {
-    title: 'Provider settings and automatic messages',
-    path: 'Communication → Provider Settings',
-    href: '/communications/providers',
-    perm: 'comms:configure',
-    about:
-      'Connects email, WhatsApp and SMS, and sets the messages Edura sends by itself: fee reminders a number of days before and after the due date, and absence alerts to guardians.',
   },
   {
     title: 'Notification preferences',

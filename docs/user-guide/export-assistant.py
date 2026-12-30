@@ -58,7 +58,7 @@ GATE = {
  "6.23": P("appraisals:manage"),  # Appraisal cycles
  "6.24": R("staff"),  # My Appraisals
  "6.25": R("staff"),  # My HR record
- "6.26": P("billing:manage"),  # Contact changes (billing:manage is the Owner's alone)
+ "6.26": P("billing:manage"),  # Contact changes
  # 7. Academics
  "7.1": P("academics:read"),  # Academic periods (sessions and terms)
  "7.2": P("academics:read"),  # Sections, classes and rooms
@@ -68,7 +68,6 @@ GATE = {
  "7.7": P("academics:manage"),  # Check, approve and publish a timetable version
  "7.9": P("academics:manage"),  # Promotions
  "7.10": P("library:read"),  # Library
- "7.12": P("attendance:mark"),  # Phones on campus
  # 8. Finance and fees
  "8.1": P("finance:read"),  # Fee structures
  "8.2": P("fees:manage"),  # Generate fee vouchers
@@ -76,7 +75,7 @@ GATE = {
  "8.4": P("fees:manage"),  # Record a payment and print a receipt
  "8.5": P("finance:read"),  # Fee adjustments
  "8.6": P("fees:manage"),  # Late fees
- "8.7": P("comms:send"),  # Fee reminders
+ "8.7": P("finance:manage"),  # Fee reminders
  "8.8": P("finance:read"),  # Fee collectors
  "8.9": P("finance:read"),  # Income and expenses
  "8.10": P("finance:read"),  # Financial overview
@@ -108,20 +107,19 @@ GATE = {
  "9.13": P("results:manage"),  # Schedule exams for many classes at once
  # 10. Teacher portal
  "10.1": P("attendance:read"),  # Mark class attendance
- "10.2": P("attendance:read"),  # Course attendance
- "10.3": P("academics:read"),  # Your timetable
- "10.4": P("courses:read"),  # Courses and enrolment
- "10.5": P("courses:read"),  # Build course content: chapters and lessons
- "10.6": P("assessments:read"),  # Create an online quiz
- "10.7": P("assessments:read"),  # Mark answers and publish quiz results
- "10.8": P("assessments:read"),  # Quiz analytics
- "10.9": P("assessments:read"),  # Assignments and marks-only records
- "10.10": P("assessments:read"),  # Pathways and certificates
- "10.11": P("assessments:read"),  # Course discussions
- "10.12": P("assessments:read"),  # Learning analytics, points and awards
- "10.13": P("meetings:host"),  # Live meetings: teach a class online
- "10.14": P("meetings:host"),  # The meeting whiteboard
- "10.15": P("meetings:host"),  # Record a meeting, with live subtitles
+ "10.2": P("academics:read"),  # Your timetable
+ "10.3": P("courses:read"),  # Courses and enrolment
+ "10.4": P("courses:read"),  # Build course content: chapters and lessons
+ "10.5": P("assessments:read"),  # Create an online quiz
+ "10.6": P("assessments:read"),  # Mark answers and publish quiz results
+ "10.7": P("assessments:read"),  # Quiz analytics
+ "10.8": P("assessments:read"),  # Assignments and marks-only records
+ "10.9": P("assessments:read"),  # Pathways and certificates
+ "10.10": P("assessments:read"),  # Course discussions
+ "10.11": P("assessments:read"),  # Learning analytics, points and awards
+ "10.12": P("meetings:host"),  # Live meetings: teach a class online
+ "10.13": P("meetings:host"),  # The meeting whiteboard
+ "10.14": P("meetings:host"),  # Record a meeting, with live subtitles
  # 11. Student portal
  "11.1": R("student"),  # Sign in as a student
  "11.2": R("student"),  # My learning
@@ -132,13 +130,12 @@ GATE = {
  "11.7": R("student"),  # Points, streaks, badges and leaderboard
  "11.8": R("student"),  # Play & Learn games
  "11.9": R("student"),  # Timetable, attendance, results and fees
- "11.10": R("student"),  # Discussions and messages
- "11.11": R("student"),  # Phone use in class hours
- "11.12": R("student"),  # My certificates
- "11.13": R("student"),  # My place in my class
- "11.14": R("student"),  # Join a live class
- "11.15": R("student"),  # Watch a class recording
- "11.16": R("student"),  # My exam dates
+ "11.10": R("student"),  # Course discussions for students
+ "11.11": R("student"),  # My certificates
+ "11.12": R("student"),  # My place in my class
+ "11.13": R("student"),  # Join a live class
+ "11.14": R("student"),  # Watch a class recording
+ "11.15": R("student"),  # My exam dates
  # 12. Guardian portal
  "12.1": R("guardian"),  # Sign in as a guardian
  "12.2": R("guardian"),  # My children's progress
@@ -146,21 +143,11 @@ GATE = {
  "12.4": R("guardian"),  # Results and report cards
  "12.5": R("guardian"),  # Fees and receipts
  "12.6": R("guardian"),  # Homework, timetable and courses
- "12.7": R("guardian"),  # Message your child's teachers
- "12.8": R("guardian"),  # Your child's certificates and class place
- "12.9": R("guardian"),  # Your child's exam dates
- # 13. Communication and daily operations
- "13.3": P("comms:send"),  # Announcements
- "13.4": P("incidents:report"),  # Incidents
- "13.5": P("requisitions:request"),  # Requisitions (supply requests)
- "13.6": R("staff"),  # Approvals
- "13.7": P("approvals:manage"),  # Approval Rules
- "13.8": P("settings:manage"),  # Background Tasks
- "13.9": P("comms:send"),  # Compose a message (Communications hub)
- "13.10": P("comms:send"),  # Message templates
- "13.11": P("comms:send"),  # Campaigns and the delivery report
- "13.12": P("comms:send"),  # Scheduled messages
- "13.13": P("comms:configure"),  # Provider settings and automatic messages
+ "12.7": R("guardian"),  # Your child's certificates and class place
+ "12.8": R("guardian"),  # Your child's exam dates
+ # 13. Notifications and daily operations
+ "13.2": P("incidents:report"),  # Incidents
+ "13.3": R("staff"),  # Approvals
  # 14. Payroll and salaries
  "14.1": P("payroll:read"),  # Payroll dashboard
  "14.2": P("payroll:read"),  # Salary components
@@ -237,9 +224,8 @@ for ci, ch in enumerate(g2["CHAPTERS"], 1):
                 q = clean(m.group(1)); add(f"faq{len(entries)}", {}, [q], q, [clean(m.group(2))])
 
 # quick-reference rows the word match gets wrong
-QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the stock": "inventory:manage", "Give equipment to a teacher": "inventory:manage", "See what equipment I hold": "requisitions:request", "Print asset labels": "inventory:read",  # os-s8
-           "Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage", "Request supplies": "requisitions:request",
-           "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
+QR_GATE = {"Count the stock": "inventory:manage", "Give equipment to a teacher": "inventory:manage", "See what equipment I hold": "requisitions:request", "Print asset labels": "inventory:read",  # os-s8
+           "Record a class": "meetings:host", "Set homework": "homework:manage", "Reset someone's password": "people:manage",            "Announce a holiday": "academics:manage", "Build the timetable": "academics:manage", "Create a class": "academics:manage",
            "Start a new academic year": "academics:manage", "Promote all classes at year end": "academics:manage",
            "Hold a student back a year": "academics:manage", "See past students": "people:read",
            "Give students certificates": "results:enter", "Use our own certificate design": "results:manage",
@@ -248,7 +234,7 @@ QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the s
            "Check who changed something": "audit:read", "Issue a leaving or character certificate": "letters:issue",
            "Change the wording of a letter": "letters:manage", "Add my own details to student or staff profiles": "settings:manage",
            "Connect another system with an API key": "integrations:manage",
-           "Set the bank account or payment note on fee vouchers": "billing:manage", "Send a message to chosen families or staff": "comms:send", "Connect email, WhatsApp or SMS": "comms:configure",  # os-s6
+           "Set the bank account or payment note on fee vouchers": "billing:manage",  # os-s6
            "Compare my campuses": "org:reports", "Send a policy or letter template to every institute": "org:reports", "Bill a franchise institute": "org:reports",  # os-s10
            "Get told when a student or payment is added": "integrations:manage",
            # os-s2, os-s4, os-s7, os-s9, os-s1
@@ -256,15 +242,13 @@ QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the s
            "Take one payment for several vouchers": "fees:manage", "See who has not paid": "finance:read", "Match the bank statement to payments": "finance:read",
            "Make the timetable automatically": "academics:manage", "Run payroll for the month": "payroll:manage",
            "Draft a lesson plan with AI": "ai:use", "Make a worksheet with an answer key": "ai:use", "Add questions to an exam paper": "results:read",
-           "Limit or switch off the AI tools": "settings:manage", "Change who approves a kind of request": "approvals:manage",
-           "Try a failed background task again": "settings:manage",
-           # os-s3
+           "Limit or switch off the AI tools": "settings:manage",                       # os-s3
            "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",
            "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage",
            "Import a list of books": "library:manage", "Change my own name or sign-in email": "settings:manage",
            "Record an admission enquiry": "admissions:manage", "See whom to call today": "admissions:read", "Enrol an approved child": "admissions:manage"}
-QR_STAFF = {"Send one message to a whole class", "Apply for leave", "Rate myself in an appraisal", "See my own HR documents", "See my payslip"}  # os-s3: any staff member
-QR_OPEN = {"Stop email, WhatsApp or SMS messages to me"}  # os-s6: everyone signed in
+QR_STAFF = {"Apply for leave", "Rate myself in an appraisal", "See my own HR documents", "See my payslip"}  # os-s3: any staff member
+QR_OPEN = {"Stop email, WhatsApp or SMS notices to me"}  # os-s6: everyone signed in
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):
     best, gate = 0, {"role": "staff"}
