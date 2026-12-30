@@ -48,13 +48,16 @@ interface C {
 type Body = Pick<Reply, 'title' | 'lines'>;
 
 const SHOW = 20;
-// School news: calendar events and exam dates. The first three kinds are older notices people still have.
+// School news: calendar events, exam dates and stock notices, plus notices people were sent
+// before the Communication section was removed.
 const ANNOUNCEMENT_KINDS = new Set([
   'calendar_event',
   'exam_dates',
   'announcement',
   'notice',
   'class_message',
+  'event',
+  'exam',
 ]);
 
 const cap = (lines: string[], t: T): string[] =>
