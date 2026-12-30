@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { type Def, rules } from '../../custom-values';
 import { ActionButton } from '../../kit';
 import { Pill, Table } from '../../ui';
 
@@ -13,6 +14,7 @@ export interface Row {
   type: 'text' | 'number' | 'date' | 'boolean' | 'choice';
   options: string[];
   required: boolean;
+  settings: NonNullable<Def['settings']>;
   position: number;
   archivedAt: string | null;
 }
@@ -76,7 +78,13 @@ export function FieldList({ rows }: { rows: Row[] }) {
           ),
         },
         { h: 'Type', r: (r) => TYPE[r.type] },
-        { h: 'Choices', r: (r) => (r.type === 'choice' ? r.options.join(', ') : '—') },
+        {
+          h: 'Rules',
+          r: (r) =>
+            [r.type === 'choice' ? r.options.join(', ') : rules(r), r.settings?.unit]
+              .filter(Boolean)
+              .join(' · ') || '—',
+        },
         { h: 'Required', r: (r) => (r.required ? 'Yes' : 'No') },
         { h: 'In letters', r: (r) => <code>{`{{custom.${r.key}}}`}</code> },
         {

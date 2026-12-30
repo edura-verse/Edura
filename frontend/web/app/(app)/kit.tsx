@@ -1,10 +1,21 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { createContext, type FormEvent, type ReactNode, useContext, useRef, useState } from 'react';
+import {
+  createContext,
+  type FormEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { fieldProblems, messageFor, send } from '../../lib/client';
+import { zonedToIso } from '../../lib/format';
 import { type HintText, hintAttrs } from '../../lib/hints';
+import { Combobox, type ComboOption } from '../combobox';
 import { DateInput } from '../date-input';
+import { DateTimeInput } from '../date-time-input';
 import { TimeInput } from '../time-input';
 
 export interface Field {
@@ -22,8 +33,13 @@ export interface Field {
     | 'checkbox'
     | 'checks'
     | 'color'
-    | 'datetime-local';
-  options?: { value: string; label: string }[];
+    | 'datetime-local'
+    /** A dropdown you type into; `searchmany` picks several. */
+    | 'search'
+    | 'searchmany';
+  options?: ComboOption[];
+  /** For `search`: asked before the saved value is changed. */
+  confirmChange?: string;
   required?: boolean;
   hint?: string;
   placeholder?: string;
@@ -134,6 +150,20 @@ export function DataForm({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // A message belongs to the save just made: it goes after a few seconds, on the next edit, and
+  // when the pop-up around the form closes, so it never greets the next person to open it.
+  useEffect(() => {
+    const dialog = form.current?.closest('dialog');
+    const clear = () => setMsg(null);
+    dialog?.addEventListener('close', clear);
+    return () => dialog?.removeEventListener('close', clear);
+  }, []);
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const t = setTimeout(() => setMsg(null), 6000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -144,7 +174,8 @@ export function DataForm({
     if (campusId) body.campusId = campusId;
     for (const fd of fields) {
       if (fd.type === 'checkbox') body[fd.name] = f.get(fd.name) === 'on';
-      else if (fd.type === 'checks') body[fd.name] = f.getAll(fd.name).map(String);
+      else if (fd.type === 'checks' || fd.type === 'searchmany')
+        body[fd.name] = f.getAll(fd.name).map(String);
       else {
         const raw = String(f.get(fd.name) ?? '').trim();
         if (raw === '') {
@@ -153,7 +184,7 @@ export function DataForm({
         }
         body[fd.name] =
           fd.type === 'datetime-local'
-            ? new Date(raw).toISOString()
+            ? zonedToIso(raw)
             : fd.type === 'number'
               ? fd.money || fd.percent
                 ? Math.round(Number(raw) * 100)
@@ -181,7 +212,7 @@ export function DataForm({
       setMsg({ ok: true, text: done });
       if (reset && method === 'POST') form.current?.reset();
       // Lets a surrounding pop-up (ModalButton) close itself.
-      form.current?.dispatchEvent(new Event('saved', { bubbles: true }));
+      form.current?.dispatchEvent(new CustomEvent('saved', { bubbles: true, detail: done }));
       if (goto) router.push(goto.replace('{id}', String(res.data.id ?? '')));
       else router.refresh();
     } else {
@@ -199,6 +230,7 @@ export function DataForm({
     <form
       ref={form}
       onSubmit={onSubmit}
+      onInput={() => msg?.ok && setMsg(null)}
       className={inline ? 'form inline-form' : 'form card card-body'}
     >
       {campus && <CampusChoice kind={campus} />}
@@ -297,6 +329,25 @@ export function FieldInput({ fd }: { fd: Field }) {
           defaultValue={fd.defaultValue as string | undefined}
           min={fd.minDate}
           max={fd.maxDate}
+        />
+      ) : t === 'datetime-local' ? (
+        <DateTimeInput
+          name={fd.name}
+          required={fd.required}
+          defaultValue={fd.defaultValue as string | undefined}
+          min={fd.minDate}
+          max={fd.maxDate}
+        />
+      ) : t === 'search' || t === 'searchmany' ? (
+        <Combobox
+          name={fd.name}
+          multiple={t === 'searchmany'}
+          required={fd.required}
+          options={fd.options ?? []}
+          defaultValue={fd.defaultValue as string | string[] | undefined}
+          placeholder={fd.placeholder}
+          confirmChange={fd.confirmChange}
+          aria-label={fd.label}
         />
       ) : t === 'time' ? (
         <TimeInput

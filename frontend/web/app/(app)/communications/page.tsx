@@ -89,7 +89,7 @@ export default async function Communications() {
             <li key={c.channel}>
               <strong>{CHANNEL_LABEL[c.channel]}</strong>{' '}
               {c.ready ? (
-                <Pill tone="ok">Ready{c.sandbox ? ' (sandbox)' : ''}</Pill>
+                <Pill tone="ok">Ready{c.sandbox ? ' (test mode)' : ''}</Pill>
               ) : (
                 <Pill tone="warn">Not set up</Pill>
               )}{' '}

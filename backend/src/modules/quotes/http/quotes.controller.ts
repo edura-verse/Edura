@@ -97,6 +97,21 @@ export class QuotesController {
     return this.svc.trialOwed(actorOf(a));
   }
 
+  /** Students waiting for payment who are on no quote yet, per campus. */
+  @RequirePermission('people:manage')
+  @Get('waiting')
+  waiting(@Auth() a: AuthContext) {
+    return this.svc.waiting(actorOf(a));
+  }
+
+  /** Puts all of them on a quote, one per campus (server-side: any number of students). */
+  @RequirePermission('people:manage')
+  @Post('waiting')
+  @HttpCode(200)
+  quoteWaiting(@Auth() a: AuthContext) {
+    return this.svc.quoteWaiting(actorOf(a), isOwner(a));
+  }
+
   @RequirePermission('people:manage')
   @Get(':id')
   get(@Auth() a: AuthContext, @Param('id') id: string) {

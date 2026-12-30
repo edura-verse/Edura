@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can } from '../../../../lib/session';
 import { DataForm } from '../../kit';
+import { personChoices } from '../../person-choices';
 import { ActionLink, campusCol, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 import { monthLabel, newKey, payrollPage } from '../shared';
 
@@ -85,13 +86,9 @@ export default async function Loans() {
                   {
                     name: 'userId',
                     label: 'Staff member',
-                    type: 'select',
+                    type: 'search',
                     required: true,
-                    options: opts(
-                      staff,
-                      (p) => p.userId,
-                      (p) => p.name,
-                    ),
+                    options: personChoices(staff),
                   },
                   {
                     name: 'kind',

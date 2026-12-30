@@ -37,11 +37,11 @@ export const StatusPill = ({ status }: { status: string }) => (
   <Pill tone={TONE[status]}>{STATUS_LABEL[status] ?? status}</Pill>
 );
 
-/** Shown on every screen that uses the sandbox provider: nothing is really sent. */
+/** Shown on every screen that uses the test provider: nothing is really sent. */
 export const SandboxBanner = () => (
   <p className="notice" role="status">
-    <strong>SANDBOX.</strong> This channel uses the test provider. Nothing is sent to a real phone
-    or inbox, and receipts are simulated.
+    <strong>Test mode:</strong> nothing is sent to a real phone or inbox, and delivery receipts are
+    simulated.
   </p>
 );
 

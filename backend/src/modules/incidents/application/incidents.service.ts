@@ -4,6 +4,7 @@ import type { Actor } from '../../../platform/authz/actor.js';
 import { Db, type Tx } from '../../../platform/db/db.js';
 import { memberInScope, roleApplies, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { personOptions } from '../../people/application/person-options.js';
 
 export interface IncScope extends Actor {
   /** incidents:manage sees everything. Reporters and assigned reviewers see only their own. */
@@ -152,15 +153,6 @@ export class IncidentsService extends TenantService {
   }
 
   people(a: Actor) {
-    return this.tenant(
-      a,
-      async (tx) =>
-        (
-          await tx.execute<{ id: string; name: string; kind: string }>(sql`
-          select distinct m.user_id as id, u.display_name as name, case when r.key = 'student' then 'student' when r.key = 'guardian' then 'guardian' else 'staff' end as kind
-          from memberships m join users u on u.id = m.user_id join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
-          join roles r on r.id = mr.role_id and r.institution_id = m.institution_id where ${memberInScope('m')} order by 2`)
-        ).rows,
-    );
+    return this.tenant(a, (tx) => personOptions(tx, ['student', 'staff', 'guardian']));
   }
 }

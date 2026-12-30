@@ -109,3 +109,38 @@ export const dmReads = pgTable(
     memberFk(t, t.userId),
   ],
 );
+
+/**
+ * A person's own list for messaging (a sports team, a trip, a committee), for what no class or role
+ * covers (migration 0081). Only its maker sees and uses it.
+ */
+export const messageGroups = pgTable(
+  'message_groups',
+  {
+    institutionId: tenantCol(),
+    id: idCol(),
+    name: text('name').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    unique('message_groups_tenant_id_key').on(t.institutionId, t.id),
+    unique('message_groups_name').on(t.institutionId, t.createdBy, t.name),
+    memberFk(t, t.createdBy),
+  ],
+);
+
+export const messageGroupMembers = pgTable(
+  'message_group_members',
+  {
+    institutionId: tenantCol(),
+    groupId: uuid('group_id').notNull(),
+    userId: uuid('user_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.userId] }),
+    tenantFk(t, t.groupId, messageGroups).onDelete('cascade'),
+    memberFk(t, t.userId).onDelete('cascade'),
+  ],
+);

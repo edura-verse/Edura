@@ -428,7 +428,7 @@ export const ERROR_CATALOG = {
   COMMS_CHANNEL_NOT_READY: { status: 409, title: 'A chosen channel is not set up and switched on' }, // os-s6
   COMMS_SANDBOX_REFUSED: {
     status: 403,
-    title: 'The sandbox provider cannot be used in production',
+    title: 'Test mode cannot be used on the live service',
   }, // os-s6
   COMMS_CAMPAIGN_STATE: {
     status: 409,

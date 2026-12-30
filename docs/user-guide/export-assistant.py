@@ -215,7 +215,6 @@ GATE = {
  "18.5": P("org:reports"),  # Shared Library
  "18.6": P("org:reports"),  # Organization defaults
  "18.7": P("org:reports"),  # Franchise billing
- "18.8": P("settings:read"),  # Policies
 }
 entries, seen = [], set()
 def add(id_, gate, asks, title, lines):
@@ -262,8 +261,9 @@ QR_GATE = {"Buy items for an approved request": "inventory:manage", "Count the s
            # os-s3
            "Approve or reject leave": "leave:approve", "See who is on leave today": "leave:approve", "Run a staff appraisal": "appraisals:manage",
            "Record a contract or probation end": "hr:manage", "Let a staff member leave properly": "hr:manage",
+           "Import a list of books": "library:manage", "Change my own name or sign-in email": "settings:manage",
            "Record an admission enquiry": "admissions:manage", "See whom to call today": "admissions:read", "Enrol an approved child": "admissions:manage"}
-QR_STAFF = {"Apply for leave", "Rate myself in an appraisal", "See my own HR documents", "See my payslip"}  # os-s3: any staff member
+QR_STAFF = {"Send one message to a whole class", "Apply for leave", "Rate myself in an appraisal", "See my own HR documents", "See my payslip"}  # os-s3: any staff member
 QR_OPEN = {"Stop email, WhatsApp or SMS messages to me"}  # os-s6: everyone signed in
 WORDS = lambda x: set(re.findall(r"[a-z]{3,}", x.lower())) - {"the", "and", "new", "add", "set", "see", "open"}
 def best_gate(text):

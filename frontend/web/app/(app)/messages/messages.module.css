@@ -734,3 +734,33 @@ li.trayBad small {
     animation: none;
   }
 }
+
+.off {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+.send:disabled,
+.iconBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tab {
+  flex: 1;
+  overflow-y: auto;
+}
+.lists {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lists li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}

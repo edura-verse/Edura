@@ -14,6 +14,7 @@ import { CycleForm } from '../app/(app)/hr/appraisals/cycle-form';
 import { LeaveApplyForm } from '../app/(app)/leave/leave-apply';
 import { NAV, visible } from '../app/(app)/nav-config';
 import { messageFor } from '../lib/client';
+import { pickDate } from './pick-date';
 
 beforeEach(() => {
   send.mockReset();
@@ -38,10 +39,10 @@ describe('My Leave form', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/leave'));
   });
 
-  it('offers a half day only for one-day leave on a type that allows it', () => {
+  it('offers a half day only for one-day leave on a type that allows it', async () => {
     render(<LeaveApplyForm types={TYPES} today="2026-12-14" />);
     expect(screen.getByLabelText('Half day only')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-16' } });
+    await pickDate(/^To/, '2026-12-16');
     expect(screen.queryByLabelText('Half day only')).toBeNull();
     fireEvent.change(screen.getByLabelText('Leave type'), { target: { value: 't2' } });
     expect(screen.queryByLabelText('Half day only')).toBeNull();
@@ -76,8 +77,8 @@ describe('Appraisal cycle form', () => {
     send.mockResolvedValue({ ok: true, data: { id: 'c9' } });
     render(<CycleForm />);
     fireEvent.change(screen.getByLabelText('Cycle name'), { target: { value: 'Annual 2027' } });
-    fireEvent.change(screen.getByLabelText('Period starts'), { target: { value: '2027-01-01' } });
-    fireEvent.change(screen.getByLabelText('Period ends'), { target: { value: '2027-12-31' } });
+    await pickDate(/^Period starts/, '2027-01-01');
+    await pickDate(/^Period ends/, '2027-12-31');
     await userEvent.click(screen.getByRole('button', { name: 'Create cycle' }));
     const body = send.mock.calls[0][2] as { criteria: { weightPercent: number }[] };
     expect(body.criteria.map((c) => c.weightPercent)).toEqual([40, 20, 20, 20]);

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../lib/client';
 import { fmtDay } from '../../lib/format';
+import { DateInput } from '../date-input';
 import { ActionButton } from './kit';
 import { Pill } from './ui';
 
@@ -164,14 +165,18 @@ export function LetterForm({
                   </datalist>
                 </label>
               ) : (
+                // biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control
                 <label key={a}>
                   {ASK_LABEL[a] ?? a}
-                  <input
-                    type={DATE_ASKS.includes(a) ? 'date' : 'text'}
-                    maxLength={300}
-                    value={inputs[a] ?? ''}
-                    onChange={(e) => set(a, e.target.value)}
-                  />
+                  {DATE_ASKS.includes(a) ? (
+                    <DateInput value={inputs[a] ?? ''} onChange={(v) => set(a, v)} />
+                  ) : (
+                    <input
+                      maxLength={300}
+                      value={inputs[a] ?? ''}
+                      onChange={(e) => set(a, e.target.value)}
+                    />
+                  )}
                 </label>
               ),
             )}

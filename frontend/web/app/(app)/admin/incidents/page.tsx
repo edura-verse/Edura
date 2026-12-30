@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
-import { opts, PageHead, Pill, SideCard, Table } from '../../ui';
+import { type Choosable, personChoices } from '../../person-choices';
+import { PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Incidents' };
 
@@ -28,9 +29,7 @@ export default async function Incidents() {
   const manage = can(s, 'incidents:manage');
   const [rows, people] = await Promise.all([
     apiGet<I[]>('/incidents'),
-    manage
-      ? apiGet<{ id: string; name: string; kind: string }[]>('/incidents/people')
-      : Promise.resolve(null),
+    manage ? apiGet<Choosable[]>('/incidents/people') : Promise.resolve(null),
   ]);
   return (
     <div className="stack">
@@ -105,18 +104,15 @@ export default async function Incidents() {
                       {
                         name: 'subjectUserId',
                         label: 'Student or staff member involved',
-                        type: 'select' as const,
-                        options: opts(
-                          people ?? [],
-                          (p) => p.id,
-                          (p) => `${p.name} (${p.kind})`,
-                        ),
+                        type: 'search' as const,
+                        options: personChoices(people ?? []),
+                        hint: 'Name, class, roll number or employee ID',
                       },
                     ]
                   : []),
                 {
                   name: 'occurredAt',
-                  label: 'When did it happen?',
+                  label: 'When did it happen? (Pakistan time)',
                   type: 'datetime-local',
                   required: true,
                 },

@@ -109,6 +109,7 @@ import {
 } from './modules/hr/http/appraisals.controller.js';
 import { HrController, MyHrController } from './modules/hr/http/hr.controller.js';
 import { LeaveController, MyLeaveController } from './modules/hr/http/leave.controller.js';
+import { AccountService } from './modules/identity/application/account.service.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
 import { ContactEmailService } from './modules/identity/application/contact-email.service.js';
 import { ContactPhoneService } from './modules/identity/application/contact-phone.service.js';
@@ -153,6 +154,7 @@ import { MessagesController } from './modules/messages/http/messages.controller.
 import { FranchiseService } from './modules/organizations/application/franchise.service.js'; // os-s10
 import { OrgReportsService } from './modules/organizations/application/org-reports.service.js'; // os-s10
 import { OrgSettingsService } from './modules/organizations/application/org-settings.service.js'; // os-s10
+import { PoliciesService } from './modules/organizations/application/policies.service.js';
 import { SharedLibraryService } from './modules/organizations/application/shared-library.service.js'; // os-s10
 import {
   FranchiseController, // os-s10
@@ -389,6 +391,7 @@ export class AppModule {
         InventoryReportsService,
         OrgReportsService, // os-s10
         SharedLibraryService, // os-s10
+        PoliciesService,
         OrgSettingsService, // os-s10
         FranchiseService, // os-s10
         ReportsService, // os-s10
@@ -469,6 +472,7 @@ export class AppModule {
         MfaService,
         OtpService,
         ContactEmailService,
+        AccountService,
         // Contact-email codes (spec 2026-12-15 §2.3); null when the gate is off, so nothing is sent.
         { provide: EMAIL, useValue: canSendEmail(env) ? createEmail(env) : null },
         ContactPhoneService,

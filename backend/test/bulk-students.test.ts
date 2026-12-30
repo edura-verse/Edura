@@ -156,7 +156,7 @@ describe('adding the file', () => {
     }));
     const check = (await imp(rows, true)).json();
     expect(check.errors.map((e: { row: number; message: string }) => [e.row, e.message])).toEqual([
-      [4, 'the class is full'],
+      [4, 'Grade 5 B · Primary is full (3 of 3 places used)'],
     ]);
     // A repeated username is reported on its row; the other rows are added.
     const res = (await imp([rows[0], { ...rows[1], username: rows[0]?.username }], false)).json();

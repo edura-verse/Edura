@@ -1,5 +1,6 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { personChoices } from '../../person-choices';
 import { Card, Mail, PageHead, Pill } from '../../ui';
 import { InstituteAdminForm } from './admin-form';
 import { type PaymentDetail, type PaymentPlace, PaymentSection } from './payment';
@@ -170,12 +171,11 @@ export default async function OrganizationPage() {
               {
                 name: 'userId',
                 label: 'Staff member of this institute',
-                type: 'select',
+                type: 'search',
                 required: true,
-                options: candidates.map((c) => ({
-                  value: c.userId,
-                  label: c.email ? `${c.name} (${c.email})` : c.name,
-                })),
+                options: personChoices(
+                  candidates.map((c) => ({ userId: c.userId, name: c.name, username: c.email })),
+                ),
               },
             ]}
           />

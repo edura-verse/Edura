@@ -1,4 +1,16 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
 import {
   Auth,
@@ -22,9 +34,20 @@ const create = z.object({
   maxMarks: z.number().min(1).max(1000).optional(),
   attachmentRef: text(300).optional(),
 });
+const change = z
+  .object({
+    title: name.optional(),
+    instructions: text(3000).nullable().optional(),
+    dueOn: isoDate.optional(),
+    maxMarks: z.number().min(1).max(1000).nullable().optional(),
+    attachmentRef: text(300).nullable().optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, 'nothing to change');
 const grade = z.object({
   marks: z.number().min(0).max(1000).optional(),
   feedback: text(1000).optional(),
+  /** Handed in on paper (true), or not after all (false). */
+  handedIn: z.boolean().optional(),
 });
 const submit = z
   .object({ answer: text(5000).optional(), attachmentRef: text(300).optional() })
@@ -41,6 +64,27 @@ export class HomeworkController {
   @Get()
   list(@Auth() a: AuthContext) {
     return this.svc.list(scope(a));
+  }
+
+  /** What a due date may be for a class, and the date the form starts with. */
+  @RequirePermission('homework:manage')
+  @Get('dates')
+  dates(@Auth() a: AuthContext, @Query('classId') classId?: string) {
+    return this.svc.dates(scope(a), classId ? uuid.parse(classId) : undefined);
+  }
+
+  @RequirePermission('homework:manage')
+  @Patch(':id')
+  @HttpCode(204)
+  async update(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    await this.svc.update(scope(a), uuid.parse(id), change.parse(raw));
+  }
+
+  @RequirePermission('homework:manage')
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Auth() a: AuthContext, @Param('id') id: string) {
+    await this.svc.remove(scope(a), uuid.parse(id));
   }
 
   @RequirePermission('homework:manage')

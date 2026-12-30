@@ -19,6 +19,7 @@ import {
 } from '../app/(app)/letters-panel';
 import { TemplateEditor } from '../app/(app)/people/letter-templates/template-editor';
 import { messageFor } from '../lib/client';
+import { pickDate } from './pick-date';
 
 const T = (p: Partial<LetterTemplate>): LetterTemplate => ({
   key: 'leaving',
@@ -71,7 +72,7 @@ describe('issuing a letter', () => {
     );
     expect(screen.queryByRole('option', { name: 'Experience Letter' })).toBeNull();
     await userEvent.type(screen.getByLabelText('Reason'), 'Moving');
-    await userEvent.type(screen.getByLabelText('Date of leaving'), '2026-12-01');
+    await pickDate(/^Date of leaving/, '2026-12-01');
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(send).toHaveBeenNthCalledWith(1, 'POST', '/letters/preview', {
       templateKey: 'leaving',

@@ -5,6 +5,7 @@ import { type FormEvent, useMemo, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
 import { pkr } from '../../../../../lib/format';
 import { hintProps } from '../../../../../lib/hints';
+import { DateInput } from '../../../../date-input';
 
 const addMonths = (iso: string, n: number) => {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
@@ -79,13 +80,7 @@ export function InstallmentForm({
       </label>
       <label>
         First due date
-        <input
-          type="date"
-          min={today}
-          value={first}
-          onChange={(e) => setFirst(e.target.value)}
-          required
-        />
+        <DateInput min={today} value={first} onChange={setFirst} required />
       </label>
       <label>
         Months between installments

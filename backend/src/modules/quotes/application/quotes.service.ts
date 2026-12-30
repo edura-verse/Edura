@@ -6,14 +6,18 @@ import { TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import {
   currentPlan,
+  lockHeadcount,
   TRIAL_FREE_STUDENTS,
   trialPhase,
   trialPlacesLeft,
 } from '../../billing/application/billing.service.js';
 import { type NewStudent, PeopleService } from '../../people/application/people.service.js';
-import { quoteLines, quotes } from '../infrastructure/schema.js';
+import { quoteLines } from '../infrastructure/schema.js';
 import { activateTrialStudents, releaseStudent } from './accounts.js';
+import { postQuote, quoteLabel } from './post-quote.js';
 import { perStudentMinor, todayPk } from './pricing.js';
+
+export { quoteLabel };
 
 export type QuoteStatus = 'awaiting_owner' | 'submitted' | 'returned' | 'approved';
 
@@ -40,9 +44,6 @@ type QuoteRow = {
   headcount: { students: number; teachers: number } | null;
   proof_at: string | null;
 };
-
-/** Q-10001: the number schools quote when they pay, unique across Edura. */
-export const quoteLabel = (n: number) => `Q-${n}`;
 
 /** What every quote screen shows: count, price per student and total, from the snapshot. */
 export function shapeQuote(x: QuoteRow) {
@@ -214,7 +215,8 @@ export class QuotesService extends TenantService {
     return this.tenant(a, async (tx) => {
       const left = await trialPlacesLeft(tx, a.institutionId);
       return {
-        left: (await trialPhase(tx)) === 'running' ? left : null,
+        // Paid students use up free places too: never show fewer than none.
+        left: (await trialPhase(tx)) === 'running' ? Math.max(left, 0) : null,
         limit: TRIAL_FREE_STUDENTS,
       };
     });
@@ -253,8 +255,9 @@ export class QuotesService extends TenantService {
   async create(a: Actor, isOwner: boolean, forms: NewStudent[], existing: string[] = []) {
     if (!('campusId' in a.campus)) throw new AppError('CAMPUS_NOT_SELECTED');
     const secrets = await Promise.all(forms.map(() => this.people.studentSecrets()));
+    const campusId = a.campus.campusId;
     return this.tenant(a, async (tx) => {
-      const plan = await currentPlan(tx, a.institutionId);
+      await currentPlan(tx, a.institutionId);
       if (await this.trialCovers(tx, a.institutionId, forms.length))
         return {
           id: null,
@@ -262,25 +265,65 @@ export class QuotesService extends TenantService {
           free: true,
           students: await this.enrolFree(tx, a, forms, secrets, existing),
         };
-      const [q] = await tx
-        .insert(quotes)
-        .values({
-          institutionId: a.institutionId,
-          status: isOwner ? 'submitted' : 'awaiting_owner',
-          enrollmentMinor: plan.enrollmentMinor,
-          monthlyMinor: plan.monthlyMinor,
-          pricedOn: todayPk(),
-          createdBy: a.userId,
-          ...(isOwner ? { forwardedBy: a.userId, forwardedAt: new Date() } : {}),
-        })
-        .returning({ id: quotes.id, number: quotes.number });
-      if (!q) throw new Error('quote insert failed');
+      const q = await postQuote(tx, a, isOwner, campusId, [], forms.length + existing.length);
       const added = await this.addLines(tx, a, q.id, forms, secrets);
       await this.attachExisting(tx, a, q.id, existing);
-      await this.audit(tx, a, 'quote.posted', 'quote', q.id, {
-        students: forms.length + existing.length,
-      });
-      return { id: q.id, label: quoteLabel(q.number), free: false, students: added };
+      return { id: q.id, label: q.label, free: false, students: added };
+    });
+  }
+
+  /**
+   * Students waiting for payment who are on no quote yet (imported before imports made their own
+   * quote, or added one at a time), per campus.
+   */
+  waiting(a: Actor) {
+    return this.tenant(a, (tx) => this.unquoted(tx));
+  }
+
+  private async unquoted(tx: Tx) {
+    return (
+      await tx.execute<{ campusId: string; campus: string; userIds: string[] }>(sql`
+        select s.campus_id as "campusId", c.name as campus,
+          array_agg(s.user_id::text order by s.created_at) as "userIds"
+        from students s
+        join memberships m on m.institution_id = s.institution_id and m.user_id = s.user_id
+          and m.status = 'pending_payment'
+        join campuses c on c.institution_id = s.institution_id and c.id = s.campus_id
+        where s.archived_at is null
+          and not exists (select 1 from quote_lines l
+            where l.institution_id = s.institution_id and l.student_user_id = s.user_id)
+        group by s.campus_id, c.name
+        order by c.name`)
+    ).rows;
+  }
+
+  /**
+   * Orders every one of them: one quote per campus. While the free trial has room they are enrolled
+   * free instead, as a new order would be.
+   */
+  quoteWaiting(a: Actor, isOwner: boolean) {
+    return this.tenant(a, async (tx) => {
+      // Locked: two clicks cannot both order the same students.
+      await lockHeadcount(tx, a.institutionId);
+      await currentPlan(tx, a.institutionId);
+      const free = await this.trialCovers(tx, a.institutionId, 0);
+      const groups = await this.unquoted(tx);
+      if (!groups.length) return { free: 0, quotes: [] };
+      if (free) {
+        const ids = groups.flatMap((g) => g.userIds);
+        await activateTrialStudents(tx, a.institutionId, ids);
+        await this.audit(tx, a, 'quote.trial_enrolled', 'quote', undefined, {
+          students: ids.length,
+        });
+        return { free: ids.length, quotes: [] };
+      }
+      const made = [];
+      for (const g of groups)
+        made.push({
+          ...(await postQuote(tx, a, isOwner, g.campusId, g.userIds)),
+          campus: g.campus,
+        });
+      return { free: 0, quotes: made };
     });
   }
 

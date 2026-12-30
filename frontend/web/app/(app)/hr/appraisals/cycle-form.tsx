@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { DateInput } from '../../../date-input';
 
 interface Row {
   name: string;
@@ -71,11 +72,11 @@ export function CycleForm({
       </label>
       <label>
         Period starts
-        <input type="date" name="periodStart" required defaultValue={initial?.periodStart} />
+        <DateInput name="periodStart" required defaultValue={initial?.periodStart} />
       </label>
       <label>
         Period ends
-        <input type="date" name="periodEnd" required defaultValue={initial?.periodEnd} />
+        <DateInput name="periodEnd" required defaultValue={initial?.periodEnd} />
       </label>
       <h3>Criteria</h3>
       {rows.map((r, i) => (

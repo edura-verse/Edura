@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
+import { DateInput } from '../../../../date-input';
 import { DOC_TYPES } from '../../ui';
 
 /** Moves an enquiry to another open stage (or Withdrawn). Approve / reject is the Decision card. */
@@ -154,7 +155,7 @@ export function AssessmentForm({ id }: { id: string }) {
     <form className="form" onSubmit={save}>
       <label>
         Date held
-        <input type="date" name="heldOn" required />
+        <DateInput name="heldOn" required />
       </label>
       <fieldset className="choice">
         <legend>Scores</legend>

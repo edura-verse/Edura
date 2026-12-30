@@ -360,17 +360,4 @@ export class SharedLibraryService {
     }
     return courseId;
   }
-
-  /** What an institute received (read by its own staff). */
-  async policies(a: Actor) {
-    return this.db.withTenant(
-      { tenantId: a.institutionId, actorUserId: a.userId, campus: a.campus },
-      async (tx) =>
-        (
-          await tx.execute<Row>(
-            sql`select id, title, body, created_at as "createdAt" from institute_policies order by created_at desc`,
-          )
-        ).rows,
-    );
-  }
 }

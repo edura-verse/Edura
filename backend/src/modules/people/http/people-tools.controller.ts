@@ -128,7 +128,12 @@ export class PeopleToolsController {
         campusId: id.optional(),
       })
       .parse(raw);
-    return this.tools.importStudents(actorIn(a, b.campusId), b.rows, b.dryRun);
+    return this.tools.importStudents(
+      actorIn(a, b.campusId),
+      b.rows,
+      b.dryRun,
+      a.roles.includes('owner'),
+    );
   }
 
   @RequirePermission('people:manage')

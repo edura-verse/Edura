@@ -6,13 +6,23 @@ import {
   HttpCode,
   Inject,
   Param,
+  Patch,
   Post,
   Put,
   Query,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
+import {
+  Auth,
+  type AuthContext,
+  RequirePermission,
+  SessionOnly,
+} from '../../../platform/authz/access.js';
 import { actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { idempotencyKeyOptional } from '../../../platform/http/idempotency.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
@@ -23,6 +33,7 @@ import {
   type DefaultKey,
   OrgSettingsService,
 } from '../application/org-settings.service.js';
+import { POLICY_FILE_MAX, PoliciesService } from '../application/policies.service.js';
 import { SharedLibraryService } from '../application/shared-library.service.js';
 import { METRIC_KEYS } from '../domain/org-metrics.js';
 
@@ -309,14 +320,127 @@ export class FranchiseController {
   }
 }
 
-/** The policy documents head office copied into this institute. */
+const policy = z
+  .object({
+    title: z.string().trim().min(2).max(150),
+    body: z.string().trim().max(20_000).default(''),
+    roles: z
+      .array(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/))
+      .max(40)
+      .default([]),
+    /** A file is attached next, so the text may be empty. */
+    withFile: z.boolean().default(false),
+    /** New version: carry the current document over. */
+    keepFile: z.boolean().default(false),
+  })
+  .refine((p) => p.body || p.withFile || p.keepFile, {
+    path: ['body'],
+    message: 'write the policy or attach its document',
+  });
+const reader = (a: AuthContext) => ({
+  manage: a.permissions.has('settings:manage'),
+  roles: a.roles,
+});
+const POLICY_FILES: Record<string, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+};
+/** The extension picks the type; the first bytes must agree with it. */
+function policyFileType(name: string, body: Buffer): string {
+  const ext = name.toLowerCase().split('.').pop() ?? '';
+  const magic: Record<string, number[]> = {
+    pdf: [0x25, 0x50, 0x44, 0x46],
+    docx: [0x50, 0x4b],
+    png: [0x89, 0x50, 0x4e, 0x47],
+    jpg: [0xff, 0xd8, 0xff],
+    jpeg: [0xff, 0xd8, 0xff],
+  };
+  if (!POLICY_FILES[ext] || !magic[ext]?.every((b, i) => body[i] === b))
+    throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+  return POLICY_FILES[ext];
+}
+
+/** The institute's policy documents: its own and the ones head office shared. */
 @Controller('policies')
 export class PoliciesController {
-  constructor(@Inject(SharedLibraryService) private readonly library: SharedLibraryService) {}
+  constructor(@Inject(PoliciesService) private readonly svc: PoliciesService) {}
 
-  @RequirePermission('settings:read')
+  /** Everyone signed in; each sees the policies meant for their role. */
+  @SessionOnly()
   @Get()
   list(@Auth() a: AuthContext) {
-    return this.library.policies(actorOf(a));
+    return this.svc.list(actorOf(a), reader(a));
+  }
+
+  @RequirePermission('settings:manage')
+  @Post()
+  @HttpCode(201)
+  add(@Auth() a: AuthContext, @Body() raw: unknown) {
+    const { withFile: _w, keepFile: _k, ...input } = policy.parse(raw);
+    return this.svc.add(actorOf(a), input);
+  }
+
+  @RequirePermission('settings:manage')
+  @Get(':id/versions')
+  history(@Auth() a: AuthContext, @Param('id') pid: string) {
+    return this.svc.history(actorOf(a), id.parse(pid));
+  }
+
+  @RequirePermission('settings:manage')
+  @Post(':id/versions')
+  @HttpCode(201)
+  replace(@Auth() a: AuthContext, @Param('id') pid: string, @Body() raw: unknown) {
+    const { withFile: _w, keepFile, ...input } = policy.parse(raw);
+    return this.svc.replace(actorOf(a), id.parse(pid), input, keepFile);
+  }
+
+  @RequirePermission('settings:manage')
+  @Patch(':id')
+  @HttpCode(204)
+  async setRoles(@Auth() a: AuthContext, @Param('id') pid: string, @Body() raw: unknown) {
+    const { roles } = z.object({ roles: z.array(z.string().max(41)).max(40) }).parse(raw);
+    await this.svc.setRoles(actorOf(a), id.parse(pid), roles);
+  }
+
+  /** The document itself: raw PDF, Word, PNG or JPEG bytes, at most 2 MB. */
+  @RequirePermission('settings:manage')
+  @Put(':id/file')
+  @HttpCode(204)
+  async attach(
+    @Auth() a: AuthContext,
+    @Param('id') pid: string,
+    @Query('name') name: string,
+    @Body() body: unknown,
+  ) {
+    if (!Buffer.isBuffer(body) || !body.length) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    if (body.length > POLICY_FILE_MAX) throw new AppError('PAYLOAD_TOO_LARGE');
+    const file = z.string().trim().min(3).max(120).parse(name);
+    await this.svc.attach(actorOf(a), id.parse(pid), body, file, policyFileType(file, body));
+  }
+
+  @SessionOnly()
+  @Get(':id/file')
+  async file(
+    @Auth() a: AuthContext,
+    @Param('id') pid: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const f = await this.svc.file(actorOf(a), reader(a), id.parse(pid));
+    reply
+      .header('content-type', f.type)
+      .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`)
+      .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'private, no-store');
+    return new StreamableFile(f.file);
+  }
+
+  @RequirePermission('settings:manage')
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Auth() a: AuthContext, @Param('id') pid: string) {
+    await this.svc.remove(actorOf(a), id.parse(pid));
   }
 }

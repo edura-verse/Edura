@@ -88,6 +88,12 @@ export const HINTS = {
     text: 'Checks the file and shows what would be added. Nothing is added yet.',
   },
   'students.import.add': { text: 'Adds everyone in the file who passed the check.' },
+  'students.import.failed': {
+    text: 'Saves the rows that were left out, each with its reason, to correct and upload again.',
+  },
+  'students.import.quotes': {
+    text: 'Opens the quotes for the students who are waiting for payment.',
+  },
   'students.import.passwords': {
     text: 'Downloads the new temporary passwords as a CSV file. They are shown only this once.',
     info: true,

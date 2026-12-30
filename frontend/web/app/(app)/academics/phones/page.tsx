@@ -1,5 +1,6 @@
 import { todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { ActionButton } from '../../kit';
 import { PageHead, Pill, Table } from '../../ui';
 
@@ -53,7 +54,7 @@ export default async function PhonesPage({
       <form method="get" className="inline-form form card card-body">
         <label>
           Date
-          <input type="date" name="date" defaultValue={date} />
+          <DateInput name="date" defaultValue={date} />
         </label>
         <button className="btn" type="submit">
           Show

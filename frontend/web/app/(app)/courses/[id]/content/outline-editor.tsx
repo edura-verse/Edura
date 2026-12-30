@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
-import { toLocalInput } from '../../../../../lib/format';
+import { toZonedInput, zonedToIso } from '../../../../../lib/format';
+import { DateTimeInput } from '../../../../date-time-input';
 
 type Kind = 'chapter' | 'section' | 'lesson';
 export interface TreeData {
@@ -52,7 +53,7 @@ function Row({ ctx, n, depth }: { ctx: Ctx; n: N; depth: number }) {
   const { courseId, canManage, busy, act } = ctx;
   const [t, setT] = useState(n.title);
   const [skill, setSkill] = useState(n.skill ?? '');
-  const [when, setWhen] = useState(toLocalInput(n.visibleFrom));
+  const [when, setWhen] = useState(toZonedInput(n.visibleFrom));
   const [child, setChild] = useState('');
   const add = async (kind: Kind) => {
     if (
@@ -143,13 +144,10 @@ function Row({ ctx, n, depth }: { ctx: Ctx; n: N; depth: number }) {
                   />
                 </label>
               )}
+              {/* biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control */}
               <label>
                 Opens for students on (optional)
-                <input
-                  type="datetime-local"
-                  value={when}
-                  onChange={(e) => setWhen(e.target.value)}
-                />
+                <DateTimeInput value={when} onChange={setWhen} />
               </label>
             </div>
             <div className="row">
@@ -164,7 +162,7 @@ function Row({ ctx, n, depth }: { ctx: Ctx; n: N; depth: number }) {
                     {
                       title: t,
                       skill: skill || null,
-                      visibleFrom: when ? new Date(when).toISOString() : null,
+                      visibleFrom: when ? zonedToIso(when) : null,
                     },
                     'Saved.',
                   )

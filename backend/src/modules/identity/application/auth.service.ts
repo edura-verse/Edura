@@ -172,6 +172,24 @@ export class AuthService {
   }
 
   /** Replaces a temporary or old password; all other sessions are revoked and this one is rotated. */
+  /** The signed-in person proving it is them before something sensitive. */
+  async checkPassword(userId: string, password: string): Promise<void> {
+    const [cred] = await this.db.global((tx) =>
+      tx
+        .select({ hash: credentials.passwordHash, mustChange: credentials.mustChangePassword })
+        .from(credentials)
+        .where(eq(credentials.userId, userId)),
+    );
+    if (
+      !cred ||
+      !(await verifyPassword(cred.hash, password, {
+        key: this.tempKey,
+        mustChange: cred.mustChange,
+      }))
+    )
+      throw new AppError('AUTH_CURRENT_PASSWORD_INCORRECT');
+  }
+
   async changePassword(
     auth: {
       userId: string;

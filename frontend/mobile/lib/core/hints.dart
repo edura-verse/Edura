@@ -119,6 +119,13 @@ class Hints {
   /// students.import.add
   static const studentsImportAdd = 'Adds everyone in the file who passed the check.';
 
+  /// students.import.failed
+  static const studentsImportFailed =
+      'Saves the rows that were left out, each with its reason, to correct and upload again.';
+
+  /// students.import.quotes
+  static const studentsImportQuotes = 'Opens the quotes for the students who are waiting for payment.';
+
   /// students.import.passwords (with ⓘ)
   static const studentsImportPasswords =
       'Downloads the new temporary passwords as a CSV file. They are shown only this once.';

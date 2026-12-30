@@ -7,7 +7,7 @@ import { openPdf, pageText } from '../../../platform/pdf/open.js';
  * The file does not have to follow a template: the header row is found wherever it is, and each
  * column is recognised by what its name means ("Father Name", "Contact No", "E-mail ID").
  */
-export type ImportKind = 'students' | 'staff';
+export type ImportKind = 'students' | 'staff' | 'books';
 
 export interface ImportRead {
   rows: Record<string, unknown>[];
@@ -74,6 +74,42 @@ const NOT_THE_PERSON = `${GUARDIAN}|husband|school|class|section|user|bank|subje
 const re = (s: string) => new RegExp(s);
 
 const FIELDS: Record<ImportKind, Field[]> = {
+  // A library catalogue (read by library/application/book-file.ts). "On loan" is never "copies".
+  books: [
+    { key: 'isbn', label: 'ISBN', match: [/^isbn( ?1[03])?( no| number| code)?$/, /isbn/] },
+    {
+      key: 'copies',
+      label: 'Copies',
+      match: [
+        /^(total |no of |number of )?(copies|copy|quantity|qty|stock)( held| owned| total)?$/,
+        /^(?!.*(loan|available|issued|lent|damaged|lost)).*(cop(y|ies)|quantity|\bqty\b|stock)/,
+      ],
+    },
+    {
+      key: 'author',
+      label: 'Author',
+      match: [/^(authors?( name)?|writer|name of (the )?author)$/, /author|writer/],
+    },
+    {
+      key: 'publisher',
+      label: 'Publisher',
+      match: [/^(publishers?( name)?|publication( house)?)$/, /publisher/],
+    },
+    {
+      key: 'category',
+      label: 'Category',
+      match: [/^(book )?(category|genre|subject)$/, /categor|genre|subject/],
+    },
+    {
+      key: 'title',
+      label: 'Title',
+      required: true,
+      match: [
+        /^((book )?(title|name)|title of (the )?book|name of (the )?book|books?)$/,
+        /title|book name|name of .*book/,
+      ],
+    },
+  ],
   // Narrow fields first: "Father Name" must be taken as the guardian before the student's name looks.
   students: [
     {
@@ -266,7 +302,7 @@ interface Table {
  * The header is the row that names the most fields (a title or a date line above it is skipped).
  * A student header must name the student: "Amna Khan, Grade 5, A, Main Campus" is a row, not one.
  */
-function tableFromGrid(grid: string[][], kind: ImportKind): Table | null {
+export function tableFromGrid(grid: string[][], kind: ImportKind): Table | null {
   let at = -1;
   let best = 1;
   grid.slice(0, 50).forEach((r, i) => {

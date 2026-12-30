@@ -4,6 +4,7 @@ import { apiGet, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { roleLabel } from '../role-label';
 import { PageHead } from '../ui';
+import { EditDetails } from './edit-details';
 import { NotificationPrefs } from './notification-prefs'; // os-s6
 import { SignOutAll } from './sign-out-all';
 import { SoundsSwitch } from './sounds-switch';
@@ -16,6 +17,8 @@ interface Account {
   username: string | null;
   createdAt: string | null;
   memberSince: string | null;
+  /** Owners and administrators correct their own name and email; others ask theirs. */
+  canEdit?: boolean;
   roles: { key: string; name: string; campus: string | null }[];
   signIns: string[];
 }
@@ -96,10 +99,14 @@ export default async function AccountPage() {
             <dt>Member since</dt>
             <dd>{fmtDate(a?.memberSince?.slice(0, 10) ?? null)}</dd>
           </dl>
-          <p className="hint">
-            To change your name or email, ask your administrator: they are part of your organization
-            record.
-          </p>
+          {a?.canEdit ? (
+            <EditDetails name={a.displayName} email={a.email} />
+          ) : (
+            <p className="hint">
+              To change your name or email, ask your administrator: they are part of your
+              organization record.
+            </p>
+          )}
           <ul className="settings-list">
             <li>
               <Icon name="volume" />

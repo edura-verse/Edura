@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { levelOptions } from '../../../../../lib/class-levels';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
+import { personChoices } from '../../../person-choices';
 import { Card, opts, PageHead, Pill, SideCard, Table } from '../../../ui';
 import { RollNoEdit } from './roll-no-edit';
 
@@ -157,12 +158,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
                     {
                       name: 'studentUserIds',
                       label: 'Students without a class',
-                      type: 'checks',
-                      options: opts(
-                        free ?? [],
-                        (x) => x.userId,
-                        (x) => x.name,
-                      ),
+                      type: 'searchmany',
+                      options: personChoices(free ?? []),
                     },
                   ]}
                 />
@@ -232,13 +229,9 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
               {
                 name: 'classTeacherUserId',
                 label: 'Class teacher',
-                type: 'select',
+                type: 'search',
                 defaultValue: c.classTeacherUserId ?? '',
-                options: opts(
-                  teachers,
-                  (t) => t.userId,
-                  (t) => t.name,
-                ),
+                options: personChoices(teachers),
               },
             ]}
           />

@@ -3,6 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { Combobox } from '../../../combobox';
+import { DateInput } from '../../../date-input';
+import { personChoices } from '../../person-choices';
 
 export function DelegationForm({ people }: { people: { userId: string; name: string }[] }) {
   const router = useRouter();
@@ -29,26 +32,18 @@ export function DelegationForm({ people }: { people: { userId: string; name: str
 
   return (
     <form onSubmit={onSubmit} className="inline-form form card card-body">
+      {/* biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control */}
       <label>
         Who decides for me
-        <select name="toUserId" required defaultValue="">
-          <option value="" disabled>
-            Choose a person
-          </option>
-          {people.map((p) => (
-            <option key={p.userId} value={p.userId}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <Combobox name="toUserId" required options={personChoices(people)} />
       </label>
       <label>
         From
-        <input type="date" name="fromDate" required />
+        <DateInput name="fromDate" required />
       </label>
       <label>
         Until
-        <input type="date" name="toDate" required />
+        <DateInput name="toDate" required />
       </label>
       <button className="btn" type="submit" disabled={busy}>
         {busy ? '…' : 'Hand over'}

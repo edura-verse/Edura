@@ -934,7 +934,8 @@ export const FEATURES: Feature[] = [
     title: 'Messages',
     path: 'Communication → Messages (or the messages icon in the top bar)',
     href: '/messages#new-message',
-    about: 'Private one-to-one conversations inside Edura.',
+    about:
+      'Private one-to-one conversations inside Edura, and one message to a whole group at once.',
   },
   {
     title: 'Announcements',
@@ -1387,10 +1388,9 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Policies',
-    path: 'Admin → Policies',
+    path: 'Admin → Policies (students and guardians: My Account → School Policies)',
     href: '/admin/policies',
-    perm: 'settings:read',
     about:
-      'The policy documents head office copied into this institute from the Shared Library, for example the conduct, fee or attendance policy.',
+      "Your institute's policy documents, for example the conduct, fee or attendance policy: written in Edura or attached as a file, and shown to the roles you choose.",
   },
 ];

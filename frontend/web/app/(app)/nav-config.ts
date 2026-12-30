@@ -546,7 +546,7 @@ export const NAV: NavGroup[] = [
         feature: 'franchise',
         perm: 'org:reports',
       },
-      { label: 'Policies', href: '/admin/policies', perm: 'settings:read' },
+      { label: 'Policies', href: '/admin/policies', staff: true },
       { label: 'Campuses', href: '/admin/campuses', perm: 'campuses:manage' },
       {
         label: 'Incidents',
@@ -654,6 +654,8 @@ export const NAV: NavGroup[] = [
     label: 'My Account',
     items: [
       { label: 'My Account', href: '/account', everyone: true },
+      // A school may share a policy with families too.
+      { label: 'School Policies', href: '/admin/policies', student: true, guardian: true },
       { label: 'Change Password', href: '/account/password', everyone: true },
       { label: 'Security', href: '/security', everyone: true },
       { label: 'Connected AI Apps', href: '/account/ai-apps', everyone: true },

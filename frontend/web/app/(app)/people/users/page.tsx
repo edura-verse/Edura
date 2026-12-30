@@ -1,5 +1,6 @@
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { personChoices } from '../../person-choices';
 import { Card, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Users & Roles' };
@@ -129,12 +130,10 @@ export default async function UsersPage() {
                     {
                       name: 'userId',
                       label: 'Person',
-                      type: 'select',
+                      type: 'search',
                       required: true,
-                      options: opts(
+                      options: personChoices(
                         (members ?? []).filter((m) => !m.roles.some((r) => r.key === 'owner')),
-                        (m) => m.userId,
-                        (m) => m.name,
                       ),
                     },
                     {

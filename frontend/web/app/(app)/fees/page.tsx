@@ -27,7 +27,7 @@ export default async function FeesPage() {
         </div>
         {pay?.available && pay.sandbox && (
           <p role="note" className="alert">
-            <strong>SANDBOX.</strong> Online payment here is a test: no real money moves.
+            <strong>Test mode:</strong> online payment here is a test. No real money moves.
           </p>
         )}
         {rows.length === 0 && <p className="empty-state card">No fee vouchers yet.</p>}

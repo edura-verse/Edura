@@ -118,8 +118,9 @@ export const MANUAL: Manual[] = [
       'Shows your profile, your roles, your recent sign-ins and your security settings.',
       '1. Open My Account → My Account in the left menu, or Account from the menu under your name.',
       '2. Check your details and the roles you hold.',
-      '3. Look at recent sign-ins. If you see one you do not recognise, change your password.',
-      '4. Use Sign out everywhere if you signed in on a shared or lost device.',
+      '3. Super Admins, Institute Administrators and Administrators can correct their own details here. Under Your details, change the Name and press Save name. To change the sign-in email, type the New email and Your password, press Send code, then type the 6-digit code sent to the new address and press Change my email. Everyone else asks an administrator.',
+      '4. Look at recent sign-ins. If you see one you do not recognise, change your password.',
+      '5. Use Sign out everywhere if you signed in on a shared or lost device.',
       'You stay in control of your own account and can spot misuse early.',
     ],
   },
@@ -142,6 +143,8 @@ export const MANUAL: Manual[] = [
       '3. Messages icon (next to the bell): opens your messages; a number shows how many are unread.',
       '4. Bell: a dot shows when you have new notifications. Click one to open the related page. Mark all as read clears the count.',
       "5. Campus switch (organizations with more than one campus, under your organization's name in the left menu): choose one campus, or Whole organization to see everything you are allowed to see. Switching does not extend your sign-in: you sign in again 24 hours after you first signed in.",
+      '6. Where you have to choose a person, type a name, class, roll number or employee ID: the list narrows as you type, is grouped into Students, Staff and Guardians, and shows enough to tell two people of the same name apart.',
+      "7. Dates are picked from Edura's own calendar and shown like 24 Dec 2026; times are chosen as hour, minutes and AM or PM. Dates and times are Pakistan time.",
       'Everything is two clicks away, and search saves you from scrolling through long lists.',
     ],
   },
@@ -336,7 +339,7 @@ export const MANUAL: Manual[] = [
       "Your organization's basic details and rules that the rest of Edura uses.",
       '1. Open Admin → Settings. It has two tabs: Organization details (this page) and Branding (name, logo and colour; see 5.3).',
       '2. Fill in address, city, phone and email (these appear on receipts and reports). The ones given at registration are already there.',
-      '3. Pick your time zone, currency and language.',
+      '3. Pick your time zone and currency from their lists: type a city or a region, or a currency code or name. Only what is on the list can be saved. Once you have fee vouchers, ledger entries or payroll, Edura warns you before the currency changes, because the amounts already recorded are not converted. Then pick the language.',
       '4. Tick your working days, set the passing percentage and the library fine per late day.',
       '5. Save.',
       '6. Your name, logo and colour are on the Branding tab; fee vouchers use them too. The bank account or payment note printed on vouchers is set by the Super Admin in Admin → Organization, under Where families pay.',
@@ -445,9 +448,10 @@ export const MANUAL: Manual[] = [
       '6. Press Post quote. If an earlier quote of the same campus is not approved yet, Edura first asks Have you paid your earlier quote? Choose No, not paid yet to add the new students to that quote: you get one quote, one total and one payment to make, instead of several. Choose Yes, it is paid to post a new quote only for the new students, or Keep them as a separate quote anyway. If several quotes are waiting, pick which one you mean. A quote Edura returned is not offered: fix it on its own page first.',
       "7. Merging re-prices the whole quote at today's price and sends it for approval again. A campus administrator can only merge into a quote still waiting for the super admin; once the super admin has sent a quote on to Edura, only the super admin can merge into it. You can add more students to a quote until it is approved.",
       '8. People → Quotes lists everything you buy from Edura, each with its code: student quotes and plan upgrades (see 5.5). A plan upgrade is paid and approved like a quote, but it has no students on it and cannot be merged into.',
-      '9. Or: add students one by one (see 6.2), then open People → Quotes, tick the waiting students and create a quote.',
-      "10. Forward the quote to Edura. The quote then shows how to pay (Edura's QR code or payment details). Pay, then under Proof of payment choose a screenshot or PDF of the payment (PNG, JPEG or PDF, up to 2 MB); View shows what you uploaded. If Edura has not set up its payment details, the quote says so and offers to contact Edura support instead.",
-      '11. When Edura approves the quote, the students and guardians can sign in. If Edura sends a quote back, it shows the reason; fix it and forward again.',
+      '9. Imported students: when a file is imported and the students have to wait for payment, Edura makes the quote for them straight away (see 6.3). The Students page shows how many free trial places are left.',
+      '10. Or: add students one by one (see 6.2), then open People → Quotes, tick the waiting students and create a quote.',
+      "11. Forward the quote to Edura. The quote then shows how to pay (Edura's QR code or payment details). Pay, then under Proof of payment choose a screenshot or PDF of the payment (PNG, JPEG or PDF, up to 2 MB); View shows what you uploaded. If Edura has not set up its payment details, the quote says so and offers to contact Edura support instead.",
+      '12. When Edura approves the quote, the students and guardians can sign in. If Edura sends a quote back, it shows the reason; fix it and forward again.',
       'You can try Edura with real students before paying, you only pay for students who are actually enrolled, and you can see exactly what each quote covers.',
       'Tip: If students on a quote stay unpaid for more than 24 hours, owners and campus administrators see a reminder when they sign in. It shows how to pay, or says so if Edura has not set up its payment details yet.',
     ],
@@ -469,9 +473,10 @@ export const MANUAL: Manual[] = [
       'Where: Admin → Audit Log',
       'A permanent record of important actions, written as plain sentences: who did what, and when. For example Ayesha recorded a payment of PKR 5,000 on voucher 100015 or Bilal changed Maths marks in Mid-term: Sara 38 → 42. Where something was changed, the sentence says what it was and what it became. Edura records fees and payments, income and expenses, exam marks and results, changes to student and staff profiles, letters, custom fields, sign-in and security, plan and settings changes, and API keys and webhooks. Nobody, not even an administrator, can edit or delete it.',
       '1. Open Admin → Audit Log. The newest entries come first, each with its time, the sentence and the campus.',
-      '2. To narrow the list, choose an Area (Fees, Finance, Results and marks, People, Sign-in and security, Settings and plan, Courses and learning or Other), a Person (the list holds the people who changed something recently, the most recent first) and a From and To date, then press Show. Clear removes the filters.',
-      '3. The page shows the latest 100 entries. Press Older entries at the bottom to see the next ones; your filters stay on.',
-      "4. To follow one record, open its History section: it is at the bottom of a student's page, a staff member's page and a fee voucher for anyone who may read the audit log, and lists only the entries about that record. For a student it also includes their fee vouchers and marks.",
+      '2. Who sees what: the Super Admin and Institute Administrators see the whole log. Anyone else with the audit permission, such as a campus administrator or principal, sees only what happened in their own campus, never organization-wide entries, and the page says so. An entry about an incident is shown only to the person who reported it, its reviewer and people who manage incidents. Teachers, students and guardians cannot open the log.',
+      '3. To narrow the list, choose an Area (Fees, Finance, Results and marks, People, Sign-in and security, Settings and plan, Courses and learning or Other), a Person (the list holds the people who changed something recently, the most recent first) and a From and To date, then press Show. Clear removes the filters.',
+      '4. The page shows the latest 100 entries. Press Older entries at the bottom to see the next ones; your filters stay on.',
+      "5. To follow one record, open its History section: it is at the bottom of a student's page, a staff member's page and a fee voucher for anyone who may read the audit log, and lists only the entries about that record. For a student it also includes their fee vouchers and marks.",
       'Builds trust and settles questions quickly, because every important change can be traced to a person, with what it was before.',
       "Tip: Entries made before this wording was introduced may read less clearly, because they did not keep the old and new values. The Overview page's Recent activity uses the same sentences. Also in the mobile app: a History section on the student profile and on a fee voucher.",
     ],
@@ -563,7 +568,7 @@ export const MANUAL: Manual[] = [
       'Where: Admin → Custom Fields',
       'Lets you add your own details to student and staff profiles, such as blood group, B-Form number or transport route. Each field has a name and a type: text, number, date, yes or no, or a choice from a list. You can have up to 30 fields for students and 30 for staff.',
       '1. Open Admin → Custom Fields. Student fields and Staff fields are two separate lists.',
-      '2. Under Add a field, type the name and choose the type. For a choice, type the choices one per line (at least two). Tick Must be filled in if every new person needs it, then press Add field.',
+      '2. Under Add a field, type the name and choose the type. The form then asks only what that type needs: for text, the longest answer and whether it takes more than one line; for a number, the smallest, largest, decimal places and unit; for a date, the earliest, latest and default date; for yes or no, the default answer; for a choice, the choices one per line (at least two). How it will look shows the field as people will see it. Tick Must be filled in if every new person needs it, then press Add field.',
       '3. The field now appears when you add a student or staff member, and on their profile, where administrators can fill it in or change it. People who can only view a profile see the filled-in values under More details.',
       '4. Use Up and Down to change the order. Archive hides a field from the forms but keeps the values already saved; Restore brings it back.',
       '5. To print a field in a letter, write its code from the In letters column, such as {{custom.blood_group}}, in a letter template (see 6.14).',
@@ -710,12 +715,14 @@ export const MANUAL: Manual[] = [
       '1. Press Import students on the Students page or in the Student Store, or open Import, export and bulk actions and choose Import students or Import staff (Import staff is also on the Staff page).',
       '2. Upload your Excel, CSV or PDF file. The columns can be in any order and under your own names, for example Father Name, Contact No or E-mail ID: Edura works out which is which. It reads tables, plain lists and forms with one person on each page.',
       "3. A student list needs only each student's name; Download a sample file shows the four-column layout (name, class, section, campus). Guardian name, email and mobile number are optional: a student with no guardian email gets a guardian username login (username.parent). If the list has no usernames, Edura makes one from each name. The admission number, gender, date of birth and address are saved too when the file has them.",
-      '4. Edura matches each class, section and campus in the file to yours, even when spelled differently (for example Grade 5 and Class 5). Odd spellings are matched with AI. Check each match on the review page and change it with the drop-down if it is wrong; rows with no match need a class chosen.',
-      '5. A student whose name is already in the same class is flagged. Tick the row to add them anyway, or leave it to skip.',
-      "6. A staff list needs each person's name and email. The role comes from the file's role or designation when it matches one of your roles; otherwise you choose the role, and the monthly salary, for the rows that do not give one.",
-      '7. The list Edura read opens on its own page. Look over it and how each column was understood, then press Check the file. Every row is checked and any problems are shown, without saving anything. Upload another file takes you back.',
-      '8. Confirm the import. A student list is added all together or not at all: if any row has a problem, nothing is added until you fix it. Staff rows with problems are skipped. Download the temporary passwords (a sheet with each username and password, for students and guardians); they are shown only now.',
-      '9. During a free trial, a list that fits in the places left is added free and those students can sign in at once. Otherwise new students wait for payment: add them to a quote so they become active. Staff can sign in straight away.',
+      '4. Edura matches each class, section and campus in the file to yours, even when spelled differently (for example Grade 5 and Class 5). Odd spellings are matched with AI. The level and the section must both match: a section your class does not have is left unmatched. Check each match on the review page and choose a class from the drop-down where one is needed. A row whose class is not found is not imported unless you tick Also import students whose class is not found, with no class.',
+      '5. Before you upload, the page tells you how many free trial places are left. The trial takes a whole list or none of it: if the list is bigger than the places left, every student in it waits for payment.',
+      '6. A student whose name is already in the same class is flagged. Tick the row to add them anyway, or leave it to skip.',
+      "7. A staff list needs each person's name and email. The role comes from the file's role or designation when it matches one of your roles; otherwise you choose the role, and the monthly salary, for the rows that do not give one.",
+      '8. The list Edura read opens on its own page. Look over it and how each column was understood, then press Check the file. Every row is checked and any problems are shown, without saving anything. Upload another file takes you back.',
+      "9. Rows with a problem are listed in groups by reason, each naming the student and the class, for example Grade 1 · A is full (3 of 3 places used) or section 'B' does not exist for class 'Grade 1'. Row numbers count the students in your file, not the header line. Download the rows that failed (CSV) to fix them and import just those.",
+      '10. Press Add ... students. The rows with problems are skipped and all the others are added together. Download the temporary passwords (a sheet with each username and password, for students and guardians); they are shown only now.',
+      "11. During a free trial, a list that fits in the places left is added free and those students can sign in at once. Otherwise they wait for payment and Edura makes the quote for them: the result shows its code, and See the quotes opens it. A Super Admin's quote goes straight to Edura; a campus administrator's waits for the Super Admin to send it on. Staff can sign in straight away.",
       'Move a whole institute into Edura in minutes instead of typing each person.',
       "Tip: A student file can hold up to 2,000 students, and a staff file up to 300 people; either can be up to 5 MB and 300 pages. A scanned page (a photo of paper) has no text to read, so upload the original file. Password-protected or secured PDFs cannot be read; save an unprotected copy first. Rows beyond your plan's student or teacher limit are flagged when you check the file and are not added. If the file has no column for a required detail, Edura tells you which one. Import each list once: a student list with no usernames gets new usernames every time. If you import it again, its students are flagged as already in their class; leave them unticked so they are not added twice.",
     ],
@@ -1401,8 +1408,10 @@ export const MANUAL: Manual[] = [
       'Where: Academics → Library',
       'A catalogue of your books, with how many copies you own, who has borrowed them and late fines.',
       '1. Add a book with title, author and number of copies.',
-      "2. Lend a book to an active student or staff member and set the return date. Inside a campus, only that campus's people (and staff for the whole organization) are listed.",
-      '3. When it comes back, choose Mark returned. Any fine is worked out automatically: days late × the daily fine in Settings (default PKR 5).',
+      '2. Import books adds a whole catalogue from Excel (.xlsx) or CSV, up to 2,000 books. Download the template, or use your own columns: choose which column is which, press to check the file, then import. Books are matched by ISBN, or by title and author when there is no ISBN, so a book already there is updated, not added twice. Copies is the total you hold. Rows that cannot be imported are listed with the reason.',
+      '3. Export to Excel or Export CSV downloads the catalogue with copies held, on loan and available.',
+      "4. Lend a book to an active student or staff member (search by name, class, roll number or employee ID) and set the return date. Inside a campus, only that campus's people (and staff for the whole organization) are listed.",
+      '5. When it comes back, choose Mark returned. Any fine is worked out automatically: days late × the daily fine in Settings (default PKR 5).',
       'You always know where every book is, and fines are fair and consistent.',
       'Tip: Two librarians can never lend the last copy of a book twice at the same moment.',
     ],
@@ -1420,9 +1429,10 @@ export const MANUAL: Manual[] = [
     lines: [
       'Where: Academics → Homework',
       'Teachers set homework for a class. Students hand it in online. Teachers mark it.',
-      '1. Teacher: choose Assign homework, pick the class, write the task, add links and set a due date.',
+      '1. Teacher: choose Assign homework, pick the class, write the task, add links and set a due date. The due date starts on the next working day; it cannot be in the past or after the academic year ends.',
       '2. Student: open the homework and submit before the due date. Late work is still accepted and marked as late.',
-      '3. Teacher: open the submissions, give a mark and feedback. Once marked, it is final.',
+      '3. Teacher: open the homework. A table has one row per student with their Status, Mark, Feedback and Submission, and counts of who has handed in, who has not and who is graded; homework past its date shows Overdue. For work handed in on paper, set the status to handed in. Give a mark and feedback and press Save on that row. You can correct a mark later; once marked, the student can no longer change their answer.',
+      '4. Edit changes the homework and Delete removes it.',
       'No lost notebooks or "I forgot" excuses. Guardians can see what is due.',
     ],
   },
@@ -2898,17 +2908,20 @@ export const MANUAL: Manual[] = [
     asks: [
       'Messages',
       'Communication → Messages (or the messages icon in the top bar)',
-      'Private one-to-one conversations inside Edura.',
+      'Private one-to-one conversations inside Edura, and one message to a whole group at once.',
       'Besides text you can send photos, videos, documents and voice messages, like WhatsApp.',
     ],
     lines: [
       'Where: Communication → Messages (or the messages icon in the top bar)',
-      'Private one-to-one conversations inside Edura. Besides text you can send photos, videos, documents and voice messages, like WhatsApp.',
+      'Private one-to-one conversations inside Edura, and one message to a whole group at once. Besides text you can send photos, videos, documents and voice messages, like WhatsApp.',
       '1. Open Messages and choose New message.',
       '2. Choose the person and write. Unread messages show a count.',
-      '3. To send a file, click the paperclip next to the message box and choose Document (PDF, Word, Excel, PowerPoint, text), Photos & videos, Camera (phones and tablets) or Audio. You can pick several; check them, add a caption if you like, then press send. Each file arrives as its own message.',
-      '4. To send a voice message, leave the message box empty and tap the microphone. Speak, then tap send (or the bin to cancel). A voice message can be up to 5 minutes long. The first time, your browser asks to use the microphone: choose Allow.',
-      '5. Photos and videos open inside the chat; tap a photo to see it full size. Documents download when you click them.',
+      '3. Staff: to write to many people, choose the A group tab and pick a class or section, its guardians, a year group, all staff, guardians or students, everyone with a role, or one of your lists; you are offered only the groups you may write to. Edura shows how many people will get it before you send. Each person gets it as their own private chat, so replies come only to you.',
+      '4. On My lists you can save your own groups, for a team, a trip or a committee. Only you see them.',
+      '5. To send a file, click the paperclip next to the message box and choose Document (PDF, Word, Excel, PowerPoint, text), Photos & videos, Camera (phones and tablets) or Audio. You can pick several; check them, add a caption if you like, then press send. Each file arrives as its own message.',
+      '6. To send a voice message, leave the message box empty and tap the microphone. Speak, then tap send (or the bin to cancel). A voice message can be up to 5 minutes long. The first time, your browser asks to use the microphone: choose Allow.',
+      '7. Photos and videos open inside the chat; tap a photo to see it full size. Documents download when you click them.',
+      '8. If a message or file does not send, you stay on the page, what you wrote is kept and the reason is shown. Where file sending is not set up, the paperclip and microphone are switched off and the page says so; text messages still work.',
       'Safe, recorded communication without sharing personal phone numbers. Files and voice messages are kept with the chat like any other message.',
       'Tip: Size limits: photos 5 MB (large photos are made smaller for you), videos 20 MB (about 1 to 2 minutes), audio 8 MB, documents 10 MB. Programs, web pages and zip files cannot be sent.',
     ],
@@ -2945,7 +2958,7 @@ export const MANUAL: Manual[] = [
     lines: [
       'Where: Admin → Incidents',
       'Records behaviour, safety, bullying and other incidents, and tracks them until they are resolved.',
-      '1. Open Admin → Incidents and report the incident with details.',
+      '1. Open Admin → Incidents and report the incident with details. Search for the student or staff member involved by name, class, roll number or employee ID, and name any others or witnesses in the box below.',
       "2. An administrator chooses Assign a reviewer. Inside a campus, only that campus's people (and staff for the whole organization) can be chosen.",
       '3. The reviewer moves it through its stages and writes the resolution before closing it.',
       'Serious matters are never forgotten, and there is a clear record of how each one was handled.',
@@ -3135,7 +3148,7 @@ export const MANUAL: Manual[] = [
       '1. Open Communication → Provider Settings.',
       '2. For each channel, enter the details from your provider and switch it on. A saved password or token is never shown again; to change it, enter a new one. A channel that shows Not ready is missing something.',
       '3. Under Automatic messages choose how many days before and after the due date fee reminders go, and which channels, besides the app, fee reminders and absence alerts also use.',
-      '4. A Sandbox channel only pretends to send, so you can practise. Every page that uses it shows a SANDBOX banner, and it is refused on the live Edura service.',
+      '4. A channel set to Test mode only pretends to send, so you can practise. Every page that uses it says so, and it is refused on the live Edura service. A channel with no provider to choose shows Not available: there is nothing to set up.',
       '5. Push notifications to phones are not available yet.',
       'Reminders go out on time without anyone remembering to send them, and your provider keys stay secret.',
       'Tip: Email needs a sending domain verified with the provider; WhatsApp needs an approved Meta business account and templates; SMS needs a provider chosen by your organization. Until then those channels show Not ready and messages use the app only.',
@@ -4196,21 +4209,20 @@ export const MANUAL: Manual[] = [
   },
   {
     id: 'm18.8',
-    perm: 'settings:read',
     title: 'Policies',
     asks: [
       'Policies',
-      'Admin → Policies',
-      'The policy documents head office copied into this institute from the Shared Library, for example the conduct, fee or attendance policy.',
-      'Read only.',
+      'Admin → Policies (students and guardians: My Account → School Policies)',
+      "Your institute's policy documents, for example the conduct, fee or attendance policy: written in Edura or attached as a file, and shown to the roles you choose.",
+      'Policies head office copied from the Shared Library appear here too.',
     ],
     lines: [
-      'Where: Admin → Policies',
-      'The policy documents head office copied into this institute from the Shared Library, for example the conduct, fee or attendance policy. Read only.',
-      '1. Open Admin → Policies.',
-      '2. Read the policy. The date shows when head office sent it.',
-      'Everyone in the institute reads the same policy as the rest of the organization.',
-      'Tip: Only an organization with head-office features sees policies arrive here; an organization with one institute has nothing to receive.',
+      'Where: Admin → Policies (students and guardians: My Account → School Policies)',
+      "Your institute's policy documents, for example the conduct, fee or attendance policy: written in Edura or attached as a file, and shown to the roles you choose. Policies head office copied from the Shared Library appear here too.",
+      '1. Open Admin → Policies and use Add a policy: give it a title, write the text or attach a PDF, Word file or picture (up to 2 MB), tick Who can see it and press Publish. With nothing ticked, all staff see it.',
+      '2. New version replaces the text or file; Earlier versions keeps the old ones to read. Who sees it changes the roles, and Delete removes the policy.',
+      '3. Everyone else opens the same page (students and guardians find it under My Account) and reads the policies shared with their role.',
+      'Everyone reads the same, current policy, and you can show what it said before.',
     ],
   },
   {
@@ -5361,7 +5373,31 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-345',
+    id: 'qr-345',
+    perm: 'library:manage',
+    title: 'Import a list of books',
+    asks: ['Import a list of books', 'how do I import a list of books'],
+    lines: ['Go to: Academics → Library → Import books', 'Usually done by: Librarian'],
+  },
+  {
+    id: 'qr-346',
+    role: 'staff',
+    title: 'Send one message to a whole class',
+    asks: ['Send one message to a whole class', 'how do I send one message to a whole class'],
+    lines: ['Go to: Communication → Messages → New message → A group', 'Usually done by: Staff'],
+  },
+  {
+    id: 'qr-347',
+    perm: 'settings:manage',
+    title: 'Change my own name or sign-in email',
+    asks: ['Change my own name or sign-in email', 'how do I change my own name or sign-in email'],
+    lines: [
+      'Go to: My Account → My Account → Your details',
+      'Usually done by: Owner, administrators',
+    ],
+  },
+  {
+    id: 'gk-348',
     title: 'Admissions',
     asks: ['Admissions'],
     lines: [
@@ -5369,7 +5405,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-346',
+    id: 'gk-349',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
@@ -5377,7 +5413,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-347',
+    id: 'gk-350',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -5385,7 +5421,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-348',
+    id: 'gk-351',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -5393,7 +5429,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-349',
+    id: 'gk-352',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
@@ -5401,7 +5437,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-350',
+    id: 'gk-353',
     title: 'Urdu on certificates',
     asks: ['Urdu on certificates'],
     lines: [
@@ -5409,13 +5445,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-351',
+    id: 'gk-354',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-352',
+    id: 'gk-355',
     title: 'Updates',
     asks: ['Updates'],
     lines: [
@@ -5423,7 +5459,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-353',
+    id: 'gk-356',
     title: 'Sounds',
     asks: ['Sounds'],
     lines: [
@@ -5431,7 +5467,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-354',
+    id: 'gk-357',
     title: 'Read aloud',
     asks: ['Read aloud'],
     lines: [
@@ -5439,7 +5475,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-355',
+    id: 'gk-358',
     title: 'Cookies',
     asks: ['Cookies'],
     lines: [
@@ -5447,7 +5483,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-356',
+    id: 'gk-359',
     title: 'Payroll',
     asks: ['Payroll'],
     lines: [
@@ -5455,7 +5491,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-357',
+    id: 'gk-360',
     title: 'Inventory',
     asks: ['Inventory'],
     lines: [
@@ -5463,7 +5499,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-358',
+    id: 'gk-361',
     title: 'Integrations',
     asks: ['Integrations'],
     lines: [
@@ -5471,7 +5507,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-359',
+    id: 'gk-362',
     title: 'Leave and HR',
     asks: ['Leave and HR'],
     lines: [
@@ -5479,7 +5515,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-360',
+    id: 'gk-363',
     title: 'Exited staff',
     asks: ['Exited staff'],
     lines: [
@@ -5487,7 +5523,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-361',
+    id: 'gk-364',
     title: 'AI teacher tools',
     asks: ['AI teacher tools'],
     lines: [
@@ -5495,7 +5531,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-362',
+    id: 'gk-365',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [

@@ -86,6 +86,20 @@ export const RESERVED = new Set([
   'staging',
   'static',
   'test',
+  'ai',
+  'appraisals',
+  'approvals',
+  'discussions',
+  'family',
+  'hr',
+  'learn',
+  'learning',
+  'leave',
+  'messages',
+  'pathways',
+  'payroll',
+  'play',
+  'quizzes',
 ]);
 
 const signupBody = z

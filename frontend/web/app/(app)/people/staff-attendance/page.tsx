@@ -1,8 +1,10 @@
 import { todayPk } from '../../../../lib/format';
 import { hint, hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { CheckInButtons, type MyDay } from '../../attendance-prompt';
 import { ActionButton, DataForm } from '../../kit';
+import { personChoices } from '../../person-choices';
 import { Card, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Staff Attendance' };
@@ -166,13 +168,9 @@ export default async function StaffAttendancePage({
                     {
                       name: 'userId',
                       label: 'Staff member',
-                      type: 'select',
+                      type: 'search',
                       required: true,
-                      options: opts(
-                        staff,
-                        (x) => x.userId,
-                        (x) => x.name,
-                      ),
+                      options: personChoices(staff),
                     },
                     {
                       name: 'date',
@@ -201,7 +199,7 @@ export default async function StaffAttendancePage({
             <input type="hidden" name="month" value={month} />
             <label>
               Date
-              <input type="date" name="day" defaultValue={day} />
+              <DateInput name="day" defaultValue={day} />
             </label>
             <button className="btn" type="submit" {...hintProps('attendance.staff.day')}>
               Show

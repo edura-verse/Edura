@@ -1,11 +1,41 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { Actor } from '../../../platform/authz/actor.js';
+import type { Tx } from '../../../platform/db/db.js';
 import { Db } from '../../../platform/db/db.js';
-import { memberInScope, roleApplies, TenantService } from '../../../platform/db/tenant-service.js';
+import { memberInScope, TenantService } from '../../../platform/db/tenant-service.js';
 import { AppError } from '../../../platform/errors/app-error.js';
+import { csvOf, type ExportColumn } from '../../../platform/export/table-export.js';
+import { buildXlsx } from '../../../platform/export/xlsx.js';
 import { todayFor } from '../../academics/application/academics.service.js';
+import { personOptions } from '../../people/application/person-options.js';
 import { books } from '../infrastructure/schema.js';
+import { readBookFile, readIsbn } from './book-file.js';
+
+export interface BookRow {
+  isbn?: string;
+  title?: string;
+  author?: string;
+  publisher?: string;
+  category?: string;
+  copies?: string;
+}
+
+export interface BookImportLine {
+  /** 1 is the first line under the column names. */
+  row: number;
+  title: string;
+  isbn: string | null;
+  action: 'add' | 'update' | 'unchanged' | 'error';
+  copies?: number;
+  /** Copies held before an update. */
+  was?: number;
+  message?: string;
+}
+
+const LIMITS = { title: 200, author: 100, publisher: 100, category: 60 } as const;
+const sameBook = (title: string, author: string | null | undefined) =>
+  `${title.trim().toLowerCase()}|${(author ?? '').trim().toLowerCase()}`;
 
 @Injectable()
 export class LibraryService extends TenantService {
@@ -184,18 +214,218 @@ export class LibraryService extends TenantService {
     });
   }
 
+  /** The column names an import reads without being told. */
+  template(format: 'csv' | 'xlsx') {
+    const head = ['ISBN', 'Title', 'Author', 'Publisher', 'Category', 'Copies held'];
+    return format === 'csv' ? `\uFEFF${head.join(',')}\r\n` : buildXlsx('Books', [head]);
+  }
+
+  readImport(bytes: Uint8Array) {
+    if (bytes.length > 5 * 1024 * 1024) throw new AppError('PAYLOAD_TOO_LARGE');
+    return readBookFile(bytes);
+  }
+
+  /**
+   * Adds new books and updates the ones already in this campus's catalogue: matched on ISBN, or on
+   * title and author for a row or a book with no ISBN. `copies` is the total the library holds, so
+   * importing the same file twice changes nothing the second time. A row with a problem is left
+   * out and reported; the others go in.
+   */
+  importBooks(actor: Actor, rows: BookRow[], dryRun: boolean) {
+    return this.tenant(actor, async (tx) => {
+      const a = await this.inOneCampus(tx, actor);
+      const held = (
+        await tx.execute<{
+          id: string;
+          isbn: string | null;
+          title: string;
+          author: string | null;
+          publisher: string | null;
+          category: string | null;
+          copies: number;
+          out: number;
+        }>(sql`
+          select b.id, b.isbn, b.title, b.author, b.publisher, b.category, b.copies,
+            (select count(*)::int from book_loans l where l.book_id = b.id and l.returned_on is null) as out
+          from books b ${dryRun ? sql`` : sql`for update of b`}`)
+      ).rows;
+      type Held = (typeof held)[number];
+      const byIsbn = new Map<string, Held>();
+      const byName = new Map<string, Held[]>();
+      for (const b of held) {
+        const isbn = b.isbn ? readIsbn(b.isbn) : null;
+        if (b.isbn) byIsbn.set(isbn && 'key' in isbn ? isbn.key : b.isbn, b);
+        const n = sameBook(b.title, b.author);
+        byName.set(n, [...(byName.get(n) ?? []), b]);
+      }
+
+      const seen = new Map<string, number>();
+      const adds: (typeof books.$inferInsert)[] = [];
+      const updates: { id: string; values: Partial<typeof books.$inferInsert> }[] = [];
+
+      /** What this row would do; queues the insert or update it needs. */
+      const judge = (r: BookRow, row: number): BookImportLine => {
+        const title = r.title?.trim() ?? '';
+        const fail = (message: string): BookImportLine => ({
+          row,
+          title,
+          isbn: r.isbn?.trim() || null,
+          action: 'error',
+          message,
+        });
+        if (!title) return fail('no title');
+        for (const [field, max] of Object.entries(LIMITS))
+          if ((r[field as keyof BookRow]?.trim().length ?? 0) > max)
+            return fail(`the ${field} is longer than ${max} characters`);
+        const isbn = readIsbn(r.isbn ?? '');
+        if (isbn && 'error' in isbn) return fail(isbn.error);
+        const text = r.copies?.trim() ?? '';
+        if (text && !/^\d+(\.0+)?$/.test(text))
+          return fail(`copies "${text}" is not a whole number`);
+        const copies = text ? Number(text) : undefined;
+        if (copies !== undefined && copies > 1000) return fail('copies can be at most 1,000');
+
+        const name = sameBook(title, r.author);
+        const key = isbn ? isbn.key : name;
+        const first = seen.get(key);
+        if (first) return fail(`same book as row ${first}: put its total copies on one row`);
+        seen.set(key, row);
+
+        const named = byName.get(name) ?? [];
+        // With an ISBN, a book typed in earlier without one is the same book: give it the ISBN.
+        const matches = isbn
+          ? byIsbn.has(isbn.key)
+            ? [byIsbn.get(isbn.key) as Held]
+            : named.filter((b) => !b.isbn)
+          : named;
+        if (matches.length > 1)
+          return fail('two books in the catalogue have this title and author: add the ISBN');
+        const found = matches[0];
+        const given = {
+          author: r.author?.trim() || null,
+          publisher: r.publisher?.trim() || null,
+          category: r.category?.trim() || null,
+        };
+
+        if (!found) {
+          if (copies === 0) return fail('a new book needs at least 1 copy');
+          adds.push({
+            institutionId: a.institutionId,
+            isbn: isbn?.value ?? null,
+            title,
+            ...given,
+            copies: copies ?? 1,
+          });
+          return {
+            row,
+            title,
+            isbn: isbn?.value ?? null,
+            action: 'add',
+            copies: copies ?? 1,
+          };
+        }
+
+        const total = copies ?? found.copies;
+        if (total < found.out)
+          return fail(
+            `${found.out} ${found.out === 1 ? 'copy is' : 'copies are'} on loan, so copies cannot be ${total}`,
+          );
+        const values: Partial<typeof books.$inferInsert> = {};
+        if (title !== found.title) values.title = title;
+        for (const f of ['author', 'publisher', 'category'] as const)
+          if (given[f] && given[f] !== found[f]) values[f] = given[f];
+        if (isbn && !found.isbn) values.isbn = isbn.value;
+        if (total !== found.copies) values.copies = total;
+        const changed = Object.keys(values).length > 0;
+        if (changed) updates.push({ id: found.id, values });
+        return {
+          row,
+          title,
+          isbn: isbn?.value ?? found.isbn,
+          action: changed ? 'update' : 'unchanged',
+          copies: total,
+          was: found.copies,
+        };
+      };
+      const lines = rows.map((r, i) => judge(r, i + 1));
+
+      const count = (action: BookImportLine['action']) =>
+        lines.filter((l) => l.action === action).length;
+      const result = {
+        total: rows.length,
+        add: count('add'),
+        update: count('update'),
+        unchanged: count('unchanged'),
+        errors: count('error'),
+        rows: lines,
+        imported: !dryRun,
+      };
+      if (dryRun) return result;
+      for (let i = 0; i < adds.length; i += 500)
+        await tx.insert(books).values(adds.slice(i, i + 500));
+      for (const u of updates) await tx.update(books).set(u.values).where(eq(books.id, u.id));
+      if (adds.length || updates.length)
+        await this.audit(tx, a, 'library.books_imported', 'book', undefined, {
+          added: adds.length,
+          updated: updates.length,
+        });
+      return result;
+    });
+  }
+
+  /** A catalogue belongs to one campus. With only one, there is nothing to ask. */
+  private async inOneCampus(tx: Tx, a: Actor): Promise<Actor> {
+    if ('campusId' in a.campus) return a;
+    const all = (await tx.execute<{ id: string }>(sql`select id from campuses limit 2`)).rows;
+    const only = all.length === 1 ? all[0]?.id : undefined;
+    if (!only) throw new AppError('CAMPUS_NOT_SELECTED');
+    await tx.execute(sql`select set_config('app.campus_id', ${only}, true)`);
+    return { ...a, campus: { campusId: only } };
+  }
+
+  /** The whole catalogue with what is held and on loan; the columns read straight back in. */
+  export(a: Actor, format: 'csv' | 'xlsx') {
+    return this.tenant(a, async (tx) => {
+      const rows = (
+        await tx.execute<{
+          isbn: string | null;
+          title: string;
+          author: string | null;
+          publisher: string | null;
+          category: string | null;
+          copies: number;
+          out: number;
+          campus: string | null;
+        }>(sql`
+          select b.isbn, b.title, b.author, b.publisher, b.category, b.copies, c.name as campus,
+            (select count(*)::int from book_loans l where l.book_id = b.id and l.returned_on is null) as out
+          from books b left join campuses c on c.id = b.campus_id
+          order by c.name, b.title, b.id`)
+      ).rows;
+      type R = (typeof rows)[number];
+      const cols: ExportColumn<R>[] = [
+        { header: 'ISBN', value: (r) => r.isbn },
+        { header: 'Title', value: (r) => r.title },
+        { header: 'Author', value: (r) => r.author },
+        { header: 'Publisher', value: (r) => r.publisher },
+        { header: 'Category', value: (r) => r.category },
+        { header: 'Copies held', value: (r) => r.copies },
+        { header: 'On loan', value: (r) => r.out },
+        { header: 'Available', value: (r) => r.copies - r.out },
+      ];
+      if (new Set(rows.map((r) => r.campus)).size > 1)
+        cols.push({ header: 'Campus', value: (r) => r.campus });
+      return format === 'csv'
+        ? csvOf(cols, rows)
+        : buildXlsx('Library', [
+            cols.map((c) => c.header),
+            ...rows.map((r) => cols.map((c) => c.value(r) ?? null)),
+          ]);
+    });
+  }
+
   /** People who can borrow: active students and staff. */
   borrowers(a: Actor) {
-    return this.tenant(
-      a,
-      async (tx) =>
-        (
-          await tx.execute<{ id: string; name: string; kind: string }>(sql`
-          select distinct m.user_id as id, u.display_name as name, case when r.key = 'student' then 'student' else 'staff' end as kind
-          from memberships m join users u on u.id = m.user_id join membership_roles mr on mr.membership_id = m.id and ${roleApplies('mr')}
-          join roles r on r.id = mr.role_id and r.institution_id = m.institution_id
-          where m.status = 'active' and r.key <> 'guardian' and ${memberInScope('m')} order by 2`)
-        ).rows,
-    );
+    return this.tenant(a, (tx) => personOptions(tx, ['student', 'staff']));
   }
 }

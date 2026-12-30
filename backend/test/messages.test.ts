@@ -426,7 +426,13 @@ describe('campus administrators, messages to a role, and super admin review', ()
     ).toBe(true);
     expect(await unread(WB.s1.cookie)).toBe(0); // another school is never reached
 
-    expect(await options(W.teacher.cookie)).toEqual({ roles: [], campuses: [] });
+    // A teacher has no whole-school choices: only their own classes and lists.
+    expect(await options(W.teacher.cookie)).toMatchObject({
+      everyone: false,
+      roles: [],
+      campuses: [],
+      years: [],
+    });
     expect(
       (
         await h.call('POST', '/messages/broadcast', W.teacher.cookie, {

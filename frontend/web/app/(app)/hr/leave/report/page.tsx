@@ -1,5 +1,6 @@
 import { fmtDate, todayPk } from '../../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../../lib/session';
+import { DateInput } from '../../../../date-input';
 import { PageHead, Table } from '../../../ui';
 import { daysText } from '../../hr-ui';
 
@@ -46,11 +47,11 @@ export default async function LeaveReport({
       <form method="get" className="inline-form form card card-body">
         <label>
           From
-          <input type="date" name="from" defaultValue={from} />
+          <DateInput name="from" defaultValue={from} />
         </label>
         <label>
           To
-          <input type="date" name="to" defaultValue={to} />
+          <DateInput name="to" defaultValue={to} />
         </label>
         <label>
           Balance year

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { pkr, todayPk } from '../../../../../lib/format';
 import { apiGet, can } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
+import { personChoices } from '../../../person-choices';
 import { ActionLink, Card, opts, PageHead, Pill, Stat, Table } from '../../../ui';
 import { monthLabel, newKey, payrollPage, StatusPill, WARNINGS } from '../../shared';
 
@@ -236,13 +237,9 @@ export default async function RunReview({ params }: { params: Promise<{ id: stri
                 {
                   name: 'userId',
                   label: 'Staff member',
-                  type: 'select',
+                  type: 'search',
                   required: true,
-                  options: opts(
-                    staff,
-                    (p) => p.userId,
-                    (p) => p.name,
-                  ),
+                  options: personChoices(staff),
                 },
                 {
                   name: 'kind',

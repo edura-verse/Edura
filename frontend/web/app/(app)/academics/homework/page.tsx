@@ -86,6 +86,9 @@ export default async function HomeworkPage() {
     );
   }
   const admin = can(s, 'academics:manage');
+  const dates = await apiGet<{ today: string; max: string | null; suggested: string }>(
+    '/homework/dates',
+  );
   const [list, classes, subjects] = await Promise.all([
     apiGet<Hw[]>('/homework'),
     apiClasses(),
@@ -151,7 +154,16 @@ export default async function HomeworkPage() {
                 },
                 { name: 'title', label: 'Title', required: true, maxLength: 100 },
                 { name: 'instructions', label: 'Instructions', type: 'textarea', maxLength: 3000 },
-                { name: 'dueOn', label: 'Due date', type: 'date', required: true },
+                {
+                  name: 'dueOn',
+                  label: 'Due date',
+                  type: 'date',
+                  required: true,
+                  defaultValue: dates?.suggested,
+                  minDate: dates?.today,
+                  maxDate: dates?.max ?? undefined,
+                  hint: 'Starts on the next working day. It cannot be in the past or after the academic year ends.',
+                },
                 { name: 'maxMarks', label: 'Maximum marks', type: 'number', min: 1, max: 1000 },
                 {
                   name: 'attachmentRef',

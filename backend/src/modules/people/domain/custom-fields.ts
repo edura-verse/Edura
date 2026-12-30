@@ -4,6 +4,78 @@ import { invalid } from '../../../platform/errors/app-error.js';
 import { customFields } from '../infrastructure/schema.js';
 
 export type FieldType = 'text' | 'number' | 'date' | 'boolean' | 'choice';
+/** What a field's type allows. Only the keys of its own type are ever stored. */
+export interface FieldSettings {
+  /** A date (YYYY-MM-DD) for a date field, a number for a number field. */
+  min?: string | number;
+  max?: string | number;
+  /** Number: how many places after the point (0 = whole numbers). */
+  decimals?: number;
+  /** Number: shown after the label, e.g. "kg". */
+  unit?: string;
+  /** Text: the longest answer. */
+  maxLength?: number;
+  multiline?: boolean;
+  /** Filled in on a new form (date, yes/no). */
+  default?: string | boolean;
+}
+const SETTINGS: Record<FieldType, (keyof FieldSettings)[]> = {
+  text: ['maxLength', 'multiline'],
+  number: ['min', 'max', 'decimals', 'unit'],
+  date: ['min', 'max', 'default'],
+  boolean: ['default'],
+  choice: [],
+};
+export const TEXT_MAX = 500;
+
+const isDate = (s: unknown): s is string => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+
+/** The settings to store for a field of `type`, or a 400 naming the one that is wrong. */
+export function cleanSettings(type: FieldType, input: Record<string, unknown>): FieldSettings {
+  const out: Record<string, unknown> = {};
+  const wrong = (key: string, message: string) => invalid(`settings.${key}`, message);
+  for (const [key, v] of Object.entries(input)) {
+    if (v === undefined || v === null || v === '' || v === false) {
+      // "No" is a real default for a yes/no field; anywhere else blank means "not set".
+      if (!(v === false && type === 'boolean' && key === 'default')) continue;
+    }
+    if (!SETTINGS[type].includes(key as keyof FieldSettings))
+      throw wrong(key, `does not apply to a ${type === 'boolean' ? 'yes/no' : type} field`);
+    if (type === 'date') {
+      if (!isDate(v)) throw wrong(key, 'must be a date (YYYY-MM-DD)');
+      out[key] = v;
+    } else if (key === 'min' || key === 'max') {
+      if (typeof v !== 'number' || !Number.isFinite(v)) throw wrong(key, 'must be a number');
+      out[key] = v;
+    } else if (key === 'decimals' || key === 'maxLength') {
+      const [low, high] = key === 'decimals' ? [0, 4] : [1, TEXT_MAX];
+      if (!Number.isInteger(v) || (v as number) < low || (v as number) > high)
+        throw wrong(key, `must be a whole number from ${low} to ${high}`);
+      out[key] = v;
+    } else if (key === 'unit') {
+      if (typeof v !== 'string' || v.trim().length > 20) throw wrong(key, 'at most 20 characters');
+      out[key] = v.trim();
+    } else if (key === 'multiline') {
+      out[key] = Boolean(v);
+    } else {
+      if (typeof v !== 'boolean') throw wrong(key, 'must be yes or no');
+      out[key] = v;
+    }
+  }
+  const s = out as FieldSettings;
+  if (s.min !== undefined && s.max !== undefined && s.min > s.max)
+    throw wrong('max', 'must not be below the minimum');
+  if (type === 'date' && typeof s.default === 'string') {
+    if ((s.min && s.default < s.min) || (s.max && s.default > s.max))
+      throw wrong('default', 'must be inside the allowed range');
+  }
+  return s;
+}
+
 export interface CustomField {
   id: string;
   audience: 'student' | 'staff';
@@ -11,6 +83,7 @@ export interface CustomField {
   label: string;
   type: FieldType;
   options: string[];
+  settings: FieldSettings;
   required: boolean;
   position: number;
   archivedAt: string | null;
@@ -35,12 +108,21 @@ function one(f: CustomField, v: unknown): Value {
   switch (f.type) {
     case 'text': {
       const s = String(v).trim();
-      if (s.length > 500) throw bad(f.key, 'at most 500 characters');
+      const most = f.settings?.maxLength ?? TEXT_MAX;
+      if (s.length > most) throw bad(f.key, `at most ${most} characters`);
       return s;
     }
     case 'number': {
       const n = typeof v === 'number' ? v : Number(String(v).trim());
       if (!Number.isFinite(n)) throw bad(f.key, 'must be a number');
+      const { min, max, decimals } = f.settings ?? {};
+      if (min !== undefined && n < Number(min)) throw bad(f.key, `must be at least ${min}`);
+      if (max !== undefined && n > Number(max)) throw bad(f.key, `must be at most ${max}`);
+      if (decimals !== undefined && Number(n.toFixed(decimals)) !== n)
+        throw bad(
+          f.key,
+          decimals === 0 ? 'must be a whole number' : `at most ${decimals} decimal places`,
+        );
       return n;
     }
     case 'date': {
@@ -52,6 +134,9 @@ function one(f: CustomField, v: unknown): Value {
         d.toISOString().slice(0, 10) !== s
       )
         throw bad(f.key, 'must be a date (YYYY-MM-DD)');
+      const { min, max } = f.settings ?? {};
+      if (min !== undefined && s < String(min)) throw bad(f.key, `must be on or after ${min}`);
+      if (max !== undefined && s > String(max)) throw bad(f.key, `must be on or before ${max}`);
       return s;
     }
     case 'boolean':
@@ -115,6 +200,7 @@ export async function loadFields(
     label: r.label,
     type: r.type as FieldType,
     options: r.options,
+    settings: (r.settings ?? {}) as FieldSettings,
     required: r.required,
     position: r.position,
     archivedAt: r.archivedAt?.toISOString() ?? null,

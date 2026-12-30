@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { apiClasses, apiGet, requireSession } from '../../../../../lib/session';
 import { DataForm } from '../../../kit';
+import { personChoices } from '../../../person-choices';
 import { PageHead } from '../../../ui';
 import { PERIODS } from '../../format';
 
@@ -135,11 +136,11 @@ export default async function NewSchedule({
           {
             name: 'recipients',
             label: 'Who gets it',
-            type: 'checks',
+            type: 'searchmany',
             defaultValue: [s.userId],
             options: [
               { value: s.userId, label: 'You' },
-              ...staff.map((p) => ({ value: p.userId, label: `${p.name} (${p.role})` })),
+              ...personChoices(staff.map((p) => ({ ...p, detail: p.role }))),
             ],
           },
         ]}

@@ -1,6 +1,8 @@
+import Link from 'next/link';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { type Choosable, personChoices } from '../../person-choices';
 import { opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Library' };
@@ -38,14 +40,30 @@ export default async function Library({
   const [books, loans, borrowers] = await Promise.all([
     apiGet<B[]>(`/library/books${q ? `?q=${encodeURIComponent(q)}` : ''}`),
     apiGet<L[]>(`/library/loans${view === 'all' ? '' : '?open=true'}`),
-    manage
-      ? apiGet<{ id: string; name: string; kind: string }[]>('/library/borrowers')
-      : Promise.resolve(null),
+    manage ? apiGet<Choosable[]>('/library/borrowers') : Promise.resolve(null),
   ]);
   const overdue = (loans ?? []).filter((l) => l.overdue);
   return (
     <div className="stack">
-      <PageHead title="Library" sub="Catalogue, lending, returns, overdue books and fines." />
+      <PageHead
+        title="Library"
+        sub="Catalogue, lending, returns, overdue books and fines."
+        actions={
+          manage ? (
+            <span className="row wrap">
+              <Link className="btn secondary" href="/academics/library/import">
+                Import books
+              </Link>
+              <a className="btn secondary" href="/api/library/export?format=xlsx">
+                Export to Excel
+              </a>
+              <a className="btn secondary" href="/api/library/export?format=csv">
+                Export CSV
+              </a>
+            </span>
+          ) : undefined
+        }
+      />
       {overdue.length > 0 && (
         <p className="notice">
           {overdue.length} book{overdue.length === 1 ? ' is' : 's are'} overdue.
@@ -132,13 +150,10 @@ export default async function Library({
                   {
                     name: 'borrowerUserId',
                     label: 'Borrower',
-                    type: 'select',
+                    hint: 'Name, class, roll number or employee ID',
+                    type: 'search',
                     required: true,
-                    options: opts(
-                      borrowers ?? [],
-                      (b) => b.id,
-                      (b) => `${b.name} (${b.kind})`,
-                    ),
+                    options: personChoices(borrowers ?? []),
                   },
                   {
                     name: 'dueOn',
