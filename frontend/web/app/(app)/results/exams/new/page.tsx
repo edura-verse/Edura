@@ -23,7 +23,7 @@ export default async function NewExamPage({
       name: string;
       sectionName: string | null;
       sessionId: string | null;
-      subjects: { subjectId: string; name: string }[];
+      courses: { subjectId: string; name: string }[];
     }>(`/academics/classes/${classId}`),
   ]);
   return (
@@ -41,7 +41,7 @@ export default async function NewExamPage({
         <ExamForm
           classId={classId}
           sessions={sessions ?? []}
-          subjects={detail.subjects}
+          subjects={detail.courses}
           defaultSessionId={detail.sessionId}
         />
       ) : (
