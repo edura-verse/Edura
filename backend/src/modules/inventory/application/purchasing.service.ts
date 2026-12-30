@@ -221,7 +221,7 @@ export class PurchasingService extends TenantService {
       if (!n?.n) throw invalid('lines', 'Add at least one line');
       const settings = await getSettings(tx, a.institutionId);
       // The module's own amount (Inventory Settings) decides when an order needs approval at all; the
-      // engine decides who approves (Approval Rules) and can be switched off for the kind.
+      // engine decides who approves (a saved rule) and can be switched off for the kind.
       const needs =
         settings.poApprovalThresholdMinor !== null &&
         total >= settings.poApprovalThresholdMinor &&

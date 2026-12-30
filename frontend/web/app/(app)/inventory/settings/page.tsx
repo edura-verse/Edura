@@ -54,7 +54,7 @@ export default async function Settings() {
               min: 0,
               defaultValue:
                 cfg.poApprovalThresholdMinor === null ? '' : cfg.poApprovalThresholdMinor / 100,
-              hint: 'Leave empty for no approval. Who approves is set in Approval Rules.',
+              hint: 'Leave empty for no approval. Anyone who manages inventory can decide, but never the person who asked.',
             },
             {
               name: 'assetTagPrefix',

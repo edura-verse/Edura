@@ -64,7 +64,6 @@ afterAll(async () => {
 describe('who can call at all', () => {
   const routes: [string, string][] = [
     ['GET', '/approvals'],
-    ['GET', '/approvals/rules'],
     ['GET', '/approvals/delegations'],
     ['GET', '/approvals/delegates'],
     ['GET', `/approvals/${randomUUID()}`],
@@ -81,13 +80,10 @@ describe('who can call at all', () => {
         ).toBe(401);
   });
 
-  it('background tasks need settings:manage; rules need approvals:manage; nobody else gets in', async () => {
+  it('background tasks need settings:manage; nobody else gets in', async () => {
     for (const who of ['requester', 'fin', 'mgr', 'nobody'])
       expect(await status(h.call('GET', '/jobs', c[who] as string)), who).toBe(403);
     expect(await status(h.call('GET', '/jobs', c.admin as string))).toBe(200);
-    for (const who of ['requester', 'fin', 'admin', 'nobody'])
-      expect(await status(h.call('GET', '/approvals/rules', c[who] as string)), who).toBe(403);
-    expect(await status(h.call('GET', '/approvals/rules', c.mgr as string))).toBe(200);
   });
 
   it('a signed-in person with no part in a request, here or in another institute, sees and decides nothing', async () => {
@@ -309,57 +305,7 @@ describe('invalid transitions and bad bodies', () => {
   });
 });
 
-describe('rules and delegations: hostile bodies', () => {
-  const put = (body: unknown, cookie = c.mgr as string) =>
-    h.call('PUT', '/approvals/rules/demo', cookie, body);
-  it('unusable rules are refused and the old rule stays', async () => {
-    const before = (await h.ok<unknown[]>(h.call('GET', '/approvals/rules', c.mgr as string)))[0];
-    const bad: unknown[] = [
-      {},
-      { steps: [] },
-      { steps: Array.from({ length: 6 }, () => ({ permission: 'finance:manage' })) },
-      { steps: [{ permission: 'made:up' }] },
-      { steps: [{ permission: 'finance:manage', minAmountMinor: -1 }] },
-      { steps: [{ permission: 'finance:manage', minAmountMinor: 1.5 }] },
-      { steps: [{ permission: 'finance:manage', minAmountMinor: 100 }] }, // nothing applies to a small amount
-      { steps: [{ permission: 'finance:manage' }], escalateAfterDays: 0 },
-      { steps: [{ permission: 'finance:manage' }], escalateAfterDays: 61 },
-      { steps: [{ permission: 'finance:manage' }], escalateAfterDays: 1.5 },
-      { steps: [{ permission: 'finance:manage' }], escalateAfterDays: '3' },
-      { steps: 'finance:manage' },
-      { steps: [{ permission: ['finance:manage'] }] },
-      { steps: [{ permission: 'finance:manage' }], allowSameApprover: 'yes' },
-    ];
-    for (const b of bad) expect(await status(put(b)), JSON.stringify(b)).toBe(400);
-    for (const k of ['../etc', 'DEMO', 'a b', 'x'.repeat(80)])
-      expect([400, 404], k).toContain(
-        await status(
-          h.call('PUT', `/approvals/rules/${encodeURIComponent(k)}`, c.mgr as string, {
-            steps: [{ permission: 'finance:manage' }],
-          }),
-        ),
-      );
-    expect((await h.ok<unknown[]>(h.call('GET', '/approvals/rules', c.mgr as string)))[0]).toEqual(
-      before,
-    );
-  });
-
-  it('extra fields in a rule body (another institute, a status) change nothing', async () => {
-    const res = await put({
-      steps: [{ permission: 'finance:manage' }],
-      institution_id: h.B.institutionId,
-      institutionId: h.B.institutionId,
-      updatedBy: id.nobody,
-      custom: false,
-    });
-    expect(res.statusCode).toBe(200);
-    const asB = await h.ok<{ kind: string; policy: { custom: boolean } }[]>(
-      h.call('GET', '/approvals/rules', h.adminB),
-    );
-    expect(asB.find((r) => r.kind === 'demo')?.policy.custom).toBe(false); // B keeps the default
-    await h.ok(h.call('DELETE', '/approvals/rules/demo', c.mgr as string));
-  });
-
+describe('delegations: hostile bodies', () => {
   it('delegations: myself, strangers, other institutes, bad dates, chains and other people’s rows', async () => {
     const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
     const post = (b: Record<string, unknown>, who = 'fin') =>

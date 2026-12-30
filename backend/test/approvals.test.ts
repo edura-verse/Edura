@@ -1,7 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notifications } from '../src/modules/communications/infrastructure/schema.js';
-import { ApprovalsService } from '../src/platform/approvals/approvals.service.js';
 import { demoEvents, registerDemoKind } from '../src/platform/approvals/demo-kind.js';
 import {
   type ApprovalActor,
@@ -23,6 +22,7 @@ import { ALL_CAMPUSES, type Db } from '../src/platform/db/db.js';
 import { registerJobHandler } from '../src/platform/jobs/registry.js';
 import { JobRunner, runDueJobs } from '../src/platform/jobs/runner.js';
 import { addCampus, addMember, newDb, seedTenant, type Tenant } from './fixtures.js';
+import { resetRule, saveRule } from './saved-rule.js';
 
 registerDemoKind();
 registerJobHandler(
@@ -374,21 +374,21 @@ describe('deciding', () => {
   });
 
   it('a policy that allows the same approver lets one person do both steps', async () => {
-    const svc = new ApprovalsService(db);
-    await svc.saveRule(who('owner'), 'demo', {
-      steps: [
-        { permission: 'finance:manage' },
-        { permission: 'approvals:manage', minAmountMinor: 500_000 },
-      ],
-      escalateAfterDays: 1,
-      allowSameApprover: true,
-    });
+    await inTx(who('owner'), (tx) =>
+      saveRule(tx, A.institutionId, A.ownerUserId, 'demo', {
+        steps: [
+          { permission: 'finance:manage' },
+          { permission: 'approvals:manage', minAmountMinor: 500_000 },
+        ],
+        allowSameApprover: true,
+      }),
+    );
     try {
       const r = await request('requester', { amount: BIG });
       await decide('both', r.id, 'approve');
       expect((await decide('both', r.id, 'approve')).status).toBe('approved');
     } finally {
-      await svc.resetRule(who('owner'), 'demo');
+      await inTx(who('owner'), (tx) => resetRule(tx, 'demo'));
     }
   });
 
@@ -427,13 +427,13 @@ describe('cancelling', () => {
 
 describe('policy', () => {
   it('an institute can switch a kind off, and edits never change a request already made', async () => {
-    const svc = new ApprovalsService(db);
     const inflight = await request('requester', { amount: BIG });
-    await svc.saveRule(who('owner'), 'demo', {
-      steps: [{ permission: 'approvals:manage' }],
-      escalateAfterDays: null,
-      active: false,
-    });
+    await inTx(who('owner'), (tx) =>
+      saveRule(tx, A.institutionId, A.ownerUserId, 'demo', {
+        steps: [{ permission: 'approvals:manage' }],
+        active: false,
+      }),
+    );
     try {
       const a = who('requester');
       expect(await inTx<boolean>(a, (tx) => isApprovalRequired(tx, 'demo'))).toBe(false);
@@ -443,32 +443,13 @@ describe('policy', () => {
       await decide('fin', inflight.id, 'approve');
       expect((await row(inflight.id))?.current_step).toBe(1);
     } finally {
-      await svc.resetRule(who('owner'), 'demo');
+      await inTx(who('owner'), (tx) => resetRule(tx, 'demo'));
     }
     const a = who('requester');
     const p = await inTx<Awaited<ReturnType<typeof effectivePolicy>>>(a, (tx) =>
       effectivePolicy(tx, 'demo'),
     );
     expect(p).toMatchObject({ custom: false, active: true });
-  });
-
-  it('refuses a policy that could be skipped entirely or names an unknown permission', async () => {
-    const svc = new ApprovalsService(db);
-    const owner = who('owner');
-    await expect(
-      svc.saveRule(owner, 'demo', {
-        steps: [{ permission: 'finance:manage', minAmountMinor: 100 }],
-      }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(
-      svc.saveRule(owner, 'demo', { steps: [{ permission: 'made:up' }] }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(svc.saveRule(owner, 'demo', { steps: [] })).rejects.toMatchObject({
-      code: 'VALIDATION_FAILED',
-    });
-    await expect(
-      svc.saveRule(owner, 'nope', { steps: [{ permission: 'finance:manage' }] }),
-    ).rejects.toMatchObject({ code: 'APPROVAL_KIND_UNKNOWN' });
   });
 });
 

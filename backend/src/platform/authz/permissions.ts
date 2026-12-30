@@ -53,7 +53,7 @@ export const PERMISSIONS = [
   'letters:manage',
   // API keys and webhooks (Enterprise). Owner and Institute Administrator only.
   'integrations:manage',
-  // Edit Approval Rules (who must approve what, and when a request is escalated). Owner and Institute Administrator only.
+  // See every approval, not only your own. Owner and Institute Administrator only.
   'approvals:manage',
   // os-s3: employment records, documents and the exit workflow (Standard plan and up).
   'hr:read',

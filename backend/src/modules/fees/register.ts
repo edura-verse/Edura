@@ -6,12 +6,10 @@ import {
   rejectFeeRequest,
 } from './application/requests.service.js';
 
-// Spec 4.3: a refund needs a finance:manage holder, and above PKR 50,000 also an approvals:manage holder.
+// One decision by finance. No amount is chosen for the school (QA R2): a school that saved its own
+// rule before the Approval Rules page was removed keeps it.
 const money = {
-  steps: [
-    { permission: 'finance:manage' as const },
-    { permission: 'approvals:manage' as const, minAmountMinor: 5_000_000 },
-  ],
+  steps: [{ permission: 'finance:manage' as const }],
   escalateAfterDays: 2,
 };
 

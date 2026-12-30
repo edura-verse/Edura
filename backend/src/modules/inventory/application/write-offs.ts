@@ -82,7 +82,7 @@ export async function requestWriteOff(tx: Tx, a: Actor, p: WriteOffRequest) {
       amountMinor: amount,
       campusId,
     });
-  // Approval switched off for this institute (Approval Rules): the write-off applies at once.
+  // Approval switched off for this institute (a saved rule): the write-off applies at once.
   else await applyWriteOffApproved(tx, a, id);
   await recordAudit(tx, {
     institutionId: a.institutionId,

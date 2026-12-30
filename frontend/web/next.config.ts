@@ -49,7 +49,11 @@ const config: NextConfig = {
   },
   // Pages that have been taken out of the portal: old bookmarks and stored notification links.
   async redirects() {
-    return [{ source: '/requisitions/:path*', destination: '/approvals', permanent: false }];
+    return ['/requisitions/:path*', '/admin/approval-rules/:path*'].map((source) => ({
+      source,
+      destination: '/approvals',
+      permanent: false,
+    }));
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
