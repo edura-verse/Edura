@@ -1258,7 +1258,7 @@ chapter("Notifications and daily operations", "Notifications, incidents and appr
       "Edura sends these notices itself. It does not have messages or announcements that people write."),
     F("Incidents", "Admin &rarr; Incidents", "Staff report; administrators manage",
       "Records behaviour, safety, bullying and other incidents, and tracks them until they are resolved.",
-      ["Open <b>Admin &rarr; Incidents</b> and report the incident with details. Search for the <b>student or staff member involved</b> by name, class, roll number or employee ID, and name any others or witnesses in the box below.",
+      ["Open <b>Admin &rarr; Incidents</b> and report the incident with details (when it happened cannot be later than now). Search for the <b>student or staff member involved</b> by name, class, roll number or employee ID, and name any others or witnesses in the box below.",
        "An administrator chooses <b>Assign a reviewer</b>. Inside a campus, only that campus's people (and staff for the whole organization) can be chosen.",
        "The reviewer moves it through its stages and writes the resolution before closing it."],
       "Serious matters are never forgotten, and there is a clear record of how each one was handled."),

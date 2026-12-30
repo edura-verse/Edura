@@ -23,7 +23,11 @@ const create = z.object({
   severity: z.enum(['low', 'medium', 'high', 'critical']),
   subjectUserId: uuid.optional(),
   description: z.string().trim().min(5).max(3000),
-  occurredAt: z.string().datetime({ offset: true }),
+  // It has happened: not later than now, give or take a phone clock that runs ahead.
+  occurredAt: z
+    .string()
+    .datetime({ offset: true })
+    .refine((v) => Date.parse(v) <= Date.now() + 10 * 60_000, 'cannot be in the future'),
   involved: text(500).optional(),
   evidenceRef: text(300).optional(),
 });

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { type Choosable, personChoices } from '../../person-choices';
@@ -115,6 +116,7 @@ export default async function Incidents() {
                   label: 'When did it happen? (Pakistan time)',
                   type: 'datetime-local',
                   required: true,
+                  maxDate: todayPk(),
                 },
                 {
                   name: 'description',

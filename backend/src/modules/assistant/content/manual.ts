@@ -2835,7 +2835,7 @@ export const MANUAL: Manual[] = [
     lines: [
       'Where: Admin → Incidents',
       'Records behaviour, safety, bullying and other incidents, and tracks them until they are resolved.',
-      '1. Open Admin → Incidents and report the incident with details. Search for the student or staff member involved by name, class, roll number or employee ID, and name any others or witnesses in the box below.',
+      '1. Open Admin → Incidents and report the incident with details (when it happened cannot be later than now). Search for the student or staff member involved by name, class, roll number or employee ID, and name any others or witnesses in the box below.',
       "2. An administrator chooses Assign a reviewer. Inside a campus, only that campus's people (and staff for the whole organization) can be chosen.",
       '3. The reviewer moves it through its stages and writes the resolution before closing it.',
       'Serious matters are never forgotten, and there is a clear record of how each one was handled.',
