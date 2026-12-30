@@ -260,11 +260,6 @@ class StudentHomeScreen extends ConsumerWidget {
         title: 'A good day to learn, ${_first(s.name)}',
         sub: _join([cls, longDate(now)]),
       ),
-      if (s.features.contains('phone_alerts'))
-        const Callout(
-          'bell',
-          'Your organization is notified when Edura is used on a phone during class hours.',
-        ),
       _Kpis(
         me != null
             ? [

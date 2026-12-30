@@ -5,7 +5,6 @@ import {
   campusOnNetwork,
   distanceM,
   insideCampus,
-  isPhoneUa,
   lateness,
   networkKey,
 } from './presence.js';
@@ -64,15 +63,5 @@ describe('lateness', () => {
     expect(lateness('08:10:01', '08:00:00', 10)).toEqual({ late: true, minutes: 10 });
     expect(lateness('09:30:00', '08:00:00', 0)).toEqual({ late: true, minutes: 90 });
     expect(lateness('09:30:00', null, 0)).toEqual({ late: false, minutes: 0 });
-  });
-});
-
-describe('phone classification', () => {
-  it('tells phones and tablets from computers', () => {
-    expect(isPhoneUa('Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36')).toBe(true);
-    expect(isPhoneUa('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe(true);
-    expect(isPhoneUa('Mozilla/5.0 (Linux; Android 13; SM-X200) Safari/537.36')).toBe(true);
-    expect(isPhoneUa('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130')).toBe(false);
-    expect(isPhoneUa(undefined)).toBe(false);
   });
 });

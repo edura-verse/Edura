@@ -13,7 +13,6 @@ import {
 } from '../../academics/infrastructure/schema.js';
 import { absenceAlerts } from '../../communications/application/automations.js'; // os-s6
 import { emitEvent } from '../../integrations/application/webhooks.js';
-import { evaluatePhoneAlerts } from './phone-alerts.service.js';
 
 export type Status = 'present' | 'absent' | 'late' | 'leave';
 
@@ -290,7 +289,7 @@ export class DailyAttendanceService extends TenantService {
 }
 
 /**
- * Saves a class register inside the caller's transaction: marks, phone alerts, finalising, guardian
+ * Saves a class register inside the caller's transaction: marks, finalising, guardian
  * absence notices, audit and webhook. The caller has already checked the class and the date.
  */
 export async function saveRegister(
@@ -351,15 +350,6 @@ export async function saveRegister(
         },
       });
   }
-  // Phone alerts: marking a student present or late today can complete a waiting alert.
-  if (input.date === (await todayFor(tx)))
-    await evaluatePhoneAlerts(
-      tx,
-      s.institutionId,
-      marks
-        .filter((m) => m.status === 'present' || m.status === 'late')
-        .map((m) => m.studentUserId),
-    );
   if (input.finalize && !fin) {
     await tx.insert(classAttendanceDays).values({
       institutionId: s.institutionId,

@@ -46,12 +46,7 @@ import { AssistantController } from './modules/assistant/assistant.controller.js
 import { AssistantService } from './modules/assistant/assistant.service.js';
 import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
 import { FaceCheckInService } from './modules/attendance/application/face-check-in.service.js';
-import { PhoneAlertsService } from './modules/attendance/application/phone-alerts.service.js';
 import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
-import {
-  PhoneSightingInterceptor,
-  PhonesController,
-} from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CertificatesService } from './modules/certificates/application/certificates.service.js';
@@ -262,7 +257,6 @@ export class AppModule {
         CalendarController,
         PromotionsController,
         DailyAttendanceController,
-        PhonesController,
         MembersController,
         DashboardController,
         FinanceController,
@@ -419,7 +413,6 @@ export class AppModule {
         PromotionsService,
         DailyAttendanceService,
         FaceCheckInService,
-        PhoneAlertsService,
         MembersService,
         DashboardService,
         FinanceService,
@@ -476,7 +469,6 @@ export class AppModule {
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
-        { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
         IntegrationsService,
         WebhookWorker,

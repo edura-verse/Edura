@@ -61,8 +61,6 @@ const locationBody = z
     requireWifi: z.boolean(),
     staffArriveBy: clock,
     lateGraceMin: z.number().int().min(0).max(240),
-    schoolStarts: clock,
-    schoolEnds: clock,
   })
   .partial()
   .refine((b) => (b.lat === undefined) === (b.lng === undefined), 'give lat and lng together')

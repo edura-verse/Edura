@@ -32,7 +32,6 @@ const STANDARD = [
   'Income and expenses, financial overview and fee reminders',
   'Gradebook, teacher remarks, aptitude ratings and comment bank',
   'Staff attendance with face and location check-in',
-  'Phone alerts: phone use in class hours',
   'Custom roles and permissions',
   'Library and incidents',
   'HR: employment records, exit and clearance, appraisals and HR letters', // os-s3
