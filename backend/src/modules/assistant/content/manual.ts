@@ -826,7 +826,7 @@ export const MANUAL: Manual[] = [
       'Where: People → Staff Attendance',
       'Records when staff arrive and leave. Edura asks teachers and other staff to check in when they open it; the owner and administrators are not asked. Once the campus location is set, staff check in with their face and location (see Face check-in).',
       '1. Staff: tap Check in when you arrive and Check out when you leave.',
-      '2. Administrators: open People → Staff Attendance to mark someone absent, on leave or late, or to correct a day.',
+      '2. Administrators: open People → Staff Attendance to mark someone absent, on leave or late, or to correct a day. Only today or an earlier day can be recorded; leave for coming days goes through Leave.',
       '3. The monthly summary shows days present, late, absent and on leave, hours worked, minutes late and not checked in (class days so far with no record).',
       "4. Under Day detail, pick a date to see each check-in's time, status, method (face or recorded by hand), selfie and where it came from (campus Wi-Fi or distance from the campus), plus refused check-ins with their photos.",
       '5. Three refused check-ins by one person in a day send administrators a notification.',

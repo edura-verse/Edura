@@ -178,6 +178,7 @@ export default async function StaffAttendancePage({
                       type: 'date',
                       required: true,
                       defaultValue: todayPk(),
+                      maxDate: todayPk(),
                     },
                     {
                       name: 'status',

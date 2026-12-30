@@ -485,7 +485,7 @@ chapter("People: students, staff and roles", "Adding people, giving them access 
     F("Staff attendance", "People &rarr; Staff Attendance", "All staff check in; administrators manage",
       "Records when staff arrive and leave. Edura asks teachers and other staff to check in when they open it; the owner and administrators are not asked. Once the campus location is set, staff check in with their face and location (see Face check-in).",
       ["Staff: tap <b>Check in</b> when you arrive and <b>Check out</b> when you leave.",
-       "Administrators: open <b>People &rarr; Staff Attendance</b> to mark someone absent, on leave or late, or to correct a day.",
+       "Administrators: open <b>People &rarr; Staff Attendance</b> to mark someone absent, on leave or late, or to correct a day. Only today or an earlier day can be recorded; leave for coming days goes through <b>Leave</b>.",
        "The monthly summary shows days present, late, absent and on leave, hours worked, <b>minutes late</b> and <b>not checked in</b> (class days so far with no record).",
        "Under <b>Day detail</b>, pick a date to see each check-in's time, status, method (face or recorded by hand), selfie and where it came from (campus Wi-Fi or distance from the campus), plus <b>refused check-ins</b> with their photos.",
        "Three refused check-ins by one person in a day send administrators a notification."],

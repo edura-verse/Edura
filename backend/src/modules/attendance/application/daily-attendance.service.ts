@@ -190,6 +190,8 @@ export class DailyAttendanceService extends TenantService {
   /** An administrator records a day for a staff member (absent, leave, late, or a correction). */
   record(a: Actor, input: { userId: string; date: string; status: Status }) {
     return this.tenant(a, async (tx) => {
+      // Like the class register. Approved leave for coming days is written by the Leave module.
+      if (input.date > (await todayFor(tx))) throw new AppError('ATTENDANCE_DATE_IN_FUTURE');
       await tx
         .insert(staffAttendance)
         .values({
