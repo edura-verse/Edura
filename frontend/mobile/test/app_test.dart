@@ -508,6 +508,7 @@ void main() {
     expect(find.text('Grade 7 · B attendance'), findsOneWidget);
     expect(find.text('2 students · today’s register'), findsOneWidget);
     expect(find.text('3 submissions to review · Grade 7'), findsOneWidget);
+    expect(find.text('2 unread'), findsOneWidget);
   });
 
   testWidgets('teacher: takes a class register, saves it, and finalises it after confirming', (tester) async {
@@ -1177,7 +1178,7 @@ void main() {
       '/students/0b7d3c1e-1111-4222-8333-444455556666',
     );
     expect(appRoute('/students/new'), isNull);
-    expect(appRoute('/messages'), isNull);
+    expect(appRoute('/messages/review'), isNull);
     expect(appRoute('/results/gradebook'), isNull);
     expect(appRoute('/results/certificates'), '/results/certificates');
     expect(appRoute('/results/leaderboard'), '/results/leaderboard');
@@ -1298,6 +1299,80 @@ void main() {
     expect(api.calls.last, 'GET /me/fees/v1/pdf');
     expect(opened.single.$1, 'voucher-1041.pdf');
     expect(opened.single.$2, greaterThan(0));
+  });
+
+  testWidgets('messages: conversations, one conversation, a reply, and a new conversation', (tester) async {
+    final api = await start(tester, {
+      ...guardianRoutes(),
+      'GET /messages/threads': (_) => ok([
+        {
+          'id': 't1',
+          'with': {'id': 'u9', 'name': 'Sana Malik'},
+          'last': 'See you at the meeting',
+          'lastAt': '2026-12-08 09:00:00+05',
+          'unread': 2,
+        },
+      ]),
+      'GET /messages/threads/t1': (_) => ok({
+        'with': {'id': 'u9', 'name': 'Sana Malik'},
+        'canSend': true,
+        'messages': [
+          {
+            'id': 'm1',
+            'mine': true,
+            'body': 'Is the meeting on Friday?',
+            'at': '2026-12-08 08:50:00+05',
+            'file': null,
+            'status': 'read',
+          },
+          {
+            'id': 'm2',
+            'mine': false,
+            'body': 'See you at the meeting',
+            'at': '2026-12-08 09:00:00+05',
+            'file': {'id': 'f1', 'kind': 'doc', 'name': 'agenda.pdf', 'size': 2000, 'duration': null},
+          },
+        ],
+      }),
+      'POST /messages/threads/t1/messages': (_) => const Answer(204),
+      'GET /messages/recipients': (o) => ok([
+        if (!'${o.queryParameters['q'] ?? ''}'.contains('z'))
+          {'id': 'u9', 'name': 'Sana Malik', 'kind': 'teacher'},
+        {'id': 'u8', 'name': 'Zainab Ali', 'kind': 'class_teacher'},
+      ]),
+      'POST /messages/threads': (_) => const Answer(201, {'id': 't1'}),
+    }, secure: storedCookie);
+    await tapVisible(tester, find.text('Message a teacher'));
+    expect(find.text('New message'), findsWidgets);
+    await tester.enterText(find.byType(TextField), 'z');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.requests.last.queryParameters, {'q': 'z'});
+    expect(find.text('Sana Malik'), findsNothing);
+    await tapVisible(tester, find.text('Zainab Ali'));
+    expect(find.text('To Zainab Ali'), findsOneWidget);
+    expect(find.text('Class teacher'), findsOneWidget);
+    await tapVisible(tester, find.text('Send'));
+    expect(find.text('Write a message first.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Hello, a question about homework');
+    await tapVisible(tester, find.text('Send'));
+    expect(api.requests.lastWhere((r) => r.method == 'POST').data, {
+      'toUserId': 'u8',
+      'body': 'Hello, a question about homework',
+    });
+
+    // Lands in the conversation: bubbles, ticks on mine, a file by name; no Rahbar over the box.
+    expect(find.text('Is the meeting on Friday?'), findsOneWidget);
+    expect(find.textContaining('· Read'), findsOneWidget);
+    expect(find.text('Attachment: agenda.pdf (open it on the Edura website)'), findsOneWidget);
+    expect(find.text('Rahbar'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Thank you');
+    await tapVisible(tester, find.byTooltip('Send'));
+    expect(api.requests.lastWhere((r) => r.method == 'POST').data, {'body': 'Thank you'});
+
+    await tapVisible(tester, find.byTooltip('All conversations'));
+    expect(find.text('See you at the meeting'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // unread
   });
 
   testWidgets('Rahbar: asks, shows the answer, and its link opens the app’s screen', (tester) async {

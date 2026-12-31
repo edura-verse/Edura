@@ -51,11 +51,16 @@ import { BillingService } from './modules/billing/application/billing.service.js
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CertificatesService } from './modules/certificates/application/certificates.service.js';
 import { CertificatesController } from './modules/certificates/http/certificates.controller.js';
+import { AutomationsService } from './modules/communications/application/automations.js'; // os-s6
+import { CampaignsService } from './modules/communications/application/campaigns.service.js'; // os-s6
 import { CommunicationsService } from './modules/communications/application/communications.service.js';
 import { PlatformSecrets } from './modules/communications/application/ports.js'; // os-s6
 import { PreferencesService } from './modules/communications/application/preferences.service.js'; // os-s6
+import { ProvidersService } from './modules/communications/application/providers.service.js'; // os-s6
 import { setCommsRuntime } from './modules/communications/application/runtime.js'; // os-s6
+import { TemplatesService } from './modules/communications/application/templates.service.js'; // os-s6
 import { COMMS_SECRETS } from './modules/communications/application/tokens.js'; // os-s6
+import { CommsHubController } from './modules/communications/http/comms-hub.controller.js'; // os-s6
 import { CommsWebhooksController } from './modules/communications/http/comms-webhooks.controller.js'; // os-s6
 import { CommunicationsController } from './modules/communications/http/communications.controller.js';
 import { ContentService } from './modules/content/application/content.service.js';
@@ -136,6 +141,9 @@ import { MeetingsService } from './modules/meetings/application/meetings.service
 import { RecordingsService } from './modules/meetings/application/recordings.service.js';
 import { Sfu } from './modules/meetings/application/sfu.js';
 import { MeetingsController } from './modules/meetings/http/meetings.controller.js';
+import { MessageEvents } from './modules/messages/application/live.js';
+import { MessagesService } from './modules/messages/application/messages.service.js';
+import { MessagesController } from './modules/messages/http/messages.controller.js';
 import { FranchiseService } from './modules/organizations/application/franchise.service.js'; // os-s10
 import { OrgReportsService } from './modules/organizations/application/org-reports.service.js'; // os-s10
 import { OrgSettingsService } from './modules/organizations/application/org-settings.service.js'; // os-s10
@@ -259,6 +267,7 @@ export class AppModule {
         HomeworkController,
         LibraryController,
         CommunicationsController,
+        CommsHubController, // os-s6
         CommsWebhooksController, // os-s6
         IncidentsController,
         BillingController,
@@ -277,6 +286,7 @@ export class AppModule {
         PeopleToolsController,
         CustomFieldsController,
         DiscussionsController,
+        MessagesController,
         MeetingsController,
         GamesController,
         IntegrationsController,
@@ -334,6 +344,8 @@ export class AppModule {
         AnalyticsService,
         PeopleToolsService,
         DiscussionsService,
+        MessagesService,
+        MessageEvents,
         MeetingsService,
         Sfu,
         RecordingsService,
@@ -416,7 +428,11 @@ export class AppModule {
         HomeworkService,
         LibraryService,
         CommunicationsService,
+        CampaignsService, // os-s6
+        TemplatesService, // os-s6
+        ProvidersService, // os-s6
         PreferencesService, // os-s6
+        AutomationsService, // os-s6
         {
           // os-s6: the hub's credentials are platform/secrets; background jobs get the same objects.
           provide: COMMS_SECRETS,

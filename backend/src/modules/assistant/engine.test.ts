@@ -84,6 +84,7 @@ const REALISTIC: [string, Ctx, string][] = [
   ['how can I register a pupil', admin, 'guide:add_student'],
   ['how to give fee to student', admin, 'guide:create_voucher'],
   ['where do I add teachers', admin, 'guide:add_teacher'],
+  ['how do i send message to parents', admin, 'guide:send_announcement'],
   ['how do I make a new course', admin, 'guide:create_course'],
   ['naya teacher kaise banayen', admin, 'guide:add_teacher'],
   ['how do I upload marks', teacher, 'guide:publish_marks'],
@@ -121,6 +122,7 @@ const REALISTIC: [string, Ctx, string][] = [
   ['how do i enroll a new kid', admin, 'guide:add_student'],
   ['steps to add a staff member', admin, 'guide:add_teacher'],
   ['how can i collect fee from parent', admin, 'manual'],
+  ['how to make an announcement', admin, 'guide:send_announcement'],
   ['how do i set permissions for accountant', admin, 'guide:roles_permissions'],
   ['how can i put a student in maths course', admin, 'guide:enroll_students'],
   ['teacher ka password kaise reset karein', admin, 'guide:reset_password'],
@@ -229,10 +231,12 @@ describe('user guide knowledge (manual)', () => {
     expect(manual('what question types are there', teacher)).toBe('Quiz question types');
     expect(manual('how do I submit homework', student)).toBe('Submit homework');
     expect(manual('what is a streak', student)).toBe('Streak');
+    expect(manual("how do I message my child's teacher", guardian)).toMatch(/Message your child/);
     expect(manual('what is a voucher', guardian)).toBe('Voucher');
   });
   it('the owner (every permission) is answered from every portal', () => {
     expect(manual('how do I take a quiz', admin)).toBe('Take a quiz');
+    expect(manual("how do I message my child's teacher", admin)).toMatch(/Message your child/);
   });
   it("never answers a role from another role's part of the guide", () => {
     expect(manual('how do I record fee payment', teacher)).toBe('denied');

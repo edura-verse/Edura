@@ -106,16 +106,28 @@ describe('the left menu', () => {
       ['owner'],
       ['incidents'],
     );
-    for (const p of ['Admin/Incidents', 'Academics/Attendance', 'My Account/Security'])
+    for (const p of [
+      'Communication/Messages',
+      'Communication/Communications',
+      'Communication/Notifications',
+      'Communication/Review Chats',
+      'Admin/Incidents',
+      'Academics/Attendance',
+      'My Account/Security',
+    ])
       expect(owner).toContain(p);
     // A plan without the feature hides it (the server would refuse it anyway).
     expect(menu(['incidents:report'], ['owner'], [])).not.toContain('Admin/Incidents');
     // Requisitions were taken out of the portal (QA R1).
     expect(owner).not.toContain('Admin/Requisitions');
     const student = menu([], ['student']);
+    expect(student).toContain('Communication/Messages');
     expect(student).toContain('My Account/Change Password');
-    expect(student).not.toContain('Admin/Incidents');
-    // The Communication section was taken out of the portal (QA R6).
-    expect([...owner, ...student].filter((p) => p.startsWith('Communication/'))).toEqual([]);
+    for (const p of [
+      'Communication/Communications',
+      'Communication/Review Chats',
+      'Admin/Incidents',
+    ])
+      expect(student).not.toContain(p);
   });
 });

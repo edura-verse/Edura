@@ -266,9 +266,15 @@ class Hints {
   /// dashboard.pathway
   static const dashboardPathway = 'Shows your learning pathway and what comes next.';
 
+  /// dashboard.message_teacher
+  static const dashboardMessageTeacher = 'Opens Messages to write to your child\'s teachers.';
+
   /// dashboard.open_menu
   static const dashboardOpenMenu = 'Opens the menu with every screen your role can use.';
 
   /// dashboard.notifications
   static const dashboardNotifications = 'Opens all your notifications.';
+
+  /// dashboard.messages
+  static const dashboardMessages = 'Opens your messages.';
 }

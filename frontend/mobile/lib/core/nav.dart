@@ -8,6 +8,8 @@ String? appRoute(String href) {
     '/dashboard',
     '/approvals', // os-s1
     '/fees',
+    '/messages',
+    '/messages/new',
     '/results/certificates',
     '/results/leaderboard',
     '/results/certificate-designs',
@@ -43,7 +45,7 @@ String? appRoute(String href) {
     '/account': '/profile',
   }[path];
   if (mapped != null) return mapped;
-  final id = RegExp(r'^/(fees|students|approvals|appraisals|results/certificate-designs|payroll/my|ai/generations)/([0-9a-f-]{36})$')
+  final id = RegExp(r'^/(fees|messages|students|approvals|appraisals|results/certificate-designs|payroll/my|ai/generations)/([0-9a-f-]{36})$')
       .firstMatch(path);
   return id == null ? null : path;
 }
@@ -217,6 +219,37 @@ const nav = [
     NavItem('Application Review', feature: 'admissions', perm: 'admissions:read'),
     NavItem('Admission Settings', feature: 'admissions', perm: 'admissions:read'),
     NavItem('Application Status', route: '/admissions/my', feature: 'admissions', guardian: true),
+  ]),
+  NavGroup('Communication', 'chat', [
+    NavItem('Messages', route: '/messages', everyone: true),
+    NavItem('Communications', perm: 'comms:send'),
+    NavItem(
+      'Compose',
+      perm: 'comms:send',
+      feature: 'comms_channels',
+    ), // os-s6 (web only)
+    NavItem(
+      'Campaigns',
+      perm: 'comms:send',
+      feature: 'comms_channels',
+    ), // os-s6 (web only)
+    NavItem(
+      'Scheduled',
+      perm: 'comms:send',
+      feature: 'comms_channels',
+    ), // os-s6 (web only)
+    NavItem(
+      'Message Templates',
+      perm: 'comms:send',
+      feature: 'comms_channels',
+    ), // os-s6 (web only)
+    NavItem(
+      'Provider Settings',
+      perm: 'comms:configure',
+      feature: 'comms_channels',
+    ), // os-s6 (web only)
+    NavItem('Notifications', route: '/notifications', everyone: true),
+    NavItem('Review Chats', perm: 'settings:manage'),
   ]),
   NavGroup('Finance', 'fees', [
     NavItem(

@@ -7,7 +7,7 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  // Edura's own pages only: camera and microphone for meetings, camera and location for staff face
+  // Edura's own pages only: microphone for voice messages, camera and location for staff face
   // check-in.
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self)' },
   {
@@ -55,8 +55,6 @@ const config: NextConfig = {
       ['/admin/background-tasks', '/dashboard'],
       ['/attendance/:path*', '/academics/attendance'],
       ['/academics/phones', '/academics/attendance'],
-      ['/messages/:path*', '/dashboard'],
-      ['/communications/:path*', '/dashboard'],
     ];
     return gone.map(([source, destination]) => ({ source, destination, permanent: false }));
   },

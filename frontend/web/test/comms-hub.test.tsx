@@ -11,12 +11,35 @@ vi.mock('../lib/client', async (orig) => ({
 }));
 
 import { NotificationPrefs } from '../app/(app)/account/notification-prefs';
+import { SandboxBanner, StatusPill } from '../app/(app)/communications/hub-ui';
 
 const prefs = [
   { channel: 'email' as const, optedOut: false, available: true, contactOnFile: true },
   { channel: 'sms' as const, optedOut: false, available: false, contactOnFile: true },
   { channel: 'whatsapp' as const, optedOut: true, available: true, contactOnFile: false },
 ];
+
+it('a delivery state is always words: delivered, failed, unknown', () => {
+  render(
+    <>
+      <StatusPill status="delivered" />
+      <StatusPill status="failed" />
+      <StatusPill status="unknown" />
+      <StatusPill status="sent" />
+    </>,
+  );
+  expect(screen.getByText('Delivered')).toBeTruthy();
+  expect(screen.getByText('Failed')).toBeTruthy();
+  // "sent" never reads as delivered: it says a receipt is still missing
+  expect(screen.getByText('Sent, no receipt yet')).toBeTruthy();
+  expect(screen.getByText('Unknown, no receipt')).toBeTruthy();
+});
+
+it('the sandbox banner says nothing is really sent', () => {
+  render(<SandboxBanner />);
+  expect(screen.getByRole('status').textContent).toContain('Test mode');
+  expect(screen.getByRole('status').textContent).toContain('nothing is sent');
+});
 
 it('preferences: each outside channel is a switch, with the reason when it cannot work', () => {
   render(<NotificationPrefs prefs={prefs} />);

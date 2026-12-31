@@ -168,8 +168,10 @@ describe('year-end promotion', () => {
       (await h.ok<{ userId: string }[]>(h.call('GET', '/me/students', me))).map((s) => s.userId),
     ).toEqual([kids.top.userId]);
     await h.ok(h.call('GET', '/me/results', me));
-    const write = await h.call('PUT', '/communications/preferences/email', me, {
-      optedOut: true,
+    const write = await h.call('POST', '/messages/threads', me, {
+      subject: 'hi',
+      body: 'x',
+      recipientUserIds: [],
     });
     expect(write.statusCode).toBe(403);
     expect((await h.call('POST', '/auth/logout', me)).statusCode).toBeLessThan(300);

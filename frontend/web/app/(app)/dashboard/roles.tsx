@@ -138,7 +138,7 @@ function Rows({
 export async function TeacherDashboard({ session }: { session: Session }) {
   const today = weekdayPk();
   const date = todayPk();
-  const [view, periods, classes, homework] = await Promise.all([
+  const [view, periods, classes, homework, unread] = await Promise.all([
     apiGet<Lesson[]>(`/timetable/view?teacherUserId=${session.userId}`),
     apiGet<Period[]>('/timetable/periods'),
     apiClasses(),
@@ -154,6 +154,7 @@ export async function TeacherDashboard({ session }: { session: Session }) {
           }[]
         >('/homework')
       : null,
+    apiGet<{ count: number }>('/messages/unread'),
   ]);
   const period = new Map((periods ?? []).map((p) => [p.id, p]));
   const classLabel = new Map((classes ?? []).map((c) => [c.id, c.name]));
@@ -276,6 +277,17 @@ export async function TeacherDashboard({ session }: { session: Session }) {
                 pill: 'Review',
                 tone: 'warn' as Tone,
               })),
+              ...((unread?.count ?? 0) > 0
+                ? [
+                    {
+                      key: 'msgs',
+                      title: <Link href="/messages">Messages</Link>,
+                      note: `${unread?.count} unread`,
+                      pill: 'Unread',
+                      tone: 'info' as Tone,
+                    },
+                  ]
+                : []),
             ]}
           />
           {toMark.length > 0 && session.permissions.includes('attendance:mark') && (
@@ -585,6 +597,12 @@ export async function GuardianDashboard({
         place="Guardian"
         title={`${name}’s day`}
         sub="Stay close to the little things that matter."
+        action={{
+          href: '/messages',
+          label: 'Message a teacher',
+          icon: 'chat',
+          hint: 'dashboard.message_teacher',
+        }}
       />
       <Kpis
         items={[
@@ -652,6 +670,10 @@ export async function GuardianDashboard({
               tone: EVENT_PILL[e.category] ?? 'info',
             }))}
           />
+          <Link className="btn secondary" href="/messages" {...hintProps('dashboard.messages')}>
+            <Icon name="chat" size={16} />
+            Open messages
+          </Link>
         </Panel>
       </div>
     </div>

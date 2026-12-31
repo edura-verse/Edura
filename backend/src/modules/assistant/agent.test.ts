@@ -50,6 +50,14 @@ describe('Rahbar agent helpers', () => {
     expect(fee.body).toMatchObject({ amountMinor: 10000, method: 'cash' });
     expect(fee.body.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     expect(
+      request(action('send_announcement'), {
+        kind: 'notice',
+        title: 'T',
+        body: 'B',
+        audience: 'staff, guardians',
+      }).body,
+    ).toMatchObject({ audience: ['staff', 'guardians'] });
+    expect(
       request(action('create_voucher'), {
         studentUserIds: 'u1',
         title: 'Tuition',
