@@ -64,6 +64,8 @@ const STEPS = [
   ['Times & announce', 'Set times, tell students'],
 ] as const;
 
+const NOT_MADE =
+  'Edura could not make the date sheet. The problem is on our side; your choices are kept. Please try again.';
 const DAY = 86_400_000;
 const at = (s: string) => new Date(`${s}T00:00:00Z`).getTime();
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -199,7 +201,8 @@ export function ScheduleWizard({ classes, sessions }: { classes: Cls[]; sessions
     });
     setBusy(false);
     if (!r.ok) {
-      setMsg(messageFor(r.data.code));
+      // A fault of ours is named as such; '' is a reply with no code, e.g. from a proxy.
+      setMsg(messageFor(r.data.code, { INTERNAL_ERROR: NOT_MADE, '': NOT_MADE }));
       return false;
     }
     const g = r.data as unknown as Generated;

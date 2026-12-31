@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { isoDate } from '../../../platform/http/iso-date.js';
@@ -13,6 +24,13 @@ const createBody = z.object({
   totalMarks: z.number().int().min(1).max(10000),
   dueOn: isoDate.optional(),
 });
+const patchBody = z
+  .object({
+    title: createBody.shape.title.optional(),
+    totalMarks: createBody.shape.totalMarks.optional(),
+    dueOn: z.preprocess((v) => (v === '' ? null : v), isoDate.nullable().optional()),
+  })
+  .strict();
 const resultsBody = z.object({
   results: z
     .array(
@@ -46,6 +64,20 @@ export class AssessmentsController {
   @Get(':id')
   get(@Auth() a: AuthContext, @Param('id') aid: string) {
     return this.svc.get(scopeOf(a), id.parse(aid));
+  }
+
+  @RequirePermission('assessments:manage')
+  @Patch(':id')
+  @HttpCode(204)
+  async update(@Auth() a: AuthContext, @Param('id') aid: string, @Body() raw: unknown) {
+    await this.svc.update(scopeOf(a), id.parse(aid), patchBody.parse(raw));
+  }
+
+  @RequirePermission('assessments:manage')
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Auth() a: AuthContext, @Param('id') aid: string) {
+    await this.svc.remove(scopeOf(a), id.parse(aid));
   }
 
   @RequirePermission('assessments:manage')

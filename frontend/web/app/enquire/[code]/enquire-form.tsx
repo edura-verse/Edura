@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { fieldProblems, messageFor } from '../../../lib/client';
 import s from '../../(app)/admissions/admissions.module.css';
+import { childDobRange } from '../../(app)/admissions/ui';
 import { DateInput } from '../../date-input';
 
 declare global {
@@ -138,7 +139,7 @@ export function EnquireForm({
       </label>
       <label>
         Date of birth <span className="hint">(optional)</span>
-        <DateInput name="dateOfBirth" />
+        <DateInput name="dateOfBirth" min={childDobRange().minDate} max={childDobRange().maxDate} />
       </label>
       <label>
         Gender <span className="hint">(optional)</span>

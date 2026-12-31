@@ -4,18 +4,37 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { courseClass } from '../../../../lib/format';
 import { DateInput } from '../../../date-input';
+
+export interface CourseOption {
+  id: string;
+  name: string;
+  classId: string | null;
+  className: string | null;
+  sectionName: string | null;
+}
+const NO_CLASS = 'none';
 
 export function AssessmentForm({
   courses,
   initialCourse,
 }: {
-  courses: { id: string; name: string }[];
+  courses: CourseOption[];
   initialCourse: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The class is chosen first: the same subject is a different course in each class.
+  const classes = [
+    ...new Map(courses.map((c) => [c.classId ?? NO_CLASS, courseClass(c) || 'No class'])),
+  ].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
+  const first = courses.find((c) => c.id === initialCourse);
+  const [classId, setClassId] = useState(
+    first ? (first.classId ?? NO_CLASS) : classes.length === 1 ? (classes[0]?.[0] ?? '') : '',
+  );
+  const inClass = courses.filter((c) => (c.classId ?? NO_CLASS) === classId);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,12 +62,31 @@ export function AssessmentForm({
   return (
     <form onSubmit={onSubmit} className="form card card-body">
       <label>
-        Course
-        <select name="course" defaultValue={initialCourse} required>
+        Class
+        <select value={classId} onChange={(e) => setClassId(e.target.value)} required>
           <option value="" disabled>
-            Choose a course
+            Choose a class
           </option>
-          {courses.map((c) => (
+          {classes.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Course
+        <select
+          key={classId}
+          name="course"
+          defaultValue={inClass.some((c) => c.id === initialCourse) ? initialCourse : ''}
+          disabled={!classId}
+          required
+        >
+          <option value="" disabled>
+            {classId ? 'Choose a course' : 'Choose a class first'}
+          </option>
+          {inClass.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { messageFor } from '../../lib/client';
 import { PasswordInput } from '../password-input';
 
 // Clients branch on the stable error `code`, never on message text (docs/api-errors.md).
@@ -87,7 +88,7 @@ export function LoginForm({
         setError(MESSAGES[body.code ?? ''] ?? 'Sign in failed. Please try again.');
       }
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

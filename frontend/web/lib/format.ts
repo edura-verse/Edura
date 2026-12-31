@@ -49,3 +49,14 @@ export const toZonedInput = (iso: string | null): string =>
 
 /** What a date-and-time field holds (Pakistan time) as the ISO timestamp the API takes. */
 export const zonedToIso = (local: string): string => new Date(`${local}:00+05:00`).toISOString();
+
+/** A course's class as one line ("Grade 5 — Primary"), or '' for a course with no class. */
+export const courseClass = (c: { className?: string | null; sectionName?: string | null }) =>
+  [c.className, c.sectionName].filter(Boolean).join(' — ');
+
+/** A course as a list shows it: the same subject is taught in several classes, so name the class. */
+export const courseLabel = (c: {
+  name: string;
+  className?: string | null;
+  sectionName?: string | null;
+}) => [c.name, courseClass(c)].filter(Boolean).join(' · ');

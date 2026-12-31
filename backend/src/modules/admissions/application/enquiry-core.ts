@@ -4,7 +4,7 @@ import type { SecretBox } from '../../../platform/crypto/secretbox.js';
 import type { Tx } from '../../../platform/db/db.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { todayFor } from '../../academics/application/academics.service.js';
-import { blindIndex, formatBForm, normBForm } from '../domain/rules.js';
+import { blindIndex, childDobProblem, formatBForm, normBForm } from '../domain/rules.js';
 
 /** Sealing and blind-indexing of the two sensitive enquiry fields (phone, B-form). */
 export class EnquiryCrypto {
@@ -53,6 +53,25 @@ export function bFormDigits(v: string | null | undefined): string | null {
   return d;
 }
 
+/**
+ * The date rules of every way an enquiry is written (staff form, public form, edit, timeline). Pass
+ * only what is being set: a value left as it was is not checked again, so an old enquiry whose
+ * follow-up is now overdue can still be edited.
+ */
+export async function assertEnquiryDates(
+  tx: Tx,
+  d: { dateOfBirth?: string | null; nextFollowUpOn?: string | null },
+) {
+  if (!d.dateOfBirth && !d.nextFollowUpOn) return;
+  const today = await todayFor(tx);
+  const issues: { path: string; message: string }[] = [];
+  const dob = d.dateOfBirth ? childDobProblem(d.dateOfBirth, today) : null;
+  if (dob) issues.push({ path: 'dateOfBirth', message: dob });
+  if (d.nextFollowUpOn && d.nextFollowUpOn < today)
+    issues.push({ path: 'nextFollowUpOn', message: 'choose today or a later day' });
+  if (issues.length) throw new AppError('VALIDATION_FAILED', issues);
+}
+
 export interface Writer {
   userId: string | null;
   via: 'staff' | 'public';
@@ -73,6 +92,7 @@ export async function insertEnquiry(
   const id = randomUUID();
   const inst = ctx.institutionId;
   const digits = bFormDigits(input.bForm);
+  await assertEnquiryDates(tx, input);
   const r = await tx.execute<{ id: string }>(sql`
     insert into enquiries (institution_id, campus_id, id, child_name, date_of_birth, gender, b_form, b_form_hash,
       desired_class, source, guardian_name, guardian_phone, guardian_phone_hash, guardian_email, stage_id,

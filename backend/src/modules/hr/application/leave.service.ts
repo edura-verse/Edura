@@ -584,7 +584,11 @@ export class LeaveService extends TenantService {
 
   // ── Applications ─────────────────────────────────────────────────────────
 
-  apply(a: Actor, input: ApplyInput) {
+  /**
+   * `owner`: the applicant is the Owner. Nobody is above them to decide (and no one decides their own
+   * leave), so it is recorded as approved at once instead of waiting for ever.
+   */
+  apply(a: Actor, input: ApplyInput, owner = false) {
     return this.tenant(a, async (tx) => {
       await assertStaff(tx, a.userId);
       await lockPerson(tx, a.userId);
@@ -689,11 +693,20 @@ export class LeaveService extends TenantService {
       });
       // Who decides is the approvals engine's business (a saved rule, else one leave:approve holder); with approval switched off
       // for leave the application is approved on the spot.
-      if (await isApprovalRequired(tx, 'leave')) {
+      if (!owner && (await isApprovalRequired(tx, 'leave'))) {
         await requestApproval(tx, a, { kind: 'leave', subjectId: id, summary, campusId });
         return { id, status: 'pending', repeated: false };
       }
-      await decideLeaveIn(tx, a, id, 'approve', 'Approval is not required for leave.', true);
+      await decideLeaveIn(
+        tx,
+        a,
+        id,
+        'approve',
+        owner
+          ? 'Recorded by the Owner: no approval needed.'
+          : 'Approval is not required for leave.',
+        true,
+      );
       return { id, status: 'approved', repeated: false };
     });
   }

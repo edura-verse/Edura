@@ -84,35 +84,37 @@ export default async function FollowUpsPage({
           )}
         </section>
       )}
-      <div className={s.week}>
-        {days.map((d) => {
-          const items = cal.rows.filter((r) => r.nextFollowUpOn === d);
-          return (
-            <section
-              key={d}
-              className={`${s.day} ${d === cal.today ? s.today : ''}`}
-              aria-label={fmtDate(d)}
-            >
-              <h2>
-                {new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
-                  weekday: 'short',
-                  timeZone: 'UTC',
-                })}{' '}
-                {fmtDate(d)} {d === cal.today && <Pill tone="ok">Today</Pill>}
-              </h2>
-              {items.length === 0 && <p className="muted">Nothing due.</p>}
-              {items.map((e) => (
-                <div key={e.id} className="stack-sm">
-                  <Link href={`/admissions/enquiries/${e.id}`}>
-                    <strong>{e.childName}</strong>
-                  </Link>
-                  <small className="muted">{e.guardianName}</small>
-                  <Contact phone={e.guardianPhone} />
-                </div>
-              ))}
-            </section>
-          );
-        })}
+      <div className={s.weekBox}>
+        <div className={s.week}>
+          {days.map((d) => {
+            const items = cal.rows.filter((r) => r.nextFollowUpOn === d);
+            return (
+              <section
+                key={d}
+                className={`${s.day} ${d === cal.today ? s.today : ''}`}
+                aria-label={fmtDate(d)}
+              >
+                <h2>
+                  {new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+                    weekday: 'short',
+                    timeZone: 'UTC',
+                  })}{' '}
+                  {fmtDate(d)} {d === cal.today && <Pill tone="ok">Today</Pill>}
+                </h2>
+                {items.length === 0 && <p className="muted">Nothing due.</p>}
+                {items.map((e) => (
+                  <div key={e.id} className="stack-sm">
+                    <Link href={`/admissions/enquiries/${e.id}`}>
+                      <strong>{e.childName}</strong>
+                    </Link>
+                    <small className="muted">{e.guardianName}</small>
+                    <Contact phone={e.guardianPhone} />
+                  </div>
+                ))}
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -29,14 +29,18 @@ export class AssessmentsService {
         published: boolean;
         course_id: string;
         course: string;
+        class_name: string | null;
+        section_name: string | null;
         enrolled: number;
         graded: number;
       }>(sql`
         select a.id, a.title, a.kind, a.total_marks, a.due_on::text as due_on, a.published,
-          c.id as course_id, c.name as course,
+          c.id as course_id, c.name as course, cl.name as class_name, sec.name as section_name,
           (select count(*)::int from enrollments e where e.course_id = a.course_id) as enrolled,
           (select count(*)::int from results r where r.assessment_id = a.id and r.marks is not null) as graded
         from assessments a join courses c on c.id = a.course_id
+        left join classes cl on cl.id = c.class_id
+        left join sections sec on sec.id = cl.section_id
         ${s.all ? sql`` : sql`where c.teacher_user_id = ${s.userId}`}
         order by a.created_at desc`);
       return r.rows.map((x) => ({
@@ -48,6 +52,8 @@ export class AssessmentsService {
         published: x.published,
         courseId: x.course_id,
         course: x.course,
+        className: x.class_name,
+        sectionName: x.section_name,
         enrolled: x.enrolled,
         graded: x.graded,
       }));
@@ -98,13 +104,35 @@ export class AssessmentsService {
         join users u on u.id = e.student_user_id
         left join results r on r.assessment_id = ${id} and r.student_user_id = e.student_user_id
         where e.course_id = ${a.courseId} order by u.display_name`);
+      const [cls] = (
+        await tx.execute<{ id: string; name: string; section_name: string | null }>(sql`
+          select cl.id, cl.name, sec.name as section_name from courses c
+          join classes cl on cl.id = c.class_id
+          left join sections sec on sec.id = cl.section_id
+          where c.id = ${a.courseId}`)
+      ).rows;
+      // A course keeps its own list, so say who of its class is not on it (the screen offers to add them).
+      const missing = cls
+        ? (
+            await tx.execute<{ student_user_id: string }>(sql`
+              select ce.student_user_id from class_enrolments ce
+              join academic_sessions y on y.id = ce.session_id and y.is_current
+              join memberships m on m.user_id = ce.student_user_id and m.status = 'active'
+              where ce.class_id = ${cls.id} and ce.status = 'enrolled'
+                and not exists (select 1 from enrollments e
+                  where e.course_id = ${a.courseId} and e.student_user_id = ce.student_user_id)`)
+          ).rows.map((x) => x.student_user_id)
+        : [];
       return {
         id: a.id,
         title: a.title,
         kind: a.kind,
         totalMarks: a.totalMarks,
+        dueOn: a.dueOn,
         published: a.published,
         course: { id: a.courseId, name: a.courseName },
+        class: cls ? { id: cls.id, name: cls.name, sectionName: cls.section_name } : null,
+        classStudentsNotInCourse: missing,
         students: r.rows.map((x) => ({
           studentUserId: x.student_user_id,
           name: x.name,
@@ -112,6 +140,83 @@ export class AssessmentsService {
           remarks: x.remarks,
         })),
       };
+    });
+  }
+
+  /** Title, total and date. Published results are fixed, and so is the total of an online quiz. */
+  update(s: Scope, id: string, p: { title?: string; totalMarks?: number; dueOn?: string | null }) {
+    return this.tenant(s, async (tx) => {
+      const a = await this.load(tx, s, id);
+      if (a.published) throw new AppError('ASSESSMENT_PUBLISHED');
+      if (p.totalMarks !== undefined && p.totalMarks !== a.totalMarks) {
+        const [use] = (
+          await tx.execute<{ quiz: boolean; highest: number | null }>(sql`
+            select exists (select 1 from quizzes where assessment_id = ${id}) as quiz,
+              (select max(marks)::float8 from results where assessment_id = ${id}) as highest`)
+        ).rows;
+        if (use?.quiz)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'totalMarks', message: 'the questions of the online quiz set the total' },
+          ]);
+        if ((use?.highest ?? 0) > p.totalMarks)
+          throw new AppError('VALIDATION_FAILED', [
+            { path: 'totalMarks', message: `a student already has ${use?.highest} marks` },
+          ]);
+      }
+      await tx
+        .update(assessments)
+        .set({
+          title: p.title ?? a.title,
+          totalMarks: p.totalMarks ?? a.totalMarks,
+          dueOn: p.dueOn === undefined ? a.dueOn : p.dueOn,
+        })
+        .where(eq(assessments.id, id));
+      await recordAudit(tx, {
+        institutionId: s.institutionId,
+        actorUserId: s.userId,
+        action: 'assessment.updated',
+        entityType: 'assessment',
+        entityId: id,
+      });
+    });
+  }
+
+  /**
+   * Deletes a draft with its marks and its unused quiz. Refused once students can see it, have
+   * attempted the quiz, or a lesson uses it: those are records of what happened.
+   */
+  remove(s: Scope, id: string) {
+    return this.tenant(s, async (tx) => {
+      const a = await this.load(tx, s, id);
+      if (a.published) throw new AppError('ASSESSMENT_PUBLISHED');
+      const [use] = (
+        await tx.execute<{ attempts: boolean; lesson: boolean }>(sql`
+          select exists (select 1 from quiz_attempts t join quizzes q on q.id = t.quiz_id
+                          where q.assessment_id = ${id}) as attempts,
+            exists (select 1 from lesson_blocks where assessment_id = ${id}) as lesson`)
+      ).rows;
+      if (use?.attempts) throw new AppError('ASSESSMENT_HAS_ATTEMPTS');
+      if (use?.lesson) throw new AppError('ASSESSMENT_IN_LESSON');
+      const quiz = sql`(select id from quizzes where assessment_id = ${id})`;
+      await tx.execute(sql`delete from results where assessment_id = ${id}`);
+      await tx.execute(sql`delete from review_items where question_id in
+        (select id from quiz_questions where quiz_id in ${quiz})`);
+      await tx.execute(sql`delete from quiz_assignees where quiz_id in ${quiz}`);
+      // Parts of a comprehension question point at their parent, so they go first.
+      await tx.execute(
+        sql`delete from quiz_questions where parent_id is not null and quiz_id in ${quiz}`,
+      );
+      await tx.execute(sql`delete from quiz_questions where quiz_id in ${quiz}`);
+      await tx.execute(sql`delete from quizzes where assessment_id = ${id}`);
+      await tx.delete(assessments).where(eq(assessments.id, id));
+      await recordAudit(tx, {
+        institutionId: s.institutionId,
+        actorUserId: s.userId,
+        action: 'assessment.deleted',
+        entityType: 'assessment',
+        entityId: id,
+        meta: { title: a.title },
+      });
     });
   }
 

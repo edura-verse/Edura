@@ -97,6 +97,15 @@ export class RemarksService extends TenantService {
     });
   }
 
+  /** Authors change their own comments; administrators any. */
+  updateComment(s: RemarkScope, id: string, input: { category: string; text: string }) {
+    return this.tenant(s, async (tx) => {
+      const [c] = await tx.select().from(commentBank).where(eq(commentBank.id, id));
+      if (!c || (!s.admin && c.createdBy !== s.userId)) throw new AppError('RESOURCE_NOT_FOUND');
+      await tx.update(commentBank).set(input).where(eq(commentBank.id, id));
+    });
+  }
+
   /** Authors remove their own comments; administrators any. */
   removeComment(s: RemarkScope, id: string) {
     return this.tenant(s, async (tx) => {

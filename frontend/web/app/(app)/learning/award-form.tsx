@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
+import { courseLabel } from '../../../lib/format';
 import { Combobox } from '../../combobox';
 import { personChoices } from '../person-choices';
 
@@ -28,8 +29,15 @@ export function AwardForm({ studentId }: { studentId?: string }) {
     if (studentId) return;
     void fetch('/api/courses', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : []))
-      .then((rows: { id: string; name: string }[]) =>
-        setCourses(rows.map((c) => ({ id: c.id, name: c.name }))),
+      .then(
+        (
+          rows: {
+            id: string;
+            name: string;
+            className: string | null;
+            sectionName: string | null;
+          }[],
+        ) => setCourses(rows.map((c) => ({ id: c.id, name: courseLabel(c) }))),
       )
       .catch(() => setCourses([]));
   }, [studentId]);

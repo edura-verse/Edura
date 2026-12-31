@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { groupBy } from '../../../lib/format';
+import { courseClass, groupBy } from '../../../lib/format';
 import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 
@@ -12,6 +12,8 @@ interface Assessment {
   totalMarks: number;
   published: boolean;
   course: string;
+  className: string | null;
+  sectionName: string | null;
   enrolled: number;
   graded: number;
 }
@@ -130,7 +132,10 @@ export default async function AssessmentsPage() {
                         {KIND[a.kind]} · out of {a.totalMarks}
                       </small>
                     </td>
-                    <td>{a.course}</td>
+                    <td>
+                      {a.course}
+                      <small className="block muted">{courseClass(a) || 'No class'}</small>
+                    </td>
                     <td>
                       {a.graded} of {a.enrolled}
                     </td>

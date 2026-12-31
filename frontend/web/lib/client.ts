@@ -190,6 +190,9 @@ const COMMON: Record<string, string> = {
     'Some answers still need your marks. Mark them from Attempts and marking, then publish.',
   QUIZ_INVALID: 'The quiz is not ready to open yet. Add at least one question and check its times.',
   ASSESSMENT_PUBLISHED: 'These results are published and can no longer be changed.',
+  ASSESSMENT_HAS_ATTEMPTS:
+    'Students have attempted this quiz, so it cannot be deleted. Close the quiz instead.',
+  ASSESSMENT_IN_LESSON: 'A lesson uses this assessment. Take it out of the lesson first.',
   CONTENT_HAS_PROGRESS:
     'Students have already worked on this, so it cannot be deleted. Set it back to draft to hide it instead.',
   PATHWAY_NOT_ELIGIBLE:
@@ -225,6 +228,8 @@ const COMMON: Record<string, string> = {
   ADMISSIONS_CLOSED: 'This enquiry is enrolled or merged, so it can no longer be changed.',
   ADMISSIONS_DECISION_PENDING:
     'A decision on this enquiry is waiting for approval. It cannot change until that is decided.',
+  ADMISSIONS_REOPEN_REQUIRED:
+    'This enquiry has a decision. Moving it back cancels the decision, so confirm that first.',
   ADMISSIONS_STAGE_IN_USE:
     'Enquiries are still in this stage, or it is the last one of its kind. Move them first.',
   ADMISSIONS_BOT_CHECK_FAILED: 'The security check did not pass. Please try again.',
@@ -247,7 +252,8 @@ const COMMON: Record<string, string> = {
     'The AI tools are switched off for your organization or for your role. An administrator can change this under AI Settings.',
   AI_NOT_READY: 'That is not finished yet, or it cannot be changed in its current state.',
   PAPER_LOCKED: 'This paper is submitted and locked. It can be changed again once it is returned.',
-  NETWORK: 'Could not reach the server. Please try again.',
+  NETWORK:
+    'No reply from Edura. Check your internet connection and try again. If it keeps happening, the problem is on our side.',
 };
 
 /** For codes this file has no words for: Google's standard code (`canonicalCode`) says what kind of error it is. */

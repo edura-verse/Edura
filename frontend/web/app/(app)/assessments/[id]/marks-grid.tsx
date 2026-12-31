@@ -48,7 +48,7 @@ export function MarksGrid({
   const rows = () =>
     students.map((s) => ({
       studentUserId: s.studentUserId,
-      marks: marks[s.studentUserId] === '' ? null : Number(marks[s.studentUserId]),
+      marks: (marks[s.studentUserId] ?? '') === '' ? null : Number(marks[s.studentUserId]),
       remarks: remarks[s.studentUserId]?.trim() || null,
     }));
 
@@ -75,59 +75,54 @@ export function MarksGrid({
 
   return (
     <section className="card">
-      {students.length === 0 ? (
-        <p className="empty-state">No students in this course yet.</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Marks (out of {total})</th>
-                <th>Remarks</th>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Marks (out of {total})</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((s) => (
+              <tr key={s.studentUserId}>
+                <td>
+                  <Person name={s.name} />
+                </td>
+                <td>
+                  <input
+                    className="num"
+                    type="number"
+                    min={0}
+                    max={total}
+                    step={0.5}
+                    inputMode="decimal"
+                    aria-label={`Marks for ${s.name}`}
+                    // A student added while this page is open has no entry yet.
+                    value={marks[s.studentUserId] ?? ''}
+                    disabled={!editable}
+                    onChange={(e) => setMarks((m) => ({ ...m, [s.studentUserId]: e.target.value }))}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    aria-label={`Remarks for ${s.name}`}
+                    value={remarks[s.studentUserId] ?? ''}
+                    disabled={!editable}
+                    onChange={(e) =>
+                      setRemarks((m) => ({ ...m, [s.studentUserId]: e.target.value }))
+                    }
+                  />
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {students.map((s) => (
-                <tr key={s.studentUserId}>
-                  <td>
-                    <Person name={s.name} />
-                  </td>
-                  <td>
-                    <input
-                      className="num"
-                      type="number"
-                      min={0}
-                      max={total}
-                      step={0.5}
-                      inputMode="decimal"
-                      aria-label={`Marks for ${s.name}`}
-                      value={marks[s.studentUserId]}
-                      disabled={!editable}
-                      onChange={(e) =>
-                        setMarks((m) => ({ ...m, [s.studentUserId]: e.target.value }))
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="text"
-                      maxLength={300}
-                      aria-label={`Remarks for ${s.name}`}
-                      value={remarks[s.studentUserId]}
-                      disabled={!editable}
-                      onChange={(e) =>
-                        setRemarks((m) => ({ ...m, [s.studentUserId]: e.target.value }))
-                      }
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {editable && students.length > 0 && (
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {editable && (
         <div className="toolbar foot">
           <div className="row">
             {asking ? (

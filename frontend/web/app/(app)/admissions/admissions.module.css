@@ -6,6 +6,10 @@
   padding: 0;
   list-style: none;
 }
+/* A filter bar's button sits level with the fields, not with their labels. */
+.filters {
+  align-items: flex-end;
+}
 .timeline {
   display: grid;
   gap: 12px;
@@ -61,10 +65,36 @@
 .card select {
   width: 100%;
 }
+/* A week is seven columns on one row. Narrower it is four then three, or pairs with the last day
+   across both, so a single day is never left alone beside a gap. */
+.weekBox {
+  container-type: inline-size;
+}
 .week {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+@container (min-width: 460px) {
+  .week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .week > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 700px) {
+  .week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .week > :last-child {
+    grid-column: auto;
+  }
+}
+@container (min-width: 960px) {
+  .week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
 }
 .day {
   display: grid;

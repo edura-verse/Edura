@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { todayPk } from '../../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { DataForm } from '../../../kit';
 import { PageHead } from '../../../ui';
-import { GENDERS } from '../../ui';
+import { childDobRange, GENDERS, nextWorkingDay } from '../../ui';
 
 export const metadata = { title: 'Add enquiry' };
 
@@ -27,7 +28,7 @@ export default async function NewEnquiryPage() {
         extra={{ idempotencyKey: randomUUID() }}
         fields={[
           { name: 'childName', label: "Child's full name", required: true, maxLength: 100 },
-          { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+          { name: 'dateOfBirth', label: 'Date of birth', type: 'date', ...childDobRange() },
           { name: 'gender', label: 'Gender', type: 'select', options: GENDERS },
           {
             name: 'bForm',
@@ -66,7 +67,13 @@ export default async function NewEnquiryPage() {
             defaultValue: session.userId,
             options: (officers ?? []).map((o) => ({ value: o.userId, label: o.name })),
           },
-          { name: 'nextFollowUpOn', label: 'Follow up on', type: 'date' },
+          {
+            name: 'nextFollowUpOn',
+            label: 'Follow up on',
+            type: 'date',
+            defaultValue: nextWorkingDay(),
+            minDate: todayPk(),
+          },
           { name: 'note', label: 'First note', type: 'textarea', maxLength: 2000 },
         ]}
       />

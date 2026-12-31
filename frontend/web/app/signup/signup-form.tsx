@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { messageFor } from '../../lib/client';
 import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../lib/email-code';
 import { PasswordInput } from '../password-input';
 import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
@@ -318,7 +319,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
       }
       await fail(res);
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }
@@ -352,7 +353,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
         setError((MESSAGES[body.code ?? ''] ?? fallback)[0]);
       }
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

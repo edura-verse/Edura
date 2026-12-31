@@ -12,7 +12,9 @@ export default async function PathwayPage({ params }: { params: Promise<{ id: st
   const d = await apiGet<Detail>(`/pathways/${id}`);
   if (!d) notFound();
   const courses =
-    (await apiGet<{ id: string; name: string; className: string | null }[]>('/courses')) ?? [];
+    (await apiGet<
+      { id: string; name: string; className: string | null; sectionName: string | null }[]
+    >('/courses')) ?? [];
   const classes = (await apiClasses()) ?? [];
   return (
     <div className="stack">

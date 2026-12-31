@@ -1,12 +1,21 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { fmtDate, fmtDateTime } from '../../../../../lib/format';
+import { fmtDate, fmtDateTime, todayPk } from '../../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
 import { ModalButton } from '../../../modal-button';
 import { Card, PageHead, Pill } from '../../../ui';
 import s from '../../admissions.module.css';
-import { bps, Contact, type Enquiry, FollowUp, GENDERS, type Stage, StagePill } from '../../ui';
+import {
+  bps,
+  Contact,
+  childDobRange,
+  type Enquiry,
+  FollowUp,
+  GENDERS,
+  type Stage,
+  StagePill,
+} from '../../ui';
 import { AssessmentForm, DecisionPanel, MoveStage, UploadDoc } from './actions';
 
 export const metadata = { title: 'Enquiry' };
@@ -122,7 +131,6 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
                   endpoint={`/admissions/enquiries/${e.id}`}
                   method="PATCH"
                   submit="Save changes"
-                  inline
                   reset={false}
                   fields={[
                     {
@@ -137,6 +145,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
                       label: 'Date of birth',
                       type: 'date',
                       defaultValue: e.dateOfBirth ?? '',
+                      ...childDobRange(),
                     },
                     {
                       name: 'gender',
@@ -201,6 +210,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
                       label: 'Follow up on',
                       type: 'date',
                       defaultValue: e.nextFollowUpOn ?? '',
+                      minDate: todayPk(),
                     },
                   ]}
                 />
@@ -338,7 +348,13 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
           )}
           {manage && !closed && !e.proposedDecision && (
             <Card title="Change stage">
-              <MoveStage id={e.id} current={e.stageId} stages={stagesToMove} />
+              <MoveStage
+                id={e.id}
+                childName={e.childName}
+                current={e.stageId}
+                decision={e.decision}
+                stages={stagesToMove}
+              />
             </Card>
           )}
         </div>
@@ -369,6 +385,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
                 label: 'Next follow-up',
                 type: 'date',
                 defaultValue: e.nextFollowUpOn ?? '',
+                minDate: todayPk(),
               },
             ]}
           />

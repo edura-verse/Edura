@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
+import { messageFor } from '../../../lib/client';
 import { pkr } from '../../../lib/format';
 import { customFormFields, type Def } from '../custom-values';
 import { CampusChoice, FieldInput } from '../kit';
@@ -309,7 +310,7 @@ export function StoreForm({
         });
       }
     } catch {
-      setError({ text: 'Could not reach the server. Please try again.' });
+      setError({ text: messageFor('NETWORK') });
     } finally {
       setBusy(false);
     }

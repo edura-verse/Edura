@@ -10,6 +10,7 @@ import { csv, normName, percentBps, type Score } from '../domain/rules.js';
 import { ensureDesk, firstOfKind, liveStages } from './desk.js';
 import {
   addActivity,
+  assertEnquiryDates,
   assertOpen,
   bFormDigits,
   EnquiryCrypto,
@@ -403,6 +404,10 @@ export class EnquiriesService extends TenantService {
         sets.push(sql`${sql.raw(col)} = ${v}`);
         changed.push(key);
       };
+      await assertEnquiryDates(tx, {
+        dateOfBirth: p.dateOfBirth === r.date_of_birth ? null : p.dateOfBirth,
+        nextFollowUpOn: p.nextFollowUpOn === r.next_follow_up_on ? null : p.nextFollowUpOn,
+      });
       if (p.childName !== undefined && p.childName !== r.child_name)
         set('child_name', p.childName, 'childName');
       if (p.dateOfBirth !== undefined && (p.dateOfBirth ?? null) !== r.date_of_birth)
@@ -456,8 +461,12 @@ export class EnquiriesService extends TenantService {
     });
   }
 
-  /** Moves between open stages, or to a withdrawn stage. Decisions and enrolment have their own endpoints. */
-  moveStage(a: Actor, id: string, stageId: string, note?: string | null) {
+  /**
+   * Moves between open stages, or to a withdrawn stage. Decisions and enrolment have their own
+   * endpoints. Moving a decided enquiry back to an open stage cancels the decision, so the caller
+   * has to say so (`reopen`), and the timeline records it.
+   */
+  moveStage(a: Actor, id: string, stageId: string, note?: string | null, reopen = false) {
     return this.tenant(a, async (tx) => {
       const r = await this.row(tx, id, true);
       assertOpen(r);
@@ -473,6 +482,8 @@ export class EnquiriesService extends TenantService {
           { path: 'stageId', message: 'use Enrol to create the student' },
         ]);
       if (to.id === r.stage_id) return;
+      const cancels = to.kind === 'open' ? r.decision : null;
+      if (cancels && !reopen) throw new AppError('ADMISSIONS_REOPEN_REQUIRED');
       // Out of a decision: a reopened enquiry has no decision any more.
       await tx.execute(sql`update enquiries set stage_id = ${to.id}, updated_at = now(),
         decision = case when ${to.kind === 'open'} then null else decision end,
@@ -487,7 +498,7 @@ export class EnquiriesService extends TenantService {
         a.userId,
         {
           kind: 'stage_change',
-          body: note ?? null,
+          body: cancels ? null : (note ?? null),
           fromStageId: r.stage_id,
           toStageId: to.id,
         },
@@ -496,6 +507,22 @@ export class EnquiriesService extends TenantService {
         from: r.stage_name,
         to: to.name,
       });
+      if (cancels) {
+        const what = cancels === 'approved' ? 'Approval' : 'Refusal';
+        await addActivity(
+          tx,
+          { institutionId: a.institutionId, campusId: r.campus_id },
+          id,
+          a.userId,
+          {
+            kind: 'decision',
+            body: `${what} cancelled${note ? `: ${note}` : ''}`,
+          },
+        );
+        await this.audit(tx, a, 'admissions.decision_cancelled', 'enquiry', id, {
+          decision: cancels,
+        });
+      }
     });
   }
 
@@ -512,6 +539,9 @@ export class EnquiriesService extends TenantService {
     return this.tenant(a, async (tx) => {
       const r = await this.row(tx, id, true);
       assertOpen(r);
+      await assertEnquiryDates(tx, {
+        nextFollowUpOn: input.nextFollowUpOn === r.next_follow_up_on ? null : input.nextFollowUpOn,
+      });
       await addActivity(
         tx,
         { institutionId: a.institutionId, campusId: r.campus_id },

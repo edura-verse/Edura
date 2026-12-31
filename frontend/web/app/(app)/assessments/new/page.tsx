@@ -1,5 +1,5 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
-import { AssessmentForm } from './assessment-form';
+import { AssessmentForm, type CourseOption } from './assessment-form';
 
 export const metadata = { title: 'New assessment' };
 
@@ -9,7 +9,7 @@ export default async function NewAssessmentPage({
   searchParams: Promise<{ course?: string }>;
 }) {
   await requirePermission('assessments:manage');
-  const courses = (await apiGet<{ id: string; name: string }[]>('/courses')) ?? [];
+  const courses = (await apiGet<CourseOption[]>('/courses')) ?? [];
   return (
     <div className="stack narrow-page">
       <div className="page-head">

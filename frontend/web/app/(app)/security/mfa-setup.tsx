@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import { type FormEvent, useEffect, useState } from 'react';
+import { messageFor } from '../../../lib/client';
 import { Icon } from '../../icons';
 
 const MESSAGES: Record<string, string> = {
@@ -87,7 +88,7 @@ export function MfaSetup({ enabled, next }: { enabled: boolean; next?: string })
     try {
       await fn();
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

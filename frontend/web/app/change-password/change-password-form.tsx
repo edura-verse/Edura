@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { messageFor } from '../../lib/client';
 import { PasswordInput } from '../password-input';
 
 const MESSAGES: Record<string, string> = {
@@ -50,7 +51,7 @@ export function ChangePasswordForm({ voluntary = false }: { voluntary?: boolean 
       const body = (await res.json().catch(() => ({}))) as { code?: string };
       setError(MESSAGES[body.code ?? ''] ?? 'Could not change the password. Please try again.');
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

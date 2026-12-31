@@ -35,17 +35,11 @@ const id = z.string().uuid();
 const opt = <T extends z.ZodTypeAny>(s: T) =>
   z.preprocess((v) => (v === '' ? null : v), s.nullable().optional());
 const name = z.string().trim().min(2).max(100);
-const today = () => new Date().toISOString().slice(0, 10);
-/** A child: born after 1995 and not in the future (the date is the institute's, checked loosely here). */
-const childDob = isoDate.refine(
-  (d) => d >= '1995-01-01' && d <= today(),
-  'not a real date of birth',
-);
 const gender = z.enum(['male', 'female', 'other']);
 
 const enquiryFields = {
   childName: name,
-  dateOfBirth: opt(childDob),
+  dateOfBirth: opt(isoDate),
   gender: opt(gender),
   bForm: opt(z.string().trim().max(20)),
   desiredClass: opt(z.string().trim().max(60)),
@@ -269,8 +263,14 @@ export class AdmissionsController {
   @Post('enquiries/:id/stage')
   @HttpCode(204)
   async move(@Auth() a: AuthContext, @Param('id') eid: string, @Body() raw: unknown) {
-    const b = z.object({ stageId: id, note: opt(z.string().trim().max(500)) }).parse(raw);
-    await this.enquiries.moveStage(actorOf(a), id.parse(eid), b.stageId, b.note);
+    const b = z
+      .object({
+        stageId: id,
+        note: opt(z.string().trim().max(500)),
+        reopen: z.boolean().optional(),
+      })
+      .parse(raw);
+    await this.enquiries.moveStage(actorOf(a), id.parse(eid), b.stageId, b.note, b.reopen);
   }
 
   @RequirePermission('admissions:manage')

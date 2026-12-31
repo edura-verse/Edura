@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { courseClass, courseLabel } from '../../../../lib/format';
 import { type FileRef } from '../../media';
 import { UploadField } from '../../upload-field';
 
@@ -39,7 +40,7 @@ export function PathwayManager({
 }: {
   id: string;
   d: Detail;
-  courses: { id: string; name: string; className: string | null }[];
+  courses: { id: string; name: string; className: string | null; sectionName: string | null }[];
   classes: { id: string; name: string }[];
   canManage: boolean;
 }) {
@@ -99,7 +100,7 @@ export function PathwayManager({
                     }
                   />
                   {c.name}
-                  {c.className && <small className="muted"> · {c.className}</small>}
+                  {courseClass(c) && <small className="muted"> · {courseClass(c)}</small>}
                   {chosen.includes(c.id) && (
                     <strong className="muted"> #{chosen.indexOf(c.id) + 1}</strong>
                   )}
@@ -159,7 +160,7 @@ export function PathwayManager({
                   <option value="">Choose a class…</option>
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {courseLabel(c)}
                     </option>
                   ))}
                 </select>
@@ -170,7 +171,7 @@ export function PathwayManager({
                   <option value="">Choose a course…</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {courseLabel(c)}
                     </option>
                   ))}
                 </select>

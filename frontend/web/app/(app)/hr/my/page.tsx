@@ -1,7 +1,8 @@
 import { fmtDate, fmtDay } from '../../../../lib/format';
-import { apiGet, hasFeature, isFamily, requireSession } from '../../../../lib/session';
+import { apiGet, can, hasFeature, isFamily, requireSession } from '../../../../lib/session';
 import { Card, PageHead, Table } from '../../ui';
-import { CONTRACT_LABEL, EmploymentPill, UpgradeNotice } from '../hr-ui';
+import { CONTRACT_LABEL, EmploymentPill, Tabs, UpgradeNotice } from '../hr-ui';
+import { ContactsTab, DocumentsTab, EmploymentTab, type Profile } from '../record';
 
 export const metadata = { title: 'My HR Record' };
 
@@ -14,13 +15,43 @@ interface Mine {
   documents: { id: string; title: string; docType: string; uploadedAt: string }[];
 }
 
-/** A staff member's own employment details and documents (view only). */
-export default async function MyHr() {
+const TABS = [
+  { key: 'employment', label: 'Employment' },
+  { key: 'documents', label: 'Documents' },
+  { key: 'emergency', label: 'Emergency contacts' },
+];
+
+/**
+ * A staff member's own employment details and documents. Someone who manages HR (the Owner, an
+ * administrator, an HR manager) has nobody to ask, so they change their own record here.
+ */
+export default async function MyHr({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const s = await requireSession();
   if (isFamily(s)) return <p className="empty-state">HR records are for staff.</p>;
   if (!hasFeature(s, 'hr')) return <UpgradeNotice what="My HR Record" />;
+  const failed = <p className="empty-state">Your HR record could not be loaded.</p>;
+
+  if (can(s, 'hr:manage') && can(s, 'hr:read')) {
+    const p = await apiGet<Profile>(`/hr/staff/${s.userId}`);
+    if (!p) return failed;
+    const asked = (await searchParams).tab;
+    const tab = TABS.some((t) => t.key === asked) ? (asked as string) : 'employment';
+    return (
+      <div className="stack">
+        <PageHead
+          title="My HR Record"
+          sub="Your own employment record. You manage HR, so you can change it here."
+        />
+        <Tabs tabs={TABS} current={tab} base="/hr/my" />
+        {tab === 'employment' && <EmploymentTab p={p} manage />}
+        {tab === 'documents' && <DocumentsTab p={p} manage />}
+        {tab === 'emergency' && <ContactsTab p={p} manage />}
+      </div>
+    );
+  }
+
   const m = await apiGet<Mine>('/me/hr');
-  if (!m) return <p className="empty-state">Your HR record could not be loaded.</p>;
+  if (!m) return failed;
   return (
     <div className="stack">
       <PageHead

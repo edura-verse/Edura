@@ -213,7 +213,7 @@ export class MyLeaveController {
   @HttpCode(201)
   apply(@Auth() a: AuthContext, @Body() raw: unknown) {
     staffOnly(a);
-    return this.leave.apply(actorOf(a), apply.parse(raw));
+    return this.leave.apply(actorOf(a), apply.parse(raw), a.roles.includes('owner'));
   }
 
   @SessionOnly()

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PageHead, Pill, Table } from '../../ui';
+import styles from '../admissions.module.css';
 import {
   ChildLink,
   Contact,
@@ -56,8 +57,8 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
           </>
         }
       />
-      <form className="form card card-body filter-panel" method="get">
-        <div className="row wrap">
+      <form className="form card card-body" method="get">
+        <div className={`row wrap ${styles.filters}`}>
           <label>
             Search
             <input

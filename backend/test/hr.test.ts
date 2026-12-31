@@ -123,6 +123,29 @@ describe('leave', () => {
     expect((await h.call('GET', '/me/leave/types', kidCookie)).statusCode).toBe(403);
   });
 
+  it('the Owner’s own leave is approved at once: nobody is above them to decide it', async () => {
+    const ty = await types();
+    const r = await h.ok<{ id: string; status: string }>(
+      h.call(
+        'POST',
+        '/me/leave/applications',
+        h.adminA,
+        applyBody(ty.casual as string, day(245), day(245)),
+      ),
+      201,
+    );
+    expect(r.status).toBe('approved');
+    const mine = await h.ok<{ id: string; status: string; decisionNote: string | null }[]>(
+      h.call('GET', '/me/leave/applications', h.adminA),
+    );
+    expect(mine.find((x) => x.id === r.id)).toMatchObject({
+      status: 'approved',
+      decisionNote: 'Recorded by the Owner: no approval needed.',
+    });
+    // Give the day back, so later tests see the calendar and balances as they were.
+    await h.ok(h.call('POST', `/leave/applications/${r.id}/cancel`, h.adminA, {}));
+  });
+
   it('apply: working days only, balance, idempotency, overlap, half days, documents', async () => {
     const ty = await types();
     const t = await h.teacher(h.adminA);

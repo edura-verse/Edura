@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { signOut } from '../../lib/client';
+import { messageFor, signOut } from '../../lib/client';
 import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../lib/email-code';
 import { Arrow, MarginNote } from '../register-bits';
 import { useView } from '../url-mask';
@@ -148,7 +148,7 @@ export function ContactPrompt({
         setError('Check the number and the email address (and that the code has 6 digits).');
       else setError(MESSAGES[b.code ?? ''] ?? 'Something went wrong. Please try again.');
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }
