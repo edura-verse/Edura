@@ -12,7 +12,7 @@
   "dependencies": {
     "@edura/ads": "workspace:*",
     "mediabunny": "1.66.5",
-    "motion": "^14.14.0",
+    "motion": "^15.0.2",
     "next": "^16.4.5",
     "qrcode": "1.5.4",
     "react": "^19.3.1",
