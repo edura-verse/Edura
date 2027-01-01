@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor } from '../../lib/client';
 import { PasswordInput } from '../password-input';
@@ -28,7 +27,6 @@ export function LoginForm({
 }) {
   const student = door === 'student';
   const guardian = door === 'guardian';
-  const router = useRouter();
   // Everyone but students types an email, or the username their organization gave them when it had
   // no email for them (spec 2026-12-15 §2.2).
   const [login, setLogin] = useState('');
@@ -70,8 +68,8 @@ export function LoginForm({
         );
         // biome-ignore lint/suspicious/noDocumentCookie: clears one cookie; cookieStore is missing in older Safari
         document.cookie = 'edura_next=; path=/; max-age=0';
-        router.replace(/^\/[a-z][\w/-]*$/.test(next) ? next : '/dashboard');
-        router.refresh();
+        // A full page load: the server then moves the person to their organization's address.
+        window.location.assign(/^\/[a-z][\w/-]*$/.test(next) ? next : '/dashboard');
         return;
       }
       const body = (await res.json().catch(() => ({}))) as { code?: string };

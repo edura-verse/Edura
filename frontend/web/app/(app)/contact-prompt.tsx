@@ -181,12 +181,14 @@ export function ContactPrompt({
     return true;
   }
 
-  /** The dialog is finished with: close it and let the server redraw the portal. */
+  /**
+   * The dialog is finished with: close it and load the portal afresh. A full page load, so the server
+   * can take the person to their organization's own address (proxy.ts).
+   */
   function leave() {
     done.current = true;
     dialog.current?.close();
-    router.replace('/dashboard');
-    router.refresh();
+    window.location.assign('/dashboard');
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {

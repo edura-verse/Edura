@@ -20,8 +20,9 @@ interface Settings {
 /**
  * Figma T33 (first sign-in of a new owner) and O23 (saved). The owner chooses the name, logo and
  * colour that everyone sees (staff, teachers, students, parents), and finds the organization's own
- * web address. A new owner is held here until it is saved (lib/first-run.ts). Below it, Figma T35:
- * the organization's own domain (edura.<its domain>), once it has owner access to its DNS.
+ * web address, where the proxy takes them by itself. A new owner is held here until it is saved
+ * (lib/first-run.ts). Below it, Figma T35: an own domain the organization has already added; Edura
+ * does not ask anyone to add one.
  */
 export default async function BrandingPage() {
   const s = await requirePermission('settings:read', { allowBranding: true });
@@ -49,7 +50,7 @@ export default async function BrandingPage() {
           version={s.brandVersion}
           address={address}
         />
-        {domain && (
+        {domain && domain.state !== 'none' && (
           <DomainPanel initial={domain} manage={can(s, 'settings:manage')} edura={address} />
         )}
       </SettingsShell>

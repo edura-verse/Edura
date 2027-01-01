@@ -357,11 +357,11 @@ export const MANUAL: Manual[] = [
       'Your students, guardians, teachers and staff see the same name, logo and colour on the sign-in page and in the left menu and top bar.',
       'It costs nothing extra and is on every plan.',
       'The address starts working when Edura goes live on its own domain; until then it is not shown.',
-      'If your organization owns a domain of its own, such as zenithofficial.com, you can connect https://edura.zenithofficial.com as a second address (see Use your own domain below).',
+      'Edura takes you to it by itself after you sign in or save your branding, and you stay signed in; there is nothing to set up.',
     ],
     lines: [
       'Where: Admin → Settings → Branding',
-      "Chooses how your organization looks to everyone: its name, logo and colour, and its own web address, https://<organization code>.<Edura's domain>, for example beacon.edura.com. Your students, guardians, teachers and staff see the same name, logo and colour on the sign-in page and in the left menu and top bar. It costs nothing extra and is on every plan. The address starts working when Edura goes live on its own domain; until then it is not shown. If your organization owns a domain of its own, such as zenithofficial.com, you can connect https://edura.zenithofficial.com as a second address (see Use your own domain below).",
+      "Chooses how your organization looks to everyone: its name, logo and colour, and its own web address, https://<organization code>.<Edura's domain>, for example beacon.edura.com. Your students, guardians, teachers and staff see the same name, logo and colour on the sign-in page and in the left menu and top bar. It costs nothing extra and is on every plan. The address starts working when Edura goes live on its own domain; until then it is not shown. Edura takes you to it by itself after you sign in or save your branding, and you stay signed in; there is nothing to set up.",
       "1. A new organization's owner is brought here automatically after setting up two-step verification, with a First step notice. Everything else in Edura stays closed until you press Save and open my portal once. Later, open Admin → Settings → Branding any time.",
       '2. Name everyone sees: starts as your registered name. Type the name you want students, guardians and staff to see.',
       "3. Logo: choose Choose a file (PNG or JPEG, up to 500 KB); later the button reads Replace logo, and Remove takes it away. Without one, the first letter of the name is shown. The logo also appears on report cards, letters, certificates and fee vouchers, and in the mobile app's menu.",
@@ -369,13 +369,12 @@ export const MANUAL: Manual[] = [
       '5. Watch How it looks on the right: the sign-in card and the top bar change as you type.',
       '6. Press Save and open my portal (later: Save branding). The page refreshes by itself and your left menu and top bar show the new look straight away; a new owner then lands on the dashboard.',
       '7. Web address: shown under the colours with a Copy button. Share it with staff, students and families. Opening it shows the sign-in page with your logo, name and colour.',
-      '8. Use your own domain (optional): shown under the branding from your second visit. If your organization owns a domain, such as zenithofficial.com, type it there and press Connect domain. Edura shows two records to add at the company that manages that domain: a TXT record that proves the domain is yours, and a CNAME record that points edura.zenithofficial.com at Edura. Each line has a Copy button.',
-      '9. Press Check now. Until Edura finds the TXT record the tag reads Waiting for DNS; changes can take a few minutes, sometimes a day, so check again later. Once it is found the tag reads Connected, and https://edura.zenithofficial.com opens your sign-in page with your logo, name and colour, just like your Edura address, which keeps working too. Remove domain switches it off again.',
-      '10. Students sign in there with just their username and password: the address already tells Edura the organization, so there is no organization code to type.',
-      '11. Teachers, guardians and administrators sign in with their email or username as usual. Someone from another organization who tries it is told This account is not part of your organization, and to use the main Edura address instead.',
-      '12. Sign-up, pricing and the public home page stay on the main Edura address; opening them on your address takes you there.',
+      '8. An own domain added earlier: if your organization has already added a domain of its own, such as zenithofficial.com, its box stays under the branding. While the tag reads Waiting for DNS, add the two records shown (each has a Copy button) and press Check now. Once it reads Connected, https://edura.zenithofficial.com opens your sign-in page too. Remove domain switches it off.',
+      '9. Students sign in there with just their username and password: the address already tells Edura the organization, so there is no organization code to type.',
+      '10. Teachers, guardians and administrators sign in with their email or username as usual. Someone from another organization who tries it is told This account is not part of your organization, and to use the main Edura address instead.',
+      '11. Sign-up, pricing and the public home page stay on the main Edura address; opening them on your address takes you there.',
       'Families and staff see your organization first, and students never mistype the organization code.',
-      "Tip: Your own pages change the moment you save. The public sign-in page can take up to 5 minutes to show a new name or logo. Signing in on your organization's address does not sign you in on the main Edura address, and the other way round. Your organization code is your address, so it cannot be changed after sign-up. An own domain is switched on only after Edura finds your TXT record, and a domain another organization has already connected cannot be used. Until own domains are switched on for your Edura, the Use your own domain section says so. Only the owner and administrators with the settings permission can change the branding.",
+      "Tip: Your own pages change the moment you save. The public sign-in page can take up to 5 minutes to show a new name or logo. When Edura moves you from the main Edura address to your organization's address, your sign-in moves with you, and an old link on the main address takes you to the new one; an own domain you added keeps its own sign-in. Your organization code is your address, so it cannot be changed after sign-up. An own domain is switched on only after Edura finds your TXT record. Only the owner and administrators with the settings permission can change the branding.",
     ],
   },
   {
@@ -4310,7 +4309,7 @@ export const MANUAL: Manual[] = [
     title: 'Can we have our own web address?',
     asks: ['Can we have our own web address?'],
     lines: [
-      "Yes: every organization opens at its organization code in front of Edura's domain, for example beacon.edura.com (see 5.3). If your organization also owns a domain, such as yourschool.edu.pk, you can connect edura.yourschool.edu.pk too: open Admin → Settings → Branding, type the domain under Use your own domain, add the two records Edura shows at the company that manages the domain, and press Check now (see 5.3).",
+      "Yes, automatically: every organization opens at its organization code in front of Edura's domain, for example beacon.edura.com, and Edura takes you there after you sign in (see 5.3). You do not need a domain of your own.",
     ],
   },
   {
@@ -5520,7 +5519,7 @@ export const MANUAL: Manual[] = [
       'Organization address',
     ],
     lines: [
-      "Your organization's own web address: the organization code in front of Edura's domain (beacon.edura.com), or edura. in front of a domain your organization owns (edura.yourschool.edu.pk); students signing in there need no organization code",
+      "Your organization's own web address: the organization code in front of Edura's domain (beacon.edura.com); students signing in there need no organization code",
     ],
   },
   {

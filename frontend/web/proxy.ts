@@ -22,6 +22,10 @@ const VIEW = 'edura_view';
 const MASK = 'edura_mask';
 /** A page asked for while signed out (a meeting link), opened once right after signing in. */
 const NEXT = 'edura_next';
+/** Carries a sign-in from here to the organization's own address: one minute, all our addresses. */
+const HANDOFF = 'edura_handoff';
+/** The organization a visitor was last moved to (its code, not a secret), so old links still work. */
+const ORG = 'edura_org';
 /** Pages that exist while signed out. */
 const PUBLIC =
   /^\/(login(\/[a-z-]+)?|signup|home|how-it-works|pricing|enquire\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9])?$/; // os-s5: enquire
@@ -136,6 +140,10 @@ interface Me {
   mustChangePassword: boolean;
   /** A username account that has not added its number and email yet (spec 2026-12-15 §2.3). */
   mustVerifyEmail?: boolean;
+  mustSetBranding?: boolean;
+  mfaRequired?: boolean;
+  mfaVerified?: boolean;
+  roles?: string[];
 }
 
 /** A remembered view this visitor may open, or null (a default is used instead). */
@@ -183,13 +191,94 @@ async function orgForDomain(domain: string, ip: string): Promise<string | null |
 
 /** The same path on the main domain (https in production; dev keeps its protocol and port). */
 function toMain(req: NextRequest) {
+  return toHost(req, SITE_DOMAIN as string);
+}
+
+function toHost(req: NextRequest, hostname: string) {
   const main = req.nextUrl.clone();
-  main.hostname = SITE_DOMAIN as string;
+  main.hostname = hostname;
   if (process.env.NODE_ENV === 'production') {
     main.protocol = 'https:';
     main.port = '';
   }
   return main;
+}
+
+const handoffCookie = (maxAge: number) => ({
+  ...COOKIE,
+  httpOnly: true,
+  domain: SITE_DOMAIN,
+  maxAge,
+});
+
+/** On the organization's address: trade the ticket for this host's session cookie, then reload. */
+async function arrive(req: NextRequest, school: string, ticket: string, ip: string) {
+  const r = await fetch(`${API_ORIGIN}/v1/auth/handoff/redeem`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-for': ip,
+      // Recorded on the new session, shown to the person under their recent sign-ins.
+      'user-agent': req.headers.get('user-agent') ?? '',
+    },
+    body: JSON.stringify({ ticket, school }),
+    cache: 'no-store',
+  }).catch(() => null);
+  const res = NextResponse.redirect(toHost(req, `${school}.${SITE_DOMAIN}`));
+  // Before the API's cookie: the cookie helper rewrites every Set-Cookie header it did not make.
+  res.cookies.set(HANDOFF, '', handoffCookie(0));
+  for (const c of r?.ok ? r.headers.getSetCookie() : []) res.headers.append('set-cookie', c);
+  return res;
+}
+
+/**
+ * Sends a signed-in person to their organization's own address, <code>.<SITE_DOMAIN>, still signed
+ * in. Null when it cannot be done now (the page is then served where it was asked for). A one-word
+ * site domain (localhost) is left alone: browsers refuse a cookie for it.
+ */
+async function moveToOrg(req: NextRequest, me: Me, view: string, ip: string) {
+  const code = me.institutionSlug;
+  if (!SITE_DOMAIN?.includes('.') || !code) return null;
+  if (schoolFromHost(`${code}.${SITE_DOMAIN}`, SITE_DOMAIN) !== code) return null;
+  // Steps still to be done are done where they started.
+  if (me.mustChangePassword || me.mustVerifyEmail || me.mustSetBranding) return null;
+  // The owner has to set up two-step sign-in before anything else. Others may put it off for as long
+  // as they like, so it cannot keep them on the main address.
+  if (me.mfaRequired && !me.mfaVerified && me.roles?.includes('owner')) return null;
+  const to = new URL(view, 'http://view');
+  if (!PAGES.has(to.pathname.split('/')[1]) || PUBLIC.test(to.pathname)) return null;
+  if (MAIN_ONLY.test(to.pathname) || ENQUIRE_PAGE.test(to.pathname)) return null;
+  const r = await fetch(`${API_ORIGIN}/v1/auth/handoff`, {
+    method: 'POST',
+    headers: { cookie: req.headers.get('cookie') ?? '', 'x-forwarded-for': ip },
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!r?.ok) return null;
+  const { ticket } = (await r.json()) as { ticket: string };
+  const url = toHost(req, `${code}.${SITE_DOMAIN}`);
+  url.pathname = to.pathname;
+  url.search = to.search;
+  const res = NextResponse.redirect(url);
+  res.cookies.set(HANDOFF, ticket, handoffCookie(60));
+  res.cookies.set(ORG, code, { ...COOKIE, domain: SITE_DOMAIN });
+  return res;
+}
+
+/**
+ * Signed out on the main address, asking for a portal page or for `/<code>`, after having been moved
+ * to an organization's address: the session is over there, so the old link goes there too.
+ */
+function followToOrg(req: NextRequest) {
+  const code = req.cookies.get(ORG)?.value;
+  if (!code || !SITE_DOMAIN?.includes('.')) return null;
+  if (schoolFromHost(`${code}.${SITE_DOMAIN}`, SITE_DOMAIN) !== code) return null;
+  const { pathname } = req.nextUrl;
+  const portal = PAGES.has(pathname.split('/')[1]) && !PUBLIC.test(pathname);
+  const masked = pathname === `/${code}`;
+  if (!masked && (!portal || MAIN_ONLY.test(pathname) || ENQUIRE_PAGE.test(pathname))) return null;
+  const url = toHost(req, `${code}.${SITE_DOMAIN}`);
+  if (masked) url.pathname = '/';
+  return NextResponse.redirect(url);
 }
 
 export async function proxy(req: NextRequest) {
@@ -250,6 +339,10 @@ export async function proxy(req: NextRequest) {
 
   if (school && MAIN_ONLY.test(req.nextUrl.pathname)) return NextResponse.redirect(toMain(req));
 
+  const ticket = req.cookies.get(HANDOFF)?.value;
+  const loading = req.headers.get('sec-fetch-dest') === 'document' && req.method === 'GET';
+  if (ticket && loading && school && !ownDomain) return arrive(req, school, ticket, ip);
+
   const cookie = req.headers.get('cookie');
   const me = cookie
     ? await fetch(`${API_ORIGIN}/v1/auth/me`, {
@@ -259,6 +352,10 @@ export async function proxy(req: NextRequest) {
         .then((r) => (r.ok ? (r.json() as Promise<Me>) : null))
         .catch(() => null)
     : null;
+  if (loading && !me && !school && !ownDomain) {
+    const followed = followToOrg(req);
+    if (followed) return followed;
+  }
   // A school's own address already names the school: its mask is just "/".
   const mask = school ? '/' : me?.institutionSlug ? `/${me.institutionSlug}` : '/';
   const { search } = req.nextUrl;
@@ -286,6 +383,18 @@ export async function proxy(req: NextRequest) {
     if (view) res.cookies.set(VIEW, view, COOKIE);
     return res;
   };
+
+  // Not from an organization's own domain: the ticket cookie cannot be set from there.
+  if (loading && !ownDomain && me && me.institutionSlug !== school) {
+    const asked =
+      pathname === mask
+        ? (allowed(req.cookies.get(VIEW)?.value, me) ?? '/dashboard')
+        : pathname + search;
+    const view = pathname === mask && search ? asked.split('?')[0] + search : asked;
+    // The public home on the mask stays; only pages of the portal move.
+    const moved = await moveToOrg(req, me, view, ip);
+    if (moved) return moved;
+  }
 
   if (pathname === mask && !rewritten) {
     let view = allowed(req.cookies.get(VIEW)?.value, me) ?? (me ? '/dashboard' : '/');
