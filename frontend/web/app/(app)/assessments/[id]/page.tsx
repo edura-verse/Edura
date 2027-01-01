@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { courseClass } from '../../../../lib/format';
 import { apiGet, can, hasFeature, requirePermission } from '../../../../lib/session';
-import { ActionButton } from '../../kit';
+import { ActionButton, DataForm } from '../../kit';
+import { ModalButton } from '../../modal-button';
 import { MarksGrid } from './marks-grid';
+import { Roster } from './roster';
 
 export const metadata = { title: 'Marks' };
 
@@ -11,8 +14,11 @@ interface Detail {
   title: string;
   kind: string;
   totalMarks: number;
+  dueOn: string | null;
   published: boolean;
   course: { id: string; name: string };
+  class: { id: string; name: string; sectionName: string | null } | null;
+  classStudentsNotInCourse: string[];
   students: { studentUserId: string; name: string; marks: number | null; remarks: string | null }[];
 }
 
@@ -29,20 +35,93 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
       )
     : null;
   const online = quiz?.quiz ?? null;
+  const className = courseClass({
+    className: a.class?.name,
+    sectionName: a.class?.sectionName,
+  });
   return (
     <div className="stack">
-      <div className="page-head">
-        <p>
-          <Link href="/assessments">← All assessments</Link>
-        </p>
-        <h1>{a.title}</h1>
-        <p>
-          {a.course.name} · out of {a.totalMarks} ·{' '}
-          <span className={a.published ? 'status ok' : 'status warn'}>
-            {a.published ? 'Published' : 'Draft'}
-          </span>
-        </p>
+      <p>
+        <Link href="/assessments">← All assessments</Link>
+      </p>
+      <div className="page-head-row">
+        <div className="page-head">
+          <h1>{a.title}</h1>
+          <p>
+            {a.course.name} · {className || 'No class'} · out of {a.totalMarks} ·{' '}
+            <span className={a.published ? 'status ok' : 'status warn'}>
+              {a.published ? 'Published' : 'Draft'}
+            </span>
+          </p>
+          {canManage && a.published && (
+            <p className="muted">
+              Published results are a record, so this assessment can no longer be edited or deleted.
+            </p>
+          )}
+        </div>
+        {canManage && !a.published && (
+          <div className="row">
+            <ModalButton
+              label="Edit"
+              title="Edit assessment"
+              icon={null}
+              className="btn secondary small"
+            >
+              <DataForm
+                endpoint={`/assessments/${a.id}`}
+                method="PATCH"
+                submit="Save changes"
+                reset={false}
+                fields={[
+                  {
+                    name: 'title',
+                    label: 'Title',
+                    required: true,
+                    maxLength: 120,
+                    defaultValue: a.title,
+                  },
+                  // The questions of an online quiz set its total.
+                  ...(online
+                    ? []
+                    : [
+                        {
+                          name: 'totalMarks',
+                          label: 'Total marks',
+                          type: 'number' as const,
+                          required: true,
+                          min: 1,
+                          max: 10000,
+                          defaultValue: a.totalMarks,
+                        },
+                      ]),
+                  {
+                    name: 'dueOn',
+                    label: 'Due or held on',
+                    type: 'date',
+                    defaultValue: a.dueOn ?? '',
+                  },
+                ]}
+              />
+            </ModalButton>
+            <ActionButton
+              label="Delete"
+              tone="danger"
+              method="DELETE"
+              endpoint={`/assessments/${a.id}`}
+              confirm={`Delete ${a.title}? Its marks and any online quiz are deleted too. This cannot be undone.`}
+              redirectTo="/assessments"
+            />
+          </div>
+        )}
       </div>
+      <Roster
+        courseId={a.course.id}
+        classId={a.class?.id ?? null}
+        className={className}
+        missing={a.classStudentsNotInCourse}
+        count={a.students.length}
+        canAdd={can(session, 'courses:manage')}
+      />
       {quizKind && (
         <section className="card">
           <header className="card-head">
@@ -98,7 +177,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
           </div>
         </section>
       )}
-      {!online && (
+      {!online && a.students.length > 0 && (
         <MarksGrid
           id={a.id}
           total={a.totalMarks}

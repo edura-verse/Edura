@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { messageFor } from '../../lib/client';
 import { PasswordInput } from '../password-input';
 
 const MESSAGES: Record<string, string> = {
@@ -12,7 +12,6 @@ const MESSAGES: Record<string, string> = {
 
 /** `voluntary`: a signed-in person changing their own password from My account. */
 export function ChangePasswordForm({ voluntary = false }: { voluntary?: boolean }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -43,14 +42,14 @@ export function ChangePasswordForm({ voluntary = false }: { voluntary?: boolean 
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       if (res.ok) {
-        router.replace(voluntary ? '/account' : '/dashboard');
-        router.refresh();
+        // A full page load: the server can then take them to their organization's own address.
+        window.location.assign(voluntary ? '/account' : '/dashboard');
         return;
       }
       const body = (await res.json().catch(() => ({}))) as { code?: string };
       setError(MESSAGES[body.code ?? ''] ?? 'Could not change the password. Please try again.');
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

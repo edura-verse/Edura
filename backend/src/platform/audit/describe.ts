@@ -233,6 +233,7 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'admissions.document_added': () => 'added a document to an admission enquiry',
   'admissions.document_removed': () => 'removed a document from an admission enquiry',
   'admissions.document_viewed': () => 'opened a document on an admission enquiry',
+  'admissions.decision_cancelled': () => 'cancelled the decision on an admission enquiry',
   'admissions.enquiry_approved': () => 'approved an admission enquiry',
   'admissions.enquiry_created': () => 'added an admission enquiry',
   'admissions.enquiry_enrolled': () => 'enrolled an admission enquiry as a student',
@@ -266,6 +267,9 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'job.retried': (m) => `retried the background task ${s(m, 'kind') || ''}`.trim(),
   'provider_credential.removed': () => 'removed a saved provider credential',
   'provider_credential.set': () => 'saved a provider credential',
+  'assessment.deleted': (m) =>
+    s(m, 'title') ? `deleted the assessment ${s(m, 'title')}` : 'deleted an assessment',
+  'assessment.updated': () => 'edited an assessment',
   'assessment.created': (m) => `created ${the('assessment', m)}`,
   'assessment.published': (m) => `published ${the('assessment', m)}`,
   'assessment.results_saved': (m) => `saved results for ${the('assessment', m)}`,

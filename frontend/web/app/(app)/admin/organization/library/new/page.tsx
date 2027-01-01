@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { courseLabel } from '../../../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../../../lib/session';
 import { DataForm } from '../../../../kit';
 import { PageHead } from '../../../../ui';
@@ -23,7 +24,15 @@ export default async function NewItem({
   const kind = KINDS.find(([k]) => k === asked)?.[0] ?? 'letter_template';
   const courses =
     kind === 'course'
-      ? ((await apiGet<{ id: string; name: string; code: string | null }[]>('/courses')) ?? [])
+      ? ((await apiGet<
+          {
+            id: string;
+            name: string;
+            code: string | null;
+            className: string | null;
+            sectionName: string | null;
+          }[]
+        >('/courses')) ?? [])
       : [];
   return (
     <div className="stack narrow-page">
@@ -111,7 +120,7 @@ export default async function NewItem({
                 required: true,
                 options: courses.map((c) => ({
                   value: c.id,
-                  label: c.code ? `${c.name} (${c.code})` : c.name,
+                  label: c.code ? `${courseLabel(c)} (${c.code})` : courseLabel(c),
                 })),
               },
               { name: 'title', label: 'Title in the library (optional)', maxLength: 120 },

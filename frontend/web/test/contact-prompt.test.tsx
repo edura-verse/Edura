@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactPrompt, type ContactState } from '../app/(app)/contact-prompt';
 import { digits, liveCode, rememberCode } from '../lib/email-code';
 
-const replace = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
+const assign = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 let view = '/dashboard';
+// Leaving the pop-up is a full page load.
+beforeEach(() => vi.stubGlobal('location', { assign }));
 vi.mock('../app/url-mask', () => ({ useView: () => view }));
 
 beforeAll(() => {
@@ -21,7 +23,7 @@ afterEach(() => {
   view = '/dashboard';
   sessionStorage.clear();
   vi.unstubAllGlobals();
-  replace.mockClear();
+  assign.mockClear();
 });
 
 const answer = (status: number, body: object = {}, headers: Record<string, string> = {}) =>
@@ -97,9 +99,9 @@ describe('email and number at first sign-in', () => {
     await screen.findByText('Code 1 of 2');
     await enterCode('Check your email.', '111 111');
     await screen.findByText('Code 2 of 2');
-    expect(replace).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
     await enterCode('Check WhatsApp.', '222222');
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/dashboard'));
     expect(calls(fetch)).toEqual([
       ['/api/auth/contact-email/send', { email: 'home@b.test' }],
       ['/api/auth/contact-email/confirm', { email: 'home@b.test', code: '111111' }],
@@ -177,7 +179,7 @@ describe('email and number at first sign-in', () => {
     type(/phone number/i, '0300 1234567');
     press('Send code');
     await enterCode('Check your email.', '111111');
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/dashboard'));
     expect(calls(fetch)).toEqual([
       ['/api/auth/contact-email/send', { email: 'home@b.test', phone: '0300 1234567' }],
       [
@@ -200,7 +202,7 @@ describe('email and number at first sign-in', () => {
     vi.stubGlobal('fetch', fetch);
     render(prompt());
     press('Do this later');
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/dashboard'));
     expect(fetch).toHaveBeenCalledWith('/api/auth/contact-email/later', expect.anything());
   });
 

@@ -7,6 +7,7 @@ import { messageFor, send } from '../../../../lib/client';
 import { fmtDate } from '../../../../lib/format';
 import { Pill } from '../../ui';
 import s from '../admissions.module.css';
+import { StageDialog, type StageMove } from '../stage-dialog';
 import type { Enquiry } from '../ui';
 
 interface Column {
@@ -19,34 +20,63 @@ interface Column {
 
 /**
  * The pipeline. Cards can be dragged between columns with a mouse, and every card also has a plain
- * "Move to" list that works by keyboard and screen reader (the same request either way). Approving,
- * rejecting and enrolling have their own steps on the enquiry, so those columns are not drop targets.
+ * "Move to" list that works by keyboard and screen reader. Both go through `move`, and both offer
+ * every column: approving and not offering record a decision, Enrolled opens the enrolment form, and
+ * moving a decided enquiry back cancels its decision; each of those asks first.
  */
 export function Board({ columns, manage }: { columns: Column[]; manage: boolean }) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [ask, setAsk] = useState<StageMove | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const movable = columns.filter((c) => c.kind === 'open' || c.kind === 'withdrawn');
+  const canEnrol = (card: Enquiry) => card.stageKind === 'approved' && !card.studentId;
+  const refuse = (card: Enquiry, why: string) =>
+    setMsg({ ok: false, text: `${card.childName}: ${why}` });
 
   async function move(card: Enquiry, to: Column) {
     if (to.id === card.stageId) return;
-    if (to.kind === 'approved' || to.kind === 'rejected')
-      return setMsg({
-        ok: false,
-        text: `${card.childName}: open the enquiry and use Approve or Reject (a decision needs its own step).`,
-      });
-    if (to.kind === 'enrolled')
-      return setMsg({
-        ok: false,
-        text: `${card.childName}: open the approved enquiry and use Enrol as a student.`,
-      });
     setMsg(null);
+    const who = { id: card.id, childName: card.childName };
+    if (card.proposedDecision) return refuse(card, 'a decision is already waiting for approval.');
+    if (to.kind === 'enrolled') {
+      if (canEnrol(card)) return router.push(`/admissions/enquiries/${card.id}/enrol`);
+      return refuse(card, 'approve the enquiry first; then it can be enrolled.');
+    }
+    if (to.kind === 'approved' || to.kind === 'rejected') {
+      if (card.stageKind !== 'open')
+        return refuse(card, 'move the enquiry back to an open stage first, then decide again.');
+      return setAsk(
+        to.kind === 'approved' ? { ...who, kind: 'approve' } : { ...who, kind: 'reject' },
+      );
+    }
+    if (to.kind === 'open' && card.decision)
+      return setAsk({
+        ...who,
+        kind: 'reopen',
+        decision: card.decision,
+        stageId: to.id,
+        stageName: to.name,
+      });
     const r = await send('POST', `/admissions/enquiries/${card.id}/stage`, { stageId: to.id });
-    if (r.ok) {
-      setMsg({ ok: true, text: `${card.childName} moved to ${to.name}.` });
-      router.refresh();
-    } else setMsg({ ok: false, text: `${card.childName}: ${messageFor(r.data)}` });
+    if (r.ok) setMsg({ ok: true, text: `${card.childName} moved to ${to.name}.` });
+    else refuse(card, messageFor(r.data));
+    // Read the board again either way, so a card is only ever shown where the server has it.
+    router.refresh();
+  }
+
+  /** How a column reads in one card's "Move to" list, and whether it can be picked. */
+  function choice(card: Enquiry, c: Column) {
+    if (c.id === card.stageId) return { label: c.name, off: false };
+    if (c.kind === 'enrolled')
+      return canEnrol(card)
+        ? { label: `${c.name}…`, off: false }
+        : { label: `${c.name} (approve first)`, off: true };
+    if (c.kind === 'approved' || c.kind === 'rejected')
+      return card.stageKind === 'open'
+        ? { label: `${c.name}…`, off: false }
+        : { label: `${c.name} (reopen first)`, off: true };
+    return { label: c.kind === 'open' && card.decision ? `${c.name}…` : c.name, off: false };
   }
 
   const byId = new Map(columns.flatMap((c) => c.cards.map((x) => [x.id, x] as const)));
@@ -57,11 +87,17 @@ export function Board({ columns, manage }: { columns: Column[]; manage: boolean 
         aria-live="polite"
         className={msg ? (msg.ok ? 'notice-ok' : 'alert') : 'muted'}
       >
-        {msg?.text ??
-          (manage
-            ? 'Drag a card to another column, or use the "Move to" list on a card.'
-            : 'You can look at the pipeline but not change it.')}
+        {msg?.text ?? (manage ? '' : 'You can look at the pipeline but not change it.')}
       </p>
+      <StageDialog
+        move={ask}
+        onClose={() => setAsk(null)}
+        onDone={(text) => {
+          setAsk(null);
+          setMsg({ ok: true, text });
+          router.refresh();
+        }}
+      />
       <div className={s.board}>
         {columns.map((c) => (
           <section
@@ -90,14 +126,15 @@ export function Board({ columns, manage }: { columns: Column[]; manage: boolean 
               <article
                 key={card.id}
                 className={`${s.card} ${dragging === card.id ? s.dragging : ''}`}
-                draggable={manage}
+                draggable={manage && c.kind !== 'enrolled' && !card.proposedDecision}
                 onDragStart={(e) => {
                   e.dataTransfer.setData('text/plain', card.id);
                   setDragging(card.id);
                 }}
                 onDragEnd={() => setDragging(null)}
               >
-                <Link href={`/admissions/enquiries/${card.id}`}>
+                {/* Not draggable itself, so dragging the name moves the card, not the link. */}
+                <Link draggable={false} href={`/admissions/enquiries/${card.id}`}>
                   <strong>{card.childName}</strong>
                 </Link>
                 <small className="muted">
@@ -122,14 +159,14 @@ export function Board({ columns, manage }: { columns: Column[]; manage: boolean 
                         if (to) void move(card, to);
                       }}
                     >
-                      {movable.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                      {!movable.some((m) => m.id === card.stageId) && (
-                        <option value={card.stageId}>{c.name} (use the enquiry)</option>
-                      )}
+                      {columns.map((m) => {
+                        const o = choice(card, m);
+                        return (
+                          <option key={m.id} value={m.id} disabled={o.off}>
+                            {o.label}
+                          </option>
+                        );
+                      })}
                     </select>
                   </label>
                 )}

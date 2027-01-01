@@ -14,7 +14,18 @@ export interface LeaveType {
 }
 
 /** Apply for leave. The idempotency key is made once when the form opens, so a double click or a retry makes one application. */
-export function LeaveApplyForm({ types, today }: { types: LeaveType[]; today: string }) {
+export function LeaveApplyForm({
+  types,
+  today,
+  submit = 'Apply for leave',
+  manage = false,
+}: {
+  types: LeaveType[];
+  today: string;
+  submit?: string;
+  /** The person can add leave types themselves, so is not told to ask someone. */
+  manage?: boolean;
+}) {
   const router = useRouter();
   const key = useRef(crypto.randomUUID());
   const [typeId, setTypeId] = useState(types[0]?.id ?? '');
@@ -72,7 +83,9 @@ export function LeaveApplyForm({ types, today }: { types: LeaveType[]; today: st
   if (!types.length)
     return (
       <p className="empty-state card">
-        No leave types are set up yet. Ask HR or an administrator to add them.
+        {manage
+          ? 'No leave types are set up yet. Add them under HR, then Leave Types.'
+          : 'No leave types are set up yet. Ask HR or an administrator to add them.'}
       </p>
     );
   return (
@@ -134,7 +147,7 @@ export function LeaveApplyForm({ types, today }: { types: LeaveType[]; today: st
         </p>
       )}
       <button className="btn" type="submit" disabled={busy}>
-        {busy ? 'Sending…' : 'Apply for leave'}
+        {busy ? 'Sending…' : submit}
       </button>
     </form>
   );

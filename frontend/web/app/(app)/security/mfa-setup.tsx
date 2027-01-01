@@ -1,8 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import { type FormEvent, useEffect, useState } from 'react';
+import { messageFor } from '../../../lib/client';
 import { Icon } from '../../icons';
 
 const MESSAGES: Record<string, string> = {
@@ -62,7 +62,6 @@ function downloadPdf(codes: string[]) {
 }
 
 export function MfaSetup({ enabled, next }: { enabled: boolean; next?: string }) {
-  const router = useRouter();
   const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +86,7 @@ export function MfaSetup({ enabled, next }: { enabled: boolean; next?: string })
     try {
       await fn();
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }
@@ -136,9 +135,9 @@ export function MfaSetup({ enabled, next }: { enabled: boolean; next?: string })
               className="btn secondary"
               onClick={() => {
                 setRecovery(null); // the codes are held in this component, so a refresh alone keeps them on screen
-                // A new owner goes on to the branding step; anyone else stays here.
-                if (next) router.replace(next);
-                router.refresh();
+                // A new owner goes on to the branding step; anyone else stays here. A full page
+                // load, so the server can take them to their organization's own address.
+                window.location.assign(next ?? '/security');
               }}
             >
               Continue

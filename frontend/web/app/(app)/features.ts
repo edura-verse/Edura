@@ -312,7 +312,7 @@ export const FEATURES: Feature[] = [
     path: 'HR → My HR Record',
     href: '/hr/my',
     role: 'staff',
-    about: 'Your own employment details and the documents HR holds for you, view only.',
+    about: 'Your own employment details and the documents HR holds for you.',
   },
   {
     title: 'Contact changes',

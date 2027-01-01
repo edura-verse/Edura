@@ -12,15 +12,12 @@ import { PublicEnquiryService } from '../application/public.service.js';
 const opt = <T extends z.ZodTypeAny>(s: T) =>
   z.preprocess((v) => (v === '' ? null : v), s.nullable().optional());
 const name = z.string().trim().min(2).max(100);
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Enquiry fields only. `.strict()`: a field that is not on the form is refused, never ignored. */
 const publicBody = z
   .object({
     childName: name,
-    dateOfBirth: opt(
-      isoDate.refine((d) => d >= '1995-01-01' && d <= today(), 'not a real date of birth'),
-    ),
+    dateOfBirth: opt(isoDate),
     gender: opt(z.enum(['male', 'female', 'other'])),
     desiredClass: opt(z.string().trim().max(60)),
     guardianName: name,

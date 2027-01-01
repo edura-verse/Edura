@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
+import '../auth/session.dart';
 import '../fees/fees.dart' show Json, pdfOpenerProvider;
 import '../results/leaderboard.dart' show rowsOf;
 
@@ -71,7 +72,10 @@ class MyHrScreen extends ConsumerWidget {
     value: ref.watch(myHrProvider),
     reload: () => ref.invalidate(myHrProvider),
     title: 'My HR Record',
-    sub: 'What the organization holds about your employment. Ask HR to change anything.',
+    // Whoever manages HR has nobody to ask: they change their own record on the web.
+    sub: ref.watch(sessionProvider).value?.can('hr:manage') ?? false
+        ? 'Your own employment record. To change it, use the web portal.'
+        : 'What the organization holds about your employment. Ask HR to change anything.',
     content: (Json d) {
       final e = (d['employment'] as Map?) ?? const {};
       final docs = rowsOf(d['documents']);

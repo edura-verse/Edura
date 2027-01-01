@@ -693,8 +693,11 @@ describe('volume', () => {
 describe('time', () => {
   it('follow-up filters agree with the institute day: yesterday overdue, today due, tomorrow neither', async () => {
     const today = (
-      (await h.db.withPlatform(P, (tx) => tx.execute(sql`select current_date::text d`)))
-        .rows[0] as Json
+      (
+        await h.db.withPlatform(P, (tx) =>
+          tx.execute(sql`select (now() at time zone 'Asia/Karachi')::date::text d`),
+        )
+      ).rows[0] as Json
     ).d as string;
     const add = (n: number) => {
       const d = new Date(`${today}T00:00:00Z`);
@@ -702,7 +705,12 @@ describe('time', () => {
       return d.toISOString().slice(0, 10);
     };
     const tag = uniq();
-    const y = await mk(main.cookie, { childName: `Time ${tag} y`, nextFollowUpOn: add(-1) });
+    const y = await mk(main.cookie, { childName: `Time ${tag} y`, nextFollowUpOn: add(0) });
+    await h.db.withPlatform(P, (tx) =>
+      tx.execute(
+        sql`update enquiries set next_follow_up_on = ${add(-1)}::date where id = ${y.id}::uuid`,
+      ),
+    );
     const t = await mk(main.cookie, { childName: `Time ${tag} t`, nextFollowUpOn: add(0) });
     const m = await mk(main.cookie, { childName: `Time ${tag} m`, nextFollowUpOn: add(1) });
     const ids = async (f: string) =>

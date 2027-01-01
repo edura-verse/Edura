@@ -359,6 +359,14 @@ export class ResultsController {
 
   @RequirePermission('results:enter')
   @RequireFeature('report_cards')
+  @Put('comments/:id')
+  @HttpCode(204)
+  async updateComment(@Auth() a: AuthContext, @Param('id') id: string, @Body() raw: unknown) {
+    await this.remarks.updateComment(scope(a), uuid.parse(id), comment.parse(raw));
+  }
+
+  @RequirePermission('results:enter')
+  @RequireFeature('report_cards')
   @Delete('comments/:id')
   @HttpCode(204)
   async removeComment(@Auth() a: AuthContext, @Param('id') id: string) {

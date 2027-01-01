@@ -1,5 +1,6 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
 import { PageHead } from '../../ui';
+import styles from '../admissions.module.css';
 import type { Enquiry } from '../ui';
 import { Board } from './board';
 
@@ -31,10 +32,10 @@ export default async function PipelinePage({
     <div className="stack">
       <PageHead
         title="Pipeline"
-        sub="Every enquiry in its stage. Move a card to the next step as the family progresses."
+        sub="Every enquiry in its stage. Drag a card, or use its Move to list. Approved and Not offered record a decision, Enrolled opens the enrolment form, and moving a decided enquiry back cancels the decision."
       />
-      <form className="form card card-body filter-panel" method="get">
-        <div className="row wrap">
+      <form className="form card card-body" method="get">
+        <div className={`row wrap ${styles.filters}`}>
           <label>
             Search
             <input

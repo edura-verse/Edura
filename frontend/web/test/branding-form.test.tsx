@@ -17,11 +17,15 @@ const base = {
   address: 'http://zenithofficial.localhost:3000',
 };
 
+const assign = vi.fn();
 let calls: { url: string; method: string; body: unknown }[] = [];
 beforeEach(() => {
   calls = [];
   router.refresh.mockReset();
   router.replace.mockReset();
+  assign.mockReset();
+  // Already on the organization's address, so a later save has nowhere to move to.
+  vi.stubGlobal('location', { host: 'zenithofficial.localhost:3000', assign });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -84,7 +88,7 @@ describe('Branding tab', () => {
     ]);
     expect(screen.getByText(/Opening your portal/)).toBeTruthy();
     vi.advanceTimersByTime(1000);
-    expect(router.replace).toHaveBeenCalledWith('/dashboard');
+    expect(assign).toHaveBeenCalledWith('/dashboard');
     vi.useRealTimers();
   });
 
@@ -100,8 +104,19 @@ describe('Branding tab', () => {
       'PUT /api/settings/logo',
       'PUT /api/settings/branding',
     ]);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
     expect(screen.getByText(/the card at the top of the menu now shows it/)).toBeTruthy();
+  });
+
+  it('loads the page again after a save made on the main address, so the server can move them', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('location', { host: 'localhost:3000', assign });
+    render(<BrandingForm {...base} firstRun={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save branding' }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    vi.advanceTimersByTime(1000);
+    expect(assign).toHaveBeenCalledWith('/admin/settings/branding');
+    vi.useRealTimers();
   });
 
   it('previews a chosen logo as a data: address, which the page security policy allows', async () => {

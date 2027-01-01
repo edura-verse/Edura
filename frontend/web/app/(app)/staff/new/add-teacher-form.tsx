@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
-import { fieldProblems } from '../../../../lib/client';
+import { fieldProblems, messageFor } from '../../../../lib/client';
 import { DateInput } from '../../../date-input';
 import { customFormFields, type Def } from '../../custom-values';
 import { CampusChoice, FieldInput } from '../../kit';
@@ -133,7 +133,7 @@ export function AddTeacherForm({
         );
       }
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

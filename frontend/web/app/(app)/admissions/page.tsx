@@ -3,6 +3,7 @@ import { fmtDate } from '../../../lib/format';
 import { apiGet, requirePermission } from '../../../lib/session';
 import { DateInput } from '../../date-input';
 import { Card, PageHead, Stat, Table } from '../ui';
+import styles from './admissions.module.css';
 import { bps } from './ui';
 
 export const metadata = { title: 'Admissions' };
@@ -75,8 +76,8 @@ export default async function AdmissionsDashboard({
           )
         }
       />
-      <form className="form card card-body filter-panel" method="get">
-        <div className="row wrap">
+      <form className="form card card-body" method="get">
+        <div className={`row wrap ${styles.filters}`}>
           <label>
             From
             <DateInput name="from" defaultValue={d.from} />

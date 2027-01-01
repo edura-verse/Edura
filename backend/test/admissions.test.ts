@@ -51,6 +51,11 @@ const stages = async (cookie: string) =>
   }[];
 const stageId = async (key: string) =>
   (await stages(h.adminA)).find((s) => s.key === key)?.id as string;
+/** A follow-up cannot be set in the past; one becomes overdue with time, so move it there directly. */
+const overdue = (id: string, day: string) =>
+  h.db.withPlatform(P, (tx) =>
+    tx.execute(sql`update enquiries set next_follow_up_on = ${day}::date where id = ${id}::uuid`),
+  );
 
 beforeAll(async () => {
   mock = await startMockS3('R2KEY');
@@ -489,17 +494,54 @@ describe('enquiries', () => {
     expect((await get(main.cookie, e.id)).stageName).toBe('New enquiry');
   });
 
+  it('refuses a date of birth no child could have, and a follow-up in the past', async () => {
+    const day = (years: number, days = 0) => {
+      const d = new Date();
+      d.setUTCFullYear(d.getUTCFullYear() - years);
+      d.setUTCDate(d.getUTCDate() - days);
+      return d.toISOString().slice(0, 10);
+    };
+    for (const over of [
+      { dateOfBirth: day(0, 8) },
+      { dateOfBirth: day(30) },
+      { nextFollowUpOn: day(0, 3) },
+    ]) {
+      const r = await h.call('POST', '/admissions/enquiries', main.cookie, body(over));
+      expect(r.statusCode, JSON.stringify(over)).toBe(400);
+      expect((r.json() as Json).detail[0].path).toBe(Object.keys(over)[0]);
+    }
+    const e = await mk(main.cookie, { dateOfBirth: day(6) });
+    const patch = (over: Record<string, unknown>) =>
+      h.call('PATCH', `/admissions/enquiries/${e.id}`, main.cookie, over);
+    expect((await patch({ dateOfBirth: day(0, 8) })).statusCode).toBe(400);
+    expect((await patch({ nextFollowUpOn: day(0, 3) })).statusCode).toBe(400);
+    // A follow-up that has become overdue does not stop other changes that resend it.
+    await overdue(e.id, day(0, 30));
+    expect((await patch({ desiredClass: 'Grade 1', nextFollowUpOn: day(0, 30) })).statusCode).toBe(
+      200,
+    );
+    await h.ok(
+      h.call('POST', `/admissions/enquiries/${e.id}/activities`, main.cookie, {
+        kind: 'note',
+        body: 'Still overdue',
+        nextFollowUpOn: day(0, 30),
+      }),
+      204,
+    );
+  });
+
   it('logs calls and notes and finds follow-ups due', async () => {
-    const e = await mk(main.cookie, { nextFollowUpOn: '2020-01-01' });
+    const e = await mk(main.cookie);
     const f = await mk(main.cookie, { nextFollowUpOn: '2099-01-01' });
     await h.ok(
       h.call('POST', `/admissions/enquiries/${e.id}/activities`, main.cookie, {
         kind: 'call',
         body: 'Spoke to mother',
-        nextFollowUpOn: '2020-01-02',
+        nextFollowUpOn: '2098-01-02',
       }),
       204,
     );
+    await overdue(e.id, '2020-01-02');
     expect(
       (await get(main.cookie, e.id)).activities.map((x: { kind: string }) => x.kind).slice(0, 2),
     ).toEqual(['follow_up', 'call']);
@@ -653,7 +695,13 @@ describe('decision', () => {
       decision: 'rejected',
       decisionNote: 'No seats',
     });
-    // decided already: reopen first
+    // decided already: reopen first, and only when asked to in so many words
+    const silent = await h.call('POST', `/admissions/enquiries/${e.id}/stage`, main.cookie, {
+      stageId: await stageId('new'),
+    });
+    expect(silent.statusCode).toBe(409);
+    expect(code(silent)).toBe('ADMISSIONS_REOPEN_REQUIRED');
+    expect((await get(main.cookie, e.id)).decision).toBe('rejected');
     expect(
       (
         await h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
@@ -664,11 +712,14 @@ describe('decision', () => {
     await h.ok(
       h.call('POST', `/admissions/enquiries/${e.id}/stage`, main.cookie, {
         stageId: await stageId('new'),
+        note: 'A seat opened',
+        reopen: true,
       }),
       204,
     );
     d = await get(main.cookie, e.id);
     expect(d.decision).toBeNull();
+    expect(d.activities.map((x: Json) => x.body)).toContain('Refusal cancelled: A seat opened');
     await h.ok(
       h.call('POST', `/admissions/enquiries/${e.id}/decision`, main.cookie, {
         decision: 'approve',

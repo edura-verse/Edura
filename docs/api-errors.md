@@ -103,6 +103,8 @@ Every error is `application/problem+json` (RFC 9457):
 | `COURSE_TEACHER_INVALID` | 400 | `INVALID_ARGUMENT` | The chosen person is not a teacher here |
 | `ATTENDANCE_DATE_IN_FUTURE` | 400 | `INVALID_ARGUMENT` | Attendance cannot be marked for a future date |
 | `ASSESSMENT_PUBLISHED` | 409 | `FAILED_PRECONDITION` | Published results can no longer be changed |
+| `ASSESSMENT_HAS_ATTEMPTS` | 409 | `FAILED_PRECONDITION` | Students have attempted this quiz, so it cannot be deleted |
+| `ASSESSMENT_IN_LESSON` | 409 | `FAILED_PRECONDITION` | A lesson uses this assessment; take it out of the lesson first |
 | `RESULT_MARKS_EXCEED_TOTAL` | 400 | `INVALID_ARGUMENT` | Marks cannot be more than the total marks |
 | `FEE_OVERPAYMENT` | 409 | `FAILED_PRECONDITION` | The payment is more than the amount still owed |
 | `VOUCHER_HAS_RECORDS` | 409 | `FAILED_PRECONDITION` | Payments or adjustments are recorded on this voucher, so it cannot be deleted |
@@ -277,6 +279,7 @@ Every error is `application/problem+json` (RFC 9457):
 | `ADMISSIONS_ALREADY_ENROLLED` | 409 | `FAILED_PRECONDITION` | This enquiry has already been enrolled |
 | `ADMISSIONS_CLOSED` | 409 | `FAILED_PRECONDITION` | This enquiry is enrolled or merged and can no longer be changed |
 | `ADMISSIONS_DECISION_PENDING` | 409 | `FAILED_PRECONDITION` | A decision on this enquiry is already waiting for approval |
+| `ADMISSIONS_REOPEN_REQUIRED` | 409 | `FAILED_PRECONDITION` | This enquiry has a decision; confirm that moving it back cancels the decision |
 | `ADMISSIONS_STAGE_IN_USE` | 409 | `FAILED_PRECONDITION` | Enquiries are in this stage, or it is the last one of its kind |
 | `ADMISSIONS_BOT_CHECK_FAILED` | 400 | `INVALID_ARGUMENT` | The security check was not passed |
 | `INTEGRATION_LIMIT` | 409 | `FAILED_PRECONDITION` | The organization already has the most API keys or webhooks allowed |

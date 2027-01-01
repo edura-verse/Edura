@@ -14,6 +14,21 @@ export const DEFAULT_STAGES: { key: string; name: string; kind: StageKind }[] = 
   { key: 'withdrawn', name: 'Withdrawn', kind: 'withdrawn' },
 ];
 
+/** The ages a child can plausibly be when a family asks about a place: playgroup to the last year. */
+export const CHILD_MIN_AGE = 2;
+export const CHILD_MAX_AGE = 20;
+
+const yearsBefore = (day: string, years: number) =>
+  `${Number(day.slice(0, 4)) - years}${day.slice(4)}`;
+
+/** Why this cannot be the date of birth of a child enquiring today (ISO dates), or null. */
+export function childDobProblem(dob: string, today: string): string | null {
+  if (dob > today) return 'cannot be in the future';
+  if (dob > yearsBefore(today, CHILD_MIN_AGE) || dob < yearsBefore(today, CHILD_MAX_AGE + 1))
+    return `a child applying is between ${CHILD_MIN_AGE} and ${CHILD_MAX_AGE} years old`;
+  return null;
+}
+
 export const DEFAULT_SOURCES = [
   'Walk-in',
   'Phone call',

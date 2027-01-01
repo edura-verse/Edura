@@ -4,61 +4,101 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
 import { DateInput } from '../../../../date-input';
+import { StageDialog, type StageMove } from '../../stage-dialog';
 import { DOC_TYPES } from '../../ui';
 
 /** Moves an enquiry to another open stage (or Withdrawn). Approve / reject is the Decision card. */
 export function MoveStage({
   id,
+  childName,
   current,
+  decision,
   stages,
 }: {
   id: string;
+  childName: string;
   current: string;
-  stages: { id: string; name: string }[];
+  /** Set once approved or not offered: moving back to an open stage cancels it, so it asks first. */
+  decision: 'approved' | 'rejected' | null;
+  stages: { id: string; name: string; kind: string }[];
 }) {
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
+  const [ask, setAsk] = useState<StageMove | null>(null);
   const [busy, setBusy] = useState(false);
+  // An approved or refused enquiry is in none of these stages: nothing is picked for the person.
+  const here = stages.some((s) => s.id === current) ? current : '';
   async function go(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    setBusy(true);
+    const to = stages.find((s) => s.id === f.get('stageId'));
+    if (!to) return;
+    const note = String(f.get('note') ?? '').trim() || undefined;
     setMsg(null);
-    const r = await send('POST', `/admissions/enquiries/${id}/stage`, {
-      stageId: f.get('stageId'),
-      note: String(f.get('note') ?? '').trim() || undefined,
-    });
+    if (decision && to.kind === 'open')
+      return setAsk({
+        id,
+        childName,
+        kind: 'reopen',
+        decision,
+        stageId: to.id,
+        stageName: to.name,
+        note,
+      });
+    setBusy(true);
+    const r = await send('POST', `/admissions/enquiries/${id}/stage`, { stageId: to.id, note });
     setBusy(false);
     if (r.ok) router.refresh();
     else setMsg(messageFor(r.data));
   }
   return (
-    <form className="form" onSubmit={go}>
-      <label>
-        Move to
-        <select name="stageId" defaultValue={current} required>
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Note <span className="hint">(optional)</span>
-        <input name="note" maxLength={500} />
-      </label>
-      {msg && (
-        <p role="alert" className="alert">
-          {msg}
-        </p>
-      )}
-      <div className="row">
-        <button className="btn secondary" type="submit" disabled={busy}>
-          {busy ? 'Moving…' : 'Move'}
-        </button>
-      </div>
-    </form>
+    <>
+      <form className="form" onSubmit={go}>
+        {decision && (
+          <p className="muted">
+            Moving back to an earlier stage cancels the{' '}
+            {decision === 'approved' ? 'approval' : 'refusal'}.
+          </p>
+        )}
+        <label>
+          Move to
+          <select key={current} name="stageId" defaultValue={here} required>
+            {!here && (
+              <option value="" disabled>
+                Choose a stage
+              </option>
+            )}
+            {stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Note <span className="hint">(optional)</span>
+          <input name="note" maxLength={500} />
+        </label>
+        {msg && (
+          <p role="alert" className="alert">
+            {msg}
+          </p>
+        )}
+        <div className="row">
+          <button className="btn secondary" type="submit" disabled={busy}>
+            {busy ? 'Moving…' : 'Move'}
+          </button>
+        </div>
+      </form>
+      <StageDialog
+        move={ask}
+        onClose={() => setAsk(null)}
+        onDone={() => {
+          setAsk(null);
+          router.refresh();
+        }}
+      />
+    </>
   );
 }
 

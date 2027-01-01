@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { courseLabel } from '../../../lib/format';
 import { apiGet, can, forbiddenUnless, requireSession } from '../../../lib/session';
 import { AutoRefresh } from '../auto-refresh';
 import { PageHead } from '../ui';
@@ -20,7 +21,14 @@ export default async function DiscussionsPage() {
   forbiddenUnless(session.roles.includes('student') || can(session, 'assessments:read'));
   const channels = (await apiGet<C[]>('/discussions/channels')) ?? [];
   const courses = can(session, 'assessments:manage')
-    ? ((await apiGet<{ id: string; name: string }[]>('/courses')) ?? [])
+    ? (
+        (await apiGet<
+          { id: string; name: string; className: string | null; sectionName: string | null }[]
+        >('/courses')) ?? []
+      ).map((c) => ({
+        id: c.id,
+        name: courseLabel(c),
+      }))
     : [];
   return (
     <div className="stack">

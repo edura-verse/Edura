@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { fmtDate, todayPk } from '../../../lib/format';
-import { apiGet, isFamily, requireSession } from '../../../lib/session';
+import { apiGet, can, isFamily, requireSession } from '../../../lib/session';
 import { daysText, LeavePill } from '../hr/hr-ui';
 import { ActionButton } from '../kit';
 import { PageHead, Table } from '../ui';
@@ -40,14 +40,20 @@ export default async function MyLeave() {
     apiGet<App[]>('/me/leave/applications'),
   ]);
   const today = todayPk();
+  // Nobody is above the Owner, so their leave needs no approval (the server records it as approved).
+  const owner = s.roles.includes('owner');
   return (
     <div className="stack">
       <PageHead
         title="My Leave"
-        sub="Your balance for this year and your applications. Apply here; an approver decides."
+        sub={
+          owner
+            ? 'Your balance for this year and your leave. As the Owner you need no approval: leave you record is approved at once.'
+            : 'Your balance for this year and your applications. Apply here; an approver decides.'
+        }
         actions={
           <Link className="btn" href="/leave/new">
-            Apply for leave
+            {owner ? 'Record leave' : 'Apply for leave'}
           </Link>
         }
       />
@@ -55,7 +61,11 @@ export default async function MyLeave() {
       <Table
         rows={balances ?? []}
         id={(b) => b.leaveTypeId}
-        empty="No leave types are set up yet. Ask HR or an administrator."
+        empty={
+          can(s, 'hr:manage')
+            ? 'No leave types are set up yet. Add them under HR, then Leave Types.'
+            : 'No leave types are set up yet. Ask HR or an administrator.'
+        }
         cols={[
           { h: 'Leave type', r: (b) => `${b.name}${b.paid ? '' : ' (unpaid)'}` },
           { h: 'Entitled', r: (b) => (b.annualDays === null ? 'No limit' : daysText(b.entitled)) },
@@ -71,7 +81,7 @@ export default async function MyLeave() {
       <Table
         rows={apps ?? []}
         id={(a) => a.id}
-        empty="You have not applied for any leave."
+        empty={owner ? 'You have not recorded any leave.' : 'You have not applied for any leave.'}
         cols={[
           { h: 'Leave', r: (a) => a.typeName },
           {

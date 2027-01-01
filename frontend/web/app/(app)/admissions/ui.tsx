@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { fmtDate } from '../../../lib/format';
+import { fmtDate, todayPk } from '../../../lib/format';
 import { Pill } from '../ui';
 
 /** One enquiry as the list, board and calendar show it (GET /admissions/enquiries). */
@@ -106,6 +106,22 @@ export const FollowUp = ({ e }: { e: Pick<Enquiry, 'nextFollowUpOn' | 'overdue'>
   ) : (
     <span className="muted">None set</span>
   );
+
+/** The dates a child's date of birth can be: 2 to 20 years old today (the server checks the same). */
+export function childDobRange() {
+  const [y = 0, m = 1, d = 1] = todayPk().split('-').map(Number);
+  const back = (years: number) =>
+    new Date(Date.UTC(y - years, m - 1, d)).toISOString().slice(0, 10);
+  return { minDate: back(21), maxDate: back(2) };
+}
+
+/** The default next follow-up: tomorrow, or Monday when tomorrow is a Sunday. */
+export function nextWorkingDay() {
+  const day = new Date(`${todayPk()}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  if (day.getUTCDay() === 0) day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
 
 export const GENDERS = [
   { value: 'female', label: 'Girl' },

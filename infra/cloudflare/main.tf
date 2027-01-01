@@ -88,14 +88,15 @@ resource "cloudflare_r2_bucket_lifecycle" "b" {
 # Browsers upload recording parts (PUT) and fetch the video for "Download with subtitles" (GET)
 # straight from R2. Every request still needs a 5-minute signed link; CORS only lets the page read
 # the answer. Until the product domain exists the site's address is a new random trycloudflare.com
-# one on every start, so the rule allows any origin; with `domain` set it allows only the site.
+# one on every start, so the rule allows any origin; with `domain` set it allows only the site and
+# the organizations' own addresses under it, where signed-in people are moved.
 resource "cloudflare_r2_bucket_cors" "recordings" {
   account_id  = var.account_id
   bucket_name = cloudflare_r2_bucket.b["edura-recordings"].name
   rules = [{
     allowed = {
       methods = ["GET", "PUT"]
-      origins = var.domain == "" ? ["*"] : ["https://${var.domain}"]
+      origins = var.domain == "" ? ["*"] : ["https://${var.domain}", "https://*.${var.domain}"]
       headers = ["content-type", "range"]
     }
     max_age_seconds = 3600

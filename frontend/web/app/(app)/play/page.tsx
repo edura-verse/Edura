@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { courseLabel } from '../../../lib/format';
 import { apiGet, can, requireSession } from '../../../lib/session';
 import { Icon } from '../../icons';
 import { PageHead } from '../ui';
@@ -42,7 +43,9 @@ export default async function PlayPage() {
     return <p className="empty-state card">Play & Learn is for students and their teachers.</p>;
   const [courses, classes] = await Promise.all([
     can(session, 'games:manage')
-      ? apiGet<{ id: string; name: string }[]>('/courses').then((r) => r ?? [])
+      ? apiGet<
+          { id: string; name: string; className: string | null; sectionName: string | null }[]
+        >('/courses').then((r) => r ?? [])
       : Promise.resolve([]),
     can(session, 'settings:manage')
       ? apiGet<{ names: string[]; chosen: string[] }>('/games/classes')
@@ -62,7 +65,7 @@ export default async function PlayPage() {
           {courses.length === 0 && <li className="muted">You have no courses yet.</li>}
           {courses.map((c) => (
             <li key={c.id} className="row">
-              <Link href={`/courses/${c.id}/games`}>{c.name}</Link>
+              <Link href={`/courses/${c.id}/games`}>{courseLabel(c)}</Link>
             </li>
           ))}
         </ul>

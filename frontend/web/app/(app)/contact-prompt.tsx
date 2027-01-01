@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { signOut } from '../../lib/client';
+import { messageFor, signOut } from '../../lib/client';
 import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../lib/email-code';
 import { Arrow, MarginNote } from '../register-bits';
 import { useView } from '../url-mask';
@@ -148,7 +148,7 @@ export function ContactPrompt({
         setError('Check the number and the email address (and that the code has 6 digits).');
       else setError(MESSAGES[b.code ?? ''] ?? 'Something went wrong. Please try again.');
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }
@@ -181,12 +181,14 @@ export function ContactPrompt({
     return true;
   }
 
-  /** The dialog is finished with: close it and let the server redraw the portal. */
+  /**
+   * The dialog is finished with: close it and load the portal afresh. A full page load, so the server
+   * can take the person to their organization's own address (proxy.ts).
+   */
   function leave() {
     done.current = true;
     dialog.current?.close();
-    router.replace('/dashboard');
-    router.refresh();
+    window.location.assign('/dashboard');
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {

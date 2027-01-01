@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { messageFor } from '../../lib/client';
 import { Icon } from '../icons';
 
 const initials = (name: string) =>
@@ -133,7 +134,7 @@ export function ResetPasswordButton({
         setError('Could not reset the password. Please try again.');
       }
     } catch {
-      setError('Could not reach the server. Please try again.');
+      setError(messageFor('NETWORK'));
     } finally {
       setBusy(false);
     }

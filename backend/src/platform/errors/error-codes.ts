@@ -148,6 +148,14 @@ export const ERROR_CATALOG = {
     title: 'Attendance cannot be marked for a future date',
   },
   ASSESSMENT_PUBLISHED: { status: 409, title: 'Published results can no longer be changed' },
+  ASSESSMENT_HAS_ATTEMPTS: {
+    status: 409,
+    title: 'Students have attempted this quiz, so it cannot be deleted',
+  },
+  ASSESSMENT_IN_LESSON: {
+    status: 409,
+    title: 'A lesson uses this assessment; take it out of the lesson first',
+  },
   RESULT_MARKS_EXCEED_TOTAL: { status: 400, title: 'Marks cannot be more than the total marks' },
   FEE_OVERPAYMENT: { status: 409, title: 'The payment is more than the amount still owed' },
   VOUCHER_HAS_RECORDS: {
@@ -458,6 +466,10 @@ export const ERROR_CATALOG = {
   ADMISSIONS_DECISION_PENDING: {
     status: 409,
     title: 'A decision on this enquiry is already waiting for approval',
+  },
+  ADMISSIONS_REOPEN_REQUIRED: {
+    status: 409,
+    title: 'This enquiry has a decision; confirm that moving it back cancels the decision',
   },
   ADMISSIONS_STAGE_IN_USE: {
     status: 409,
