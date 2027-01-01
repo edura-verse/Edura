@@ -161,14 +161,11 @@ describe('student', () => {
   it('reads announcements made to them', async () => {
     const k = await h.student(h.adminA);
     const title = `Sports day ${uniq()}`;
-    await h.call('POST', '/calendar', h.adminA, {
+    await h.call('POST', '/communications', h.adminA, {
+      kind: 'announcement',
       title,
-      category: 'event',
-      startsOn: '2999-03-01',
-      endsOn: '2999-03-01',
-      description: 'Bring your kit.',
+      body: 'Bring your kit.',
       audience: ['students'],
-      publish: true,
     });
     const c = await h.signIn({ school: h.A.slug, username: k.username }, k.tempPassword);
     expect(text(await ask(c, 'any new announcements'))).toContain(title);
@@ -308,6 +305,7 @@ describe('user guide answers over HTTP, per portal', () => {
       ['how do I import students from excel', /import/i],
       ['what question types are there', /question types/i],
       ['how do I take a quiz', /quiz/i],
+      ["how do I message my child's teacher", /message/i],
       ['what is a voucher', /voucher/i],
     ] as const) {
       const a = await ask(h.adminA, q);
@@ -337,6 +335,7 @@ describe('user guide answers over HTTP, per portal', () => {
       expect((await ask(kid, q)).kind, q).toBe('denied');
 
     // Guardian: own portal only.
+    expect(titleOf(await ask(parent, "how do I message my child's teacher"))).toMatch(/message/i);
     for (const q of [
       'how do I generate vouchers',
       'how do I take a quiz',

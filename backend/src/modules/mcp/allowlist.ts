@@ -92,6 +92,13 @@ export const ROUTE_TOOLS: RouteTool[] = [
     query: { from: DATE, to: DATE, category: 'Event category' },
     description: 'Academic calendar: holidays, exams and events.',
   },
+  {
+    name: 'message_threads',
+    path: '/messages/threads',
+    screen: '/messages',
+    description: 'Your message conversations (Inbox).',
+  },
+  // Not message_thread: opening a conversation marks it read (a write), so it stays out.
   // Staff: what their permissions show on the matching screens.
   {
     name: 'list_students',

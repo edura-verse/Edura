@@ -99,7 +99,7 @@ class NotificationPreferencesScreen extends ConsumerWidget {
                             ? 'Your institute has not switched this on yet.'
                             : !p.contactOnFile
                             ? 'No ${p.channel == 'email' ? 'email address' : 'phone number'} on file, so nothing can be sent.'
-                            : 'Notices may reach you here.',
+                            : 'Messages may reach you here.',
                         style: t.bodySmall,
                       ),
                       value: !p.optedOut,

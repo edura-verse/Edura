@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { audienceSchema } from './audience.js';
+import { BUILTIN_TEMPLATES } from './builtin-templates.js';
 import { BACKOFF_MS, backoffMs, canMove, retryableStatus } from './delivery.js';
 import { toInternational } from './phone.js';
 import {
@@ -26,6 +28,12 @@ describe('placeholders', () => {
   it('renders in one pass: a value that looks like a placeholder is not read again', () => {
     expect(render('A {x} B {y}', { x: '{y}', y: 'Z' })).toBe('A {y} B Z');
     expect(render('A {missing}', {})).toBe('A ');
+  });
+  it('every built-in template is valid and only uses known placeholders', () => {
+    for (const t of BUILTIN_TEMPLATES) {
+      expect(checkBody(t.body), t.key).toEqual({ unknown: [], unbalanced: false });
+      expect(checkBody(t.subject), t.key).toEqual({ unknown: [], unbalanced: false });
+    }
   });
   it('child and fee placeholders need the right audience', () => {
     const body = '{student_name} owes {amount_due}';
@@ -104,5 +112,29 @@ describe('delivery state machine', () => {
   it('only timeouts, rate limits and server errors are worth retrying', () => {
     expect([408, 425, 429, 500, 502, 503].every(retryableStatus)).toBe(true);
     expect([400, 401, 403, 404, 422].some(retryableStatus)).toBe(false);
+  });
+});
+
+describe('audience schema', () => {
+  const id = '0190c1c0-0000-7000-8000-000000000001';
+  it('needs somebody', () => {
+    expect(audienceSchema.safeParse({ roles: [] }).success).toBe(false);
+    expect(audienceSchema.safeParse({ roles: [], userIds: [id] }).success).toBe(true);
+  });
+  it('a fee condition cannot include staff', () => {
+    expect(
+      audienceSchema.safeParse({ roles: ['staff'], feeStatus: { state: 'overdue' } }).success,
+    ).toBe(false);
+    expect(
+      audienceSchema.safeParse({ roles: ['guardians'], feeStatus: { state: 'due_in', days: 3 } })
+        .success,
+    ).toBe(true);
+    expect(
+      audienceSchema.safeParse({ roles: ['guardians'], feeStatus: { state: 'due_in', days: 99 } })
+        .success,
+    ).toBe(false);
+  });
+  it('ids must be uuids', () => {
+    expect(audienceSchema.safeParse({ roles: ['guardians'], classIds: ['x'] }).success).toBe(false);
   });
 });

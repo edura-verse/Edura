@@ -34,6 +34,8 @@ export class RateLimits {
   readonly signupCodeEmail = new RateLimiter(1, 30_000);
   /** Live meeting changes per person (whiteboard, chat, video signalling); reads are still `user`. */
   readonly liveWrites = new RateLimiter(240, MINUTE);
+  /** Chat file and voice-message uploads per person. */
+  readonly chatUploads = new RateLimiter(30, MINUTE);
   /** MCP tool calls per AI app connection. */
   readonly mcp = new RateLimiter(30, MINUTE);
   /** Public API calls per API key (an organization's own systems syncing data). */

@@ -51,6 +51,7 @@ const AREA: Record<string, string> = {
   library: 'Library',
   homework: 'Homework',
   incidents: 'Incidents',
+  comms: 'Messages',
   requisitions: 'Equipment',
   staffattendance: 'Staff attendance',
   faces: 'Face check-in data',
@@ -62,11 +63,7 @@ export default async function AccountPage() {
   const prefs = await apiGet<{ channels: React.ComponentProps<typeof NotificationPrefs>['prefs'] }>(
     '/communications/preferences',
   ); // os-s6
-  // The messaging permissions do nothing since that section was removed, so they are not listed.
-  const perms = groupBy(
-    s.permissions.filter((p) => !p.startsWith('comms:')),
-    (p) => p.split(':')[0] ?? p,
-  );
+  const perms = groupBy(s.permissions, (p) => p.split(':')[0] ?? p);
   return (
     <div className="stack">
       <PageHead title="My account" sub="Your details, your roles and how you sign in." />
@@ -115,9 +112,7 @@ export default async function AccountPage() {
               <Icon name="volume" />
               <div>
                 <strong>Sounds</strong>
-                <small>
-                  Soft sounds for presses, notifications, results and games, on this device.
-                </small>
+                <small>Soft sounds for presses, messages, results and games, on this device.</small>
               </div>
               <SoundsSwitch />
             </li>

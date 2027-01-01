@@ -48,8 +48,7 @@ interface C {
 type Body = Pick<Reply, 'title' | 'lines'>;
 
 const SHOW = 20;
-// School news: calendar events, exam dates and stock notices, plus notices people were sent
-// before the Communication section was removed.
+// School news: announcements and notices people are sent, plus calendar events and exam dates.
 const ANNOUNCEMENT_KINDS = new Set([
   'calendar_event',
   'exam_dates',

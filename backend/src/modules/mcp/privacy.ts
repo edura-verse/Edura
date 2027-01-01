@@ -472,6 +472,19 @@ export const POLICIES: Record<string, Policy> = {
       ),
     ),
   ),
+  message_threads: {
+    level: 'panel',
+    shape: {
+      summary: (v) => {
+        const rs = Array.isArray(v) ? (v as { unread?: number }[]) : [];
+        return {
+          threads: rs.length,
+          threadsWithUnread: rs.filter((r) => (r.unread ?? 0) > 0).length,
+          unreadMessages: rs.reduce((n, r) => n + (r.unread ?? 0), 0),
+        };
+      },
+    },
+  },
 
   // Staff.
   list_students: {

@@ -96,7 +96,17 @@ Residual: the one-time code service has no delivery channel yet (no email or SMS
 
 ## Review 2026-11-25: Inbox, chat records and super-admin review
 
-The controls of this review went with the Communication section (removed 2026-12-30): no route sends or reads chats. The stored chats stay in `dm_threads` and `dm_messages` with their row-level security (migration 0035: `app_runtime` cannot update or delete them), and no code sets the `app.dm_review` setting any more.
+The owner asked that every chat be kept and that the super admin can read anyone's chats. Spec: `docs/superpowers/specs/2026-11-25-inbox-messaging-design.md`.
+
+| Control | How | Permanent test |
+| ------- | --- | -------------- |
+| Chat record cannot be changed | `UPDATE` and `DELETE` on `dm_threads` and `dm_messages` revoked from `app_runtime` (migration 0035) | `messages.test.ts` (update and delete fail even for a participant) |
+| Reading other people's chats needs review mode | `dm_participant_read` allows a non-participant only when the transaction set `app.dm_review = on`; only `GET /messages/review*` sets it, behind `settings:manage`. Writing stays participant-only (`dm_participant_write`) | `messages.test.ts` (no review mode: 0 rows; review mode: reads, cannot insert) |
+| Every look is accountable | Each review search (with its filters) and each chat opened writes `messages.review.search` / `messages.review.open` to the audit log in the same transaction | `messages.test.ts` |
+| People are told | The Messages page and every chat say messages are kept and may be reviewed | manual |
+| Who may message whom is server-side | One SQL predicate (`startable`) drives the send check, the recipient list and messages to a role | `messages.test.ts` (allowed and refused pairs, campus administrators) |
+
+Residual: anyone who can run SQL as `app_runtime` can set `app.dm_review` (as with every other `app.*` setting, the boundary is the application code, not the database role). Review reads are not limited to a campus: the super admin sees the whole organization by design.
 
 ## Secrets rules (enforced by tests where possible)
 

@@ -131,19 +131,20 @@ export const MANUAL: Manual[] = [
       'Finding your way around',
       'Left menu and top bar',
       'The left menu shows your organization (with the campus switch), which portal you are in (Admin, Teacher, Student or Parent) and the main sections, each with its own icon.',
-      'The top bar shows where you are, a search box, the notifications bell and your account menu (your name with your role under it).',
+      'The top bar shows where you are, a search box, the notifications bell, the messages icon and your account menu (your name with your role under it).',
       'Each page starts with its menu section above its title.',
       'On a phone the left menu opens from the menu button at the top.',
     ],
     lines: [
       'Where: Left menu and top bar',
-      'The left menu shows your organization (with the campus switch), which portal you are in (Admin, Teacher, Student or Parent) and the main sections, each with its own icon. The top bar shows where you are, a search box, the notifications bell and your account menu (your name with your role under it). Each page starts with its menu section above its title. On a phone the left menu opens from the menu button at the top.',
-      "1. Left menu: Overview (students: My day) opens your dashboard. Choose Academics, Results, People, Finance, Admin or My Account to open a panel beside the menu with all of that section's pages, then pick one (choose the section again, press Esc or click outside to close it). My Account holds your account, password, security and connected AI apps. You only see the pages you are allowed to use. On wide screens the section panel sits beside the page, so the page stays usable while it is open; on narrower screens the menu shrinks to its section icons while the panel is open (point at an icon to see its name). stuck? ask Rahbar at the bottom of the menu opens Rahbar (see the next topic), Read the guide opens this guide online, and the button next to your name signs you out. If a page cannot be found, is not open to your role, or fails to load, the message shows in place of the page with the menu still beside it, so you can carry on from there; a failed page also gives a reference to quote to support.",
+      'The left menu shows your organization (with the campus switch), which portal you are in (Admin, Teacher, Student or Parent) and the main sections, each with its own icon. The top bar shows where you are, a search box, the notifications bell, the messages icon and your account menu (your name with your role under it). Each page starts with its menu section above its title. On a phone the left menu opens from the menu button at the top.',
+      "1. Left menu: Overview (students: My day) opens your dashboard. Choose Academics, Results, People, Communication, Finance, Admin or My Account to open a panel beside the menu with all of that section's pages, then pick one (choose the section again, press Esc or click outside to close it). Communication holds Messages, Communications (announcements and fee reminders; on Standard and Enterprise also Compose, Campaigns, Scheduled, Message Templates and Provider Settings), Notifications and, for the super admin, Review Chats. My Account holds your account, password, security and connected AI apps. You only see the pages you are allowed to use. On wide screens the section panel sits beside the page, so the page stays usable while it is open; on narrower screens the menu shrinks to its section icons while the panel is open (point at an icon to see its name). stuck? ask Rahbar at the bottom of the menu opens Rahbar (see the next topic), Read the guide opens this guide online, and the button next to your name signs you out. If a page cannot be found, is not open to your role, or fails to load, the message shows in place of the page with the menu still beside it, so you can carry on from there; a failed page also gives a reference to quote to support.",
       '2. Search (or press Ctrl K): type a name or word to find students, staff, classes, courses, fee vouchers, library books or pages. It also finds features: type what you want to do, such as import students, fee vouchers or change password. Each feature shows its path through the menus (for example People › Students › Import); click it to go straight there. You only find what you are allowed to see.',
-      '3. Bell: a dot shows when you have new notifications. Click one to open the related page. Mark all as read clears the count.',
-      "4. Campus switch (organizations with more than one campus, under your organization's name in the left menu): choose one campus, or Whole organization to see everything you are allowed to see. Switching does not extend your sign-in: you sign in again 24 hours after you first signed in.",
-      '5. Where you have to choose a person, type a name, class, roll number or employee ID: the list narrows as you type, is grouped into Students, Staff and Guardians, and shows enough to tell two people of the same name apart.',
-      "6. Dates are picked from Edura's own calendar and shown like 24 Dec 2026; times are chosen as hour, minutes and AM or PM. Dates and times are Pakistan time.",
+      '3. Messages icon (next to the bell): opens your messages; a number shows how many are unread.',
+      '4. Bell: a dot shows when you have new notifications. Click one to open the related page. Mark all as read clears the count.',
+      "5. Campus switch (organizations with more than one campus, under your organization's name in the left menu): choose one campus, or Whole organization to see everything you are allowed to see. Switching does not extend your sign-in: you sign in again 24 hours after you first signed in.",
+      '6. Where you have to choose a person, type a name, class, roll number or employee ID: the list narrows as you type, is grouped into Students, Staff and Guardians, and shows enough to tell two people of the same name apart.',
+      "7. Dates are picked from Edura's own calendar and shown like 24 Dec 2026; times are chosen as hour, minutes and AM or PM. Dates and times are Pakistan time.",
       'Everything is two clicks away, and search saves you from scrolling through long lists.',
     ],
   },
@@ -154,13 +155,13 @@ export const MANUAL: Manual[] = [
       'Rahbar (help chat)',
       'Rahbar button on every page',
       'Rahbar ("guide") is the built-in assistant.',
-      "It answers questions about your organization from its own records, explains how to do things, and can fill in common tasks for you: adding a student, teacher or staff member, updating a student's profile, creating a class or course, setting homework, collecting a fee, creating a fee voucher, adding an admission enquiry, and applying for or deciding on leave.",
+      "It answers questions about your organization from its own records, explains how to do things, and can fill in common tasks for you: adding a student, teacher or staff member, updating a student's profile, creating a class or course, setting homework, collecting a fee, creating a fee voucher, sending an announcement or a message, adding an admission enquiry, and applying for or deciding on leave.",
       'It only offers what your role may do.',
       'It understands English, Roman Urdu and Urdu.',
     ],
     lines: [
       'Where: Rahbar button on every page',
-      'Rahbar ("guide") is the built-in assistant. It answers questions about your organization from its own records, explains how to do things, and can fill in common tasks for you: adding a student, teacher or staff member, updating a student\'s profile, creating a class or course, setting homework, collecting a fee, creating a fee voucher, adding an admission enquiry, and applying for or deciding on leave. It only offers what your role may do. It understands English, Roman Urdu and Urdu.',
+      'Rahbar ("guide") is the built-in assistant. It answers questions about your organization from its own records, explains how to do things, and can fill in common tasks for you: adding a student, teacher or staff member, updating a student\'s profile, creating a class or course, setting homework, collecting a fee, creating a fee voucher, sending an announcement or a message, adding an admission enquiry, and applying for or deciding on leave. It only offers what your role may do. It understands English, Roman Urdu and Urdu.',
       '1. Click the Rahbar owl (in a graduation cap) in the bottom-right corner of any page. You can drag the owl anywhere on the screen and it stays where you leave it. Its eyes follow your pointer and it tips its cap to say hello; it looks up while it works out an answer, then smiles and flaps its wings when it has one. Click it in the chat header for a little trick.',
       '2. Type a question, for example "meri attendance", "how do I add a student" or "fees due". Ask "who are you" (or "aap kaun ho") to learn what Rahbar is, what it answers from, and that it only shows what your role is allowed to see.',
       '3. Read the answer or follow the steps it gives. Press the speaker button beside an answer to hear it read aloud (see 3.11).',
@@ -210,7 +211,7 @@ export const MANUAL: Manual[] = [
       '3. Copy the key now: it is shown only once. Open the setup for your app and paste it where the page says.',
       "4. Ask your question in the AI app. If a feature is not on your organization's plan, the answer says which plan includes it; ask your administrator to upgrade.",
       "5. The AI app never gets people's names, phone numbers, emails or addresses. It sees each person as a code such as P-3F9A1C07B2, with their marks, attendance or fees exact, so it can still compare and rank. To see who a code is, open the link at the end of the answer: Edura shows the names to you, signed in, on Who are these codes?. Codes change every day and differ for each AI app.",
-      '6. Some answers are totals only: student and staff lists, members, alumni, incidents, and notifications give counts, not the people or the text. Open the screen in Edura for the details.',
+      '6. Some answers are totals only: student and staff lists, members, alumni, incidents, notifications and messages give counts, not the people or the text. Open the screen in Edura for the details.',
       'Answers in plain words from your own data, in the AI app you already use, without giving it the power to change anything.',
       'Tip: Your questions and the coded records that answer them go to the AI company you choose and are handled under its privacy terms. Names, contact details and written remarks stay in Edura. LM Studio runs the AI on your own computer, so nothing leaves it. A connection lasts 90 days and you can have up to 5. Remove one under Connected AI apps at any time; changing your password, turning on two-step verification or signing out everywhere removes all of them.',
     ],
@@ -220,15 +221,15 @@ export const MANUAL: Manual[] = [
     title: 'Read aloud',
     asks: [
       'Read aloud',
-      'Speaker button on Rahbar answers and lessons',
+      'Speaker button on Rahbar answers, lessons, announcements and notifications',
       'Reads a text out loud so you can listen instead of read.',
-      "The speaker button sits on Rahbar's answers and at the top of a lesson (students).",
+      "The speaker button sits on Rahbar's answers, at the top of a lesson (students), in the message history under Communication → Communications and beside each notification in the full notifications inbox.",
       'It uses the voices already on your phone or computer, so nothing is sent to Edura and it costs nothing.',
       'It does not appear if your browser has no speech.',
     ],
     lines: [
-      'Where: Speaker button on Rahbar answers and lessons',
-      "Reads a text out loud so you can listen instead of read. The speaker button sits on Rahbar's answers and at the top of a lesson (students). It uses the voices already on your phone or computer, so nothing is sent to Edura and it costs nothing. It does not appear if your browser has no speech.",
+      'Where: Speaker button on Rahbar answers, lessons, announcements and notifications',
+      "Reads a text out loud so you can listen instead of read. The speaker button sits on Rahbar's answers, at the top of a lesson (students), in the message history under Communication → Communications and beside each notification in the full notifications inbox. It uses the voices already on your phone or computer, so nothing is sent to Edura and it costs nothing. It does not appear if your browser has no speech.",
       '1. Press the speaker button beside the text (its label says Read aloud).',
       '2. Edura reads it. Urdu text is read with an Urdu voice and everything else with an English voice (Pakistani English first, if your device has it).',
       '3. Press the button again to stop. Starting a new reading stops the one before it.',
@@ -243,18 +244,18 @@ export const MANUAL: Manual[] = [
     asks: [
       'Sounds',
       'My Account → My Account → Sounds (mobile app: Profile → Settings → Sounds)',
-      'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification, and right, wrong and level-cleared sounds in Play & Learn games.',
+      'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play & Learn games.',
       'Pressing buttons and saving make no sound.',
       'Sounds are on to start with.',
     ],
     lines: [
       'Where: My Account → My Account → Sounds (mobile app: Profile → Settings → Sounds)',
-      'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification, and right, wrong and level-cleared sounds in Play & Learn games. Pressing buttons and saving make no sound. Sounds are on to start with.',
+      'Edura plays a few short, soft sounds: a click when you switch something on or off, a ping for a new notification or message, and right, wrong and level-cleared sounds in Play & Learn games. Pressing buttons and saving make no sound. Sounds are on to start with.',
       '1. Open My Account (your name, top right).',
       '2. Under your details, find Sounds.',
       '3. Press Turn off for silence, or Turn on to hear them again.',
       '4. In the mobile app, open Profile and use the Sounds switch under Settings.',
-      'Quick, quiet confirmation that a save went through, and more fun in the games.',
+      'Quick, quiet confirmation that a save or a message went through, and more fun in the games.',
       "Tip: The setting belongs to the browser or phone you change it on, not your whole account: turn it off on a shared computer without changing it anywhere else. Your device's own volume and mute also apply.",
     ],
   },
@@ -320,7 +321,7 @@ export const MANUAL: Manual[] = [
       "Your home page, headed with your organization and today's date. Each person sees their own version. Administrators see A calmer day: four key figures (active students, today's attendance, fees collected this month and outstanding fees), a chart of attendance over the last 14 class days, recent payments, the classes still to mark today, fees collected in each of the last six months, fee vouchers at a glance (the share paid in large figures over a bar split into paid, part paid, not yet due and overdue, with the number of vouchers in each), students by gender and class, the setup steps with what is done and what is next (once setup is finished, recently added students instead) and, for those who may read the audit log, the latest changes under Recent activity. The one figure that needs attention today is highlighted and marked needs a look today. Teachers see how many lessons they have today and when the next one starts, the classes whose attendance they still have to take today, homework submissions waiting for review, today's lessons in order and a short Before the bell to-do list. Students see the homework and quizzes still to finish and today's lessons; on plans with the learning platform they also see their learning points, streak, badges and the next lesson to continue, with their progress in that course. Guardians with more than one child pick the child from the tabs at the top, then see, for each child, attendance, the latest published result with marks for each subject, fees due and when, the homework set and whether it was handed in, and upcoming events from the calendar. Charts, bars and figures animate in briefly, unless your device is set to reduce motion.",
       '1. Open Overview (students: My day) at the top of the left menu.',
       '2. Read the figures and charts. They come straight from your data and only cover the campus you have selected. Point at a dot or bar in a chart to see its exact value.',
-      "3. Administrators: check Still to mark today and choose Take attendance; use Enrol new students at the top right, and Continue setup to finish the setup steps. Teachers: use Set homework or Take attendance. Students: choose Continue learning or Continue lesson. Guardians with more than one child: pick the child's name at the top.",
+      "3. Administrators: check Still to mark today and choose Take attendance; use Enrol new students at the top right, and Continue setup to finish the setup steps. Teachers: use Set homework or Take attendance. Students: choose Continue learning or Continue lesson. Guardians with more than one child: pick the child's name at the top; Message a teacher opens Messages.",
       'A quick picture of the organization every morning, without building any report.',
     ],
   },
@@ -408,13 +409,13 @@ export const MANUAL: Manual[] = [
     asks: [
       'Upgrade or change your plan',
       'Finance → Upgrade Plan',
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions, the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
       'Letters, record history, custom fields, read aloud, approvals, leave and the fee tools (receipts, installments, refunds, concessions and reports) are on every plan.',
       'Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.',
     ],
     lines: [
       'Where: Finance → Upgrade Plan',
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions, the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks). Letters, record history, custom fields, read aloud, approvals, leave and the fee tools (receipts, installments, refunds, concessions and reports) are on every plan. Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks). Letters, record history, custom fields, read aloud, approvals, leave and the fee tools (receipts, installments, refunds, concessions and reports) are on every plan. Only Super Admins can change the plan; one plan and one bill cover every institute of the organization.",
       '1. Open Finance → Upgrade Plan.',
       '2. Press Ask for ... (a bigger plan) or Switch to ... (a smaller plan) on the one you want.',
       "3. Edura counts your students and teachers itself, so there is nothing to type. A box shows the numbers it found and what happens next; press OK to confirm. If your numbers are over the plan's limits, the plan shows them instead of a button.",
@@ -1560,20 +1561,20 @@ export const MANUAL: Manual[] = [
   },
   {
     id: 'm8.7',
-    perm: 'finance:manage',
+    perm: 'comms:send',
     title: 'Fee reminders',
     asks: [
       'Fee reminders',
-      'Finance → Defaulters → Send reminder',
-      'Sends an in-app reminder to the family of a student with overdue vouchers.',
+      'Communication → Communications → Fee reminders',
+      'Sends an in-app reminder to families with overdue vouchers.',
     ],
     lines: [
-      'Where: Finance → Defaulters → Send reminder',
-      'Sends an in-app reminder to the family of a student with overdue vouchers.',
-      '1. Open Finance → Defaulters.',
-      "2. Press Send reminder on the student's row.",
+      'Where: Communication → Communications → Fee reminders',
+      'Sends an in-app reminder to families with overdue vouchers.',
+      '1. Open Communication → Communications in the left menu.',
+      '2. Choose Send fee reminders.',
       'Families are reminded without phone calls. Each overdue voucher gets at most one reminder per day.',
-      'Tip: Fee reminders are part of the Finance feature of the Standard and Enterprise plans.',
+      'Tip: Fee reminders are part of the Finance feature of the Standard and Enterprise plans. On the Basic plan the Fee reminders card does not appear; upgrade under Finance → Upgrade Plan. On Standard and Enterprise, Communication → Provider Settings can also send reminders by itself a set number of days before and after the due date.',
     ],
   },
   {
@@ -2564,16 +2565,16 @@ export const MANUAL: Manual[] = [
   {
     id: 'm11.10',
     role: 'student',
-    title: 'Course discussions for students',
+    title: 'Discussions and messages',
     asks: [
-      'Course discussions for students',
-      'Academics → Discussions',
-      'Ask questions in your course discussion.',
+      'Discussions and messages',
+      'Academics → Discussions, Messages',
+      'Ask questions in your course discussion, or message your teacher directly.',
     ],
     lines: [
-      'Where: Academics → Discussions',
-      'Ask questions in your course discussion.',
-      '1. Open Discussions and choose Start a topic.',
+      'Where: Academics → Discussions, Messages',
+      'Ask questions in your course discussion, or message your teacher directly.',
+      '1. Open Discussions and choose Start a topic, or open Messages and choose New message.',
       'Get help without waiting for the next class.',
     ],
   },
@@ -2781,6 +2782,23 @@ export const MANUAL: Manual[] = [
   {
     id: 'm12.7',
     role: 'guardian',
+    title: "Message your child's teachers",
+    asks: [
+      "Message your child's teachers",
+      'Communication → Messages',
+      'Private messages with the teachers who teach your child and with the office.',
+    ],
+    lines: [
+      'Where: Communication → Messages',
+      'Private messages with the teachers who teach your child and with the office.',
+      '1. Open Messages and choose New message.',
+      '2. Pick the teacher and write your message. Replies appear in the same conversation.',
+      'A direct, private line to the institute, without sharing personal phone numbers.',
+    ],
+  },
+  {
+    id: 'm12.8',
+    role: 'guardian',
     title: "Your child's certificates and class place",
     asks: [
       "Your child's certificates and class place",
@@ -2796,7 +2814,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm12.8',
+    id: 'm12.9',
     role: 'guardian',
     title: "Your child's exam dates",
     asks: [
@@ -2817,20 +2835,64 @@ export const MANUAL: Manual[] = [
     title: 'Notifications',
     asks: [
       'Notifications',
-      'Bell in the top bar (mobile app: Notifications)',
-      'Edura tells you about new events: an absence, a published result, a new calendar event, a fee reminder, a leave decision and more.',
+      'Bell in the top bar, or Communication → Notifications',
+      'Edura tells you about new events: an absence, a published result, a new calendar event, a fee reminder, a message and more.',
     ],
     lines: [
-      'Where: Bell in the top bar (mobile app: Notifications)',
-      'Edura tells you about new events: an absence, a published result, a new calendar event, a fee reminder, a leave decision and more.',
-      '1. Click the bell. It lists your latest 100 notifications; scroll for older ones. Click one to open the related page.',
-      '2. Use Mark all as read to clear the count.',
+      'Where: Bell in the top bar, or Communication → Notifications',
+      'Edura tells you about new events: an absence, a published result, a new calendar event, a fee reminder, a message and more.',
+      '1. Click the bell to see new notifications. Click one to open the related page.',
+      '2. Use Mark read or Mark all as read.',
+      '3. Open the full inbox to see older notifications. Press the speaker button beside one to hear it read aloud (see 3.11).',
       'Important news reaches the right person without phone calls or group chats.',
-      'Tip: Edura sends these notices itself. It does not have messages or announcements that people write.',
     ],
   },
   {
     id: 'm13.2',
+    title: 'Messages',
+    asks: [
+      'Messages',
+      'Communication → Messages (or the messages icon in the top bar)',
+      'Private one-to-one conversations inside Edura, and one message to a whole group at once.',
+      'Besides text you can send photos, videos, documents and voice messages, like WhatsApp.',
+    ],
+    lines: [
+      'Where: Communication → Messages (or the messages icon in the top bar)',
+      'Private one-to-one conversations inside Edura, and one message to a whole group at once. Besides text you can send photos, videos, documents and voice messages, like WhatsApp.',
+      '1. Open Messages and choose New message.',
+      '2. Choose the person and write. Unread messages show a count.',
+      '3. Staff: to write to many people, choose the A group tab and pick a class or section, its guardians, a year group, all staff, guardians or students, everyone with a role, or one of your lists; you are offered only the groups you may write to. Edura shows how many people will get it before you send. Each person gets it as their own private chat, so replies come only to you.',
+      '4. On My lists you can save your own groups, for a team, a trip or a committee. Only you see them.',
+      '5. To send a file, click the paperclip next to the message box and choose Document (PDF, Word, Excel, PowerPoint, text), Photos & videos, Camera (phones and tablets) or Audio. You can pick several; check them, add a caption if you like, then press send. Each file arrives as its own message.',
+      '6. To send a voice message, leave the message box empty and tap the microphone. Speak, then tap send (or the bin to cancel). A voice message can be up to 5 minutes long. The first time, your browser asks to use the microphone: choose Allow.',
+      '7. Photos and videos open inside the chat; tap a photo to see it full size. Documents download when you click them.',
+      '8. If a message or file does not send, you stay on the page, what you wrote is kept and the reason is shown. Where file sending is not set up, the paperclip and microphone are switched off and the page says so; text messages still work.',
+      'Safe, recorded communication without sharing personal phone numbers. Files and voice messages are kept with the chat like any other message.',
+      'Tip: Size limits: photos 5 MB (large photos are made smaller for you), videos 20 MB (about 1 to 2 minutes), audio 8 MB, documents 10 MB. Programs, web pages and zip files cannot be sent.',
+    ],
+  },
+  {
+    id: 'm13.3',
+    perm: 'comms:send',
+    title: 'Announcements',
+    asks: [
+      'Announcements',
+      'Communication → Communications',
+      'Send a notice, class message, event or exam message to staff, students and guardians, or to one class only.',
+    ],
+    lines: [
+      'Where: Communication → Communications',
+      'Send a notice, class message, event or exam message to staff, students and guardians, or to one class only.',
+      '1. Open Communication → Communications in the left menu.',
+      '2. Choose the type, the audience and (if needed) the class.',
+      '3. Write the message and send it.',
+      '4. The message history shows how many people it reached. Its Listen column reads a message aloud (see 3.11).',
+      'One announcement reaches everyone who needs it, and nobody who does not.',
+      'Tip: This simple page is what the Basic plan has: messages reach people inside Edura only. On Standard and Enterprise the same menu entry opens the Communications hub (Compose, Campaigns, Scheduled and Message Templates, described below).',
+    ],
+  },
+  {
+    id: 'm13.4',
     perm: 'incidents:report',
     title: 'Incidents',
     asks: [
@@ -2848,7 +2910,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm13.3',
+    id: 'm13.5',
     role: 'staff',
     title: 'Approvals',
     asks: [
@@ -2872,7 +2934,112 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'm13.4',
+    id: 'm13.6',
+    perm: 'comms:send',
+    title: 'Compose a message (Communications hub)',
+    asks: [
+      'Compose a message (Communications hub)',
+      'Communication → Compose',
+      'Builds a message for exactly the people you choose and sends it inside Edura, and by email, WhatsApp or SMS where your organization has connected them.',
+      'You see how many people it will reach before you send.',
+    ],
+    lines: [
+      'Where: Communication → Compose',
+      'Builds a message for exactly the people you choose and sends it inside Edura, and by email, WhatsApp or SMS where your organization has connected them. You see how many people it will reach before you send.',
+      '1. Open Communication → Compose. It has five steps: Audience, Message, Channels, When and Confirm.',
+      '2. Audience: choose the roles (guardians, students, staff), the campuses, classes and sections, and if you like a fee condition: Has an overdue fee, Has any unpaid fee, Fee due in a number of days, Fee overdue by a number of days or Nothing unpaid. You can also pick individual people. The count on the page updates as you choose and shows, for each channel, how many people can be reached, how many opted out and how many have no phone number or email. Fee conditions need the fees permission and apply to guardians and students only.',
+      '3. Message: pick a ready-made template or write your own. Words in curly brackets, such as {recipient_name}, {student_name} or {amount_due}, are replaced for each person. Anything Edura does not know is refused before you send.',
+      '4. Channels: Edura always sends inside the app. Tick email, WhatsApp or SMS if they show as ready. WhatsApp only sends a template your WhatsApp account has approved.',
+      '5. When: Send now, Send later at a date and time, or save as a draft. Confirm shows the count once more; then send.',
+      "6. An owner or institute administrator can also tick Emergency: the message ignores people's opt-outs, and Edura records who sent it and why.",
+      'The right people get the right message, in the channel they use, and you know the numbers before you press send.',
+      'Tip: Messages never go to people who opted out of a channel, unless it is marked Emergency. Pressing send twice, or a slow connection, never sends a message twice.',
+    ],
+  },
+  {
+    id: 'm13.7',
+    perm: 'comms:send',
+    title: 'Message templates',
+    asks: [
+      'Message templates',
+      'Communication → Message Templates',
+      'Saves the wording you use again and again: fee due soon, fee overdue, absence, exam schedule, result published, holiday and emergency.',
+      'Edura starts you off with ready-made texts.',
+    ],
+    lines: [
+      'Where: Communication → Message Templates',
+      'Saves the wording you use again and again: fee due soon, fee overdue, absence, exam schedule, result published, holiday and emergency. Edura starts you off with ready-made texts.',
+      '1. Open Communication → Message Templates and choose New template, or Edit one of yours.',
+      '2. Write the title and message. Edura lists the Placeholders you may use and refuses any it does not know, or a bracket left open.',
+      '3. For WhatsApp, enter the WhatsApp template name exactly as it appears in WhatsApp Manager. Only the Owner and institute administrators can mark it as approved, and only once WhatsApp has approved it; changing the wording of an approved template needs approval again.',
+      '4. Archive a template you no longer use. Messages already sent keep the text they were sent with.',
+      'Messages read the same every time, and nobody sends a half-filled placeholder to a family.',
+      'Tip: A long SMS is sent in several parts and your provider may charge for each part. Email messages can also have a subject line.',
+    ],
+  },
+  {
+    id: 'm13.8',
+    perm: 'comms:send',
+    title: 'Campaigns and the delivery report',
+    asks: [
+      'Campaigns and the delivery report',
+      'Communication → Campaigns, and Communication → Communications (dashboard)',
+      'Every message you send is a campaign.',
+      'Open one to see who it reached, on which channel, and what went wrong for the rest.',
+    ],
+    lines: [
+      'Where: Communication → Campaigns, and Communication → Communications (dashboard)',
+      'Every message you send is a campaign. Open one to see who it reached, on which channel, and what went wrong for the rest.',
+      '1. Open Communication → Campaigns and choose a campaign. The dashboard under Communication → Communications shows the totals and your recent campaigns.',
+      '2. Each person and channel has a state: Queued, Sent, Delivered, Failed or Unknown. Delivered appears only when the email, WhatsApp or SMS provider confirms it. If no confirmation arrives in time the state turns to Unknown, never to Delivered.',
+      '3. Edura retries a failed send by itself a few times, and only for problems worth retrying (a busy provider, not a wrong number). Choose Retry failed to try the rest again.',
+      '4. The report also lists people skipped because they opted out, those with no phone number or email, and Emergency sends that ignored an opt-out.',
+      '5. A message that has not gone out yet can be sent now or cancelled from its page.',
+      'You see honestly what happened to every message, and nothing is counted as delivered on a guess.',
+      'Tip: Staff who do not manage communication settings see only their own campaigns. Owners and institute administrators see all of them.',
+    ],
+  },
+  {
+    id: 'm13.9',
+    perm: 'comms:send',
+    title: 'Scheduled messages',
+    asks: [
+      'Scheduled messages',
+      'Communication → Scheduled',
+      'Lists the messages waiting for their date and time.',
+    ],
+    lines: [
+      'Where: Communication → Scheduled',
+      'Lists the messages waiting for their date and time.',
+      '1. Open Communication → Scheduled.',
+      '2. Open a message to read it, send it now or cancel it.',
+      'Plan an announcement the evening before and know it will go out once, on time.',
+      'Tip: A scheduled message is sent once, even if Edura restarts or several servers are running.',
+    ],
+  },
+  {
+    id: 'm13.10',
+    perm: 'comms:configure',
+    title: 'Provider settings and automatic messages',
+    asks: [
+      'Provider settings and automatic messages',
+      'Communication → Provider Settings',
+      'Connects email, WhatsApp and SMS, and sets the messages Edura sends by itself: fee reminders a number of days before and after the due date, and absence alerts to guardians.',
+    ],
+    lines: [
+      'Where: Communication → Provider Settings',
+      'Connects email, WhatsApp and SMS, and sets the messages Edura sends by itself: fee reminders a number of days before and after the due date, and absence alerts to guardians.',
+      '1. Open Communication → Provider Settings.',
+      '2. For each channel, enter the details from your provider and switch it on. A saved password or token is never shown again; to change it, enter a new one. A channel that shows Not ready is missing something.',
+      '3. Under Automatic messages choose how many days before and after the due date fee reminders go, and which channels, besides the app, fee reminders and absence alerts also use.',
+      '4. A channel set to Test mode only pretends to send, so you can practise. Every page that uses it says so, and it is refused on the live Edura service. A channel with no provider to choose shows Not available: there is nothing to set up.',
+      '5. Push notifications to phones are not available yet.',
+      'Reminders go out on time without anyone remembering to send them, and your provider keys stay secret.',
+      'Tip: Email needs a sending domain verified with the provider; WhatsApp needs an approved Meta business account and templates; SMS needs a provider chosen by your organization. Until then those channels show Not ready and messages use the app only.',
+    ],
+  },
+  {
+    id: 'm13.11',
     title: 'Notification preferences',
     asks: [
       'Notification preferences',
@@ -2884,8 +3051,9 @@ export const MANUAL: Manual[] = [
       'Where: My Account → Account → Notification preferences, or the mobile app: Notifications → Notification preferences',
       'Chooses which outside channels (email, WhatsApp, SMS) may be used to reach you. Notifications inside Edura cannot be switched off here.',
       '1. Open My Account → Account and find Notification preferences (in the mobile app, open Notifications and choose Notification preferences).',
-      '2. Switch a channel off to stop notices on it. Switch it on again whenever you like.',
+      '2. Switch a channel off to stop messages on it. Switch it on again whenever you like.',
       'Families stay in control of how the institute contacts them.',
+      'Tip: Emergency messages from the institute can still reach you on every channel; each of those is recorded.',
     ],
   },
   {
@@ -3944,7 +4112,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq192',
+    id: 'faq200',
     title: 'A payslip shows no income tax.',
     asks: ['A payslip shows no income tax.'],
     lines: [
@@ -3952,7 +4120,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq193',
+    id: 'faq201',
     title: 'A staff member is missing from the payroll run.',
     asks: ['A staff member is missing from the payroll run.'],
     lines: [
@@ -3960,7 +4128,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq194',
+    id: 'faq202',
     title: 'A student cannot sign in.',
     asks: ['A student cannot sign in.'],
     lines: [
@@ -3968,7 +4136,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq195',
+    id: 'faq203',
     title: 'A teacher cannot see a class or a marks sheet.',
     asks: ['A teacher cannot see a class or a marks sheet.'],
     lines: [
@@ -3976,7 +4144,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq196',
+    id: 'faq204',
     title: 'A menu in this guide is missing for me.',
     asks: ['A menu in this guide is missing for me.'],
     lines: [
@@ -3984,15 +4152,15 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq197',
+    id: 'faq205',
     title: 'Which plan includes what?',
     asks: ['Which plan includes what?'],
     lines: [
-      'Every plan starts with a free 14-day trial of that plan. Basic runs an institute day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results and fees, on one campus, for up to 180 students and 15 teachers. Standard adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions (enquiries, pipeline, follow-ups and enrolment), the Timetable Generator and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Play & Learn, Live Meetings, inventory and assets, unlimited campuses, several institutes in one organization, head-office reports and franchise billing, Integrations (API keys and webhooks) and the AI teacher tools, for any number of students and up to 150 teachers. Letters, record history, custom fields, read aloud, approvals, leave and the fee tools (receipts, installments, refunds, concessions and reports) are on every plan. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Finance → Upgrade Plan.',
+      'Every plan starts with a free 14-day trial of that plan. Basic runs an institute day to day: students, staff, classes, timetables, attendance, homework, courses, assignments, exam results, fees and announcements, on one campus, for up to 180 students and 15 teachers. Standard adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions (enquiries, pipeline, follow-ups and enrolment), the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus, for up to 450 students and 35 teachers. Enterprise adds the learning platform, Play & Learn, Live Meetings, inventory and assets, unlimited campuses, several institutes in one organization, head-office reports and franchise billing, Integrations (API keys and webhooks) and the AI teacher tools, for any number of students and up to 150 teachers. Letters, record history, custom fields, read aloud, approvals, leave and the fee tools (receipts, installments, refunds, concessions and reports) are on every plan. Moving to a bigger plan needs Edura to confirm your payment first. See the Pricing page or Finance → Upgrade Plan.',
     ],
   },
   {
-    id: 'faq198',
+    id: 'faq206',
     title: 'Why can I not issue stock, or why does Edura say there is not enough?',
     asks: ['Why can I not issue stock, or why does Edura say there is not enough?'],
     lines: [
@@ -4000,7 +4168,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq199',
+    id: 'faq207',
     title: 'I cannot assign an asset.',
     asks: ['I cannot assign an asset.'],
     lines: [
@@ -4008,7 +4176,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq200',
+    id: 'faq208',
     title: 'Is there a free plan?',
     asks: ['Is there a free plan?'],
     lines: [
@@ -4016,7 +4184,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq201',
+    id: 'faq209',
     title: 'What happens when the academic year ends?',
     asks: ['What happens when the academic year ends?'],
     lines: [
@@ -4024,7 +4192,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq202',
+    id: 'faq210',
     title: "A teacher's face check-in keeps failing.",
     asks: ["A teacher's face check-in keeps failing."],
     lines: [
@@ -4032,13 +4200,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq203',
+    id: 'faq211',
     title: 'I made a mistake in attendance after finalising it.',
     asks: ['I made a mistake in attendance after finalising it.'],
     lines: ['Ask an administrator to correct it. The correction is saved in the audit log.'],
   },
   {
-    id: 'faq204',
+    id: 'faq212',
     title: 'How do I see who changed a mark or a fee?',
     asks: ['How do I see who changed a mark or a fee?'],
     lines: [
@@ -4046,7 +4214,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq205',
+    id: 'faq213',
     title: 'How do I give a student a leaving or character certificate?',
     asks: ['How do I give a student a leaving or character certificate?'],
     lines: [
@@ -4054,7 +4222,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq206',
+    id: 'faq214',
     title: 'I issued a letter by mistake.',
     asks: ['I issued a letter by mistake.'],
     lines: [
@@ -4062,7 +4230,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq207',
+    id: 'faq215',
     title: 'Can I keep extra details such as blood group on a student profile?',
     asks: ['Can I keep extra details such as blood group on a student profile?'],
     lines: [
@@ -4070,7 +4238,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq208',
+    id: 'faq216',
     title: 'My webhook says Paused.',
     asks: ['My webhook says Paused.'],
     lines: [
@@ -4078,7 +4246,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq209',
+    id: 'faq217',
     title: 'Read aloud does not sound right in Urdu.',
     asks: ['Read aloud does not sound right in Urdu.'],
     lines: [
@@ -4086,7 +4254,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq210',
+    id: 'faq218',
     title: 'A student does not appear when I generate vouchers.',
     asks: ['A student does not appear when I generate vouchers.'],
     lines: [
@@ -4094,7 +4262,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq211',
+    id: 'faq219',
     title: 'I entered a payment by mistake.',
     asks: ['I entered a payment by mistake.'],
     lines: [
@@ -4102,13 +4270,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq212',
+    id: 'faq220',
     title: 'Guardians say they cannot see results.',
     asks: ['Guardians say they cannot see results.'],
     lines: ["Results appear only after they are published. Check the exam's stage in Results."],
   },
   {
-    id: 'faq213',
+    id: 'faq221',
     title: 'Two siblings share one guardian.',
     asks: ['Two siblings share one guardian.'],
     lines: [
@@ -4116,7 +4284,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq214',
+    id: 'faq222',
     title: 'The email or number my organization typed for me is wrong.',
     asks: ['The email or number my organization typed for me is wrong.'],
     lines: [
@@ -4124,7 +4292,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq215',
+    id: 'faq223',
     title: 'I lost my phone with the authenticator app.',
     asks: ['I lost my phone with the authenticator app.'],
     lines: [
@@ -4132,13 +4300,13 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq216',
+    id: 'faq224',
     title: 'Can the API change data, like recording a payment?',
     asks: ['Can the API change data, like recording a payment?'],
     lines: ['Not yet: the API only reads.'],
   },
   {
-    id: 'faq217',
+    id: 'faq225',
     title: 'Can we have our own web address?',
     asks: ['Can we have our own web address?'],
     lines: [
@@ -4146,7 +4314,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq218',
+    id: 'faq226',
     title: 'Edura shows “Edura will be back in a moment”.',
     asks: ['Edura shows “Edura will be back in a moment”.'],
     lines: [
@@ -4154,7 +4322,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq219',
+    id: 'faq227',
     title: 'Why can I not apply for as much leave as I want?',
     asks: ['Why can I not apply for as much leave as I want?'],
     lines: [
@@ -4162,7 +4330,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq220',
+    id: 'faq228',
     title: 'A teacher has resigned. How do I remove them properly?',
     asks: ['A teacher has resigned. How do I remove them properly?'],
     lines: [
@@ -4170,7 +4338,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq221',
+    id: 'faq229',
     title: 'What cookies does Edura use?',
     asks: ['What cookies does Edura use?'],
     lines: [
@@ -4178,7 +4346,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq222',
+    id: 'faq230',
     title: 'The cookie notice keeps coming back.',
     asks: ['The cookie notice keeps coming back.'],
     lines: [
@@ -4186,7 +4354,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq223',
+    id: 'faq231',
     title: 'How do I get help?',
     asks: ['How do I get help?'],
     lines: [
@@ -4194,7 +4362,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'faq224',
+    id: 'faq232',
     title: "Can an AI app I connect see other students' data?",
     asks: ["Can an AI app I connect see other students' data?"],
     lines: [
@@ -4272,21 +4440,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-228',
+    id: 'qr-236',
     perm: 'people:manage',
     title: 'Add a teacher',
     asks: ['Add a teacher', 'how do I add a teacher'],
     lines: ['Go to: People → Staff → Add teacher', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-229',
+    id: 'qr-237',
     perm: 'meetings:host',
     title: 'Teach a class online',
     asks: ['Teach a class online', 'how do I teach a class online'],
     lines: ['Go to: Academics → Live Meetings → New meeting', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-230',
+    id: 'qr-238',
     role: 'student',
     title: 'Join an online class',
     asks: ['Join an online class', 'how do I join an online class'],
@@ -4296,42 +4464,42 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-231',
+    id: 'qr-239',
     perm: 'meetings:host',
     title: 'Record a class',
     asks: ['Record a class', 'how do I record a class'],
     lines: ['Go to: In a live meeting → Record', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-232',
+    id: 'qr-240',
     perm: 'meetings:host',
     title: 'Watch a class recording',
     asks: ['Watch a class recording', 'how do I watch a class recording'],
     lines: ['Go to: Academics → Live Meetings → Recordings', 'Usually done by: Student, teacher'],
   },
   {
-    id: 'qr-233',
+    id: 'qr-241',
     perm: 'people:manage',
     title: 'Add one student',
     asks: ['Add one student', 'how do I add one student'],
     lines: ['Go to: People → Students (then a quote)', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-234',
+    id: 'qr-242',
     perm: 'payroll:read',
     title: 'Set up a salary profile',
     asks: ['Set up a salary profile', 'how do I set up a salary profile'],
     lines: ['Go to: Finance → Salary Profiles → open a person', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-235',
+    id: 'qr-243',
     perm: 'payroll:manage',
     title: 'Run payroll for a month',
     asks: ['Run payroll for a month', 'how do I run payroll for a month'],
     lines: ['Go to: Finance → Run Payroll', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-236',
+    id: 'qr-244',
     perm: 'payroll:approve',
     title: 'Approve a payroll run',
     asks: ['Approve a payroll run', 'how do I approve a payroll run'],
@@ -4341,7 +4509,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-237',
+    id: 'qr-245',
     perm: 'payroll:manage',
     title: 'Download the bank transfer file',
     asks: ['Download the bank transfer file', 'how do I download the bank transfer file'],
@@ -4351,7 +4519,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-238',
+    id: 'qr-246',
     perm: 'payroll:manage',
     title: 'Correct a locked payroll run',
     asks: ['Correct a locked payroll run', 'how do I correct a locked payroll run'],
@@ -4361,70 +4529,70 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-239',
+    id: 'qr-247',
     perm: 'payroll:read',
     title: 'Give a salary advance',
     asks: ['Give a salary advance', 'how do I give a salary advance'],
     lines: ['Go to: Finance → Loans & Advances', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-240',
+    id: 'qr-248',
     perm: 'payroll:read',
     title: 'Enter the income tax slabs',
     asks: ['Enter the income tax slabs', 'how do I enter the income tax slabs'],
     lines: ['Go to: Finance → Payroll Settings', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-241',
+    id: 'qr-249',
     role: 'staff',
     title: 'Read my payslip',
     asks: ['Read my payslip', 'how do I read my payslip'],
     lines: ['Go to: My Account → My Payslips', 'Usually done by: Every staff member'],
   },
   {
-    id: 'qr-242',
+    id: 'qr-250',
     perm: 'people:manage',
     title: 'Add many students or staff',
     asks: ['Add many students or staff', 'how do I add many students or staff'],
     lines: ['Go to: People → Students → Import, export and bulk actions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-243',
+    id: 'qr-251',
     perm: 'people:manage',
     title: 'Activate waiting students',
     asks: ['Activate waiting students', 'how do I activate waiting students'],
     lines: ['Go to: People → Student Store / Quotes', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-244',
+    id: 'qr-252',
     perm: 'people:manage',
     title: "Reset someone's password",
     asks: ["Reset someone's password", "how do I reset someone's password"],
     lines: ['Go to: Open the person → Reset password', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-245',
+    id: 'qr-253',
     perm: 'members:read',
     title: 'Stop someone signing in',
     asks: ['Stop someone signing in', 'how do I stop someone signing in'],
     lines: ['Go to: People → Users & Roles → Deactivate', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-246',
+    id: 'qr-254',
     perm: 'members:read',
     title: 'Give someone more access',
     asks: ['Give someone more access', 'how do I give someone more access'],
     lines: ['Go to: People → Users & Roles', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-247',
+    id: 'qr-255',
     perm: 'roles:read',
     title: 'Create a new role',
     asks: ['Create a new role', 'how do I create a new role'],
     lines: ['Go to: People → Roles & Permissions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-248',
+    id: 'qr-256',
     perm: 'academics:manage',
     title: 'Start a new academic year',
     asks: ['Start a new academic year', 'how do I start a new academic year'],
@@ -4434,51 +4602,68 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-249',
+    id: 'qr-257',
     perm: 'academics:manage',
     title: 'Create a class',
     asks: ['Create a class', 'how do I create a class'],
     lines: ['Go to: Academics → Classes & Year Groups → Add a class', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-250',
+    id: 'qr-258',
     perm: 'academics:manage',
     title: 'Build the timetable',
     asks: ['Build the timetable', 'how do I build the timetable'],
     lines: ['Go to: Academics → Timetables', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-251',
+    id: 'qr-259',
     perm: 'academics:manage',
     title: 'Announce a holiday',
     asks: ['Announce a holiday', 'how do I announce a holiday'],
     lines: ['Go to: Academics → Calendar → Add event → Publish', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-252',
-    title: 'Stop email, WhatsApp or SMS notices to me',
+    id: 'qr-260',
+    perm: 'comms:send',
+    title: 'Send a message to chosen families or staff',
     asks: [
-      'Stop email, WhatsApp or SMS notices to me',
-      'how do I stop email, whatsapp or sms notices to me',
+      'Send a message to chosen families or staff',
+      'how do I send a message to chosen families or staff',
+    ],
+    lines: ['Go to: Communication → Compose', 'Usually done by: Admin, staff'],
+  },
+  {
+    id: 'qr-261',
+    perm: 'comms:configure',
+    title: 'Connect email, WhatsApp or SMS',
+    asks: ['Connect email, WhatsApp or SMS', 'how do I connect email, whatsapp or sms'],
+    lines: ['Go to: Communication → Provider Settings', 'Usually done by: Owner, admin'],
+  },
+  {
+    id: 'qr-262',
+    title: 'Stop email, WhatsApp or SMS messages to me',
+    asks: [
+      'Stop email, WhatsApp or SMS messages to me',
+      'how do I stop email, whatsapp or sms messages to me',
     ],
     lines: ['Go to: My Account → Account → Notification preferences', 'Usually done by: Everyone'],
   },
   {
-    id: 'qr-253',
+    id: 'qr-263',
     perm: 'academics:manage',
     title: 'Promote students',
     asks: ['Promote students', 'how do I promote students'],
     lines: ['Go to: Academics → Promotions', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-254',
+    id: 'qr-264',
     perm: 'academics:manage',
     title: 'Promote all classes at year end',
     asks: ['Promote all classes at year end', 'how do I promote all classes at year end'],
     lines: ['Go to: Academics → Promotions → Promote all classes', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-255',
+    id: 'qr-265',
     perm: 'academics:manage',
     title: 'Hold a student back a year',
     asks: ['Hold a student back a year', 'how do I hold a student back a year'],
@@ -4488,126 +4673,126 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-256',
+    id: 'qr-266',
     perm: 'people:read',
     title: 'See past students',
     asks: ['See past students', 'how do I see past students'],
     lines: ['Go to: People → Alumni', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-257',
+    id: 'qr-267',
     perm: 'attendance:read',
     title: 'Mark attendance',
     asks: ['Mark attendance', 'how do I mark attendance'],
     lines: ['Go to: Academics → Attendance', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-258',
+    id: 'qr-268',
     perm: 'homework:manage',
     title: 'Set homework',
     asks: ['Set homework', 'how do I set homework'],
     lines: ['Go to: Academics → Homework → Assign homework', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-259',
+    id: 'qr-269',
     perm: 'courses:read',
     title: 'Add a lesson',
     asks: ['Add a lesson', 'how do I add a lesson'],
     lines: ['Go to: Courses → course → Course content', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-260',
+    id: 'qr-270',
     perm: 'assessments:read',
     title: 'Make an online quiz',
     asks: ['Make an online quiz', 'how do I make an online quiz'],
     lines: ['Go to: Results → Assignments & Quizzes', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-261',
+    id: 'qr-271',
     perm: 'results:read',
     title: 'Enter exam marks',
     asks: ['Enter exam marks', 'how do I enter exam marks'],
     lines: ['Go to: Results → Results → exam → marks sheet', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-262',
+    id: 'qr-272',
     perm: 'results:read',
     title: 'Publish exam results',
     asks: ['Publish exam results', 'how do I publish exam results'],
     lines: ['Go to: Results → Results → exam → Publish results', 'Usually done by: Reviewer'],
   },
   {
-    id: 'qr-263',
+    id: 'qr-273',
     perm: 'results:read',
     title: 'Print a report card',
     asks: ['Print a report card', 'how do I print a report card'],
     lines: ['Go to: Results → Results → exam → student', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-264',
+    id: 'qr-274',
     perm: 'finance:read',
     title: 'Set fees',
     asks: ['Set fees', 'how do I set fees'],
     lines: ['Go to: Finance → Fee Structures', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-265',
+    id: 'qr-275',
     perm: 'fees:manage',
     title: 'Make monthly vouchers',
     asks: ['Make monthly vouchers', 'how do I make monthly vouchers'],
     lines: ['Go to: Finance → Create Vouchers', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-266',
+    id: 'qr-276',
     perm: 'fees:manage',
     title: 'Take a fee payment',
     asks: ['Take a fee payment', 'how do I take a fee payment'],
     lines: ['Go to: Finance → Collect Fee', 'Usually done by: Collector'],
   },
   {
-    id: 'qr-267',
+    id: 'qr-277',
     perm: 'finance:read',
     title: 'Give a scholarship or discount',
     asks: ['Give a scholarship or discount', 'how do I give a scholarship or discount'],
     lines: ['Go to: Finance → Fee Adjustments', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-268',
+    id: 'qr-278',
     perm: 'finance:read',
     title: 'See who owes fees',
     asks: ['See who owes fees', 'how do I see who owes fees'],
     lines: ['Go to: Finance → Fees, Financial Overview', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-269',
+    id: 'qr-279',
     perm: 'finance:read',
     title: 'Record an expense',
     asks: ['Record an expense', 'how do I record an expense'],
     lines: ['Go to: Finance → Income & Expenses → Add an entry', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-270',
+    id: 'qr-280',
     perm: 'library:read',
     title: 'Lend a library book',
     asks: ['Lend a library book', 'how do I lend a library book'],
     lines: ['Go to: Academics → Library → Lend a book', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-271',
+    id: 'qr-281',
     perm: 'incidents:report',
     title: 'Report an incident',
     asks: ['Report an incident', 'how do I report an incident'],
     lines: ['Go to: Admin → Incidents', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-272',
+    id: 'qr-282',
     role: 'staff',
     title: 'Approve or reject a request',
     asks: ['Approve or reject a request', 'how do I approve or reject a request'],
     lines: ['Go to: Admin → Approvals → To decide', 'Usually done by: Staff named in the rule'],
   },
   {
-    id: 'qr-273',
+    id: 'qr-283',
     role: 'staff',
     title: 'Hand my approvals to a colleague while I am away',
     asks: [
@@ -4617,21 +4802,21 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Approvals → While I am away', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-274',
+    id: 'qr-284',
     perm: 'admissions:manage',
     title: 'Record an admission enquiry',
     asks: ['Record an admission enquiry', 'how do I record an admission enquiry'],
     lines: ['Go to: Admissions → Enquiries → Add enquiry', 'Usually done by: Admission officer'],
   },
   {
-    id: 'qr-275',
+    id: 'qr-285',
     perm: 'admissions:read',
     title: 'See whom to call today',
     asks: ['See whom to call today', 'how do I see whom to call today'],
     lines: ['Go to: Admissions → Follow-ups', 'Usually done by: Admission officer'],
   },
   {
-    id: 'qr-276',
+    id: 'qr-286',
     perm: 'admissions:manage',
     title: 'Enrol an approved child',
     asks: ['Enrol an approved child', 'how do I enrol an approved child'],
@@ -4641,14 +4826,14 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-277',
+    id: 'qr-287',
     role: 'guardian',
     title: "Check my child's application",
     asks: ["Check my child's application", "how do I check my child's application"],
     lines: ['Go to: Admissions → Application Status', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-278',
+    id: 'qr-288',
     perm: 'inventory:manage',
     title: 'Count the stock',
     asks: ['Count the stock', 'how do I count the stock'],
@@ -4658,7 +4843,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-279',
+    id: 'qr-289',
     perm: 'inventory:manage',
     title: 'Give equipment to a teacher',
     asks: ['Give equipment to a teacher', 'how do I give equipment to a teacher'],
@@ -4668,21 +4853,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-280',
+    id: 'qr-290',
     perm: 'requisitions:request',
     title: 'See what equipment I hold',
     asks: ['See what equipment I hold', 'how do I see what equipment i hold'],
     lines: ['Go to: My Account → My Assets', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-281',
+    id: 'qr-291',
     perm: 'inventory:read',
     title: 'Print asset labels',
     asks: ['Print asset labels', 'how do I print asset labels'],
     lines: ['Go to: Admin → Inventory → Asset Labels', 'Usually done by: Store keeper'],
   },
   {
-    id: 'qr-282',
+    id: 'qr-292',
     perm: 'audit:read',
     title: 'Check who changed something',
     asks: ['Check who changed something', 'how do I check who changed something'],
@@ -4692,7 +4877,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-283',
+    id: 'qr-293',
     perm: 'letters:issue',
     title: 'Issue a leaving or character certificate',
     asks: [
@@ -4702,14 +4887,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: People → Students → open the student → Letters', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-284',
+    id: 'qr-294',
     perm: 'letters:manage',
     title: 'Change the wording of a letter',
     asks: ['Change the wording of a letter', 'how do I change the wording of a letter'],
     lines: ['Go to: People → Letter Templates', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-285',
+    id: 'qr-295',
     perm: 'settings:manage',
     title: 'Add my own details to student or staff profiles',
     asks: [
@@ -4719,7 +4904,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Custom Fields', 'Usually done by: Owner, institute administrator'],
   },
   {
-    id: 'qr-286',
+    id: 'qr-296',
     perm: 'integrations:manage',
     title: 'Connect another system with an API key',
     asks: [
@@ -4729,7 +4914,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → API keys', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-287',
+    id: 'qr-297',
     perm: 'integrations:manage',
     title: 'Get told when a student or payment is added',
     asks: [
@@ -4739,14 +4924,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Integrations → Webhooks', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-288',
+    id: 'qr-298',
     perm: 'campuses:manage',
     title: 'Add a campus',
     asks: ['Add a campus', 'how do I add a campus'],
     lines: ['Go to: Admin → Campuses → New campus', 'Usually done by: Owner'],
   },
   {
-    id: 'qr-289',
+    id: 'qr-299',
     perm: 'settings:read',
     title: 'Add a school, academy or college to your organization',
     asks: [
@@ -4756,7 +4941,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Add an institute', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-290',
+    id: 'qr-300',
     perm: 'billing:manage',
     title: 'Set the bank account or payment note on fee vouchers',
     asks: [
@@ -4766,28 +4951,35 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Organization → Where families pay', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-291',
+    id: 'qr-301',
     role: 'student',
     title: 'Take a quiz',
     asks: ['Take a quiz', 'how do I take a quiz'],
     lines: ['Go to: Results → My Quizzes', 'Usually done by: Student'],
   },
   {
-    id: 'qr-292',
+    id: 'qr-302',
     role: 'guardian',
     title: "See my child's progress",
     asks: ["See my child's progress", "how do I see my child's progress"],
     lines: ['Go to: Results → Child Progress', 'Usually done by: Guardian'],
   },
   {
-    id: 'qr-293',
+    id: 'qr-303',
+    role: 'family',
+    title: 'Message a teacher',
+    asks: ['Message a teacher', 'how do I message a teacher'],
+    lines: ['Go to: Communication → Messages → New message', 'Usually done by: Student, guardian'],
+  },
+  {
+    id: 'qr-304',
     role: 'staff',
     title: 'Ask an AI app about my Edura data',
     asks: ['Ask an AI app about my Edura data', 'how do I ask an ai app about my edura data'],
     lines: ['Go to: My Account → Connected AI Apps', 'Usually done by: Everyone'],
   },
   {
-    id: 'qr-294',
+    id: 'qr-305',
     perm: 'results:enter',
     title: 'Give students certificates',
     asks: ['Give students certificates', 'how do I give students certificates'],
@@ -4797,56 +4989,56 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-295',
+    id: 'qr-306',
     perm: 'results:manage',
     title: 'Use our own certificate design',
     asks: ['Use our own certificate design', 'how do I use our own certificate design'],
     lines: ['Go to: Results → Certificate Designs → New design', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-296',
+    id: 'qr-307',
     perm: 'results:read',
     title: 'See who leads a class',
     asks: ['See who leads a class', 'how do I see who leads a class'],
     lines: ['Go to: Results → Class Leaderboard', 'Usually done by: Teacher, admin'],
   },
   {
-    id: 'qr-297',
+    id: 'qr-308',
     role: 'staff',
     title: 'Apply for leave',
     asks: ['Apply for leave', 'how do I apply for leave'],
     lines: ['Go to: HR → My Leave → Apply for leave', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-298',
+    id: 'qr-309',
     perm: 'leave:approve',
     title: 'Approve or reject leave',
     asks: ['Approve or reject leave', 'how do I approve or reject leave'],
     lines: ['Go to: HR → Leave Applications', 'Usually done by: Admin, HR'],
   },
   {
-    id: 'qr-299',
+    id: 'qr-310',
     perm: 'leave:approve',
     title: 'See who is on leave today',
     asks: ['See who is on leave today', 'how do I see who is on leave today'],
     lines: ['Go to: HR → Leave Calendar', 'Usually done by: Admin, HR'],
   },
   {
-    id: 'qr-300',
+    id: 'qr-311',
     role: 'staff',
     title: 'Rate myself in an appraisal',
     asks: ['Rate myself in an appraisal', 'how do I rate myself in an appraisal'],
     lines: ['Go to: HR → My Appraisals', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-301',
+    id: 'qr-312',
     perm: 'appraisals:manage',
     title: 'Run a staff appraisal',
     asks: ['Run a staff appraisal', 'how do I run a staff appraisal'],
     lines: ['Go to: HR → Appraisal Cycles → New cycle', 'Usually done by: Admin, HR'],
   },
   {
-    id: 'qr-302',
+    id: 'qr-313',
     perm: 'hr:manage',
     title: 'Record a contract or probation end',
     asks: ['Record a contract or probation end', 'how do I record a contract or probation end'],
@@ -4856,7 +5048,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-303',
+    id: 'qr-314',
     perm: 'hr:manage',
     title: 'Let a staff member leave properly',
     asks: ['Let a staff member leave properly', 'how do I let a staff member leave properly'],
@@ -4866,28 +5058,28 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-304',
+    id: 'qr-315',
     role: 'staff',
     title: 'See my own HR documents',
     asks: ['See my own HR documents', 'how do I see my own hr documents'],
     lines: ['Go to: HR → My HR Record', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-305',
+    id: 'qr-316',
     perm: 'ai:use',
     title: 'Draft a lesson plan with AI',
     asks: ['Draft a lesson plan with AI', 'how do I draft a lesson plan with ai'],
     lines: ['Go to: AI Teacher → Lesson Planner', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-306',
+    id: 'qr-317',
     perm: 'ai:use',
     title: 'Make a worksheet with an answer key',
     asks: ['Make a worksheet with an answer key', 'how do I make a worksheet with an answer key'],
     lines: ['Go to: AI Teacher → Worksheet Generator', 'Usually done by: Teacher'],
   },
   {
-    id: 'qr-307',
+    id: 'qr-318',
     perm: 'results:read',
     title: 'Add questions to an exam paper',
     asks: ['Add questions to an exam paper', 'how do I add questions to an exam paper'],
@@ -4897,14 +5089,14 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-308',
+    id: 'qr-319',
     perm: 'settings:manage',
     title: 'Limit or switch off the AI tools',
     asks: ['Limit or switch off the AI tools', 'how do I limit or switch off the ai tools'],
     lines: ['Go to: AI Teacher → AI Settings', 'Usually done by: Owner, admin'],
   },
   {
-    id: 'qr-309',
+    id: 'qr-320',
     perm: 'fees:read',
     title: 'Download a report as a file',
     asks: ['Download a report as a file', 'how do I download a report as a file'],
@@ -4914,7 +5106,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-310',
+    id: 'qr-321',
     role: 'staff',
     title: 'Get a report sent to me every week',
     asks: ['Get a report sent to me every week', 'how do I get a report sent to me every week'],
@@ -4924,14 +5116,14 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-311',
+    id: 'qr-322',
     perm: 'org:reports',
     title: 'Compare my campuses',
     asks: ['Compare my campuses', 'how do I compare my campuses'],
     lines: ['Go to: Admin → Campus Comparison', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-312',
+    id: 'qr-323',
     perm: 'org:reports',
     title: 'Send a policy or letter template to every institute',
     asks: [
@@ -4941,14 +5133,14 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Admin → Shared Library', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-313',
+    id: 'qr-324',
     perm: 'org:reports',
     title: 'Bill a franchise institute',
     asks: ['Bill a franchise institute', 'how do I bill a franchise institute'],
     lines: ['Go to: Admin → Franchise Billing → Issue an invoice', 'Usually done by: Super Admin'],
   },
   {
-    id: 'qr-314',
+    id: 'qr-325',
     perm: 'fees:manage',
     title: 'Split a voucher into installments',
     asks: ['Split a voucher into installments', 'how do I split a voucher into installments'],
@@ -4958,7 +5150,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-315',
+    id: 'qr-326',
     perm: 'fees:read',
     title: 'Give a student a scholarship or discount',
     asks: [
@@ -4968,7 +5160,7 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Finance → Concessions & Scholarships', 'Usually done by: Accountant, admin'],
   },
   {
-    id: 'qr-316',
+    id: 'qr-327',
     perm: 'finance:read',
     title: 'Refund a family',
     asks: ['Refund a family', 'how do I refund a family'],
@@ -4978,7 +5170,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-317',
+    id: 'qr-328',
     perm: 'fees:manage',
     title: 'Take one payment for several vouchers',
     asks: [
@@ -4988,42 +5180,42 @@ export const MANUAL: Manual[] = [
     lines: ['Go to: Finance → Collect Fee → choose a student', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-318',
+    id: 'qr-329',
     perm: 'finance:read',
     title: 'See who has not paid',
     asks: ['See who has not paid', 'how do I see who has not paid'],
     lines: ['Go to: Finance → Defaulters', 'Usually done by: Accountant, admin'],
   },
   {
-    id: 'qr-319',
+    id: 'qr-330',
     perm: 'finance:read',
     title: 'Match the bank statement to payments',
     asks: ['Match the bank statement to payments', 'how do I match the bank statement to payments'],
     lines: ['Go to: Finance → Bank Reconciliation', 'Usually done by: Accountant, admin'],
   },
   {
-    id: 'qr-320',
+    id: 'qr-331',
     perm: 'academics:manage',
     title: 'Make the timetable automatically',
     asks: ['Make the timetable automatically', 'how do I make the timetable automatically'],
     lines: ['Go to: Academics → Timetable Generator → Make a timetable', 'Usually done by: Admin'],
   },
   {
-    id: 'qr-321',
+    id: 'qr-332',
     perm: 'payroll:manage',
     title: 'Run payroll for the month',
     asks: ['Run payroll for the month', 'how do I run payroll for the month'],
     lines: ['Go to: Finance → Run Payroll', 'Usually done by: Accountant'],
   },
   {
-    id: 'qr-322',
+    id: 'qr-333',
     role: 'staff',
     title: 'See my payslip',
     asks: ['See my payslip', 'how do I see my payslip'],
     lines: ['Go to: My Account → My Payslips', 'Usually done by: Staff'],
   },
   {
-    id: 'qr-323',
+    id: 'qr-334',
     role: 'staff',
     title: 'See which cookies Edura uses',
     asks: ['See which cookies Edura uses', 'how do I see which cookies edura uses'],
@@ -5033,14 +5225,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'qr-324',
+    id: 'qr-335',
     perm: 'library:manage',
     title: 'Import a list of books',
     asks: ['Import a list of books', 'how do I import a list of books'],
     lines: ['Go to: Academics → Library → Import books', 'Usually done by: Librarian'],
   },
   {
-    id: 'qr-325',
+    id: 'qr-336',
+    role: 'staff',
+    title: 'Send one message to a whole class',
+    asks: ['Send one message to a whole class', 'how do I send one message to a whole class'],
+    lines: ['Go to: Communication → Messages → New message → A group', 'Usually done by: Staff'],
+  },
+  {
+    id: 'qr-337',
     perm: 'settings:manage',
     title: 'Change my own name or sign-in email',
     asks: ['Change my own name or sign-in email', 'how do I change my own name or sign-in email'],
@@ -5050,23 +5249,23 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-326',
+    id: 'gk-338',
     title: 'Admissions',
     asks: ['Admissions'],
     lines: [
-      "The public enquiry form accepts Pakistani mobile numbers only and adds an enquiry, never an account. Calling and WhatsApp open your phone's own apps; Edura does not message an enquirer itself. Entrance-test scores are whole numbers.",
+      "The public enquiry form accepts Pakistani mobile numbers only and adds an enquiry, never an account. Calling and WhatsApp open your phone's own apps; Edura does not send WhatsApp messages or SMS itself. Entrance-test scores are whole numbers.",
     ],
   },
   {
-    id: 'gk-327',
+    id: 'gk-339',
     title: 'Notifications',
     asks: ['Notifications'],
     lines: [
-      'Notifications appear inside Edura (the bell). Where an institute already has email or WhatsApp connected, absence alerts can also go that way. Push notifications to phones are not available yet.',
+      'Notifications appear inside Edura (the bell). On Standard and Enterprise, Communication → Compose can also send email, WhatsApp and SMS once an administrator connects a provider under Communication → Provider Settings; until then those channels show Not ready. Push notifications to phones are not available yet.',
     ],
   },
   {
-    id: 'gk-328',
+    id: 'gk-340',
     title: 'Fee payments',
     asks: ['Fee payments'],
     lines: [
@@ -5074,7 +5273,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-329',
+    id: 'gk-341',
     title: 'Paying Edura',
     asks: ['Paying Edura'],
     lines: [
@@ -5082,15 +5281,15 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-330',
+    id: 'gk-342',
     title: 'File uploads',
     asks: ['File uploads'],
     lines: [
-      'Pictures, audio and PDF files in lessons and quizzes need file storage to be switched on for your organization. Ask Edura if uploads are not working.',
+      'Pictures, audio and PDF files in lessons and quizzes, and files and voice messages in Messages, need file storage to be switched on for your organization. Ask Edura if uploads are not working.',
     ],
   },
   {
-    id: 'gk-331',
+    id: 'gk-343',
     title: 'Urdu on certificates',
     asks: ['Urdu on certificates'],
     lines: [
@@ -5098,19 +5297,21 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-332',
+    id: 'gk-344',
     title: 'Language',
     asks: ['Language'],
     lines: ['Screens are in English. The Rahbar help chat also understands Roman Urdu and Urdu.'],
   },
   {
-    id: 'gk-333',
+    id: 'gk-345',
     title: 'Updates',
     asks: ['Updates'],
-    lines: ['Discussions refresh every few seconds. You do not need to reload the page.'],
+    lines: [
+      'New messages appear as soon as they are sent; discussions refresh every few seconds. You do not need to reload the page.',
+    ],
   },
   {
-    id: 'gk-334',
+    id: 'gk-346',
     title: 'Sounds',
     asks: ['Sounds'],
     lines: [
@@ -5118,7 +5319,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-335',
+    id: 'gk-347',
     title: 'Read aloud',
     asks: ['Read aloud'],
     lines: [
@@ -5126,7 +5327,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-336',
+    id: 'gk-348',
     title: 'Cookies',
     asks: ['Cookies'],
     lines: [
@@ -5134,7 +5335,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-337',
+    id: 'gk-349',
     title: 'Payroll',
     asks: ['Payroll'],
     lines: [
@@ -5142,7 +5343,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-338',
+    id: 'gk-350',
     title: 'Inventory',
     asks: ['Inventory'],
     lines: [
@@ -5150,7 +5351,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-339',
+    id: 'gk-351',
     title: 'Integrations',
     asks: ['Integrations'],
     lines: [
@@ -5158,7 +5359,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-340',
+    id: 'gk-352',
     title: 'Leave and HR',
     asks: ['Leave and HR'],
     lines: [
@@ -5166,7 +5367,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-341',
+    id: 'gk-353',
     title: 'Exited staff',
     asks: ['Exited staff'],
     lines: [
@@ -5174,7 +5375,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-342',
+    id: 'gk-354',
     title: 'AI teacher tools',
     asks: ['AI teacher tools'],
     lines: [
@@ -5182,7 +5383,7 @@ export const MANUAL: Manual[] = [
     ],
   },
   {
-    id: 'gk-343',
+    id: 'gk-355',
     title: 'AI apps',
     asks: ['AI apps'],
     lines: [
