@@ -1019,7 +1019,7 @@ chapter("Teacher portal", "Everything a teacher does in Edura. Teachers only see
        "Choose <b>Add students</b>. Search and filter by class, section or gender; students already in the course are ticked.",
        "Add more classes with <b>Add classes</b> (use <b>Select all</b> to tick every class at once), or copy the course to another campus. In the course list, the <b>Class</b> cell of a course has a class picker: tick as many classes as you like (use <b>Select all</b> or <b>Clear</b>) and choose <b>Add to N classes</b>. Classes that already study the course are ticked and cannot be removed here. A course can exist with no class yet; add its classes later."],
       "Each course becomes the home for lessons, quizzes, attendance, discussions and analytics.",
-      "On the course page you also have a <b>random student picker</b> and a <b>group maker</b> for classroom activities. Renaming a course lists it under the subject of its new name from then on; marks already entered stay under the old name."),
+      "Renaming a course lists it under the subject of its new name from then on; marks already entered stay under the old name."),
     F("Build course content: chapters and lessons", "Courses &rarr; open a course &rarr; Course content", "Teachers",
       "Organise teaching material into chapters, sections and lessons. A lesson can hold text, images, audio, PDF files, links and quizzes.",
       ["Open the course and choose <b>Course content</b>.",
