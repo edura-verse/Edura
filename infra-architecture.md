@@ -135,7 +135,7 @@ Run workflow ─► infra:   [admin key] prod only: Trivy IaC scan → terraform
 
 other workflows:  ci.yml (every PR: secret scan, lint, types, drift, tests, build, `pnpm audit`)
                   backup.yml (nightly) · restore-test.yml (monthly) · watch.yml (09:45 Mon-Sat) · keys.yml (weekly)
-                  power.yml / power-off-now.yml · cloudflare.yml (infra/cloudflare)
+                  power.yml · cloudflare.yml (infra/cloudflare)
 ```
 
 - Only the `infra` job holds the admin AWS key. Terraform state credentials are an R2 token scoped to one bucket (`R2_STATE_*`) and are passed only in `backend.hcl`, so they never collide with the AWS keys.
@@ -188,7 +188,7 @@ Decision point **~2027-04-01** (≈ 5 weeks before the Free plan ends): upgrade 
 | Rotate the CI keys (every 90 days; `keys.yml` warns at 75) | For each of `edura-github-deploy` (secrets `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) and `edura-github-app` (`AWS_APP_*`): IAM → user → Security credentials → create new key → `gh secret set` both secrets → run `Key age` → delete the old key. Rotate the R2 tokens (`R2_STATE_*`, `BACKUP_R2_*`) the same day: Cloudflare → R2 → Manage API tokens |
 | Back up now / prove a restore | Actions → `Database backup` → Run workflow; then `Restore test` → Run workflow (summary shows row counts) |
 | Restore the database from a backup | `aws s3 cp` (or the Cloudflare R2 dashboard) the newest `db/…dump.age` from `edura-backups`, `age -d -i owner-key.txt -o db.dump file.age`. Point `SUPABASE_URL` at the new database and run the app's bootstrap first (it creates the three roles the dump's owners and grants refer to), then `pg_restore -d <new database> db.dump` as the admin, then migrate. These exact commands are the part of the recovery rehearsal (§6) that has not been run yet: record what actually worked here |
-| Emergency: stop the whole platform | `Power off now`/`Power` workflow `off`, or EC2 console → stop. A leaked CI key: IAM → user → Make inactive, then rotate |
+| Emergency: stop the whole platform | `Power` workflow `off`, or EC2 console → stop. A leaked CI key: IAM → user → Make inactive, then rotate |
 | Restore data | Create a volume from a snapshot in ap-southeast-2a → stop server → swap the data volume (Terraform `aws_ebs_volume.data`) → start |
 | Change the schedule | `infra/aws/main.tf` variables `auto_off_minutes`, `power_on_cron`, `power_on_enabled`, `power_off_cron` → push. Also change the cron in `watch.yml` (UTC = Pakistan time minus 5 h) |
 
