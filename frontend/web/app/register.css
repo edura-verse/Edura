@@ -1641,6 +1641,40 @@
 .rg-signup-body > p.center {
   text-align: left;
 }
+/* The plan step takes the full width, so the three plans sit in one line; the trial band replaces
+   the aside and its stamp. */
+.rg-signup-body:has(> .rg-trial) > * {
+  grid-column: 1 / -1;
+}
+.rg-signup-body:has(> .rg-trial) > .rg-signup-aside {
+  display: none;
+}
+.rg-signup-body > .plan-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+.rg-trial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 32px;
+  padding: 32px 40px;
+  background: var(--chalkboard);
+  color: var(--chalk);
+}
+.rg-trial h2 {
+  margin: 0 0 8px;
+  font: 500 3rem / 1.1 var(--serif);
+  color: inherit;
+}
+.rg-trial p {
+  margin: 0;
+}
+.rg-trial .rg-stamp {
+  margin-inline-end: 8px;
+  font-size: 1.25rem;
+}
 /* the form sheet (signup-form.tsx keeps its own classes; this dresses them) */
 .rg .signup-steps.card {
   max-width: none;
@@ -1909,6 +1943,9 @@
     grid-template-columns: 1fr;
     gap: 32px;
   }
+  .rg-signup-body > .plan-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .rg-faq,
   .rg-guides {
     grid-template-columns: 1fr;
@@ -2069,6 +2106,12 @@
   }
   .rg-steps {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .rg-trial {
+    padding: 24px 20px;
+  }
+  .rg-trial h2 {
+    font-size: 2rem;
   }
   .rg .signup-steps.card,
   .rg .size-step {
