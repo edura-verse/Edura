@@ -1,0 +1,31 @@
+name,email,role,employee_id,designation,department,specialization,qualifications,phone,salary,joining_date
+Ayesha Siddiqui,teacher.bulk01@example.com,Teacher,BULK-T01,Teacher,English,English,MA English,03000002000,35000,2020-02-02
+Bilal Ahmed,teacher.bulk02@example.com,Teacher,BULK-T02,Teacher,Mathematics,Mathematics,MSc Mathematics,03000002001,37500,2021-03-03
+Fatima Noor,teacher.bulk03@example.com,Teacher,BULK-T03,Teacher,Urdu,Urdu,MA Urdu,03000002002,40000,2022-04-04
+Usman Raza,teacher.bulk04@example.com,Teacher,BULK-T04,Teacher,Science,Science,BS Physics,03000002003,42500,2023-05-05
+Zainab Hussain,teacher.bulk05@example.com,Teacher,BULK-T05,Senior Teacher,Islamiat,Islamiat,MA Islamic Studies,03000002004,45000,2024-06-06
+Omar Farooq,teacher.bulk06@example.com,Teacher,BULK-T06,Teacher,Social Studies,Social Studies,MA History,03000002005,47500,2019-07-07
+Maryam Iqbal,teacher.bulk07@example.com,Teacher,BULK-T07,Teacher,Computer Science,Computer Science,BS Computer Science,03000002006,50000,2020-08-08
+Hamza Tariq,teacher.bulk08@example.com,Teacher,BULK-T08,Teacher,Pakistan Studies,Pakistan Studies,MA Pakistan Studies,03000002007,52500,2021-09-09
+Sana Malik,teacher.bulk09@example.com,Teacher,BULK-T09,Teacher,Biology,Biology,MSc Zoology,03000002008,35000,2022-10-10
+Ahmed Nawaz,teacher.bulk10@example.com,Teacher,BULK-T10,Senior Teacher,Chemistry,Chemistry,MSc Chemistry,03000002009,37500,2023-11-11
+Hira Shah,teacher.bulk11@example.com,Teacher,BULK-T11,Teacher,English,English,MA English,03000002010,40000,2024-12-12
+Danish Qureshi,teacher.bulk12@example.com,Teacher,BULK-T12,Teacher,Mathematics,Mathematics,MSc Mathematics,03000002011,42500,2019-01-13
+Nida Aslam,teacher.bulk13@example.com,Teacher,BULK-T13,Teacher,Urdu,Urdu,MA Urdu,03000002012,45000,2020-02-14
+Faisal Mehmood,teacher.bulk14@example.com,Teacher,BULK-T14,Teacher,Science,Science,BS Physics,03000002013,47500,2021-03-15
+Rabia Javed,teacher.bulk15@example.com,Teacher,BULK-T15,Senior Teacher,Islamiat,Islamiat,MA Islamic Studies,03000002014,50000,2022-04-16
+Imran Sheikh,teacher.bulk16@example.com,Teacher,BULK-T16,Teacher,Social Studies,Social Studies,MA History,03000002015,52500,2023-05-17
+Mehwish Butt,teacher.bulk17@example.com,Teacher,BULK-T17,Teacher,Computer Science,Computer Science,BS Computer Science,03000002016,35000,2024-06-18
+Asad Chaudhry,teacher.bulk18@example.com,Teacher,BULK-T18,Teacher,Pakistan Studies,Pakistan Studies,MA Pakistan Studies,03000002017,37500,2019-07-19
+Sadia Rehman,teacher.bulk19@example.com,Teacher,BULK-T19,Teacher,Biology,Biology,MSc Zoology,03000002018,40000,2020-08-20
+Kamran Yousaf,teacher.bulk20@example.com,Teacher,BULK-T20,Senior Teacher,Chemistry,Chemistry,MSc Chemistry,03000002019,42500,2021-09-21
+Amna Riaz,teacher.bulk21@example.com,Teacher,BULK-T21,Teacher,English,English,MA English,03000002020,45000,2022-10-22
+Waqas Anwar,teacher.bulk22@example.com,Teacher,BULK-T22,Teacher,Mathematics,Mathematics,MSc Mathematics,03000002021,47500,2023-11-23
+Iqra Saleem,teacher.bulk23@example.com,Teacher,BULK-T23,Teacher,Urdu,Urdu,MA Urdu,03000002022,50000,2024-12-24
+Shahzad Akram,teacher.bulk24@example.com,Teacher,BULK-T24,Teacher,Science,Science,BS Physics,03000002023,52500,2019-01-25
+Bushra Kanwal,teacher.bulk25@example.com,Teacher,BULK-T25,Senior Teacher,Islamiat,Islamiat,MA Islamic Studies,03000002024,35000,2020-02-26
+Adnan Mirza,teacher.bulk26@example.com,Teacher,BULK-T26,Teacher,Social Studies,Social Studies,MA History,03000002025,37500,2021-03-27
+Saima Bashir,teacher.bulk27@example.com,Teacher,BULK-T27,Teacher,Computer Science,Computer Science,BS Computer Science,03000002026,40000,2022-04-01
+Tahir Abbasi,teacher.bulk28@example.com,Teacher,BULK-T28,Teacher,Pakistan Studies,Pakistan Studies,MA Pakistan Studies,03000002027,42500,2023-05-02
+Noreen Akhtar,teacher.bulk29@example.com,Teacher,BULK-T29,Teacher,Biology,Biology,MSc Zoology,03000002028,45000,2024-06-03
+Junaid Khalid,teacher.bulk30@example.com,Teacher,BULK-T30,Senior Teacher,Chemistry,Chemistry,MSc Chemistry,03000002029,47500,2019-07-04

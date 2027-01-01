@@ -4921,17 +4921,6 @@ textarea {
   font-size: 0.8125rem;
   color: var(--muted);
 }
-.roster-picked {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-.roster-groups {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-inline-start: 24px;
-}
 
 /* ---------- Play & Learn answers: large, touch-friendly (class names from the removed Early Literacy) ---------- */
 .literacy-prompt {

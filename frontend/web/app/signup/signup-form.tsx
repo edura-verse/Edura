@@ -6,6 +6,7 @@ import { messageFor } from '../../lib/client';
 import { digits, liveCode, RESEND_WAIT_S, rememberCode, waitText } from '../../lib/email-code';
 import { PasswordInput } from '../password-input';
 import { PlanCards, type PlanView, recommendPlan, type SizeRange, sizeRanges } from '../plan-cards';
+import { Stamp } from '../register-bits';
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 const STEPS = [
@@ -424,6 +425,14 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
       {step === PLAN_STEP && (
         <>
           {alert}
+          {/* The trial, above the plans (Figma "Sign up · Choose a plan"). */}
+          <div className="rg-trial">
+            <div>
+              <h2>14 days free on every plan</h2>
+              <p>No card is needed to start. Pick any plan below.</p>
+            </div>
+            <Stamp onBoard>Free trial</Stamp>
+          </div>
           <p className="center">
             For {size.students?.label.toLowerCase()} students, {size.teachers?.label.toLowerCase()}{' '}
             teachers and {size.campuses?.label.toLowerCase()}{' '}
@@ -455,8 +464,7 @@ export function SignupForm({ plans, plan }: { plans: PlanView[]; plan?: string }
             )}
           />
           <p className="center muted">
-            Every plan starts with a 14-day free trial of that plan. No card is needed to start. A
-            smaller plan works too: add people up to its limits and ask to move up later.
+            A smaller plan works too: add people up to its limits and ask to move up later.
           </p>
           <p className="center">
             <button type="button" className="btn secondary" onClick={() => go(4)}>
