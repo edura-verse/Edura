@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
 import { DateInput } from '../../date-input';
+import { FileField } from '../file-field';
 
 export interface LeaveType {
   id: string;
@@ -134,7 +135,7 @@ export function LeaveApplyForm({
       {type?.documentAfterDays !== null && type?.documentAfterDays !== undefined && (
         <label>
           Supporting document
-          <input name="file" type="file" accept="image/*,application/pdf" />
+          <FileField name="file" accept="image/*,application/pdf" />
           <span className="hint">
             Needed when the leave is longer than {type.documentAfterDays} day
             {type.documentAfterDays === 1 ? '' : 's'}, for example a medical certificate.

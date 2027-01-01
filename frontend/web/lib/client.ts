@@ -251,6 +251,7 @@ const COMMON: Record<string, string> = {
   AI_DISABLED:
     'The AI tools are switched off for your organization or for your role. An administrator can change this under AI Settings.',
   AI_NOT_READY: 'That is not finished yet, or it cannot be changed in its current state.',
+  AI_PDF_NO_TEXT: 'No text could be read from that PDF. Upload the original file, not a scan.',
   PAPER_LOCKED: 'This paper is submitted and locked. It can be changed again once it is returned.',
   NETWORK:
     'No reply from Edura. Check your internet connection and try again. If it keeps happening, the problem is on our side.',

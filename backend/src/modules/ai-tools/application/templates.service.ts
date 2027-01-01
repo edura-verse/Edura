@@ -50,7 +50,11 @@ export class TemplatesService extends TenantService {
 
   create(s: Actor, input: z.infer<typeof templateInput>) {
     // A preset holds curriculum inputs only; the same schema as a real run decides what is allowed.
-    const parsed = INPUTS[input.kind].safeParse(input.inputs);
+    // A PDF's text is never part of one, and a test may be saved before it has a PDF or a request.
+    const { source: _, ...given } = input.inputs;
+    const parsed = INPUTS[input.kind].safeParse(
+      input.kind === 'quiz' && !given.prompt ? { ...given, prompt: 'from a PDF' } : given,
+    );
     if (!parsed.success)
       throw new AppError(
         'VALIDATION_FAILED',
@@ -59,10 +63,15 @@ export class TemplatesService extends TenantService {
           message: i.message,
         })),
       );
+    // Keep what was typed, not the stand-ins the check needed.
+    const saved =
+      input.kind === 'quiz'
+        ? { ...parsed.data, prompt: given.prompt ?? '', topic: given.topic ?? '' }
+        : parsed.data;
     return this.tenant(s, async (tx) => {
       const { rows } = await tx.execute<{ id: string }>(sql`
         insert into ai_templates (institution_id, owner_user_id, kind, name, inputs, shared)
-        values (${s.institutionId}, ${s.userId}, ${input.kind}, ${input.name}, ${JSON.stringify(parsed.data)}::jsonb, ${input.shared})
+        values (${s.institutionId}, ${s.userId}, ${input.kind}, ${input.name}, ${JSON.stringify(saved)}::jsonb, ${input.shared})
         returning id`);
       const id = rows[0]?.id as string;
       await this.audit(tx, s, 'ai.template_saved', 'ai_template', id, {

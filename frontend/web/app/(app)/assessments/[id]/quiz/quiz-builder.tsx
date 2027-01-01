@@ -6,6 +6,7 @@ import { messageFor, send } from '../../../../../lib/client';
 import { toZonedInput, zonedToIso } from '../../../../../lib/format';
 import { type QType, TYPES, typeLabel } from '../../../../../lib/quiz';
 import { DateTimeInput } from '../../../../date-time-input';
+import type { QuizDraft } from '../../../ai/quiz-draft';
 import { type FileRef, Media } from '../../../media';
 import { QuestionInput, type SQuestion } from '../../../quizzes/question-input';
 import { UploadField } from '../../../upload-field';
@@ -103,7 +104,16 @@ function previewView(q: EQ): SQuestion {
   };
 }
 
-export function QuizBuilder({ data }: { data: QuizData }) {
+export function QuizBuilder({
+  data,
+  draft,
+  draftLost = false,
+}: {
+  data: QuizData;
+  /** Questions from an AI draft, put in the builder for the teacher to check and save. */
+  draft?: QuizDraft | null;
+  draftLost?: boolean;
+}) {
   const router = useRouter();
   const { assessment: a, quiz } = data;
   const locked = Boolean(quiz && quiz.attempts > 0) || a.published;
@@ -120,8 +130,16 @@ export function QuizBuilder({ data }: { data: QuizData }) {
     showAnswers: quiz?.showAnswers ?? false,
     studentIds: quiz?.assigneeIds ?? [],
   });
-  const [qs, setQs] = useState<EQ[]>(
-    data.questions.map((q) => ({
+  const [qs, setQs] = useState<EQ[]>(() => {
+    if (!data.questions.length && draft)
+      return draft.questions.map((q) => ({
+        ...q,
+        ref: newId('q'),
+        parentRef: null,
+        explanation: '',
+        media: null,
+      }));
+    return data.questions.map((q) => ({
       ref: q.id,
       parentRef: q.parentId,
       type: q.type,
@@ -131,8 +149,8 @@ export function QuizBuilder({ data }: { data: QuizData }) {
       body: q.body,
       media: q.mediaFileId ? { id: q.mediaFileId, kind: q.mediaKind } : null,
       skill: q.skill ?? '',
-    })),
-  );
+    }));
+  });
   const [adding, setAdding] = useState<QType>('mcq');
   const [note, setNote] = useState<{ ok: boolean; text: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -242,6 +260,17 @@ export function QuizBuilder({ data }: { data: QuizData }) {
 
   return (
     <div className="stack quiz-form">
+      {draft && data.questions.length === 0 && (
+        <p role="status" className="notice-ok">
+          {draft.questions.length} questions from your AI draft are below, not saved yet. Check
+          them, create the quiz, then save the questions.
+        </p>
+      )}
+      {draftLost && (
+        <p role="alert" className="alert">
+          The AI draft could not be opened. Open it again from Saved Generations.
+        </p>
+      )}
       <section className="card">
         <div className="card-body stack-sm">
           <div className="row quiz-status">

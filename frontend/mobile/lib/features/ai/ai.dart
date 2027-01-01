@@ -135,7 +135,7 @@ void _walk(Object? v, StringBuffer b, String? name, int depth) {
 /// The finished output as plain text: what the Share button copies, and what the screen shows.
 String outputText(String kind, Object? output) {
   final o = output is Map<String, dynamic> ? output : <String, dynamic>{};
-  if (kind == 'worksheet' || kind == 'exam_questions') return _questions(o);
+  if (kind == 'worksheet' || kind == 'exam_questions' || kind == 'quiz') return _questions(o);
   final b = StringBuffer();
   _walk(o, b, null, 0);
   return b.toString().trimRight();

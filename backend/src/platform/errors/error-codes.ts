@@ -363,6 +363,7 @@ export const ERROR_CATALOG = {
   },
   AI_DISABLED: { status: 403, title: 'AI tools are switched off for you in AI Settings' },
   AI_NOT_READY: { status: 409, title: 'That generation is still being written or has failed' },
+  AI_PDF_NO_TEXT: { status: 422, title: 'No text could be read from that PDF' },
 
   // ── Library, requisitions, incidents, plans ──────────────────────────────
   LIBRARY_NO_COPIES: { status: 409, title: 'No copy of that book is available' },

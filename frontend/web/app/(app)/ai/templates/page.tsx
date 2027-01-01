@@ -19,6 +19,7 @@ interface T {
 const PAGE: Record<string, string> = {
   lesson_plan: '/ai/lesson-planner',
   worksheet: '/ai/worksheet',
+  quiz: '/ai/quiz',
 };
 const openLink = (t: T) =>
   `${PAGE[t.kind] ?? `/ai/assistant?kind=${t.kind}&`}${PAGE[t.kind] ? '?' : ''}template=${t.id}`;

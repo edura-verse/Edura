@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../../../lib/client';
+import { FileField } from '../../../file-field';
 import { CampusChoice } from '../../../kit';
 import { Pill } from '../../../ui';
 
@@ -67,6 +68,9 @@ export function BookImporter() {
     setFile(null);
     setResult(null);
     if (!picked) return;
+    // A dropped file is not held to `accept`, and the server would read anything as text.
+    if (!/\.(csv|xlsx)$/i.test(picked.name))
+      return setProblem('That file could not be read. Upload a CSV or Excel (.xlsx) file.');
     setBusy(true);
     try {
       const res = await fetch('/api/library/import/read', {
@@ -150,16 +154,18 @@ export function BookImporter() {
               Template (CSV)
             </a>
           </p>
-          <label>
-            Excel or CSV file
-            <input
-              type="file"
-              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              disabled={busy}
-              onChange={(e) => void read(e.target.files?.[0])}
-            />
-          </label>
-          {busy && !file && <p className="muted">Reading the file…</p>}
+          <FileField
+            drop="Excel (.xlsx) or CSV"
+            aria-label="Excel or CSV file"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            busy={busy && !file}
+            disabled={busy}
+            onChange={(e) => {
+              void read(e.target.files?.[0]);
+              // So that the same file, once corrected, can be chosen again.
+              e.target.value = '';
+            }}
+          />
         </div>
       </section>
 

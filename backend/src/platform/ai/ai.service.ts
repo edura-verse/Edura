@@ -72,6 +72,8 @@ const TENANT_SHARE = 4;
 const CACHE_MS = 6 * 60 * MINUTE;
 /** About 6,000 tokens. A prompt this long is a bug in the caller, not a question. */
 const MAX_PROMPT_CHARS = 24_000;
+/** A generation may carry the text of a teacher's PDF (`SOURCE_MAX_CHARS`) with its instructions. */
+const MAX_GENERATION_PROMPT_CHARS = 60_000;
 /** After a failure, how long nothing is sent: a wrong key or model must not slow every request. */
 const PAUSE_MS: Record<AiErrorCode, number> = {
   auth: 5 * MINUTE,
@@ -274,8 +276,9 @@ export class AiService {
   private async refusalBefore(ask: AiAsk): Promise<AiRefusal | undefined> {
     if (Date.now() < this.pausedUntil)
       return { reason: 'paused', message: 'paused after a provider error' };
-    if ((ask.system?.length ?? 0) + ask.user.length > MAX_PROMPT_CHARS)
-      return { reason: 'too_long', message: `prompt longer than ${MAX_PROMPT_CHARS} characters` };
+    const most = isGeneration(ask.feature) ? MAX_GENERATION_PROMPT_CHARS : MAX_PROMPT_CHARS;
+    if ((ask.system?.length ?? 0) + ask.user.length > most)
+      return { reason: 'too_long', message: `prompt longer than ${most} characters` };
     if ((await this.spentBy(ask.tenant)) >= (this.env.AI_DAILY_BUDGET_USD * 1e6) / TENANT_SHARE)
       return {
         reason: 'tenant_budget',

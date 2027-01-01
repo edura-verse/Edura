@@ -7,6 +7,7 @@ export const KINDS = [
   'lesson_plan',
   'worksheet',
   'exam_questions',
+  'quiz',
   'explanation',
   'revision_plan',
   'activities',
@@ -20,12 +21,21 @@ export const LONG_KINDS: ReadonlySet<Kind> = new Set([
   'lesson_plan',
   'worksheet',
   'exam_questions',
+  'quiz',
 ]);
+
+/** The kinds whose output is a set of questions: editable, printable with a key, bankable. */
+export const isQuestionKind = (k: string) =>
+  k === 'worksheet' || k === 'exam_questions' || k === 'quiz';
+
+/** The most text of a PDF one test is written from (about 10,000 tokens). */
+export const SOURCE_MAX_CHARS = 40_000;
 
 export const KIND_LABEL: Record<Kind, string> = {
   lesson_plan: 'Lesson plan',
   worksheet: 'Worksheet',
   exam_questions: 'Exam questions',
+  quiz: 'Quiz or test',
   explanation: 'Topic explanation',
   revision_plan: 'Revision plan',
   activities: 'Activity ideas',
@@ -73,6 +83,38 @@ const parts = z
   .refine((p) => p.reduce((n, x) => n + x.count, 0) <= 30, 'at most 30 questions in all');
 const difficulty = z.enum(['easy', 'medium', 'hard', 'mixed']).default('mixed');
 
+/** Text read from the teacher's PDF (`POST /ai-tools/source`), sent back with the other inputs. */
+const source = z.object({
+  name: z.string().trim().max(200).default('PDF'),
+  pages: z.number().int().min(1).max(300),
+  fromPage: z.number().int().min(1).max(300),
+  toPage: z.number().int().min(1).max(300),
+  text: text(SOURCE_MAX_CHARS),
+});
+
+/** A test from a PDF, from what the teacher asks for, or both. */
+const quiz = z
+  .object({
+    ...base,
+    /** May be left empty: the file's name or the request stands in for it. */
+    topic: z.string().trim().max(200).default(''),
+    prompt: z.string().trim().max(2000).default(''),
+    source: source.optional(),
+    parts: parts.refine(
+      (p) => p.every((x) => Number.isInteger(x.marks)),
+      'whole marks only: an online quiz has no half marks',
+    ),
+    difficulty,
+  })
+  .refine((v) => v.prompt || v.source, {
+    path: ['prompt'],
+    message: 'add a PDF or say what the test should be',
+  })
+  .transform((v) => ({
+    ...v,
+    topic: (v.topic || v.source?.name.replace(/\.pdf$/i, '') || v.prompt).slice(0, 200).trim(),
+  }));
+
 export const INPUTS = {
   lesson_plan: z.object({
     ...base,
@@ -86,6 +128,7 @@ export const INPUTS = {
     /** Which paper the suggestions are for (lets the page offer "add to paper"). */
     paper: z.object({ examId: z.uuid(), subjectId: z.uuid() }).optional(),
   }),
+  quiz,
   explanation: z.object({ ...base, depth: z.enum(['simple', 'detailed']).default('simple') }),
   revision_plan: z.object({
     ...base,

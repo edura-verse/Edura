@@ -319,7 +319,8 @@ export function parseOutput(kind: Kind, raw: unknown, inputs: Inputs): unknown {
       return { ...p, sections: withIds(p.sections, 's') };
     }
     case 'worksheet':
-    case 'exam_questions': {
+    case 'exam_questions':
+    case 'quiz': {
       const i = inputs as Inputs<'worksheet'>;
       return buildQuestionSet(raw, i.parts, i.difficulty);
     }
@@ -341,6 +342,7 @@ export function validateEdited(kind: Kind, raw: unknown): unknown {
     }
     case 'worksheet':
     case 'exam_questions':
+    case 'quiz':
       return validateQuestionSet(raw);
     case 'activities': {
       const a = activities.parse(raw);

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
 import { DateInput } from '../../../../date-input';
+import { FileField } from '../../../file-field';
 import { StageDialog, type StageMove } from '../../stage-dialog';
 import { DOC_TYPES } from '../../ui';
 
@@ -309,8 +310,7 @@ export function UploadDoc({ id }: { id: string }) {
       </label>
       <label>
         File
-        <input
-          type="file"
+        <FileField
           name="file"
           accept="image/png,image/jpeg,image/gif,image/webp,application/pdf"
           required

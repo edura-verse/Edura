@@ -74,7 +74,8 @@ export function recorded(prompt: string): string {
         differentiation: { support: [`Pair work on ${topic}`], extension: [`Research ${topic}`] },
       });
     case 'worksheet':
-    case 'exam_questions': {
+    case 'exam_questions':
+    case 'quiz': {
       const questions = [...prompt.matchAll(/^- (\d+) x (\w+) \(/gm)].flatMap((m, k) =>
         arr(Number(m[1]), (i) => question(m[2] as string, topic, k * 100 + i)),
       );

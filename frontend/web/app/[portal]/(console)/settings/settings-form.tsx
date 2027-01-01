@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { FileField } from '../../../(app)/file-field';
 import { portalMessage, portalSend } from '../../portal-client';
 
 const MAX_BYTES = 500 * 1024;
@@ -49,11 +50,7 @@ export function SettingsForm({
     <form onSubmit={onSubmit} className="form card card-body">
       <label>
         Payment QR code
-        <input
-          type="file"
-          accept="image/png,image/jpeg"
-          onChange={(e) => pick(e.target.files?.[0])}
-        />
+        <FileField accept="image/png,image/jpeg" onChange={(e) => pick(e.target.files?.[0])} />
       </label>
       {shown ? (
         <div className="stack-sm">

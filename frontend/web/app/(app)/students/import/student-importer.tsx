@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { hintProps } from '../../../../lib/hints';
+import { FileField } from '../../file-field';
 import { InfoHint } from '../../info-hint';
 import { failedRowsCsv, type RowProblem, type SentRow } from './failed-rows';
 
@@ -153,6 +154,8 @@ export function StudentImporter({
   async function read(picked: File | undefined) {
     setProblem(null);
     if (!picked) return;
+    // A dropped file is not held to `accept`, and the server would read anything as text.
+    if (!/\.(csv|xlsx|pdf)$/i.test(picked.name)) return setProblem(OWN.UNSUPPORTED_MEDIA_TYPE);
     setBusy(true);
     try {
       const res = await fetch('/api/student-tools/import/read?kind=students', {
@@ -206,16 +209,18 @@ export function StudentImporter({
             </a>
             .
           </p>
-          <label>
-            CSV, Excel (.xlsx) or PDF file
-            <input
-              type="file"
-              accept=".csv,.xlsx,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf"
-              disabled={busy}
-              onChange={(e) => void read(e.target.files?.[0])}
-            />
-          </label>
-          {busy && <p className="muted">Reading the file…</p>}
+          <FileField
+            drop="CSV, Excel (.xlsx) or PDF"
+            aria-label="CSV, Excel (.xlsx) or PDF file"
+            accept=".csv,.xlsx,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf"
+            busy={busy}
+            disabled={busy}
+            onChange={(e) => {
+              void read(e.target.files?.[0]);
+              // So that the same file, once corrected, can be chosen again.
+              e.target.value = '';
+            }}
+          />
           {problem && (
             <p role="alert" className="alert">
               {problem}

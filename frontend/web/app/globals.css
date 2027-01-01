@@ -8541,6 +8541,35 @@ mark,
   color: var(--primary-ink);
   font-weight: 600;
 }
+/* The test creator's page numbers (Figma T43). */
+.page-range {
+  align-items: flex-end;
+}
+.page-range input {
+  width: 120px;
+}
+/* One kind of question per line: type, how many, marks, remove. */
+.app .form .row.quiz-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px auto 90px auto auto;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .app .form .row.quiz-part {
+    grid-template-columns: 56px auto 56px minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .app .form .row.quiz-part span {
+    white-space: nowrap;
+  }
+  .app .form .row.quiz-part select {
+    grid-column: 1 / -1;
+  }
+  .app .form .row.quiz-part button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 .ai-doc h2 {
   margin: 0;
 }

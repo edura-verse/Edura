@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
 import { type QType, typeLabel } from '../../../lib/quiz';
 import { type Body, BodyEditor, cleanBody } from '../assessments/[id]/quiz/question-editor';
+import { isQuestionKind } from './ai-bits';
 
 // os-s9: edit a finished generation. Lesson plans and the assistant kinds are edited as text (every
 // text box of the output); worksheets and exam questions use the same answer editors as the quiz
@@ -185,8 +186,6 @@ function Questions({ v, set }: { v: QSet; set: (v: QSet) => void }) {
   );
 }
 
-const isQuestions = (kind: string) => kind === 'worksheet' || kind === 'exam_questions';
-
 export function OutputEditor({
   id,
   kind,
@@ -209,7 +208,7 @@ export function OutputEditor({
     setBusy(true);
     setLines([]);
     let out = tidy(value);
-    if (isQuestions(kind)) {
+    if (isQuestionKind(kind)) {
       const s = out as QSet;
       out = {
         ...s,
@@ -239,7 +238,7 @@ export function OutputEditor({
           Name in Saved Generations
           <input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
         </label>
-        {isQuestions(kind) ? (
+        {isQuestionKind(kind) ? (
           <Questions v={value as QSet} set={setValue} />
         ) : (
           <Tree v={value} set={setValue} name="" />

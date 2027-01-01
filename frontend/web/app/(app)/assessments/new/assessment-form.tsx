@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { courseClass } from '../../../../lib/format';
 import { DateInput } from '../../../date-input';
+import type { QuizDraft } from '../../ai/quiz-draft';
 
 export interface CourseOption {
   id: string;
@@ -19,9 +20,12 @@ const NO_CLASS = 'none';
 export function AssessmentForm({
   courses,
   initialCourse,
+  draft,
 }: {
   courses: CourseOption[];
   initialCourse: string;
+  /** An AI test draft this assessment is being made for. */
+  draft?: QuizDraft | null;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +54,10 @@ export function AssessmentForm({
       ...(due ? { dueOn: due } : {}),
     });
     setBusy(false);
-    if (ok) router.replace(`/assessments/${data.id}`);
+    if (ok)
+      router.replace(
+        draft ? `/assessments/${data.id}/quiz?generation=${draft.id}` : `/assessments/${data.id}`,
+      );
     else setError(messageFor(data.code));
   }
 
@@ -95,15 +102,22 @@ export function AssessmentForm({
       </label>
       <label>
         Title
-        <input name="title" placeholder="e.g. Unit test 1" minLength={2} maxLength={120} required />
+        <input
+          name="title"
+          placeholder="e.g. Unit test 1"
+          defaultValue={draft?.title}
+          minLength={2}
+          maxLength={120}
+          required
+        />
       </label>
       <label>
         Type
-        <select name="kind" defaultValue="test">
-          <option value="assignment">Assignment</option>
+        <select name="kind" defaultValue={draft ? 'quiz' : 'test'}>
+          {!draft && <option value="assignment">Assignment</option>}
           <option value="quiz">Quiz</option>
           <option value="test">Test</option>
-          <option value="exam">Exam</option>
+          {!draft && <option value="exam">Exam</option>}
         </select>
       </label>
       <label>
@@ -114,7 +128,7 @@ export function AssessmentForm({
           min={1}
           max={10000}
           step={1}
-          defaultValue={100}
+          defaultValue={draft?.totalMarks ?? 100}
           required
         />
       </label>
@@ -129,7 +143,7 @@ export function AssessmentForm({
       )}
       <div className="row">
         <button type="submit" className="btn" disabled={busy}>
-          {busy ? 'Creating…' : 'Create and enter marks'}
+          {busy ? 'Creating…' : draft ? 'Create and add the questions' : 'Create and enter marks'}
         </button>
         <Link className="btn secondary" href="/assessments">
           Cancel
