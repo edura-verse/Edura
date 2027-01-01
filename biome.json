@@ -43,7 +43,7 @@
       "a11y": {
         "noLabelWithoutControl": {
           "level": "error",
-          "options": { "inputComponents": ["PasswordInput", "DateInput"] }
+          "options": { "inputComponents": ["PasswordInput", "DateInput", "FileField"] }
         }
       }
     }

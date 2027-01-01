@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../../../lib/client';
+import { FileField } from '../../../file-field';
 
 export type Item =
   | {
@@ -159,8 +160,7 @@ export function GamesEditor({
                 topics, Heading 2 for levels), lists, tables and bold key words: the clearer the
                 layout, the more games Edura can make.
               </span>
-              <input
-                type="file"
+              <FileField
                 accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
                 disabled={busy}
                 onChange={(e) => {

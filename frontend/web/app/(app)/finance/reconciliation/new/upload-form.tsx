@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../../../lib/client';
+import { FileField } from '../../../file-field';
 
 interface Mapping {
   dateFormat: string;
@@ -94,7 +95,7 @@ export function UploadForm({ saved }: { saved: Mapping | null }) {
     <form onSubmit={onSubmit} className="form card card-body">
       <label>
         Statement file (CSV)
-        <input name="file" type="file" accept=".csv,text/csv" required />
+        <FileField name="file" accept=".csv,text/csv" required />
       </label>
       <label>
         Date column (its heading in the file)

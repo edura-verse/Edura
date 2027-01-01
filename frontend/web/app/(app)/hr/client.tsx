@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
+import { FileField } from '../file-field';
 
 /** A button that first asks for a short written reason (rejecting leave, waiving a clearance item) and sends it as `note`. */
 export function PromptButton({
@@ -106,7 +107,7 @@ export function UploadDocument({ userId }: { userId: string }) {
       </label>
       <label>
         File (image or PDF)
-        <input name="file" type="file" accept="image/*,application/pdf" required />
+        <FileField name="file" accept="image/*,application/pdf" required />
       </label>
       {msg && (
         <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'alert ok' : 'alert'}>

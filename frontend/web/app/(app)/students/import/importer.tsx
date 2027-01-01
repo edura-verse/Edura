@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
 import { hintProps } from '../../../../lib/hints';
+import { FileField } from '../../file-field';
 import { InfoHint } from '../../info-hint';
 
 /** Staff import. Students have their own importer (student-importer.tsx). */
@@ -64,6 +65,8 @@ export function Importer({ kind = 'staff' }: { kind?: Kind }) {
   async function read(picked: File | undefined) {
     setProblem(null);
     if (!picked) return;
+    // A dropped file is not held to `accept`, and the server would read anything as text.
+    if (!/\.(csv|xlsx|pdf)$/i.test(picked.name)) return setProblem(OWN.UNSUPPORTED_MEDIA_TYPE);
     setBusy(true);
     try {
       const res = await fetch(`/api/student-tools/import/read?kind=${kind}`, {
@@ -112,16 +115,18 @@ export function Importer({ kind = 'staff' }: { kind?: Kind }) {
             </a>
             .
           </p>
-          <label>
-            Excel (.xlsx), CSV or PDF file
-            <input
-              type="file"
-              accept=".xlsx,.csv,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf"
-              disabled={busy}
-              onChange={(e) => void read(e.target.files?.[0])}
-            />
-          </label>
-          {busy && <p className="muted">Reading the file…</p>}
+          <FileField
+            drop="Excel (.xlsx), CSV or PDF"
+            aria-label="Excel (.xlsx), CSV or PDF file"
+            accept=".xlsx,.csv,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf"
+            busy={busy}
+            disabled={busy}
+            onChange={(e) => {
+              void read(e.target.files?.[0]);
+              // So that the same file, once corrected, can be chosen again.
+              e.target.value = '';
+            }}
+          />
           {problem && (
             <p role="alert" className="alert">
               {problem}

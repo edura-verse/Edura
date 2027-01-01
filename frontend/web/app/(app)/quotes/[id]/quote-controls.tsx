@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { FileField } from '../../file-field';
 
 const OWN = {
   RESOURCE_NOT_FOUND: 'This quote has changed. Reload the page.',
@@ -155,8 +156,7 @@ export function ProofUpload({ id, uploadedOn }: { id: string; uploadedOn: string
     <div className="stack-sm">
       <label>
         Proof of payment (PNG, JPEG or PDF, up to 2 MB)
-        <input
-          type="file"
+        <FileField
           accept="image/png,image/jpeg,application/pdf"
           disabled={busy}
           onChange={(e) => {

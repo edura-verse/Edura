@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../../lib/client';
 import { fmtDay } from '../../../../lib/format';
+import { FileField } from '../../file-field';
 
 export interface Role {
   key: string;
@@ -126,7 +127,7 @@ export function PolicyForm({ roles, of }: { roles: Role[]; of?: Policy }) {
       </label>
       <label>
         File <span className="hint">(optional)</span>
-        <input type="file" name="file" accept={TYPES} />
+        <FileField name="file" accept={TYPES} />
         <span className="hint">PDF, Word or a picture, up to 2 MB.</span>
       </label>
       {of?.fileName && (
