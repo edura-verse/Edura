@@ -4,9 +4,7 @@ import { fmtDate, todayPk } from '../../../../lib/format';
 import { hintProps } from '../../../../lib/hints';
 import { apiGet, can, requireSession } from '../../../../lib/session';
 import { DateInput } from '../../../date-input';
-import { Sheet } from '../../attendance/[courseId]/sheet';
 import { PageHead, Pill, pickYear, Table, type Year, YearPicker } from '../../ui';
-import { RegisterPicker } from './register-picker';
 import { ClassSheet } from './sheet';
 
 interface Cls {
@@ -17,7 +15,6 @@ interface Cls {
 }
 export type Sp = {
   classId?: string;
-  courseId?: string;
   date?: string;
   from?: string;
   to?: string;
@@ -25,7 +22,7 @@ export type Sp = {
 };
 
 /**
- * Attendance in two pages: /academics/attendance picks the class, course and date;
+ * Attendance in two pages: /academics/attendance picks the class and date;
  * /academics/attendance/register (`register`) shows that register and the monthly summary.
  */
 export async function AttendanceView({
@@ -89,61 +86,46 @@ export async function AttendanceView({
   const year = pickYear(years, sp.year);
   const all =
     (await apiGet<Cls[]>(`/academics/classes${year ? `?sessionId=${year.id}` : ''}`)) ?? [];
-  // Courses that can be picked: every class course for administrators, a teacher's own otherwise.
-  const courses = (
-    (await apiGet<
-      { id: string; name: string; classId: string | null; teacherUserId: string | null }[]
-    >('/courses')) ?? []
-  )
-    .filter((c) => c.classId && (admin || c.teacherUserId === s.userId))
-    .map((c) => ({ id: c.id, name: c.name, classId: c.classId as string }));
+  // Teachers also take the classes they teach a course in.
+  const courses =
+    (await apiGet<{ classId: string | null; teacherUserId: string | null }[]>('/courses')) ?? [];
   // A teacher's classes: the one they are class teacher of and every class they teach a course in.
-  const taught = new Set(courses.map((c) => c.classId));
+  const taught = new Set(courses.filter((c) => c.teacherUserId === s.userId).map((c) => c.classId));
   const classes = admin
     ? all
     : all.filter((c) => c.classTeacherUserId === s.userId || taught.has(c.id));
   const label = (c: Cls) => (c.sectionName ? `${c.name} · ${c.sectionName}` : c.name);
-  // A course picked: that lesson's register (per course) instead of the class's daily one.
-  const course = classId && sp.courseId ? courses.find((c) => c.id === sp.courseId) : undefined;
-  const courseSheet = course
+  const sheet = classId
     ? await apiGet<{
-        dailyRegister: 'classTeacher' | 'firstLesson' | null;
-        students: { studentUserId: string; name: string; status: string | null }[];
-      }>(`/attendance/sheet?courseId=${course.id}&date=${date}`)
+        finalized: boolean;
+        students: {
+          studentUserId: string;
+          name: string;
+          rollNo: string | null;
+          status: 'present' | 'absent' | 'late' | 'leave' | null;
+        }[];
+      }>(`/class-attendance/sheet?classId=${classId}&date=${date}`)
     : null;
-  const sheet =
-    classId && !course
-      ? await apiGet<{
-          finalized: boolean;
-          students: {
-            studentUserId: string;
-            name: string;
-            rollNo: string | null;
-            status: 'present' | 'absent' | 'late' | 'leave' | null;
-          }[];
-        }>(`/class-attendance/sheet?classId=${classId}&date=${date}`)
-      : null;
   const month = date.slice(0, 7);
   // The real last day of the month: "-31" is not a date in February, April, June, September or November.
   const lastDay = new Date(
     Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0),
   ).getUTCDate();
-  const report =
-    classId && !course
-      ? ((await apiGet<
-          {
-            studentUserId: string;
-            name: string;
-            present: number;
-            absent: number;
-            late: number;
-            leave: number;
-            percent: number | null;
-          }[]
-        >(
-          `/class-attendance/report?classId=${classId}&from=${month}-01&to=${month}-${String(lastDay).padStart(2, '0')}`,
-        )) ?? [])
-      : [];
+  const report = classId
+    ? ((await apiGet<
+        {
+          studentUserId: string;
+          name: string;
+          present: number;
+          absent: number;
+          late: number;
+          leave: number;
+          percent: number | null;
+        }[]
+      >(
+        `/class-attendance/report?classId=${classId}&from=${month}-01&to=${month}-${String(lastDay).padStart(2, '0')}`,
+      )) ?? [])
+    : [];
   const regClass = all.find((c) => c.id === classId);
   return (
     <div className="stack">
@@ -180,12 +162,17 @@ export async function AttendanceView({
           className="inline-form form card card-body"
         >
           {year && <input type="hidden" name="year" value={year.id} />}
-          <RegisterPicker
-            classes={classes.map((c) => ({ id: c.id, label: label(c) }))}
-            courses={courses}
-            classId={sp.classId}
-            courseId={course?.id}
-          />
+          <label>
+            Class
+            <select name="classId" defaultValue={sp.classId ?? ''} required>
+              <option value="">Choose…</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {label(c)}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Date
             <DateInput name="date" defaultValue={date} max={todayPk()} />
@@ -194,29 +181,6 @@ export async function AttendanceView({
             Open register
           </button>
         </form>
-      )}
-      {course && courseSheet && (
-        <div className="stack-sm">
-          <div className="tt-head">
-            <p className="eyebrow">
-              Course register · {label(all.find((c) => c.id === course.classId) as Cls)}
-            </p>
-            <h2>{course.name}</h2>
-          </div>
-          <Sheet
-            key={`${course.id}-${date}`}
-            courseId={course.id}
-            date={date}
-            today={todayPk()}
-            students={courseSheet.students}
-            canMark={can(s, 'attendance:mark')}
-            dailyRegister={courseSheet.dailyRegister}
-            datePicker={false}
-          />
-          <p>
-            <Link href={`/attendance/${course.id}`}>See {course.name}’s overall attendance</Link>
-          </p>
-        </div>
       )}
       {sheet &&
         (sheet.students.length === 0 ? (

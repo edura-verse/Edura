@@ -354,7 +354,7 @@ async function fulfilRequisition(tx: Tx, a: Actor, requisitionId: string, poNo: 
     kind: 'announcement',
     title: 'Requisition fulfilled',
     body: `${r.title} (everything on ${poNo} has arrived)`,
-    link: '/requisitions',
+    link: '/approvals',
     campusId: r.campus,
   });
 }

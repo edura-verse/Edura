@@ -68,7 +68,7 @@ export interface ApprovalKindDef {
 const KIND_RE = /^[a-z][a-z0-9_]{1,40}$/;
 const kinds = new Map<string, ApprovalKindDef>();
 
-/** Why a policy is unusable, or null. Used for defaults at registration and for edits on the Rules page. */
+/** Why a policy is unusable, or null. Checked for every default at registration. */
 export function policyProblem(p: ApprovalPolicy): string | null {
   if (!p.steps.length || p.steps.length > 5) return 'a policy needs 1 to 5 steps';
   for (const s of p.steps) {

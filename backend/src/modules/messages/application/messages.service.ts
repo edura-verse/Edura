@@ -11,6 +11,19 @@ import { notifyUsers } from '../../communications/application/notify.js';
 import { CHAT_LIMITS, fileLabel, sniffChat, VOICE_MAX_S } from './attachments.js';
 import { MessageEvents } from './live.js';
 
+/** Who a message to many goes to (QA round 2, issue 27). Always narrowed to who I may write to. */
+export type Audience = { campusId?: string } & (
+  | { kind: 'role'; roleId: string }
+  | { kind: 'staff' | 'guardians' | 'students' }
+  | { kind: 'class' | 'class_guardians'; classId: string }
+  | { kind: 'year' | 'year_guardians'; year: string }
+  | { kind: 'group'; groupId: string }
+);
+
+/** What someone who only teaches may send to; the rest is for those who manage a campus. */
+const TEACHER_AUDIENCES = new Set<Audience['kind']>(['class', 'class_guardians', 'group']);
+const GROUP_MAX = 1000;
+
 /** Campuses a role applies to: every campus, some, or none. */
 type Scope = 'all' | string[];
 
@@ -275,6 +288,11 @@ export class MessagesService {
     ).rows;
     if (!f) throw new AppError('RESOURCE_NOT_FOUND');
     return f;
+  }
+
+  /** Whether this server can keep files: without it, attaching and voice messages cannot work. */
+  abilities() {
+    return { files: this.store !== null };
   }
 
   /**
@@ -558,54 +576,257 @@ export class MessagesService {
     this.live.published(a.userId, [{ id, other }]);
   }
 
-  /** The roles and campuses I can message as a group. */
+  /**
+   * What I can send one message to: the whole-school choices for whoever manages a campus, my own
+   * classes for a teacher, and my own lists for either. Students and guardians get nothing.
+   */
   broadcastOptions(a: Actor) {
     return this.tenant(a, async (tx) => {
       const me = await this.profile(tx, a.userId);
-      const scope = me.superAdmin ? 'all' : me.admin;
-      if (!scope) return { roles: [], campuses: [] };
-      const roles = (
-        await tx.execute<{ id: string; name: string }>(
-          sql`select id, name from roles order by name`,
-        )
+      const manages = me.superAdmin || me.admin !== null;
+      const none = { everyone: false, roles: [], campuses: [], classes: [], years: [], groups: [] };
+      if (!manages && !me.staff) return { ...none, lists: false };
+      const scope: Scope = me.superAdmin ? 'all' : (me.admin ?? 'all');
+      const roles = manages
+        ? (
+            await tx.execute<{ id: string; name: string }>(
+              sql`select id, name from roles order by name`,
+            )
+          ).rows
+        : [];
+      const campuses = manages
+        ? (
+            await tx.execute<{ id: string; name: string }>(
+              sql`select id, name from campuses where status = 'active' and ${inScope(sql`id`, scope)} order by created_at`,
+            )
+          ).rows
+        : [];
+      // This year's classes. A teacher is offered those with a student they may write to.
+      const classes = (
+        await tx.execute<{
+          id: string;
+          name: string;
+          section: string;
+          campus_id: string;
+          campus: string;
+        }>(sql`
+          select c.id, c.name, sec.name as section, c.campus_id, ca.name as campus
+          from classes c join sections sec on sec.id = c.section_id
+          join academic_sessions y on y.id = c.session_id and y.is_current
+          join campuses ca on ca.id = c.campus_id
+          where ${inScope(sql`c.campus_id`, scope)} ${
+            manages
+              ? sql``
+              : // Aliased `ce`: startable() has its own `e` inside, which would hide this one.
+                sql`and exists (select 1 from class_enrolments ce where ce.class_id = c.id
+                  and ce.session_id = c.session_id and ce.status = 'enrolled' and ${startable(me, sql`ce.student_user_id`)})`
+          }
+          order by c.level nulls last, c.name, sec.name`)
       ).rows;
-      const campuses = (
-        await tx.execute<{ id: string; name: string }>(
-          sql`select id, name from campuses where status = 'active' and ${inScope(sql`id`, scope)} order by created_at`,
-        )
-      ).rows;
-      return { roles, campuses };
+      const several = new Set(classes.map((c) => c.campus_id)).size > 1;
+      return {
+        everyone: manages,
+        lists: true,
+        roles,
+        campuses,
+        classes: classes.map((c) => ({
+          id: c.id,
+          campusId: c.campus_id,
+          label: `${c.name} · ${c.section}${several ? ` (${c.campus})` : ''}`,
+        })),
+        years: manages ? [...new Set(classes.map((c) => c.name))] : [],
+        groups: (
+          await tx.execute<{ id: string; name: string; count: number }>(sql`
+            select g.id, g.name, (select count(*)::int from message_group_members m where m.group_id = g.id) as count
+            from message_groups g where g.created_by = ${a.userId} order by g.name`)
+        ).rows,
+      };
+    });
+  }
+
+  /** The user ids an audience stands for right now: active, not me, and people I may write to. */
+  private async audience(tx: Tx, a: Actor, to: Audience): Promise<string[]> {
+    const me = await this.profile(tx, a.userId);
+    const manages = me.superAdmin || me.admin !== null;
+    if (!manages && !(me.staff && TEACHER_AUDIENCES.has(to.kind)))
+      throw new AppError('AUTHZ_PERMISSION_DENIED');
+    const mine: Scope = me.superAdmin ? 'all' : (me.admin ?? 'all');
+    if (to.campusId && mine !== 'all' && !mine.includes(to.campusId))
+      throw new AppError('CAMPUS_NOT_ALLOWED');
+    const scope: Scope = to.campusId ? [to.campusId] : mine;
+
+    const x = sql`m.user_id`;
+    const found = async (q: SQL) => {
+      if (!(await tx.execute(q)).rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+    };
+    /** Enrolled this year in one of the classes matching `which`. */
+    const enrolled = (student: SQL, which: SQL) => sql`exists (select 1 from class_enrolments e
+      join classes c on c.id = e.class_id and c.session_id = e.session_id
+      join academic_sessions y on y.id = c.session_id and y.is_current
+      where e.student_user_id = ${student} and e.status = 'enrolled' and ${which}
+        and ${inScope(sql`c.campus_id`, scope)})`;
+    const parentOf = (child: SQL) => sql`exists (select 1 from guardian_links g
+      join students s on s.user_id = g.student_user_id and s.archived_at is null
+      join memberships cm on cm.user_id = g.student_user_id and cm.status = 'active'
+      where g.guardian_user_id = ${x} and ${child})`;
+
+    let who: SQL;
+    switch (to.kind) {
+      case 'role':
+        await found(sql`select 1 from roles where id = ${to.roleId}`);
+        who = sql`exists (select 1 from membership_roles mr where mr.membership_id = m.id and mr.role_id = ${to.roleId})
+          and ${scope === 'all' ? sql`true` : inCampuses(x, scope)}`;
+        break;
+      case 'staff':
+        who = sql`exists (select 1 from membership_roles mr join roles r on r.id = mr.role_id and r.institution_id = mr.institution_id
+          where mr.membership_id = m.id and r.key not in ('student', 'guardian')
+            and (mr.campus_id is null or ${inScope(sql`mr.campus_id`, scope)}))`;
+        break;
+      case 'students':
+        who = sql`exists (select 1 from students s where s.user_id = ${x} and s.archived_at is null
+          and ${inScope(sql`s.campus_id`, scope)})`;
+        break;
+      case 'guardians':
+        who = parentOf(inScope(sql`s.campus_id`, scope));
+        break;
+      case 'class':
+        await found(sql`select 1 from classes where id = ${to.classId}`);
+        who = enrolled(x, sql`c.id = ${to.classId}`);
+        break;
+      case 'class_guardians':
+        await found(sql`select 1 from classes where id = ${to.classId}`);
+        who = parentOf(enrolled(sql`g.student_user_id`, sql`c.id = ${to.classId}`));
+        break;
+      case 'year':
+        who = enrolled(x, sql`c.name = ${to.year}`);
+        break;
+      case 'year_guardians':
+        who = parentOf(enrolled(sql`g.student_user_id`, sql`c.name = ${to.year}`));
+        break;
+      case 'group':
+        await found(
+          sql`select 1 from message_groups where id = ${to.groupId} and created_by = ${a.userId}`,
+        );
+        who = sql`exists (select 1 from message_group_members gm where gm.group_id = ${to.groupId} and gm.user_id = ${x})
+          and ${to.campusId ? inCampuses(x, scope) : sql`true`}`;
+        break;
+    }
+    return (
+      await tx.execute<{ id: string }>(sql`
+        select m.user_id as id from memberships m join users u on u.id = m.user_id
+        where m.status = 'active' and m.user_id <> ${a.userId} and ${who} and ${startable(me, x)}
+        order by u.display_name, m.user_id`)
+    ).rows.map((r) => r.id);
+  }
+
+  /** How many a message would reach, and the first few names, before anything is sent. */
+  preview(a: Actor, to: Audience) {
+    return this.tenant(a, async (tx) => {
+      const ids = await this.audience(tx, a, to);
+      const names = ids.length
+        ? (
+            await tx.execute<{ name: string }>(
+              sql`select display_name as name from users where id in (${inList(ids.slice(0, 5))}) order by display_name`,
+            )
+          ).rows.map((r) => r.name)
+        : [];
+      return { count: ids.length, names };
     });
   }
 
   /**
-   * Sends one message to everyone holding a role (in one campus or all of mine), each in their own
-   * private conversation so replies come back only to me (spec §4).
+   * Sends one message to each person of an audience, each in their own private conversation so
+   * replies come back only to me (spec §4).
    */
-  async broadcast(a: Actor, roleId: string, campusId: string | undefined, body: string) {
+  async broadcast(a: Actor, to: Audience, body: string) {
     const threads = await this.tenant(a, async (tx) => {
-      const me = await this.profile(tx, a.userId);
-      const mine: Scope | null = me.superAdmin ? 'all' : me.admin;
-      if (!mine) throw new AppError('AUTHZ_PERMISSION_DENIED');
-      if (campusId && mine !== 'all' && !mine.includes(campusId))
-        throw new AppError('CAMPUS_NOT_ALLOWED');
-      const scope: Scope = campusId ? [campusId] : mine;
-      if (!(await tx.execute(sql`select 1 from roles where id = ${roleId}`)).rows.length)
-        throw new AppError('RESOURCE_NOT_FOUND');
-      const to = (
-        await tx.execute<{ id: string }>(sql`
-          select distinct m.user_id as id from memberships m join membership_roles mr on mr.membership_id = m.id
-          where m.status = 'active' and mr.role_id = ${roleId} and m.user_id <> ${a.userId}
-            and ${scope === 'all' ? sql`true` : inCampuses(sql`m.user_id`, scope)}
-            and ${startable(me, sql`m.user_id`)}`)
-      ).rows.map((r) => r.id);
-      // ponytail: one transaction for the whole role; split into batches if a role passes ~5,000 people.
-      const threads = await this.threadsWith(tx, a, to);
+      const ids = await this.audience(tx, a, to);
+      // ponytail: one transaction for the whole audience; split into batches past ~5,000 people.
+      const threads = await this.threadsWith(tx, a, ids);
       if (threads.length) await this.deliver(tx, a, threads, body, () => '/messages');
       return threads;
     });
     this.live.published(a.userId, threads);
     return { sent: threads.length };
+  }
+
+  /** My own lists, with who is on each. */
+  groups(a: Actor) {
+    return this.tenant(a, async (tx) => {
+      const rows = (
+        await tx.execute<{
+          id: string;
+          name: string;
+          user_id: string | null;
+          who: string | null;
+        }>(sql`
+          select g.id, g.name, gm.user_id, u.display_name as who from message_groups g
+          left join message_group_members gm on gm.group_id = g.id
+          left join users u on u.id = gm.user_id
+          where g.created_by = ${a.userId} order by g.name, g.id, u.display_name`)
+      ).rows;
+      const out = new Map<
+        string,
+        { id: string; name: string; members: { id: string; name: string }[] }
+      >();
+      for (const r of rows) {
+        const g = out.get(r.id) ?? { id: r.id, name: r.name, members: [] };
+        out.set(r.id, g);
+        if (r.user_id) g.members.push({ id: r.user_id, name: r.who ?? '' });
+      }
+      return [...out.values()];
+    });
+  }
+
+  /** Creates my list, or replaces the name and members of one (`id`). */
+  saveGroup(a: Actor, input: { name: string; userIds: string[] }, id?: string) {
+    return this.tenant(a, async (tx) => {
+      const me = await this.profile(tx, a.userId);
+      if (!me.superAdmin && !me.staff && me.admin === null)
+        throw new AppError('AUTHZ_PERMISSION_DENIED');
+      const ids = [...new Set(input.userIds)].filter((u) => u !== a.userId);
+      const invalid = (path: string, message: string) =>
+        new AppError('VALIDATION_FAILED', [{ path, message }]);
+      if (!ids.length) throw invalid('userIds', 'choose at least one person');
+      if (ids.length > GROUP_MAX)
+        throw invalid('userIds', `a list holds at most ${GROUP_MAX} people`);
+      const allowed = (
+        await tx.execute<{ id: string }>(sql`
+          select m.user_id as id from memberships m where m.status = 'active'
+            and m.user_id in (${inList(ids)}) and ${startable(me, sql`m.user_id`)}`)
+      ).rows.length;
+      if (allowed !== ids.length)
+        throw invalid('userIds', 'the list has someone you cannot send messages to');
+      const taken = await tx.execute(sql`
+        select 1 from message_groups where created_by = ${a.userId} and lower(name) = lower(${input.name})
+          ${id ? sql`and id <> ${id}` : sql``}`);
+      if (taken.rows.length) throw invalid('name', 'you already have a list with this name');
+      let group = id;
+      if (group) {
+        const r = await tx.execute(sql`
+          update message_groups set name = ${input.name} where id = ${group} and created_by = ${a.userId} returning id`);
+        if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+        await tx.execute(sql`delete from message_group_members where group_id = ${group}`);
+      } else {
+        const r = await tx.execute<{ id: string }>(sql`
+          insert into message_groups (institution_id, id, name, created_by)
+          values (${a.institutionId}, uuidv7(), ${input.name}, ${a.userId}) returning id`);
+        group = r.rows[0]?.id as string;
+      }
+      await tx.execute(sql`
+        insert into message_group_members (institution_id, group_id, user_id)
+        select ${a.institutionId}, ${group}::uuid, u from unnest(array[${inList(ids)}]::uuid[]) as u`);
+      return { id: group };
+    });
+  }
+
+  deleteGroup(a: Actor, id: string) {
+    return this.tenant(a, async (tx) => {
+      const r = await tx.execute(
+        sql`delete from message_groups where id = ${id} and created_by = ${a.userId} returning id`,
+      );
+      if (!r.rows.length) throw new AppError('RESOURCE_NOT_FOUND');
+    });
   }
 
   /**

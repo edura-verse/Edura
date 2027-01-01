@@ -122,7 +122,6 @@ export const FEATURE_GROUPS: {
         name: 'Staff attendance',
         text: 'Face and location check-in, lateness and monthly summaries',
       },
-      { name: 'Phone alerts', text: 'Class teachers hear when phones are used in class hours' },
       { name: 'Family view', text: 'Guardians see each child’s record' },
     ],
   },

@@ -4,6 +4,7 @@ import { apiGet, requirePermission } from '../../../../lib/session';
 import { Icon } from '../../../icons';
 import { ActionButton, DataForm } from '../../kit';
 import { ModalButton } from '../../modal-button';
+import { personChoices } from '../../person-choices';
 import { campusCol, opts, PageHead, Pill, SideCard, Table, type Year, yearLabel } from '../../ui';
 import { AssignTeacher } from './assign-teacher';
 
@@ -255,12 +256,8 @@ export default async function ClassesPage({
                   {
                     name: 'classTeacherUserId',
                     label: 'Class teacher',
-                    type: 'select',
-                    options: opts(
-                      teachers,
-                      (t) => t.userId,
-                      (t) => t.name,
-                    ),
+                    type: 'search',
+                    options: personChoices(teachers),
                   },
                 ]}
               />

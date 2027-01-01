@@ -308,114 +308,20 @@ describe('deciding over HTTP', () => {
     const c = (await h.login({ email: T.ownerEmail, password: PASSWORD })).cookie;
     const res = await h.call('GET', '/approvals', c);
     expect(res.statusCode).toBe(200);
-    expect((await h.call('GET', '/jobs', c)).statusCode).toBe(200);
-    expect((await h.call('GET', '/approvals/rules', c)).statusCode).toBe(200);
   });
 });
 
-describe('approval rules', () => {
-  it('only approvals:manage may read or change them; changes are audited and reset works', async () => {
-    expect((await h.call('GET', '/approvals/rules', cookies.fin as string)).statusCode).toBe(403);
-    expect(
-      (await h.call('GET', '/approvals/rules/permissions', cookies.fin as string)).statusCode,
-    ).toBe(403);
-    const catalog = await h.ok<string[]>(
-      h.call('GET', '/approvals/rules/permissions', cookies.mgr as string),
-    );
-    expect(catalog).toContain('finance:manage');
+describe('approval rules, taken out of the portal (QA R2)', () => {
+  it('can no longer be read or changed', async () => {
+    expect((await h.call('GET', '/approvals/rules/permissions', h.adminA)).statusCode).toBe(404);
     expect(
       (
-        await h.call('PUT', '/approvals/rules/demo', cookies.fin as string, {
+        await h.call('PUT', '/approvals/rules/demo', h.adminA, {
           steps: [{ permission: 'finance:manage' }],
         })
       ).statusCode,
-    ).toBe(403);
-    const rules = await h.ok<
-      {
-        kind: string;
-        title: string;
-        custom?: boolean;
-        policy: { custom: boolean; steps: unknown[] };
-        default: { steps: unknown[] };
-      }[]
-    >(h.call('GET', '/approvals/rules', h.adminA));
-    const demo = rules.find((x) => x.kind === 'demo');
-    expect(demo).toMatchObject({
-      title: 'Demo request',
-      policy: { custom: false },
-      default: {
-        steps: [
-          { permission: 'finance:manage' },
-          { permission: 'approvals:manage', minAmountMinor: 500000 },
-        ],
-      },
-    });
-    const saved = await h.ok<{
-      custom: boolean;
-      steps: { permission: string }[];
-      escalateAfterDays: number;
-    }>(
-      h.call('PUT', '/approvals/rules/demo', h.adminA, {
-        steps: [{ permission: 'approvals:manage' }],
-        escalateAfterDays: 3,
-        allowSameApprover: false,
-        active: true,
-      }),
-    );
-    expect(saved).toMatchObject({
-      custom: true,
-      escalateAfterDays: 3,
-      steps: [{ permission: 'approvals:manage' }],
-    });
-    // a request made now follows the new rule
-    const r = await ask('requester', { summary: 'Under the edited rule', amount: 100 });
-    expect(
-      (await h.call('POST', `/approvals/${r.id}/approve`, cookies.fin as string, {})).json().code,
-    ).toBe('APPROVAL_NOT_ELIGIBLE');
-    expect(
-      (await h.call('POST', `/approvals/${r.id}/approve`, cookies.mgr as string, {})).statusCode,
-    ).toBe(200);
-    const audit = await h.db.withTenant(
-      ctxA(),
-      async (tx) =>
-        (
-          await tx.execute<{ meta: { before: { steps: unknown[] }; after: { steps: unknown[] } } }>(
-            sql`select meta from audit_log where action = 'approval.policy_changed' and entity_id = 'demo'`,
-          )
-        ).rows,
-    );
-    expect(audit.length).toBeGreaterThanOrEqual(1);
-    expect(audit.at(-1)?.meta.before.steps).toHaveLength(2);
-    expect(audit.at(-1)?.meta.after.steps).toHaveLength(1);
-    const reset = await h.ok<{ custom: boolean; steps: unknown[] }>(
-      h.call('DELETE', '/approvals/rules/demo', h.adminA),
-    );
-    expect(reset).toMatchObject({ custom: false });
-    expect(reset.steps).toHaveLength(2);
-  });
-
-  it('refuses nonsense policies with a field error', async () => {
-    for (const body of [
-      { steps: [] },
-      { steps: [{ permission: 'nope' }] },
-      { steps: [{ permission: 'finance:manage', minAmountMinor: 5 }] },
-      { steps: [{ permission: 'finance:manage' }], escalateAfterDays: 0 },
-      { steps: Array(6).fill({ permission: 'finance:manage' }) },
-      {},
-    ]) {
-      const res = await h.call('PUT', '/approvals/rules/demo', h.adminA, body);
-      expect(res.statusCode, JSON.stringify(body)).toBe(400);
-    }
-    expect(
-      (
-        await h.call('PUT', '/approvals/rules/ghost_kind', h.adminA, {
-          steps: [{ permission: 'finance:manage' }],
-        })
-      ).json().code,
-    ).toBe('APPROVAL_KIND_UNKNOWN');
-    expect((await h.call('DELETE', '/approvals/rules/ghost_kind', h.adminA)).json().code).toBe(
-      'APPROVAL_KIND_UNKNOWN',
-    );
+    ).toBe(404);
+    expect((await h.call('DELETE', '/approvals/rules/demo', h.adminA)).statusCode).toBe(404);
   });
 });
 
@@ -489,90 +395,10 @@ describe('delegations over HTTP', () => {
   });
 });
 
-describe('Background Tasks over HTTP', () => {
-  const dead = async (label: string, status: 'dead' | 'failed' | 'done' | 'queued' = 'dead') =>
-    h.db.withTenant(
-      { tenantId: h.A.institutionId, campus: ALL_CAMPUSES },
-      async (tx) =>
-        (
-          await tx.execute<{ id: string }>(
-            sql`insert into jobs (institution_id, kind, status, attempts, max_attempts, last_error) values (${h.A.institutionId}, 'approvals.escalate', ${status}, 6, 6, ${label}) returning id`,
-          )
-        ).rows[0]?.id as string,
-    );
-  type JobPage = Page & {
-    items: { id: string; status: string; lastError: string | null; title: string }[];
-    counts: Record<string, number>;
-  };
-
-  it('lists what needs attention, with counts, and retry puts it back', async () => {
-    const d = await dead('Connection refused');
-    const done = await dead('fine', 'done');
-    const list = await h.ok<JobPage>(h.call('GET', '/jobs', h.adminA));
-    expect(list.items.map((x) => x.id)).toContain(d);
-    expect(list.items.map((x) => x.id)).not.toContain(done); // "attention" = failed and dead only
-    expect(list.items.find((x) => x.id === d)).toMatchObject({
-      status: 'dead',
-      lastError: 'Connection refused',
-      title: 'Escalate overdue approvals',
-    });
-    expect(list.counts.dead).toBeGreaterThanOrEqual(1);
-    expect(
-      (await h.ok<JobPage>(h.call('GET', '/jobs?status=all', h.adminA))).items.map((x) => x.id),
-    ).toContain(done);
-    expect(
-      (await h.ok<JobPage>(h.call('GET', '/jobs?status=done&q=fine', h.adminA))).items.map(
-        (x) => x.id,
-      ),
-    ).toEqual([done]);
-    expect(await h.ok(h.call('POST', `/jobs/${d}/retry`, h.adminA))).toEqual({
-      id: d,
-      status: 'queued',
-    });
-    const after = await h.db.withTenant(
-      { tenantId: h.A.institutionId, campus: ALL_CAMPUSES },
-      async (tx) =>
-        (
-          await tx.execute<{ status: string; attempts: number }>(
-            sql`select status, attempts from jobs where id = ${d}`,
-          )
-        ).rows[0],
-    );
-    expect(after).toMatchObject({ status: 'queued', attempts: 0 });
-    expect((await h.call('POST', `/jobs/${d}/retry`, h.adminA)).json().code).toBe(
-      'JOB_NOT_RETRYABLE',
-    );
-    expect((await h.call('POST', `/jobs/${done}/retry`, h.adminA)).json().code).toBe(
-      'JOB_NOT_RETRYABLE',
-    );
+describe('background tasks, taken out of the portal (QA R3)', () => {
+  it('can no longer be listed or retried', async () => {
+    expect((await h.call('GET', '/jobs', h.adminA)).statusCode).toBe(404);
     expect((await h.call('POST', `/jobs/${randomUUID()}/retry`, h.adminA)).statusCode).toBe(404);
-    const audit = await h.db.withTenant(
-      ctxA(),
-      async (tx) =>
-        (
-          await tx.execute(
-            sql`select 1 from audit_log where action = 'job.retried' and entity_id = ${d}`,
-          )
-        ).rows.length,
-    );
-    expect(audit).toBe(1);
-  });
-
-  it("needs settings:manage, and never shows another institute's tasks", async () => {
-    const d = await dead('mine');
-    for (const who of ['fin', 'mgr', 'nobody']) {
-      expect((await h.call('GET', '/jobs', cookies[who] as string)).statusCode, who).toBe(403);
-      expect(
-        (await h.call('POST', `/jobs/${d}/retry`, cookies[who] as string)).statusCode,
-        who,
-      ).toBe(403);
-    }
-    expect(
-      (await h.ok<JobPage>(h.call('GET', '/jobs?status=all', h.adminB))).items.map((x) => x.id),
-    ).not.toContain(d);
-    expect((await h.call('POST', `/jobs/${d}/retry`, h.adminB)).statusCode).toBe(404);
-    for (const q of ['status=zzz', 'sort=payload', 'kind=Bad Kind!'])
-      expect((await h.call('GET', `/jobs?${q}`, h.adminA)).statusCode, q).toBe(400);
   });
 });
 

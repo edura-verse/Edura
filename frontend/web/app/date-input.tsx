@@ -39,6 +39,7 @@ export interface DateInputProps {
   max?: string;
   required?: boolean;
   placeholder?: string;
+  disabled?: boolean;
   'aria-label'?: string;
 }
 
@@ -52,6 +53,7 @@ export function DateInput({
   max,
   required,
   placeholder = 'Select a date',
+  disabled,
   'aria-label': ariaLabel,
 }: DateInputProps) {
   const [inner, setInner] = useState(defaultValue);
@@ -89,7 +91,9 @@ export function DateInput({
       if (!r) return;
       const left = Math.max(8, Math.min(r.left, window.innerWidth - POP_W - 8));
       const up = window.innerHeight - r.bottom < POP_H + 12 && r.top > POP_H + 12;
-      setPos(up ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 });
+      // Room neither above nor below: the calendar slides up to stay wholly on screen.
+      const top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - POP_H - 8));
+      setPos(up ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top });
     };
     const away = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
@@ -180,6 +184,7 @@ export function DateInput({
         ref={trigger}
         type="button"
         className="date-trigger"
+        disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={
@@ -214,6 +219,7 @@ export function DateInput({
         name={name}
         value={v}
         required={required}
+        disabled={disabled}
         onChange={() => {}}
         tabIndex={-1}
         aria-hidden="true"

@@ -62,6 +62,19 @@ export async function settingsRows(tx: Tx): Promise<SettingRow[]> {
   ).rows;
 }
 
+// What a person reads on screen: no provider code names (QA round 2, issue 28).
+const SERVICE: Record<string, string> = { resend: 'Resend', meta: 'WhatsApp' };
+const CREDENTIAL: Record<string, string> = { api_key: 'API key', access_token: 'access token' };
+const CHANNEL: Record<ExternalChannel, string> = {
+  email: 'Email',
+  sms: 'SMS',
+  whatsapp: 'WhatsApp',
+};
+
+/** False when the only way to "send" is the test provider, which the live service refuses. */
+export const supported = (channel: ExternalChannel, env: AdapterEnv) =>
+  env.nodeEnv !== 'production' || providersOf(channel).some((p) => p !== 'sandbox');
+
 /** Builds the adapter for one channel from the institute's settings and stored credentials. */
 export async function buildAdapter(
   tx: Tx,
@@ -76,12 +89,14 @@ export async function buildAdapter(
   if (!def) return { problem: `Unknown provider "${row.provider}".` };
   if (row.provider === 'sandbox') {
     if (env.nodeEnv === 'production')
-      return { problem: 'The sandbox provider is refused in production.' };
+      return { problem: 'Test mode cannot send on the live service.' };
     return { adapter: sandboxAdapter(channel, row.config) };
   }
   for (const name of def.required)
     if (!(await secrets.get(tx, institutionId, row.provider, name)))
-      return { problem: `The ${row.provider} ${name.replace('_', ' ')} is not set.` };
+      return {
+        problem: `The ${SERVICE[row.provider] ?? row.provider} ${CREDENTIAL[name] ?? name.replace('_', ' ')} has not been entered.`,
+      };
   try {
     if (row.provider === 'resend') {
       const key = (await secrets.get(tx, institutionId, 'resend', 'api_key')) as string;
@@ -120,6 +135,9 @@ export async function channelStates(
   const out: ChannelState[] = [];
   for (const channel of EXTERNAL_CHANNELS) {
     const row = rows.find((r) => r.channel === channel);
+    const none = supported(channel, env)
+      ? undefined
+      : `Edura cannot send ${CHANNEL[channel]} yet, so ${CHANNEL[channel]} messages are not delivered.`;
     if (!row) {
       out.push({
         channel,
@@ -128,7 +146,7 @@ export async function channelStates(
         config: {},
         ready: false,
         sandbox: false,
-        problem: 'No provider is set up for this channel.',
+        problem: none ?? 'No provider is set up for this channel.',
       });
       continue;
     }
@@ -140,7 +158,7 @@ export async function channelStates(
       config: row.config,
       ready: Boolean(r.adapter),
       sandbox: row.provider === 'sandbox',
-      problem: r.problem,
+      problem: none ?? r.problem,
     });
   }
   return out;

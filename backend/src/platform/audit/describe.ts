@@ -49,6 +49,7 @@ export const AREAS: { key: Area; label: string; prefixes: string[] }[] = [
     key: 'settings',
     label: 'Settings and plan',
     prefixes: [
+      'policy.',
       'billing.',
       'institution.',
       'organization.',
@@ -398,6 +399,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'identity.contact_email_confirmed': () => 'confirmed their email',
   'identity.contact_phone_confirmed': () => 'confirmed their WhatsApp number',
   'homework.created': (m) => `set ${the('homework', m)}`,
+  'homework.updated': (m) => `changed ${the('homework', m)}`,
+  'homework.deleted': (m) => `deleted ${the('homework', m)}`,
   'homework.graded': (m) => `graded ${the('homework', m)} for ${person(m, 'a student')}`,
   'homework.submitted': (m) => `handed in ${the('homework', m)}${m.late ? ' late' : ''}`,
   'incident.assigned': (m) => `assigned an incident to ${person(m, 'a reviewer')}`,
@@ -537,6 +540,12 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
     `copied the organization defaults to ${num(m, 'institutes') === undefined ? 'its institutes' : plural(num(m, 'institutes') as number, 'institute')}`,
   'org.defaults_pushed': () => 'received the organization defaults from head office',
   'org.defaults_saved': () => 'saved the organization defaults',
+  'identity.name_changed': () => 'changed their own name',
+  'identity.email_changed': () => 'changed their own sign-in email',
+  'policy.added': (m) => `added the policy ${s(m, 'title')}`,
+  'policy.replaced': (m) => `replaced the policy ${s(m, 'title')} with a new version`,
+  'policy.visibility': (m) => `changed who can see the policy ${s(m, 'title')}`,
+  'policy.deleted': (m) => `deleted the policy ${s(m, 'title')}`,
   'org.shared_item_added': (m) => `shared ${s(m, 'title') || 'an item'} with the institutes`,
   'org.shared_item_archived': () => 'withdrew an item from the shared library',
   'org.shared_item_copied': () => 'copied a shared library item into an institute',
@@ -605,6 +614,8 @@ const TEXT: Record<string, (m: Meta, entityType: string | null) => string> = {
   'appraisal.self_submitted': () => 'submitted their self-assessment',
   'appraisal.completed': (m) => `completed the appraisal of ${person(m, 'a staff member')}`,
   'library.book_added': (m) => `added ${the('book', m)} to the library`,
+  'library.books_imported': (m) =>
+    `imported books into the library: ${num(m, 'added') ?? 0} added, ${num(m, 'updated') ?? 0} updated`,
   'library.copies_set': (m) =>
     `set the number of copies of ${nm(m) || 'a book'}${num(m, 'copies') === undefined ? '' : ` to ${num(m, 'copies')}`}`,
   'library.issued': (m) => `issued ${nm(m) || 'a book'} to ${person(m, 'a borrower')}`,

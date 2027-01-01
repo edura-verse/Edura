@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { DataForm } from '../../kit';
 import { PageHead, Tel } from '../../ui';
+import { currencyOptions, timeZoneOptions } from './locales';
 import { SettingsShell } from './settings-shell';
 
 export const metadata = { title: 'Settings' };
@@ -22,6 +23,8 @@ interface Settings {
   passingPercent: number;
   workingDays: number[];
   hasLogo: boolean;
+  /** Fee or payroll amounts exist, so changing the currency would relabel them. */
+  hasFinancialRecords: boolean;
 }
 const DAYS = [
   ['1', 'Monday'],
@@ -38,6 +41,12 @@ export default async function SettingsPage() {
   const x = await apiGet<Settings>('/settings');
   if (!x) return <p className="empty-state card">Settings are unavailable.</p>;
   const manage = can(s, 'settings:manage');
+  const zones = manage ? timeZoneOptions() : [];
+  const currencies = manage ? currencyOptions() : [];
+  // A value saved before the lists existed ("ISB") is left unchosen, and said so.
+  const saved = (list: { value: string }[], value: string) => list.some((o) => o.value === value);
+  const changing =
+    'This school already has fee or payroll records. Changing the currency does not convert them: the numbers stay the same.';
   return (
     <div className="stack">
       <PageHead title="Settings" sub={`${x.legalName} · organization code ${x.slug}`} />
@@ -78,16 +87,27 @@ export default async function SettingsPage() {
                 {
                   name: 'timezone',
                   label: 'Time zone',
+                  type: 'search',
                   required: true,
+                  options: zones,
                   defaultValue: x.timezone,
-                  hint: 'e.g. Asia/Karachi',
+                  hint: saved(zones, x.timezone)
+                    ? 'Type a city or a region.'
+                    : `The saved value “${x.timezone}” is not a time zone. Choose one.`,
                 },
                 {
                   name: 'currency',
-                  label: 'Currency code',
+                  label: 'Currency',
+                  type: 'search',
                   required: true,
+                  options: currencies,
                   defaultValue: x.currency,
-                  maxLength: 3,
+                  confirmChange: x.hasFinancialRecords ? `${changing} Change it?` : undefined,
+                  hint: !saved(currencies, x.currency)
+                    ? `The saved value “${x.currency}” is not a currency. Choose one.`
+                    : x.hasFinancialRecords
+                      ? changing
+                      : 'Type a code or a name.',
                 },
                 {
                   name: 'locale',

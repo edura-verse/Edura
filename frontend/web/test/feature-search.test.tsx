@@ -102,29 +102,31 @@ describe('the left menu', () => {
 
   it('lists every page in a section, each only for people who can open it', () => {
     const owner = menu(
-      ['comms:send', 'requisitions:request', 'settings:manage', 'attendance:read'],
+      ['comms:send', 'incidents:report', 'settings:manage', 'attendance:read'],
       ['owner'],
-      ['requisitions'],
+      ['incidents'],
     );
     for (const p of [
       'Communication/Messages',
       'Communication/Communications',
       'Communication/Notifications',
       'Communication/Review Chats',
-      'Admin/Requisitions',
-      'Academics/Course Attendance',
+      'Admin/Incidents',
+      'Academics/Attendance',
       'My Account/Security',
     ])
       expect(owner).toContain(p);
     // A plan without the feature hides it (the server would refuse it anyway).
-    expect(menu(['requisitions:request'], ['owner'], [])).not.toContain('Admin/Requisitions');
+    expect(menu(['incidents:report'], ['owner'], [])).not.toContain('Admin/Incidents');
+    // Requisitions were taken out of the portal (QA R1).
+    expect(owner).not.toContain('Admin/Requisitions');
     const student = menu([], ['student']);
     expect(student).toContain('Communication/Messages');
     expect(student).toContain('My Account/Change Password');
     for (const p of [
       'Communication/Communications',
       'Communication/Review Chats',
-      'Admin/Requisitions',
+      'Admin/Incidents',
     ])
       expect(student).not.toContain(p);
   });

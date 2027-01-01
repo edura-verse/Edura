@@ -1,6 +1,7 @@
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { personChoices } from '../../person-choices';
 import { Card, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Concessions & Scholarships' };
@@ -101,13 +102,9 @@ export default async function Concessions() {
                   {
                     name: 'studentUserId',
                     label: 'Student',
-                    type: 'select',
+                    type: 'search',
                     required: true,
-                    options: opts(
-                      students ?? [],
-                      (c) => c.userId,
-                      (c) => c.name,
-                    ),
+                    options: personChoices(students ?? []),
                   },
                   {
                     name: 'kind',

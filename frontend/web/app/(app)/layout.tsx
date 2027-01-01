@@ -14,7 +14,6 @@ import { HintLayer } from './hint-layer';
 import { CampusProvider } from './kit';
 import { MfaPrompt } from './mfa-prompt';
 import { PendingPaymentReminder } from './pending-payment-reminder';
-import { PresencePing } from './presence-ping';
 import { Topbar } from './topbar';
 import { TrialBand } from './trial-band';
 import { TrialOwedPrompt } from './trial-owed';
@@ -121,9 +120,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           {/* Teachers and other staff mark attendance; the owner and administrators are not asked. */}
           {session.roles.some((r) => !NOT_ASKED_FOR_ATTENDANCE.includes(r)) &&
             hasFeature(session, 'staff_attendance') && <AttendancePrompt />}
-          {session.roles.includes('student') && hasFeature(session, 'phone_alerts') && (
-            <PresencePing />
-          )}
           {session.roles.some(
             (r) => r === 'owner' || r === 'institute_admin' || r === 'campus_admin',
           ) && <PendingPaymentReminder school={session.institutionName} />}

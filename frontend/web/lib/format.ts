@@ -14,13 +14,16 @@ export const fmtDate = (iso: string | null): string => {
   });
 };
 
+/** The zone every date is shown and entered in, whatever the browser's own settings say. */
+const ZONE = 'Asia/Karachi';
+
 /** An ISO timestamp as "5 Jan 2026", the day it was in Pakistan. */
 export const fmtDay = (iso: string): string =>
-  fmtDate(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }));
+  fmtDate(new Date(iso).toLocaleDateString('en-CA', { timeZone: ZONE }));
 /** An ISO timestamp as "8 Dec 2026, 09:56", in Pakistan time. */
 export const fmtDateTime = (iso: string): string =>
   new Date(iso).toLocaleString('en-GB', {
-    timeZone: 'Asia/Karachi',
+    timeZone: ZONE,
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -29,8 +32,7 @@ export const fmtDateTime = (iso: string): string =>
   });
 
 /** Today in Pakistan, as YYYY-MM-DD (the school day the app works in). */
-export const todayPk = (): string =>
-  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+export const todayPk = (): string => new Date().toLocaleDateString('en-CA', { timeZone: ZONE });
 
 export function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
   const m = new Map<string, T[]>();
@@ -38,10 +40,12 @@ export function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
   return [...m.entries()];
 }
 
-/** An ISO timestamp as the "YYYY-MM-DDTHH:mm" text a datetime-local box needs, in the browser's own time zone. */
-export const toLocalInput = (iso: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+/**
+ * An ISO timestamp as the "YYYY-MM-DDTHH:mm" text a date-and-time field takes, in Pakistan time.
+ * Pakistan has no daylight saving, so it is always 5 hours ahead of UTC.
+ */
+export const toZonedInput = (iso: string | null): string =>
+  iso ? new Date(new Date(iso).getTime() + 5 * 3_600_000).toISOString().slice(0, 16) : '';
+
+/** What a date-and-time field holds (Pakistan time) as the ISO timestamp the API takes. */
+export const zonedToIso = (local: string): string => new Date(`${local}:00+05:00`).toISOString();

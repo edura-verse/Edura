@@ -44,16 +44,9 @@ import { AssessmentsController } from './modules/assessments/http/assessments.co
 import { RahbarAgent } from './modules/assistant/agent.js';
 import { AssistantController } from './modules/assistant/assistant.controller.js';
 import { AssistantService } from './modules/assistant/assistant.service.js';
-import { AttendanceService } from './modules/attendance/application/attendance.service.js';
 import { DailyAttendanceService } from './modules/attendance/application/daily-attendance.service.js';
 import { FaceCheckInService } from './modules/attendance/application/face-check-in.service.js';
-import { PhoneAlertsService } from './modules/attendance/application/phone-alerts.service.js';
-import { AttendanceController } from './modules/attendance/http/attendance.controller.js';
 import { DailyAttendanceController } from './modules/attendance/http/daily-attendance.controller.js';
-import {
-  PhoneSightingInterceptor,
-  PhonesController,
-} from './modules/attendance/http/phones.controller.js';
 import { BillingService } from './modules/billing/application/billing.service.js';
 import { BillingController } from './modules/billing/http/billing.controller.js';
 import { CertificatesService } from './modules/certificates/application/certificates.service.js';
@@ -109,6 +102,7 @@ import {
 } from './modules/hr/http/appraisals.controller.js';
 import { HrController, MyHrController } from './modules/hr/http/hr.controller.js';
 import { LeaveController, MyLeaveController } from './modules/hr/http/leave.controller.js';
+import { AccountService } from './modules/identity/application/account.service.js';
 import { AuthService } from './modules/identity/application/auth.service.js';
 import { ContactEmailService } from './modules/identity/application/contact-email.service.js';
 import { ContactPhoneService } from './modules/identity/application/contact-phone.service.js';
@@ -153,6 +147,7 @@ import { MessagesController } from './modules/messages/http/messages.controller.
 import { FranchiseService } from './modules/organizations/application/franchise.service.js'; // os-s10
 import { OrgReportsService } from './modules/organizations/application/org-reports.service.js'; // os-s10
 import { OrgSettingsService } from './modules/organizations/application/org-settings.service.js'; // os-s10
+import { PoliciesService } from './modules/organizations/application/policies.service.js';
 import { SharedLibraryService } from './modules/organizations/application/shared-library.service.js'; // os-s10
 import {
   FranchiseController, // os-s10
@@ -189,8 +184,6 @@ import { QuotesService } from './modules/quotes/application/quotes.service.js';
 import { QuotesController } from './modules/quotes/http/quotes.controller.js';
 import { ReportsService } from './modules/reports/application/reports.service.js'; // os-s10
 import { ReportsController } from './modules/reports/http/reports.controller.js'; // os-s10
-import { RequisitionsService } from './modules/requisitions/application/requisitions.service.js';
-import { RequisitionsController } from './modules/requisitions/http/requisitions.controller.js';
 import { LeaderboardService } from './modules/results/application/leaderboard.service.js';
 import { PapersService } from './modules/results/application/papers.service.js';
 import { RemarksService } from './modules/results/application/remarks.service.js';
@@ -222,8 +215,7 @@ import { FakeFaceEngine } from './platform/faces/fake-engine.js';
 import { OnnxFaceEngine } from './platform/faces/onnx-engine.js';
 import { HealthController } from './platform/http/health.controller.js';
 import { RateLimits } from './platform/http/rate-limits.js';
-import { JobsController } from './platform/jobs/jobs.controller.js'; // os-s1
-import { JobsService, JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
+import { JobsWorker } from './platform/jobs/jobs.service.js'; // os-s1
 import { GATEWAYS, GatewayRegistry } from './platform/payments/gateways.js'; // os-s2
 import { ProviderSecrets } from './platform/secrets/provider-secrets.js'; // os-s1
 import { HoneypotController } from './platform/security/honeypot.controller.js';
@@ -250,7 +242,6 @@ export class AppModule {
         PeopleController,
         ContactChangesController,
         CoursesController,
-        AttendanceController,
         AssessmentsController,
         FeesController,
         CollectionsController, // os-s2
@@ -266,7 +257,6 @@ export class AppModule {
         CalendarController,
         PromotionsController,
         DailyAttendanceController,
-        PhonesController,
         MembersController,
         DashboardController,
         FinanceController,
@@ -279,7 +269,6 @@ export class AppModule {
         CommunicationsController,
         CommsHubController, // os-s6
         CommsWebhooksController, // os-s6
-        RequisitionsController,
         IncidentsController,
         BillingController,
         AuditController,
@@ -304,7 +293,6 @@ export class AppModule {
         PublicApiController,
         LettersController,
         ApprovalsController, // os-s1
-        JobsController, // os-s1
         // os-s3
         HrController,
         MyHrController,
@@ -344,7 +332,6 @@ export class AppModule {
         PeopleService,
         QuotesService,
         CoursesService,
-        AttendanceService,
         AssessmentsService,
         QuizzesService,
         QuizTakingService,
@@ -389,6 +376,7 @@ export class AppModule {
         InventoryReportsService,
         OrgReportsService, // os-s10
         SharedLibraryService, // os-s10
+        PoliciesService,
         OrgSettingsService, // os-s10
         FranchiseService, // os-s10
         ReportsService, // os-s10
@@ -425,7 +413,6 @@ export class AppModule {
         PromotionsService,
         DailyAttendanceService,
         FaceCheckInService,
-        PhoneAlertsService,
         MembersService,
         DashboardService,
         FinanceService,
@@ -456,7 +443,6 @@ export class AppModule {
             return secrets;
           },
         },
-        RequisitionsService,
         IncidentsService,
         BillingService,
         SessionService,
@@ -469,6 +455,7 @@ export class AppModule {
         MfaService,
         OtpService,
         ContactEmailService,
+        AccountService,
         // Contact-email codes (spec 2026-12-15 §2.3); null when the gate is off, so nothing is sent.
         { provide: EMAIL, useValue: canSendEmail(env) ? createEmail(env) : null },
         ContactPhoneService,
@@ -482,12 +469,10 @@ export class AppModule {
         { provide: SESSION_RESOLVER, useExisting: SessionService },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_INTERCEPTOR, useClass: RolloverInterceptor },
-        { provide: APP_INTERCEPTOR, useClass: PhoneSightingInterceptor },
         AccessCheck,
         IntegrationsService,
         WebhookWorker,
         ApprovalsService, // os-s1
-        JobsService, // os-s1
         JobsWorker, // os-s1
         { provide: ProviderSecrets, useFactory: () => new ProviderSecrets(env) }, // os-s1
         ...MCP_PROVIDERS,

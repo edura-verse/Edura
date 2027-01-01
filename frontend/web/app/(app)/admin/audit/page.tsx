@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { fmtDateTime } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { PageHead, Table } from '../../ui';
 
 export const metadata = { title: 'Audit Log' };
@@ -16,6 +17,8 @@ interface Log {
   next: string | null;
   areas: { key: string; label: string }[];
   actors: { id: string; name: string }[];
+  /** 'campus' for everyone but the owner: their own campus only, incidents only their own. */
+  scope: 'organization' | 'campus';
 }
 type SP = { area?: string; actor?: string; from?: string; to?: string; before?: string };
 
@@ -37,6 +40,13 @@ export default async function Audit({ searchParams }: { searchParams: Promise<SP
         title="Audit Log"
         sub="Everything that changed, who changed it and when, in plain words. Nobody, including administrators, can edit or delete this log."
       />
+      {log?.scope === 'campus' && (
+        <p className="notice">
+          You see what happened in your campus. Only the Super Admin and Institute Administrators
+          see the whole organization, and incident entries show only to the people who reported or
+          review them.
+        </p>
+      )}
       <form method="get" className="inline-form form card card-body">
         <label>
           Area
@@ -62,11 +72,11 @@ export default async function Audit({ searchParams }: { searchParams: Promise<SP
         </label>
         <label>
           From
-          <input type="date" name="from" defaultValue={sp.from} />
+          <DateInput name="from" defaultValue={sp.from} />
         </label>
         <label>
           To
-          <input type="date" name="to" defaultValue={sp.to} />
+          <DateInput name="to" defaultValue={sp.to} />
         </label>
         <button className="btn" type="submit">
           Show

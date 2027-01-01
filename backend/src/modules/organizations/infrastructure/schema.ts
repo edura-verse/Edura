@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -20,6 +21,8 @@ import { institutions, organizations } from '../../tenancy/infrastructure/schema
 
 // os-s10: head office. Everything here is organization level (no institution_id) except
 // institute_policies, which is the institute's own copy of a shared policy.
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 const orgCol = () =>
   uuid('organization_id')
@@ -91,8 +94,21 @@ export const institutePolicies = pgTable(
     sourceItemId: uuid('source_item_id'),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Migration 0081: the institute's own policies. A new version is a new row pointing at the one
+     * it replaces; the text of an old one never changes. `roles` empty = all staff.
+     */
+    version: integer('version').notNull().default(1),
+    previousId: uuid('previous_id'),
+    roles: text('roles').array().notNull().default(sql`'{}'`),
+    fileName: text('file_name'),
+    fileType: text('file_type'),
+    file: bytea('file'),
   },
-  (t) => [index('institute_policies_idx').on(t.institutionId, t.createdAt)],
+  (t) => [
+    index('institute_policies_idx').on(t.institutionId, t.createdAt),
+    index('institute_policies_previous_idx').on(t.previousId),
+  ],
 );
 
 /**

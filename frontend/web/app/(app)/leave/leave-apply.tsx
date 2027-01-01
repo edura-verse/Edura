@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
+import { DateInput } from '../../date-input';
 
 export interface LeaveType {
   id: string;
@@ -89,19 +90,18 @@ export function LeaveApplyForm({ types, today }: { types: LeaveType[]; today: st
       </label>
       <label>
         From
-        <input
-          type="date"
+        <DateInput
           value={from}
           required
-          onChange={(e) => {
-            setFrom(e.target.value);
-            if (to < e.target.value) setTo(e.target.value);
+          onChange={(v) => {
+            setFrom(v);
+            if (to < v) setTo(v);
           }}
         />
       </label>
       <label>
         To
-        <input type="date" value={to} min={from} required onChange={(e) => setTo(e.target.value)} />
+        <DateInput value={to} min={from} required onChange={setTo} />
       </label>
       {type?.halfDayAllowed && single && (
         <label className="check">

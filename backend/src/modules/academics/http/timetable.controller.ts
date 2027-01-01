@@ -68,7 +68,8 @@ export class TimetableController {
     return { days: await this.svc.workingDays(actorOf(a)) };
   }
 
-  @RequirePermission('academics:read')
+  /** The bell times. Any signed-in member: students' and parents' timetables are drawn from them. */
+  @SessionOnly()
   @Get('periods')
   periods(@Auth() a: AuthContext) {
     return this.svc.listPeriods(actorOf(a));

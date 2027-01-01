@@ -428,7 +428,7 @@ export const GUIDES: Guide[] = [
   {
     id: 'mark_attendance',
     perm: 'attendance:mark',
-    href: '/attendance',
+    href: '/academics/attendance',
     title: { en: 'Mark attendance', ru: 'Attendance lagana', ur: 'حاضری لگانا' },
     asks: {
       en: [
@@ -447,19 +447,19 @@ export const GUIDES: Guide[] = [
     },
     steps: {
       en: [
-        'Open Attendance and choose your course.',
+        'Open Academics, then Attendance, and choose your class.',
         'Pick the date (not a future date).',
         'Mark each student Present, Absent, Late or Leave.',
         'Save.',
       ],
       ru: [
-        'Attendance kholein aur apna course chunein.',
+        'Academics, phir Attendance kholein aur apni class chunein.',
         'Tareekh chunein (aane wali tareekh nahi).',
         'Har student ko Present, Absent, Late ya Leave mark karein.',
         'Save karein.',
       ],
       ur: [
-        'Attendance کھولیں اور اپنا کورس چنیں۔',
+        'Academics، پھر Attendance کھولیں اور اپنی کلاس چنیں۔',
         'تاریخ چنیں (آنے والی تاریخ نہیں)۔',
         'ہر طالب علم کو Present، Absent، Late یا Leave نشان کریں۔',
         'Save کریں۔',

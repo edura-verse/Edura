@@ -52,21 +52,6 @@ export const APPROVAL_LIST: ListSpec = {
   tiebreak: 'r.id',
 };
 
-const policyBody = z.object({
-  steps: z
-    .array(
-      z.object({
-        permission: z.string(),
-        minAmountMinor: z.number().int().min(0).max(9_000_000_000_000).optional(),
-      }),
-    )
-    .min(1)
-    .max(5),
-  escalateAfterDays: z.number().int().min(1).max(60).nullable().default(null),
-  allowSameApprover: z.boolean().default(false),
-  active: z.boolean().default(true),
-});
-
 const TODAY = sql`(now() at time zone 'Asia/Karachi')::date`;
 
 @Injectable()
@@ -236,68 +221,6 @@ export class ApprovalsService extends TenantService {
 
   comment(a: ApprovalActor, id: string, note: string) {
     return this.tenant(a, (tx) => commentOnApproval(tx, a, id, note));
-  }
-
-  // ── Rules ────────────────────────────────────────────────────────────────
-
-  rules(a: ApprovalActor) {
-    return this.tenant(a, async (tx) =>
-      Promise.all(
-        approvalKinds().map(async (k) => ({
-          kind: k.kind,
-          title: k.title,
-          default: normalise(k.defaultPolicy),
-          policy: await effectivePolicy(tx, k.kind),
-        })),
-      ),
-    );
-  }
-
-  async saveRule(a: ApprovalActor, kind: string, raw: unknown) {
-    const def = approvalKind(kind);
-    if (!def) throw new AppError('APPROVAL_KIND_UNKNOWN');
-    const parsed = policyBody.safeParse(raw);
-    if (!parsed.success)
-      throw invalid(parsed.error.issues[0]?.path.join('.') ?? 'body', 'is not valid');
-    const b = parsed.data;
-    for (const s of b.steps)
-      if (!isPermission(s.permission))
-        throw invalid('steps', `unknown permission "${s.permission}"`);
-    const policy = b as unknown as ApprovalPolicy;
-    const bad = policyProblem(policy);
-    if (bad) throw invalid('steps', bad);
-    return this.tenant(a, async (tx) => {
-      const before = await effectivePolicy(tx, kind);
-      await tx.execute(sql`
-        insert into approval_policies (institution_id, kind, steps, escalate_after_days, allow_same_approver, active, updated_by)
-        values (${a.institutionId}, ${kind}, ${JSON.stringify(b.steps)}::jsonb, ${b.escalateAfterDays}, ${b.allowSameApprover}, ${b.active}, ${a.userId})
-        on conflict (institution_id, kind) do update set steps = excluded.steps, escalate_after_days = excluded.escalate_after_days,
-          allow_same_approver = excluded.allow_same_approver, active = excluded.active, updated_by = excluded.updated_by, updated_at = now()`);
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'approval.policy_changed',
-        entityType: 'approval_policy',
-        entityId: kind,
-        meta: { before: slim(before), after: b },
-      });
-      return effectivePolicy(tx, kind);
-    });
-  }
-
-  resetRule(a: ApprovalActor, kind: string) {
-    if (!approvalKind(kind)) throw new AppError('APPROVAL_KIND_UNKNOWN');
-    return this.tenant(a, async (tx) => {
-      await tx.execute(sql`delete from approval_policies where kind = ${kind}`);
-      await recordAudit(tx, {
-        institutionId: a.institutionId,
-        actorUserId: a.userId,
-        action: 'approval.policy_reset',
-        entityType: 'approval_policy',
-        entityId: kind,
-      });
-      return effectivePolicy(tx, kind);
-    });
   }
 
   // ── Delegations ──────────────────────────────────────────────────────────

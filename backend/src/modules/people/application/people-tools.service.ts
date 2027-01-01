@@ -9,11 +9,17 @@ import { inList } from '../../../platform/db/in-list.js';
 import { AppError } from '../../../platform/errors/app-error.js';
 import { buildXlsx } from '../../../platform/export/xlsx.js';
 import { maybeCurrentSessionId } from '../../academics/application/academics.service.js';
-import { headroom } from '../../billing/application/billing.service.js';
+import {
+  headroom,
+  TRIAL_FREE_STUDENTS,
+  trialPhase,
+  trialPlacesLeft,
+} from '../../billing/application/billing.service.js';
+import { postQuote } from '../../quotes/application/post-quote.js';
 import { importRow, staffBody, studentProfile } from '../http/people.controller.js';
 import { type ImportKind, readImportFile } from './import-file.js';
 import { type BatchRow, PeopleService, parentBase, parentUsername } from './people.service.js';
-import { matchPlaces, type Pick, type Places, placeKey } from './placement-match.js';
+import { matchPlaces, type Pick, type Places, placeKey, whyNotPlaced } from './placement-match.js';
 
 /** Rahbar's pick-a-number prompt (spec 2026-12-15 §4.2): the model only names an option. */
 const PICK_SYSTEM =
@@ -172,9 +178,11 @@ export class PeopleToolsService {
   /**
    * Checks every row (shape, usernames, admission numbers, class, seats, plan, names already in the
    * class); with `dryRun` false adds every ready row in ONE transaction: all or none (spec
-   * 2026-12-15 §4.4). Students wait for payment approval, with temporary passwords, as Add student.
+   * 2026-12-15 §4.4). Students are active at once when the free trial takes the whole file; otherwise
+   * they wait for payment approval, on a quote per campus made in the same transaction, so nobody is
+   * left waiting with no order to approve.
    */
-  async importStudents(a: Actor, raw: unknown[], dryRun: boolean) {
+  async importStudents(a: Actor, raw: unknown[], dryRun: boolean, isOwner = false) {
     const errors: ImportRow[] = [];
     const flags: { row: number; message: string }[] = [];
     type Ok = {
@@ -207,7 +215,17 @@ export class PeopleToolsService {
       ok.push({ row: i + 1, v: v.data, profile: p.data });
     });
 
+    // For the reason a named class was not found; read only when some row needs it.
+    const places = ok.some((o) => !o.v.classId && o.v.place?.className)
+      ? await this.places(a)
+      : null;
     const classNames = new Map<string, string>();
+    type Quoted = Awaited<ReturnType<typeof postQuote>> & { campus: string };
+    let quotes: Quoted[] = [];
+    let trial: { phase: 'running' | 'ended' | 'none'; left: number | null } = {
+      phase: 'none',
+      left: null,
+    };
     type Made = Awaited<ReturnType<PeopleService['insertStudentBatch']>>;
     const run = async (tx: Tx): Promise<{ ready: BatchRow[]; made: Made }> => {
       if (!ok.length) return { ready: [], made: [] };
@@ -230,12 +248,14 @@ export class PeopleToolsService {
                 id: string;
                 name: string;
                 campus_id: string;
+                section: string;
                 session_id: string | null;
                 capacity: number | null;
                 seats: number;
                 max_roll: number;
               }>(sql`
                 select c.id, c.name, c.campus_id, c.session_id, c.capacity,
+                  (select s.name from sections s where s.id = c.section_id) as section,
                   (select count(*)::int from class_enrolments e where e.class_id = c.id
                      and e.session_id = coalesce(c.session_id, ${current}::uuid) and e.status = 'enrolled')
                   + (select count(*)::int from students st
@@ -320,6 +340,21 @@ export class PeopleToolsService {
           });
           continue;
         }
+        if (!c && places && o.v.place?.className) {
+          errors.push({
+            row: o.row,
+            field: 'classId',
+            message: whyNotPlaced(
+              {
+                className: o.v.place.className,
+                section: o.v.place.section ?? '',
+                campus: o.v.place.campus ?? '',
+              },
+              places,
+            ),
+          });
+          continue;
+        }
         const campusId = c?.campus_id ?? selected;
         if (!campusId) {
           errors.push({
@@ -355,7 +390,11 @@ export class PeopleToolsService {
           }
           const seat = (seats.get(c.id) ?? c.seats) + 1;
           if (c.capacity !== null && seat > c.capacity) {
-            errors.push({ row: o.row, field: 'classId', message: 'the class is full' });
+            errors.push({
+              row: o.row,
+              field: 'classId',
+              message: `${c.name} · ${c.section} is full (${seat - 1} of ${c.capacity} places used)`,
+            });
             continue;
           }
           seats.set(c.id, seat);
@@ -407,8 +446,36 @@ export class PeopleToolsService {
       const fits = room === null ? ready : ready.slice(0, room);
       for (const r of ready.slice(fits.length))
         errors.push({ row: r.row, message: 'PLAN_STUDENT_LIMIT' });
+      // Read before anyone is added: the same numbers insertStudentBatch decides by.
+      const phase = await trialPhase(tx);
+      trial = {
+        phase,
+        left: phase === 'running' ? await trialPlacesLeft(tx, a.institutionId) : null,
+      };
       if (dryRun) return { ready: fits, made: [] };
-      return { ready: fits, made: await this.people.insertStudentBatch(tx, a, fits) };
+      const made = await this.people.insertStudentBatch(tx, a, fits);
+      const waiting = made.filter((m) => !m.free);
+      if (waiting.length) {
+        const campusOf = new Map(fits.map((r) => [r.row, r.campusId]));
+        const byCampus = new Map<string, string[]>();
+        for (const m of waiting) {
+          const campus = campusOf.get(m.row) as string;
+          byCampus.set(campus, [...(byCampus.get(campus) ?? []), m.userId]);
+        }
+        const names = new Map(
+          (
+            await tx.execute<{ id: string; name: string }>(
+              sql`select id, name from campuses where id in (${inList([...byCampus.keys()])})`,
+            )
+          ).rows.map((r) => [r.id, r.name]),
+        );
+        for (const [campusId, userIds] of byCampus)
+          quotes.push({
+            ...(await postQuote(tx, a, isOwner, campusId, userIds)),
+            campus: names.get(campusId) ?? '',
+          });
+      }
+      return { ready: fits, made };
     };
 
     let out: { ready: BatchRow[]; made: Made } = { ready: [], made: [] };
@@ -416,15 +483,27 @@ export class PeopleToolsService {
       out = await this.db.withTenant(tenantCtx(a), run);
     } catch (e) {
       if (dryRun || !(e instanceof AppError)) throw e;
-      // All or none: one failure inside the transaction adds nobody.
+      // All or none: one failure inside the transaction adds nobody, and orders nothing.
+      quotes = [];
       errors.push({ row: 0, message: e.code });
     }
     const byRow = new Map(out.ready.map((r) => [r.row, r]));
+    const { phase, left } = trial as { phase: 'running' | 'ended' | 'none'; left: number | null };
     return {
       dryRun,
       valid: out.ready.length,
       errors: errors.sort((x, y) => x.row - y.row),
       flags,
+      /** Whether these rows start studying at once, and what decides it (all or none). */
+      enrolment: {
+        free: left !== null && left >= out.ready.length,
+        trial: phase,
+        placesLeft: left === null ? null : Math.max(left, 0),
+        limit: TRIAL_FREE_STUDENTS,
+      },
+      /** Ready rows whose file named no class: they are added without one. */
+      noClass: out.ready.filter((r) => !r.placement).length,
+      quotes,
       created: out.made.map((m) => {
         const r = byRow.get(m.row) as BatchRow;
         return {

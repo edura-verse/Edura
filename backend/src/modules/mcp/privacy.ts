@@ -372,16 +372,6 @@ export const POLICIES: Record<string, Policy> = {
       }),
     ),
   ),
-  my_attendance: coded(
-    list(
-      obj({
-        studentUserId: ID,
-        name: nameOf('studentUserId'),
-        ...keep('courseId', 'course', 'total', 'percent'),
-        ...COUNTS,
-      }),
-    ),
-  ),
   my_class_attendance: coded(
     list(obj({ studentUserId: ID, studentName: nameOf('studentUserId'), ...COUNTS, percent: K })),
   ),
@@ -552,20 +542,6 @@ export const POLICIES: Record<string, Policy> = {
       ),
     }),
   ),
-  attendance_summary: coded(
-    obj({
-      course: obj(keep('id', 'name')),
-      students: list(
-        obj({
-          studentUserId: ID,
-          name: nameOf('studentUserId'),
-          ...keep('courseId', 'course', 'total', 'percent'),
-          ...COUNTS,
-        }),
-        [],
-      ),
-    }),
-  ),
   class_attendance_report: coded(
     list(obj({ studentUserId: ID, name: nameOf('studentUserId'), ...COUNTS, percent: K }), []),
   ),
@@ -674,17 +650,6 @@ export const POLICIES: Record<string, Policy> = {
       byStatus: by('status'),
     }),
   },
-  requisitions: coded(
-    list(
-      obj({
-        ...keep('id', 'title', 'category', 'quantity', 'estimatedCostMinor', 'status', 'updatedAt'),
-        requesterUserId: ID,
-        requester: nameOf('requesterUserId'),
-        reviewer: NAME,
-        rejectionReason: X,
-      }),
-    ),
-  ),
   members: {
     level: 'panel',
     shape: summary({

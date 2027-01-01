@@ -167,6 +167,8 @@ export const customFields = pgTable(
     label: text('label').notNull(),
     type: text('type').notNull(), // text | number | date | boolean | choice
     options: text('options').array().notNull().default(sql`'{}'`),
+    /** What the type allows: a date's range, a number's limits, a text's length (migration 0081). */
+    settings: jsonb('settings').notNull().default(sql`'{}'::jsonb`),
     required: boolean('required').notNull().default(false),
     position: smallint('position').notNull().default(0),
     archivedAt: timestamp('archived_at', { withTimezone: true }),

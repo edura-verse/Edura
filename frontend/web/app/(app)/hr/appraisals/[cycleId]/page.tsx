@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { fmtDate } from '../../../../../lib/format';
 import { apiGet } from '../../../../../lib/session';
 import { ActionButton, DataForm } from '../../../kit';
+import { personChoices } from '../../../person-choices';
 import { PageHead, Pill, Table } from '../../../ui';
 import { requireHr, scoreText, UpgradeNotice } from '../../hr-ui';
 import { CycleForm } from '../cycle-form';
@@ -111,11 +112,9 @@ export default async function CycleDetail({ params }: { params: Promise<{ cycleI
               {
                 name: 'defaultReviewerUserId',
                 label: 'Default reviewer',
-                type: 'select',
-                options: [
-                  { value: '', label: 'None: I will assign reviewers myself' },
-                  ...staff.map((x) => ({ value: x.userId, label: x.name })),
-                ],
+                type: 'search',
+                placeholder: 'None: I will assign reviewers myself',
+                options: personChoices(staff),
               },
             ]}
           />

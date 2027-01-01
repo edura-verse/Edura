@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type CustomField,
   cleanCustom,
+  cleanSettings,
   keyFromLabel,
 } from '../src/modules/people/domain/custom-fields.js';
 import { harness } from './harness.js';
@@ -14,6 +15,7 @@ const f = (p: Partial<CustomField>): CustomField => ({
   label: 'K',
   type: 'text',
   options: [],
+  settings: {},
   required: false,
   position: 0,
   archivedAt: null,
@@ -373,4 +375,52 @@ describe('custom fields over HTTP', () => {
         403,
       );
   }, 60_000);
+});
+
+// QA round 2, issue 17: each type has its own settings, checked on the field and on every value.
+describe('field type settings', () => {
+  it('keeps only what belongs to the type and refuses the rest', () => {
+    expect(cleanSettings('number', { min: 0, max: 10, decimals: 0, unit: ' kg ' })).toEqual({
+      min: 0,
+      max: 10,
+      decimals: 0,
+      unit: 'kg',
+    });
+    expect(cleanSettings('date', { min: '2020-01-01', default: '2021-06-01', max: '' })).toEqual({
+      min: '2020-01-01',
+      default: '2021-06-01',
+    });
+    expect(cleanSettings('boolean', { default: false })).toEqual({ default: false });
+    expect(cleanSettings('text', { maxLength: 20, multiline: true })).toEqual({
+      maxLength: 20,
+      multiline: true,
+    });
+    expect(() => cleanSettings('date', { maxLength: 5 })).toThrow();
+    expect(() => cleanSettings('number', { min: 5, max: 1 })).toThrow();
+    expect(() => cleanSettings('date', { min: '2020-01-01', default: '2019-01-01' })).toThrow();
+    expect(() => cleanSettings('text', { maxLength: 9999 })).toThrow();
+  });
+
+  it('checks a saved value against them', () => {
+    const fields = [
+      f({ key: 'weight', type: 'number', settings: { min: 1, max: 200, decimals: 1 } }),
+      f({ key: 'joined', type: 'date', settings: { min: '2020-01-01', max: '2030-01-01' } }),
+      f({ key: 'note', type: 'text', settings: { maxLength: 5 } }),
+    ];
+    const save = (input: Record<string, unknown>) =>
+      cleanCustom(fields, {}, input, { enforceRequired: false });
+    expect(save({ weight: '12.5', joined: '2025-05-05', note: 'short' })).toEqual({
+      weight: 12.5,
+      joined: '2025-05-05',
+      note: 'short',
+    });
+    for (const bad of [
+      { weight: 0 },
+      { weight: 201 },
+      { weight: 1.25 },
+      { joined: '2019-12-31' },
+      { note: 'too long' },
+    ])
+      expect(() => save(bad), JSON.stringify(bad)).toThrow();
+  });
 });

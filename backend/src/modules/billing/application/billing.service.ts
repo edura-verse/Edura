@@ -132,7 +132,7 @@ export function assertFits(
 }
 
 /** Serialises headcount changes per organization, across its institutes (adding people, plan change). */
-const lockHeadcount = (tx: Tx, institutionId: string) =>
+export const lockHeadcount = (tx: Tx, institutionId: string) =>
   tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended('headcount:' || coalesce(current_org_id()::text, ${institutionId}), 0))`,
   );

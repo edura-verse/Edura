@@ -143,7 +143,7 @@ describe('attendance security: teacher face check-in', () => {
       }>(
         h.call(
           'GET',
-          `/staff-attendance/day?date=${new Date().toISOString().slice(0, 10)}`,
+          `/staff-attendance/day?date=${new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10)}`,
           h.adminA,
         ),
       );

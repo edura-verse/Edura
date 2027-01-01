@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../../lib/client';
-import { groupBy } from '../../../../lib/format';
+import { groupBy, zonedToIso } from '../../../../lib/format';
+import { DateTimeInput } from '../../../date-time-input';
 
 export interface Audience {
   classes: { id: string; name: string; sectionId: string; section: string; studentIds: string[] }[];
@@ -55,7 +56,7 @@ export function NewMeetingForm({ audience }: { audience: Audience }) {
           title: String(f.get('title') ?? ''),
           description: String(f.get('description') ?? '') || undefined,
           now,
-          startsAt: now || !at ? undefined : new Date(at).toISOString(),
+          startsAt: now || !at ? undefined : zonedToIso(at),
           durationMin: duration || undefined,
           waitingRoom: f.get('waitingRoom') === 'on',
           sectionIds: [...sections],
@@ -105,9 +106,10 @@ export function NewMeetingForm({ audience }: { audience: Audience }) {
         </fieldset>
         <div className="grid-2">
           {!now && (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control
             <label>
               Date and start time
-              <input type="datetime-local" name="startsAt" required />
+              <DateTimeInput name="startsAt" required />
             </label>
           )}
           <label>

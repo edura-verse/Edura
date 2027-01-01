@@ -59,7 +59,7 @@ export function ProviderForm({ p }: { p: Provider }) {
       setMsg({
         ok: false,
         text: messageFor(res.data, {
-          COMMS_SANDBOX_REFUSED: 'The sandbox cannot be used on the live service.',
+          COMMS_SANDBOX_REFUSED: 'Test mode cannot be used on the live service.',
         }),
       });
   }
@@ -72,7 +72,7 @@ export function ProviderForm({ p }: { p: Provider }) {
           {p.options.map((o) => (
             <option key={o.name} value={o.name}>
               {o.name === 'sandbox'
-                ? 'Sandbox (test only, sends nothing)'
+                ? 'Test mode (sends nothing)'
                 : o.name === 'resend'
                   ? 'Resend'
                   : o.name === 'meta'
@@ -111,7 +111,8 @@ export function ProviderForm({ p }: { p: Provider }) {
       {provider === 'sandbox' && (
         <>
           <p className="notice">
-            <strong>SANDBOX.</strong> Messages are not sent anywhere. Use it to try the whole flow.
+            <strong>Test mode:</strong> messages are not sent anywhere. Use it to try the whole
+            flow.
           </p>
           <label>
             Always fail for these addresses or numbers (comma separated)

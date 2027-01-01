@@ -184,7 +184,7 @@ export class FinanceService extends TenantService {
   ) {
     return this.tenant(a, async (tx) => {
       const delta = signed(input.kind, input.amountMinor);
-      // os-s2: a reduction above the institute's threshold (Approval Rules; none by default) waits
+      // os-s2: a reduction above the institute's threshold (set in Fee Adjustments; none by default) waits
       // for a fee_adjustment_high decision instead of applying at once.
       const [cfg] = (
         await tx.execute<{ t: number | null }>(

@@ -21,6 +21,7 @@ const ask = async (cookie: string, text: string): Promise<Answer> => {
 const text = (a: Answer) => [a.title, ...a.lines].join('\n');
 
 let classId: string;
+let sectionId: string;
 beforeAll(async () => {
   h = await harness();
   const post = async (url: string, body: unknown) =>
@@ -31,8 +32,8 @@ beforeAll(async () => {
     endsOn: '2026-12-31',
     isCurrent: true,
   });
-  const section = await post('/academics/sections', { name: 'Primary' });
-  classId = await post('/academics/classes', { sectionId: section, name: 'Class 5' });
+  sectionId = await post('/academics/sections', { name: 'Primary' });
+  classId = await post('/academics/classes', { sectionId, name: 'Class 5' });
 });
 afterAll(async () => {
   await h.close();
@@ -111,20 +112,21 @@ describe('student', () => {
   it('sees only their own data and is refused staff questions', async () => {
     const k1 = await h.student(h.adminA);
     const k2 = await h.student(h.adminA);
-    const course = (
-      await h.call('POST', '/courses', h.adminA, { name: `Course ${uniq()}`, classId })
-    ).json().id as string;
-    await h.call('POST', `/courses/${course}/students`, h.adminA, {
-      studentUserIds: [k1.userId, k2.userId],
-    });
-    await h.call('PUT', '/attendance', h.adminA, {
-      courseId: course,
-      date: '2026-01-05',
-      marks: [
-        { studentUserId: k1.userId, status: 'present' },
-        { studentUserId: k2.userId, status: 'absent' },
-      ],
-    });
+    await h.ok(
+      h.call('POST', `/academics/classes/${classId}/students`, h.adminA, {
+        studentUserIds: [k1.userId, k2.userId],
+      }),
+    );
+    await h.ok(
+      h.call('PUT', '/class-attendance', h.adminA, {
+        classId,
+        date: '2026-01-05',
+        marks: [
+          { studentUserId: k1.userId, status: 'present' },
+          { studentUserId: k2.userId, status: 'absent' },
+        ],
+      }),
+    );
     await h.call('POST', '/fees/vouchers', h.adminA, {
       title: 'Only for kid two',
       amountPkr: 777,
@@ -211,28 +213,42 @@ describe('teacher', () => {
     const c1 = (
       await h.call('POST', '/courses', h.adminA, { name: mine, classId, teacherUserId: t1.userId })
     ).json().id as string;
+    const otherClass = (
+      await h.ok<{ id: string }>(
+        h.call('POST', '/academics/classes', h.adminA, { sectionId, name: `Class ${uniq()}` }),
+        201,
+      )
+    ).id;
     const c2 = (
       await h.call('POST', '/courses', h.adminA, {
         name: theirs,
-        classId,
+        classId: otherClass,
         teacherUserId: t2.userId,
       })
     ).json().id as string;
     await h.call('POST', `/courses/${c1}/students`, h.adminA, { studentUserIds: [k1.userId] });
     await h.call('POST', `/courses/${c2}/students`, h.adminA, { studentUserIds: [k2.userId] });
-    for (const [c, k] of [
-      [c1, k1],
-      [c2, k2],
-    ] as const)
-      await h.call('PUT', '/attendance', h.adminA, {
-        courseId: c,
-        date: '2026-01-05',
-        marks: [{ studentUserId: k.userId, status: 'present' }],
-      });
+    for (const [cls, k] of [
+      [classId, k1],
+      [otherClass, k2],
+    ] as const) {
+      await h.ok(
+        h.call('POST', `/academics/classes/${cls}/students`, h.adminA, {
+          studentUserIds: [k.userId],
+        }),
+      );
+      await h.ok(
+        h.call('PUT', '/class-attendance', h.adminA, {
+          classId: cls,
+          date: '2026-01-05',
+          marks: [{ studentUserId: k.userId, status: 'present' }],
+        }),
+      );
+    }
 
     const a = await ask(t1.cookie, 'class attendance');
     expect(a.intent).toBe('class_attendance');
-    expect(text(a)).toContain(mine);
+    expect(text(a)).toContain('Class 5');
     expect(text(a)).toContain(k1.username);
     expect(text(a)).not.toContain(theirs);
     expect(text(a)).not.toContain(k2.username);

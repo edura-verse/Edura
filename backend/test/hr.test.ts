@@ -435,7 +435,7 @@ describe('leave', () => {
     const t = await h.teacher(h.adminA);
     const ap = await approver();
     // Yesterday-ish (a working day within the backdating limit).
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
     let past = day(-1, today);
     while (new Date(`${past}T00:00:00Z`).getUTCDay() === 0) past = day(-1, past);
     const app = await h.ok<{ id: string }>(
@@ -746,7 +746,7 @@ describe('exit workflow', () => {
   it('clearance blocks the exit until cleared or waived; then the person cannot sign in', async () => {
     const hr = await hrUser();
     const t = await h.teacher(h.adminA);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
     // A library book out, and a provider from another stage that says "not yet".
     let assetsReturned = false;
     registerClearanceProvider({

@@ -91,14 +91,10 @@ export default async function PoPage({ params }: { params: Promise<{ id: string 
       {po.status === 'pending_approval' && (
         <p className="notice">
           This order is at or above the approval limit. It is waiting in{' '}
-          <Link href="/admin/approvals">Approvals</Link>.
+          <Link href="/approvals">Approvals</Link>.
         </p>
       )}
-      {po.requisitionId && (
-        <p>
-          From requisition: <Link href="/requisitions">{po.requisitionTitle}</Link>
-        </p>
-      )}
+      {po.requisitionId && <p>From requisition: {po.requisitionTitle}</p>}
       <Table
         rows={po.lines}
         id={(l) => l.id}

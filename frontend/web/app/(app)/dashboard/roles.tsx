@@ -382,11 +382,6 @@ export async function StudentDashboard({ session }: { session: Session }) {
             : undefined
         }
       />
-      {hasFeature(session, 'phone_alerts') && (
-        <p className="notice">
-          Your organization is notified when Edura is used on a phone during class hours.
-        </p>
-      )}
       <Kpis
         items={
           me

@@ -11,12 +11,19 @@ export default async function StudentsPage() {
   const rows = (await apiGet<StudentRow[]>('/people/students')) ?? [];
   const canManage = session.permissions.includes('people:manage');
   const active = rows.filter((r) => r.status === 'active').length;
+  const trial = canManage
+    ? await apiGet<{ left: number | null; limit: number }>('/quotes/trial')
+    : null;
   return (
     <div className="stack">
       <div className="page-head-row">
         <div className="page-head">
           <h1>Students</h1>
-          <p>Every student and the guardian linked to them.</p>
+          <p>
+            Every student and the guardian linked to them.
+            {typeof trial?.left === 'number' &&
+              ` Free trial: ${trial.left} of ${trial.limit} student places left.`}
+          </p>
         </div>
         <div className="row">
           {canManage && (

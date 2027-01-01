@@ -81,26 +81,30 @@ const roomPatch = z
     roomType: roomType.optional(),
   })
   .refine((r) => Object.keys(r).length > 0, 'nothing to change');
+/** ISO 4217, as the server's own ICU lists it. */
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const settings = z.object({
   displayName: name.nullable().optional(),
   address: text().nullable().optional(),
   city: text(100).nullable().optional(),
   phone: phone.nullable().optional(),
   email: z.string().trim().email().max(254).nullable().optional(),
+  // An IANA name as it is written ("Asia/Karachi"), never an abbreviation or another spelling.
   timezone: z
     .string()
     .refine((z) => {
+      if (!/^(UTC|[A-Z][A-Za-z_-]+(\/[A-Z][A-Za-z0-9_+-]+)+)$/.test(z)) return false;
       try {
         new Intl.DateTimeFormat('en', { timeZone: z });
         return true;
       } catch {
         return false;
       }
-    }, 'unknown time zone')
+    }, 'choose a time zone from the list')
     .optional(),
   currency: z
     .string()
-    .regex(/^[A-Z]{3}$/)
+    .refine((c) => CURRENCIES.has(c), 'choose a currency from the list')
     .optional(),
   locale: z.enum(['en', 'ur']).optional(),
   brandColor: z

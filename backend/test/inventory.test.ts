@@ -3,7 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runLowStockAlert } from '../src/modules/inventory/application/alerts.js';
 import { openRequestOf } from '../src/modules/inventory/application/approvals.js';
 import { unreturnedAssetsProvider } from '../src/modules/inventory/application/clearance.js';
-import { decideApproval as decideRequest } from '../src/platform/approvals/engine.js';
+import {
+  decideApproval as decideRequest,
+  requestApproval,
+} from '../src/platform/approvals/engine.js';
 import { PERMISSIONS } from '../src/platform/authz/permissions.js';
 import { AppError } from '../src/platform/errors/app-error.js';
 import '../src/modules/inventory/register.js';
@@ -388,7 +391,6 @@ const approverId = async () => {
   decider ??= (await approver('decider')).userId;
   return decider;
 };
-const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
 describe('purchase orders and goods receipts', () => {
   it('prices a PO from its lines, receives it in parts, never past what was ordered', async () => {
@@ -912,181 +914,37 @@ describe('assets', () => {
   });
 });
 
-describe('requisitions on the approval engine', () => {
-  it('the old flow still works end to end, and nobody decides their own', async () => {
-    const reviewer = await approver('reviewer');
+describe('requisitions, taken out of the portal (QA R1)', () => {
+  it('has no pages or API left, and one still waiting is decided in Approvals', async () => {
     const teacher = await h.teacher(h.adminA);
-    const mk = async (extra: Record<string, unknown> = {}, cookie = teacher.cookie) =>
-      (
-        await post<Created>(
-          '/requisitions',
-          {
-            title: uniqueName('Chalk'),
-            category: 'stationery',
-            quantity: 3,
-            estimatedCostMinor: 9000,
-            submit: true,
-            ...extra,
-          },
-          cookie,
-        )
-      ).id;
-    const id = await mk();
-    // the requester cannot decide it (no permission); a reviewer who is the requester cannot either
-    expect((await h.call('POST', `/requisitions/${id}/approve`, teacher.cookie)).statusCode).toBe(
-      403,
-    );
-    const own = await mk({}, reviewer.cookie);
-    expect((await h.call('POST', `/requisitions/${own}/approve`, reviewer.cookie)).statusCode).toBe(
-      403,
-    );
-    await h.ok(h.call('POST', `/requisitions/${id}/review`, reviewer.cookie), 204);
-    await h.ok(h.call('POST', `/requisitions/${id}/approve`, reviewer.cookie), 204);
-    const list = await get<{ id: string; status: string; reviewer: string }[]>(
-      '/requisitions',
-      reviewer.cookie,
-    );
-    expect(list.find((r) => r.id === id)).toMatchObject({
-      status: 'approved',
-      reviewer: 'reviewer',
+    expect((await h.call('GET', '/requisitions', h.adminA)).statusCode).toBe(404);
+    expect(
+      (await h.call('POST', '/requisitions', teacher.cookie, { title: 'Chalk' })).statusCode,
+    ).toBe(404);
+    // One raised before the removal: the row and its approval request are still there.
+    const me = await h.db.withTenant(ctxA(), async (tx) => {
+      const id = (
+        await tx.execute<{ id: string }>(sql`
+          insert into requisitions (institution_id, campus_id, title, category, quantity, status, requester_user_id)
+          values (${h.A.institutionId}, ${h.A.campusId}, 'Old chalk order', 'stationery', 3, 'submitted', ${teacher.userId})
+          returning id`)
+      ).rows[0]!.id;
+      const request = await requestApproval(
+        tx,
+        {
+          institutionId: h.A.institutionId,
+          userId: teacher.userId,
+          campus: { campusId: h.A.campusId },
+        },
+        { kind: 'requisition', subjectId: id, summary: 'Old chalk order' },
+      );
+      return { id, requestId: request.id };
     });
-    // approving again, or approving a draft, is refused
-    expect((await h.call('POST', `/requisitions/${id}/approve`, reviewer.cookie)).statusCode).toBe(
-      409,
+    await h.ok(h.call('POST', `/approvals/${me.requestId}/approve`, h.adminA, {}));
+    const after = await h.db.withTenant(ctxA(), (tx) =>
+      tx.execute<{ status: string }>(sql`select status from requisitions where id = ${me.id}`),
     );
-    const draft = await mk({ submit: false });
-    expect(
-      (await h.call('POST', `/requisitions/${draft}/approve`, reviewer.cookie)).statusCode,
-    ).toBe(409);
-    await h.ok(h.call('POST', `/requisitions/${draft}/submit`, teacher.cookie), 204);
-    await h.ok(
-      h.call('POST', `/requisitions/${draft}/reject`, reviewer.cookie, {
-        reason: 'Use what we have',
-      }),
-      204,
-    );
-    expect(
-      (
-        await get<{ id: string; status: string; rejectionReason: string }[]>(
-          '/requisitions',
-          teacher.cookie,
-        )
-      ).find((r) => r.id === draft),
-    ).toMatchObject({ status: 'rejected', rejectionReason: 'Use what we have' });
-    await h.ok(h.call('POST', `/requisitions/${id}/fulfil`, reviewer.cookie), 204);
-    const hist = await get<{ action: string }[]>(`/requisitions/${id}/history`, reviewer.cookie);
-    expect(hist.map((x) => x.action)).toEqual([
-      'requisition.submitted',
-      'requisition.under_review',
-      'requisition.approved',
-      'requisition.fulfilled',
-    ]);
-  });
-
-  it('gains item lines, a detail page and "Create PO"; receiving everything fulfils it', async () => {
-    const reviewer = await approver('reviewer2');
-    const teacher = await h.teacher(h.adminA);
-    const loc = await store();
-    const sup = (await post<Created>('/inventory/suppliers', { name: uniqueName('Supplier') })).id;
-    const pens = await item({ name: uniqueName('Pens') });
-    const req = await post<Created>(
-      '/requisitions',
-      {
-        title: uniqueName('Term supplies'),
-        category: 'stationery',
-        quantity: 1,
-        submit: true,
-        lines: [
-          { description: 'Blue pens', qty: 20, estUnitCostMinor: 1500, itemId: pens },
-          { description: 'Whiteboard cleaner', qty: 2, estUnitCostMinor: 40000 },
-        ],
-      },
-      teacher.cookie,
-    );
-    const d = await get<{
-      quantity: number;
-      estimatedCostMinor: number;
-      lines: { id: string; itemId: string | null }[];
-      purchaseOrders: unknown[];
-    }>(`/requisitions/${req.id}`, teacher.cookie);
-    expect(d.quantity).toBe(22);
-    expect(d.estimatedCostMinor).toBe(20 * 1500 + 2 * 40000); // 110000
-    // another teacher cannot read it
-    const other = await h.teacher(h.adminA);
-    expect((await h.call('GET', `/requisitions/${req.id}`, other.cookie)).statusCode).toBe(404);
-    // not approved yet: no PO
-    expect(
-      (
-        await h.call(
-          'POST',
-          `/inventory/purchase-orders/from-requisition/${req.id}`,
-          reviewer.cookie,
-          { supplierId: sup },
-        )
-      ).statusCode,
-    ).toBe(409);
-    await h.ok(h.call('POST', `/requisitions/${req.id}/approve`, reviewer.cookie), 204);
-    // the free-text line has no catalog item yet
-    const noItem = await h.call(
-      'POST',
-      `/inventory/purchase-orders/from-requisition/${req.id}`,
-      reviewer.cookie,
-      { supplierId: sup, deliverToLocationId: loc },
-    );
-    expect(noItem.statusCode).toBe(409);
-    expect(noItem.json().code).toBe('INVENTORY_LINE_NEEDS_ITEM');
-    const cleaner = await item({ name: uniqueName('Cleaner') });
-    const free = d.lines.find((l) => l.itemId === null) as { id: string };
-    const k = key();
-    const po = await post<{ id: string }>(
-      `/inventory/purchase-orders/from-requisition/${req.id}`,
-      {
-        supplierId: sup,
-        deliverToLocationId: loc,
-        lines: [{ lineId: free.id, itemId: cleaner }],
-        idempotencyKey: k,
-      },
-      reviewer.cookie,
-    );
-    const again = await post<{ id: string }>(
-      `/inventory/purchase-orders/from-requisition/${req.id}`,
-      {
-        supplierId: sup,
-        deliverToLocationId: loc,
-        lines: [{ lineId: free.id, itemId: cleaner }],
-        idempotencyKey: k,
-      },
-      reviewer.cookie,
-    );
-    expect(again.id).toBe(po.id);
-    const detail = await get<{
-      totalMinor: number;
-      requisitionId: string;
-      lines: { id: string; qty: number; itemId: string }[];
-    }>(`/inventory/purchase-orders/${po.id}`);
-    expect(detail.requisitionId).toBe(req.id);
-    expect(detail.totalMinor).toBe(110000);
-    await post(`/inventory/purchase-orders/${po.id}/submit`, {}, reviewer.cookie);
-    await post(
-      '/inventory/receipts',
-      {
-        poId: po.id,
-        locationId: loc,
-        receivedOn: '2026-12-09',
-        lines: detail.lines.map((l) => ({ poLineId: l.id, qty: l.qty })),
-      },
-      reviewer.cookie,
-    );
-    const after = await get<{ status: string }[]>('/requisitions', reviewer.cookie);
-    expect(after.find((r) => (r as unknown as Created).id === req.id)?.status).toBe('fulfilled');
-    expect(
-      (
-        await get<{ purchaseOrders: { poNo: string; status: string }[] }>(
-          `/requisitions/${req.id}`,
-          reviewer.cookie,
-        )
-      ).purchaseOrders,
-    ).toEqual([expect.objectContaining({ status: 'received' })]);
+    expect(after.rows[0]?.status).toBe('approved');
   });
 });
 
@@ -1126,8 +984,5 @@ describe('plan and migration', () => {
     const r = await h.call('GET', '/inventory/items', c);
     expect(r.statusCode).toBe(403);
     expect(r.json().code).toBe('PLAN_FEATURE_NOT_INCLUDED');
-    // requisitions are not behind the inventory feature: they keep working on plans that have them
-    const sum2 = sum([1, 2]);
-    expect(sum2).toBe(3);
   });
 });

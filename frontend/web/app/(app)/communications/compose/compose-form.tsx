@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { messageFor, send } from '../../../../lib/client';
+import { zonedToIso } from '../../../../lib/format';
+import { DateTimeInput } from '../../../date-time-input';
 import { type PickStudent, StudentPicker } from '../../student-picker';
 import { CHANNEL_LABEL } from '../hub-ui';
 
@@ -186,7 +188,7 @@ export function ComposeForm({
       vars: Object.fromEntries(asks.map((a) => [a, vars[a] ?? ''])),
       whatsappTemplateId: channels.includes('whatsapp') ? waId : undefined,
       emergency,
-      scheduledAt: mode === 'later' ? new Date(at).toISOString() : undefined,
+      scheduledAt: mode === 'later' ? zonedToIso(at) : undefined,
     });
     setBusy(false);
     if (res.ok) router.push(`/communications/campaigns/${res.data.id}`);
@@ -452,7 +454,7 @@ export function ComposeForm({
                 />
                 <span>
                   {CHANNEL_LABEL[o.channel]}
-                  {o.sandbox && ' (SANDBOX: nothing is really sent)'}
+                  {o.sandbox && ' (test mode: nothing is really sent)'}
                   {!o.ready && ` — not set up${o.problem ? `: ${o.problem}` : ''}`}
                   {o.ready && r && channels.includes(o.channel) && (
                     <span className="hint">
@@ -512,14 +514,10 @@ export function ComposeForm({
             </label>
           </fieldset>
           {mode === 'later' && (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control
             <label>
               Date and time (Pakistan time)
-              <input
-                type="datetime-local"
-                value={at}
-                onChange={(e) => setAt(e.target.value)}
-                required
-              />
+              <DateTimeInput value={at} onChange={setAt} required />
             </label>
           )}
         </div>

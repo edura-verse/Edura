@@ -16,7 +16,6 @@ const DART = join(MOBILE, 'lib', 'core', 'hints.dart');
 /** Areas where every button must carry a hint. Each rollout stage adds its areas here. */
 const COVERED_WEB = [
   'app/(app)/academics/attendance',
-  'app/(app)/attendance',
   'app/(app)/attendance-prompt.tsx',
   'app/(app)/dashboard',
   'app/(app)/fees',

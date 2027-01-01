@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { fmtDate } from '../../../lib/format';
 import { apiGet, requirePermission } from '../../../lib/session';
+import { DateInput } from '../../date-input';
 import { Card, PageHead, Stat, Table } from '../ui';
 import { bps } from './ui';
 
@@ -78,11 +79,11 @@ export default async function AdmissionsDashboard({
         <div className="row wrap">
           <label>
             From
-            <input type="date" name="from" defaultValue={d.from} />
+            <DateInput name="from" defaultValue={d.from} />
           </label>
           <label>
             To
-            <input type="date" name="to" defaultValue={d.to} />
+            <DateInput name="to" defaultValue={d.to} />
           </label>
           {session.campuses.length > 1 && (
             <label>

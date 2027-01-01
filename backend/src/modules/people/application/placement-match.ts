@@ -35,6 +35,31 @@ export const norm = (s: string) =>
     .replace(/^class\b/, 'grade');
 export const placeKey = (w: Wanted) => [w.className, w.section, w.campus].map(norm).join('|');
 
+/** "A", "B", "2": a section named by a letter or number, not a wing like "Primary". */
+const isLetter = (sec: string) => sec.length > 0 && sec.length <= 2;
+const hasSection = (c: Places['classes'][number], sec: string) =>
+  norm(c.section) === sec || norm(c.name).endsWith(` ${sec}`);
+
+/**
+ * Why a row that names a class has no Edura class, in words the person can act on. `w` is what the
+ * file says for that row.
+ */
+export function whyNotPlaced(w: Wanted, places: Places): string {
+  const [name, section, campus] = [w.className.trim(), w.section.trim(), w.campus.trim()];
+  const at = campus ? places.campuses.find((c) => norm(c.name) === norm(campus)) : undefined;
+  if (campus && !at) return `campus '${campus}' does not exist`;
+  const here = places.classes.filter((c) => !at || c.campusId === at.id);
+  const cls = norm(name);
+  const sec = norm(section);
+  const sameClass = here.filter((c) => norm(c.name) === cls || norm(c.name).startsWith(`${cls} `));
+  const where = at && places.campuses.length > 1 ? ` in ${at.name}` : '';
+  if (!sameClass.length)
+    return `class '${name}'${section ? ` section '${section}'` : ''} does not exist${where}`;
+  if (sec && !sameClass.some((c) => hasSection(c, sec)))
+    return `section '${section}' does not exist for class '${name}'${where}`;
+  return `no Edura class is chosen for '${[name, section].filter(Boolean).join(' ')}'${where}`;
+}
+
 /** Language-model calls in flight at once, and the most options one call lists. */
 const AT_ONCE = 4;
 const MAX_OPTIONS = 200;
@@ -98,8 +123,8 @@ async function matchOne(
     found = only(here.filter((c) => norm(c.name) === `${cls} ${sec}`));
     if (found && how === 'exact') how = 'letter';
   }
-  // 3. The class name alone, when only one class in the campus has it.
-  if (!found) found = only(here.filter((c) => norm(c.name) === cls));
+  // 3. The class name alone, when the file names no section and only one class has that name.
+  if (!found && !sec) found = only(here.filter((c) => norm(c.name) === cls));
   // 4. The language model picks by number.
   if (!found && pick && here.length) {
     const shown = here.slice(0, MAX_OPTIONS);
@@ -111,6 +136,8 @@ async function matchOne(
       shown.map((c) => `${c.name} (${c.section})`),
     );
     found = n ? shown[n - 1] : undefined;
+    // A section letter is never guessed: "Grade 1 B" must not land in "Grade 1 A".
+    if (found && isLetter(sec) && !hasSection(found, sec)) found = undefined;
     if (found) how = 'ai';
   }
   return found ? { ...w, key, campusId, classId: found.id, how } : { ...none, campusId };

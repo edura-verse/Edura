@@ -14,8 +14,6 @@ export interface CampusLocation {
   requireWifi: boolean;
   staffArriveBy: string | null;
   lateGraceMin: number;
-  schoolStarts: string | null;
-  schoolEnds: string | null;
 }
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '');
@@ -34,8 +32,6 @@ export function LocationForm({ c }: { c: CampusLocation }) {
     requireWifi: c.requireWifi,
     staffArriveBy: hhmm(c.staffArriveBy),
     lateGraceMin: String(c.lateGraceMin),
-    schoolStarts: hhmm(c.schoolStarts),
-    schoolEnds: hhmm(c.schoolEnds),
   });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const set =
@@ -79,8 +75,6 @@ export function LocationForm({ c }: { c: CampusLocation }) {
       requireWifi: v.requireWifi,
       staffArriveBy: v.staffArriveBy || null,
       lateGraceMin: Number(v.lateGraceMin),
-      schoolStarts: v.schoolStarts || null,
-      schoolEnds: v.schoolEnds || null,
     });
     setMsg(r.ok ? { ok: true, text: 'Saved.' } : { ok: false, text: messageFor(r.data.code) });
     if (r.ok) router.refresh();
@@ -141,16 +135,6 @@ export function LocationForm({ c }: { c: CampusLocation }) {
             value={v.lateGraceMin}
             onChange={set('lateGraceMin')}
           />
-        </label>
-      </div>
-      <div className="row">
-        <label>
-          Classes start
-          <input type="time" value={v.schoolStarts} onChange={set('schoolStarts')} />
-        </label>
-        <label>
-          Classes end
-          <input type="time" value={v.schoolEnds} onChange={set('schoolEnds')} />
         </label>
       </div>
       {msg && (

@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../../../lib/client';
-import { toLocalInput } from '../../../../../lib/format';
+import { toZonedInput, zonedToIso } from '../../../../../lib/format';
 import { type QType, TYPES, typeLabel } from '../../../../../lib/quiz';
+import { DateTimeInput } from '../../../../date-time-input';
 import { type FileRef, Media } from '../../../media';
 import { QuestionInput, type SQuestion } from '../../../quizzes/question-input';
 import { UploadField } from '../../../upload-field';
@@ -109,8 +110,8 @@ export function QuizBuilder({ data }: { data: QuizData }) {
 
   const [s, setS] = useState({
     instructions: quiz?.instructions ?? '',
-    opensAt: toLocalInput(quiz?.opensAt ?? null),
-    closesAt: toLocalInput(quiz?.closesAt ?? null),
+    opensAt: toZonedInput(quiz?.opensAt ?? null),
+    closesAt: toZonedInput(quiz?.closesAt ?? null),
     durationMinutes: quiz?.durationMinutes ? String(quiz.durationMinutes) : '',
     maxAttempts: String(quiz?.maxAttempts ?? 1),
     shuffleQuestions: quiz?.shuffleQuestions ?? false,
@@ -193,8 +194,8 @@ export function QuizBuilder({ data }: { data: QuizData }) {
       () =>
         send('PUT', `/quizzes/by-assessment/${a.id}/settings`, {
           instructions: s.instructions.trim() || null,
-          opensAt: s.opensAt ? new Date(s.opensAt).toISOString() : null,
-          closesAt: s.closesAt ? new Date(s.closesAt).toISOString() : null,
+          opensAt: s.opensAt ? zonedToIso(s.opensAt) : null,
+          closesAt: s.closesAt ? zonedToIso(s.closesAt) : null,
           durationMinutes: s.durationMinutes ? Number(s.durationMinutes) : null,
           maxAttempts: Number(s.maxAttempts) || 1,
           shuffleQuestions: s.shuffleQuestions,
@@ -286,22 +287,22 @@ export function QuizBuilder({ data }: { data: QuizData }) {
             />
           </label>
           <div className="grid-2">
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control */}
             <label>
               Opens (optional)
-              <input
-                type="datetime-local"
+              <DateTimeInput
                 disabled={a.published}
                 value={s.opensAt}
-                onChange={(e) => setS({ ...s, opensAt: e.target.value })}
+                onChange={(opensAt) => setS((old) => ({ ...old, opensAt }))}
               />
             </label>
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control */}
             <label>
               Closes (optional)
-              <input
-                type="datetime-local"
+              <DateTimeInput
                 disabled={a.published}
                 value={s.closesAt}
-                onChange={(e) => setS({ ...s, closesAt: e.target.value })}
+                onChange={(closesAt) => setS((old) => ({ ...old, closesAt }))}
               />
             </label>
             <label>

@@ -9,7 +9,13 @@ import { Db, type Tx } from '../../../platform/db/db.js';
 import { pgConstraint } from '../../../platform/db/tenant-service.js';
 import { AppError, invalid } from '../../../platform/errors/app-error.js';
 import { uuid } from '../../academics/http/schemas.js';
-import { keyFromLabel, loadFields, MAX_FIELDS } from '../domain/custom-fields.js';
+import {
+  cleanSettings,
+  type FieldType,
+  keyFromLabel,
+  loadFields,
+  MAX_FIELDS,
+} from '../domain/custom-fields.js';
 import { customFields } from '../infrastructure/schema.js';
 
 const audience = z.enum(['student', 'staff']);
@@ -33,6 +39,7 @@ const create = z
       .pipe(z.array(option).max(30))
       .optional(),
     required: z.boolean().default(false),
+    settings: z.record(z.string(), z.unknown()).default({}),
   })
   .transform(({ optionsText, ...b }) => ({
     ...b,
@@ -47,6 +54,7 @@ const patch = z.object({
   options: z.array(option).max(30).optional(),
   required: z.boolean().optional(),
   position: z.number().int().min(0).max(100).optional(),
+  settings: z.record(z.string(), z.unknown()).optional(),
 });
 const listQ = z.object({ audience, all: z.literal('1').optional() });
 
@@ -69,6 +77,7 @@ export class CustomFieldsController {
   @HttpCode(201)
   async create(@Auth() a: AuthContext, @Body() raw: unknown) {
     const b = create.parse(raw);
+    const settings = cleanSettings(b.type, b.settings);
     const actor = actorOf(a);
     // Labels with no a-z0-9 at all (Urdu, say) get a random key so two of them never collide.
     const base = keyFromLabel(b.label);
@@ -90,6 +99,7 @@ export class CustomFieldsController {
             label: b.label,
             type: b.type,
             options: b.type === 'choice' ? b.options : [],
+            settings,
             required: b.required,
             position: Math.min((last?.p ?? -1) + 1, 100),
           })
@@ -116,7 +126,10 @@ export class CustomFieldsController {
       if (b.options && b.options.length < 2)
         throw invalid('options', 'a choice needs at least two options');
       if (!Object.keys(b).length) return;
-      await tx.update(customFields).set(b).where(eq(customFields.id, f.id));
+      const set = b.settings
+        ? { ...b, settings: cleanSettings(f.type as FieldType, b.settings) }
+        : b;
+      await tx.update(customFields).set(set).where(eq(customFields.id, f.id));
       await this.audit(tx, a, 'custom_fields.saved', f.id, b.label ?? f.label);
     });
   }

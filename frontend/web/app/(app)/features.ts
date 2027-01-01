@@ -86,7 +86,7 @@ export const FEATURES: Feature[] = [
     href: '/admin/subscription',
     perm: 'settings:read',
     about:
-      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, phone alerts, custom roles, library, incidents, requisitions, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
+      "Shows your current plan, trial days left, how many students and teachers you have against your plan's limits, the estimated monthly charge and the history of plan changes, with the three plans side by side: Basic (PKR 30 per student a month + PKR 20 one-time enrolment, up to 180 students and 15 teachers, one campus), Standard (PKR 40 + PKR 20, up to 450 students and 35 teachers, adds finance, payroll, HR records, exit and appraisals, gradebook and remarks, staff attendance with face check-in, custom roles, library, incidents, Admissions, the Communications hub (audiences, templates, scheduled campaigns, email, WhatsApp and SMS with delivery reports), the Timetable Generator and one sub-campus) and Enterprise (PKR 50 + PKR 25, any number of students and up to 150 teachers, adds the learning platform, Play & Learn, Live Meetings, inventory and assets, the AI teacher tools, head-office reports and franchise billing, unlimited campuses, several institutes in one organization and Integrations: API keys and webhooks).",
   },
   {
     title: 'Enrol students and pay: Student Store and quotes',
@@ -122,8 +122,7 @@ export const FEATURES: Feature[] = [
     path: 'Admin → Campuses',
     href: '/admin/campuses',
     perm: 'settings:manage',
-    about:
-      'Tells Edura where each campus is, which internet connections belong to the campus and when classes start and end.',
+    about: 'Tells Edura where each campus is, and which internet connections belong to the campus.',
   },
   {
     title: 'Custom fields',
@@ -393,13 +392,6 @@ export const FEATURES: Feature[] = [
     about: 'Teachers set homework for a class.',
   },
   {
-    title: 'Phones on campus',
-    path: 'Academics → Phones on Campus',
-    href: '/academics/phones',
-    perm: 'attendance:mark',
-    about: 'Shows students who used Edura on a phone or tablet during class hours.',
-  },
-  {
     title: 'Fee structures',
     path: 'Finance → Fee Structures',
     href: '/finance/structures',
@@ -661,14 +653,6 @@ export const FEATURES: Feature[] = [
     href: '/academics/attendance',
     perm: 'attendance:read',
     about: 'Marks each student present, late or absent for the day.',
-  },
-  {
-    title: 'Course attendance',
-    path: 'Academics → Course Attendance, or Academics → Courses → open a course → Attendance',
-    href: '/attendance',
-    perm: 'attendance:read',
-    about:
-      'Attendance for one lesson of a course, useful in colleges and academies where students change rooms.',
   },
   {
     title: 'Your timetable',
@@ -934,7 +918,8 @@ export const FEATURES: Feature[] = [
     title: 'Messages',
     path: 'Communication → Messages (or the messages icon in the top bar)',
     href: '/messages#new-message',
-    about: 'Private one-to-one conversations inside Edura.',
+    about:
+      'Private one-to-one conversations inside Edura, and one message to a whole group at once.',
   },
   {
     title: 'Announcements',
@@ -953,34 +938,11 @@ export const FEATURES: Feature[] = [
       'Records behaviour, safety, bullying and other incidents, and tracks them until they are resolved.',
   },
   {
-    title: 'Requisitions (supply requests)',
-    path: 'Admin → Requisitions',
-    href: '/requisitions',
-    perm: 'requisitions:request',
-    about:
-      'Staff ask for supplies: stationery, equipment, furniture, maintenance, books, IT, event items and more.',
-  },
-  {
     title: 'Approvals',
     path: 'Admin → Approvals',
     href: '/approvals',
     role: 'staff',
     about: "Where requests that need someone's sign-off are decided.",
-  },
-  {
-    title: 'Approval Rules',
-    path: 'Admin → Approval Rules',
-    href: '/admin/approval-rules',
-    perm: 'approvals:manage',
-    about:
-      'Choose who has to approve each kind of request, in what order, from what amount, and after how many days a waiting request is flagged.',
-  },
-  {
-    title: 'Background Tasks',
-    path: 'Admin → Background Tasks',
-    href: '/admin/background-tasks',
-    perm: 'settings:manage',
-    about: 'Edura does some work by itself in the background, such as reminders and daily checks.',
   },
   {
     title: 'Compose a message (Communications hub)',
@@ -1387,10 +1349,9 @@ export const FEATURES: Feature[] = [
   },
   {
     title: 'Policies',
-    path: 'Admin → Policies',
+    path: 'Admin → Policies (students and guardians: My Account → School Policies)',
     href: '/admin/policies',
-    perm: 'settings:read',
     about:
-      'The policy documents head office copied into this institute from the Shared Library, for example the conduct, fee or attendance policy.',
+      "Your institute's policy documents, for example the conduct, fee or attendance policy: written in Edura or attached as a file, and shown to the roles you choose.",
   },
 ];

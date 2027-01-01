@@ -10,7 +10,7 @@ import type { GatewayEvent, PaymentGateway, RawWebhook } from './payment-gateway
  */
 export class SandboxGateway implements PaymentGateway {
   readonly key = 'sandbox';
-  readonly label = 'Sandbox (testing only, no real money)';
+  readonly label = 'Test mode (no real money)';
   readonly sandbox = true;
   readonly credentialKeys = [] as const;
   private readonly secret: Buffer;

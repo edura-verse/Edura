@@ -21,10 +21,10 @@ export interface Provider {
 const NAME = { email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' } as const;
 const HELP = {
   email:
-    'Email goes through Resend and needs a sending domain verified in your Resend account. See docs/integrations/email.md.',
-  sms: 'No SMS provider has been chosen yet, so only the sandbox exists. See docs/integrations/sms.md for the comparison of Pakistani providers.',
+    'Email goes through Resend. Verify your sending domain in your Resend account, then paste the API key here.',
+  sms: 'SMS goes to the phone numbers on record.',
   whatsapp:
-    'WhatsApp uses the Meta Cloud API and only sends templates Meta approved. See docs/integrations/whatsapp.md.',
+    'WhatsApp uses the Meta Cloud API, and only sends message templates that Meta has approved.',
 };
 
 export default async function ProvidersPage() {
@@ -62,14 +62,21 @@ export default async function ProvidersPage() {
         <Card key={c.channel} title={NAME[c.channel]}>
           <p>
             {c.ready ? (
-              <Pill tone="ok">Ready to send{c.sandbox ? ' (sandbox)' : ''}</Pill>
+              <Pill tone="ok">Ready to send{c.sandbox ? ' (test mode)' : ''}</Pill>
             ) : (
-              <Pill tone="warn">Not ready</Pill>
+              <Pill tone="warn">{c.options.length ? 'Not ready' : 'Not available'}</Pill>
             )}{' '}
             {!c.ready && c.problem && <span className="muted">{c.problem}</span>}
           </p>
-          <p className="muted">{HELP[c.channel]}</p>
-          <ProviderForm p={c} />
+          {c.options.length ? (
+            <>
+              <p className="muted">{HELP[c.channel]}</p>
+              <ProviderForm p={c} />
+            </>
+          ) : (
+            // Nothing to choose, so nothing to fill in or switch on.
+            <p className="muted">There is nothing to set up here.</p>
+          )}
         </Card>
       ))}
       <Card title="Push notifications">

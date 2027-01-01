@@ -146,6 +146,13 @@ export class AcademicsService extends TenantService {
         passingPercent: row?.passingPercent ?? 40,
         workingDays: row?.workingDays ?? [1, 2, 3, 4, 5, 6],
         hasLogo: Boolean(row?.logo),
+        // Changing the currency converts nothing: the page warns first when money is on record.
+        hasFinancialRecords:
+          (
+            await tx.execute(sql`
+              select 1 where exists (select 1 from fee_vouchers) or exists (select 1 from ledger_entries)
+                or exists (select 1 from payroll_runs)`)
+          ).rows.length > 0,
         // Where families pay is the Super Admin's (Admin -> Organization); the organization's
         // first entry is always its default, so any entry means every voucher prints one.
         hasPaymentDetails:

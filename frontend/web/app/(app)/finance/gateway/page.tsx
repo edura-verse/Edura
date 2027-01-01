@@ -52,8 +52,8 @@ export default async function GatewayPage() {
       />
       {usingSandbox && (
         <p role="note" className="alert">
-          <strong>SANDBOX.</strong> The sandbox provider only pretends to take payments. No real
-          money moves. Use it to try the flow, and switch it off before families use Edura.
+          <strong>Test mode:</strong> this provider only pretends to take payments. No real money
+          moves. Use it to try the flow, and switch it off before families use Edura.
         </p>
       )}
       <div className="grid-2">
@@ -116,7 +116,7 @@ export default async function GatewayPage() {
           { h: 'Student', r: (a) => a.studentName },
           { h: 'Voucher', r: (a) => a.voucherNo },
           { h: 'Amount', r: (a) => pkr(a.amountMinor) },
-          { h: 'Provider', r: (a) => (a.sandbox ? `${a.provider} (SANDBOX)` : a.provider) },
+          { h: 'Provider', r: (a) => (a.sandbox ? 'Test mode' : a.provider) },
           {
             h: 'Status',
             r: (a) => (

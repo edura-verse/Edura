@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Patch, Post, Req, Res } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -22,6 +22,7 @@ import { BillingService } from '../../billing/application/billing.service.js';
 import { toInternational } from '../../communications/domain/phone.js';
 import { OrganizationsService } from '../../organizations/organizations.service.js';
 import { ContactChangesService } from '../../people/application/contact-changes.service.js';
+import { AccountService, mayEditAccount } from '../application/account.service.js';
 import { AuthService } from '../application/auth.service.js';
 import { ContactEmailService } from '../application/contact-email.service.js';
 import { ContactPhoneService } from '../application/contact-phone.service.js';
@@ -92,6 +93,7 @@ export class AuthController {
     @Inject(SecurityService) private readonly security: SecurityService,
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(OrganizationsService) private readonly orgs: OrganizationsService,
+    @Inject(AccountService) private readonly accounts: AccountService,
     @Inject(ContactEmailService) private readonly contactEmail: ContactEmailService,
     @Inject(ContactPhoneService) private readonly contactPhone: ContactPhoneService,
     @Inject(ContactStateService) private readonly contactState: ContactStateService,
@@ -233,6 +235,8 @@ export class AuthController {
         : { username: null, roles: [], memberSince: null, signIns: [] };
     return {
       displayName: user?.name ?? '',
+      /** Whether this person edits their own name and sign-in email. */
+      canEdit: mayEditAccount(auth.roles),
       email: user?.email ?? null,
       createdAt: user?.created_at ?? null,
       ...org,
@@ -390,6 +394,42 @@ export class AuthController {
     const limit = this.limits.mfaConfirm.check(`cc:${auth.userId}`);
     if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
     await this.contactChanges.request(auth, b.field, b.value);
+  }
+
+  @SessionOnly()
+  @Patch('account')
+  @HttpCode(204)
+  async renameAccount(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const { displayName } = z.object({ displayName: z.string().trim().min(2).max(100) }).parse(raw);
+    await this.accounts.rename(auth, displayName);
+  }
+
+  @SessionOnly()
+  @Post('account/email/send')
+  @HttpCode(200)
+  sendAccountEmailCode(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = z.object({ email: contactEmail, password: z.string().min(1).max(256) }).parse(raw);
+    const limit = this.limits.mfaConfirm.check(`pw:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    return this.accounts.sendEmailCode(auth, b.email, b.password);
+  }
+
+  @SessionOnly()
+  @Post('account/email/confirm')
+  @HttpCode(204)
+  async confirmAccountEmail(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = z
+      .object({
+        email: contactEmail,
+        code: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/),
+      })
+      .parse(raw);
+    const limit = this.limits.mfaConfirm.check(`ce:${auth.userId}`);
+    if (!limit.allowed) throw new AppError('RATE_LIMITED', undefined, limit.retryAfterS);
+    await this.accounts.confirmEmail(auth, b.email, b.code);
   }
 
   @SessionOnly()

@@ -38,11 +38,6 @@ export const ROUTE_TOOLS: RouteTool[] = [
     description: "Your (or your children's) weekly timetable.",
   },
   {
-    name: 'my_attendance',
-    path: '/me/attendance',
-    description: "Your (or your children's) attendance per course.",
-  },
-  {
     name: 'my_class_attendance',
     path: '/me/class-attendance',
     description: "Your (or your children's) daily class attendance.",
@@ -126,13 +121,6 @@ export const ROUTE_TOOLS: RouteTool[] = [
     description: 'Staff: one class with its students.',
   },
   {
-    name: 'attendance_summary',
-    path: '/attendance/summary',
-    query: { courseId: ID('course') },
-    required: ['courseId'],
-    description: 'Teachers: attendance summary of one course.',
-  },
-  {
     name: 'class_attendance_report',
     path: '/class-attendance/report',
     query: { classId: ID('class'), from: DATE, to: DATE },
@@ -192,7 +180,6 @@ export const ROUTE_TOOLS: RouteTool[] = [
     description: 'Library: books lent out.',
   },
   { name: 'incidents', path: '/incidents', description: 'Incidents reported.' },
-  { name: 'requisitions', path: '/requisitions', description: 'Requisitions (purchase requests).' },
   { name: 'members', path: '/members', description: 'Admins: users and their roles.' },
   { name: 'campuses', path: '/campuses', description: 'Campuses of the institute.' },
   {

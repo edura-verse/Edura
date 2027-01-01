@@ -114,11 +114,6 @@ const nav = [
       family: true,
     ),
     NavItem('Subject Attendance', perm: 'attendance:read'),
-    NavItem(
-      'Phones on Campus',
-      feature: 'phone_alerts',
-      perm: 'attendance:mark',
-    ),
     NavItem('Homework', perm: 'homework:manage', family: true),
     NavItem('Library', feature: 'library', perm: 'library:read'),
     NavItem('Courses', perm: 'courses:read', family: true),
@@ -295,10 +290,7 @@ const nav = [
     NavItem('Campuses', perm: 'campuses:manage'),
     NavItem('Incidents', feature: 'incidents', perm: 'incidents:report'),
     NavItem('Audit Log', perm: 'audit:read'),
-    NavItem('Requisitions', feature: 'requisitions', perm: 'requisitions:request'),
     NavItem('Approvals', route: '/approvals', staff: true), // os-s1
-    NavItem('Approval Rules', perm: 'approvals:manage'), // os-s1: website only
-    NavItem('Background Tasks', perm: 'settings:manage'), // os-s1: website only
     // os-s8: Inventory (Enterprise), as the website's Inventory section. Stock levels, receiving,
     // purchase orders and reports are website-only; the app has the asset scan and the stock count.
     NavItem('Inventory', feature: 'inventory', perm: 'inventory:read', section: 'Inventory'),

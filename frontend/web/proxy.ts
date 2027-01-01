@@ -36,12 +36,20 @@ const ENQUIRE_URL = /^\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\/enquire$/;
 const ENQUIRE_PAGE = /^\/enquire\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 /** Main-site pages: on a school's own address they live on the main domain instead. */
 const MAIN_ONLY = /^\/(signup|pricing|how-it-works|home)$/;
-/** Top-level page segments; the backend reserves these as school codes (signup.controller.ts). */
+/**
+ * Every top-level page segment: a remembered view that is not in here falls back to the dashboard, so
+ * a page left out "throws the user to Overview" on any refresh. test/proxy-pages.test.ts walks app/
+ * and fails on a missing one. The backend reserves them as school codes (signup.controller.ts).
+ */
 const PAGES = new Set([
   'academics',
   'account',
   'admin',
   'admissions', // os-s5
+  'ai',
+  'appraisals',
+  'approvals',
+  'discussions',
   'enquire', // os-s5
   'assessments',
   'attendance',
@@ -50,16 +58,26 @@ const PAGES = new Set([
   'contact-changes',
   'courses',
   'dashboard',
+  'family',
   'fees',
   'finance',
   'home',
   'how-it-works',
+  'hr',
   'inventory', // os-s8
+  'learn',
+  'learning',
+  'leave',
   'login',
   'meet',
   'meetings',
+  'messages',
+  'pathways',
+  'payroll',
   'people',
+  'play',
   'pricing',
+  'quizzes',
   'quotes',
   'reports', // os-s10
   'requisitions',

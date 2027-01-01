@@ -204,7 +204,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (sandbox)
-            const Text('SANDBOX: a test payment. No real money moves.', style: TextStyle(color: Edu.danger)),
+            const Text('Test mode: a test payment. No real money moves.', style: TextStyle(color: Edu.danger)),
           Text('Voucher ${_i['voucherNo']}'),
           if (status == 'succeeded')
             Text('Payment received. Receipt no. ${_i['receiptNo'] ?? ''}.')

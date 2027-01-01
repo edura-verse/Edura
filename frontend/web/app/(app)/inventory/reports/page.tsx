@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { fmtDate, fmtDateTime, pkr, todayPk } from '../../../../lib/format';
 import { apiGet } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { PageHead, Pill, Table } from '../../ui';
 import { places } from '../data';
 import { inventoryPage, PAGE_SIZE, type Paged, qs } from '../guard';
@@ -198,11 +199,11 @@ async function Movements({ sp }: { sp: Sp }) {
         </label>
         <label>
           From
-          <input type="date" name="from" defaultValue={sp.from} />
+          <DateInput name="from" defaultValue={sp.from} />
         </label>
         <label>
           To
-          <input type="date" name="to" defaultValue={sp.to} />
+          <DateInput name="to" defaultValue={sp.to} />
         </label>
         <button className="btn" type="submit">
           Show
@@ -325,7 +326,7 @@ async function Depreciation({ sp }: { sp: Sp }) {
         <input type="hidden" name="r" value="depreciation" />
         <label>
           As of
-          <input type="date" name="asOf" defaultValue={asOf} />
+          <DateInput name="asOf" defaultValue={asOf} />
         </label>
         <button className="btn" type="submit">
           Show

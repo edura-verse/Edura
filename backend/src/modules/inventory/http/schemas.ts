@@ -173,16 +173,6 @@ export const poPatch = z
     lines: z.array(poLine).min(1).max(100),
   })
   .partial();
-export const poFromRequisition = z.object({
-  supplierId: uuid,
-  deliverToLocationId: uuid.nullish(),
-  expectedOn: isoDate.nullish(),
-  lines: z
-    .array(z.object({ lineId: uuid, itemId: uuid.optional(), unitCostMinor: paisa.optional() }))
-    .max(100)
-    .optional(),
-  idempotencyKey,
-});
 export const receiptBody = z.object({
   poId: uuid.optional(),
   locationId: uuid,

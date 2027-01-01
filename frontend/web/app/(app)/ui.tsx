@@ -254,6 +254,10 @@ export const Pill = ({
 export const opts = <T,>(rows: T[], value: (r: T) => string, label: (r: T) => string) =>
   rows.map((r) => ({ value: value(r), label: label(r) }));
 
+/** A name typed all in small letters ("sarwat ali") is shown with capitals; any other is left alone. */
+export const displayName = (name: string): string =>
+  name === name.toLowerCase() ? name.replace(/(^|[\s'-])\p{Ll}/gu, (m) => m.toUpperCase()) : name;
+
 /** A phone number that dials when tapped (spaces and dashes are dropped from the link only). */
 export const Tel = ({ n }: { n: string }) => <a href={`tel:${n.replace(/[^\d+]/g, '')}`}>{n}</a>;
 

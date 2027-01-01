@@ -7,7 +7,6 @@ import { AppError } from '../../../platform/errors/app-error.js';
 import { PromotionsService } from '../../academics/application/promotions.service.js';
 import { TimetableService } from '../../academics/application/timetable.service.js';
 import { AssessmentsService } from '../../assessments/application/assessments.service.js';
-import { AttendanceService } from '../../attendance/application/attendance.service.js';
 import { DailyAttendanceService } from '../../attendance/application/daily-attendance.service.js';
 import { CoursesService } from '../../courses/application/courses.service.js';
 import { FeesService } from '../../fees/application/fees.service.js';
@@ -27,7 +26,6 @@ export class MeController {
   constructor(
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(CoursesService) private readonly courses: CoursesService,
-    @Inject(AttendanceService) private readonly attendance: AttendanceService,
     @Inject(AssessmentsService) private readonly assessments: AssessmentsService,
     @Inject(FeesService) private readonly fees: FeesService,
     @Inject(TimetableService) private readonly timetable: TimetableService,
@@ -63,13 +61,6 @@ export class MeController {
   async myCourses(@Auth() a: AuthContext) {
     const s = await this.scope(a);
     return this.courses.forStudents(s.actor, s.ids);
-  }
-
-  @SessionOnly()
-  @Get('attendance')
-  async myAttendance(@Auth() a: AuthContext) {
-    const s = await this.scope(a);
-    return this.attendance.forStudents({ ...s.actor, all: false }, s.ids);
   }
 
   @SessionOnly()

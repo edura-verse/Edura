@@ -223,11 +223,10 @@ void main() {
             if (i.visibleTo(s)) i.label,
     ];
     expect(admin(as(['teacher'], const [])), contains('Approvals'));
-    expect(admin(as(['teacher'], const [])), isNot(contains('Approval Rules')));
     expect(admin(as(['student'], const [])), isNot(contains('Approvals')));
     expect(admin(as(['guardian'], const [])), isNot(contains('Approvals')));
     final manager = admin(as(['owner'], ['approvals:manage', 'settings:manage']));
-    expect(manager, containsAll(['Approvals', 'Approval Rules', 'Background Tasks']));
+    expect(manager, contains('Approvals'));
     expect(appRoute('/approvals'), '/approvals');
     expect(
       appRoute('/approvals/0f1b6d52-6c0c-4a54-8d3e-1c8b7f2f9a10'),

@@ -9,6 +9,7 @@ vi.mock('../lib/client', async (orig) => ({
   send: vi.fn(),
 }));
 
+import { failedRowsCsv } from '../app/(app)/students/import/failed-rows';
 import { Importer, ImportReview } from '../app/(app)/students/import/importer';
 import {
   StudentImporter,
@@ -177,6 +178,78 @@ describe('student import', () => {
     expect(await screen.findByText(/Added 1 student\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Download the passwords sheet/ })).toBeTruthy();
     expect(handedOver('students')).toBeNull(); // added: the rows no longer wait in the tab
+  });
+
+  it('sends the class the file named when none is chosen, and groups and downloads what was refused', async () => {
+    sessionStorage.setItem('edura-import-students', JSON.stringify(STUDENTS));
+    render(<StudentImportReview />);
+    const refusal = {
+      ok: true,
+      data: {
+        valid: 1,
+        created: [],
+        flags: [],
+        errors: [
+          { row: 2, field: 'classId', message: "class 'panchvi' section 'b' does not exist" },
+        ],
+        enrolment: { free: false, trial: 'running', placesLeft: 0, limit: 50 },
+      },
+    };
+    vi.mocked(send).mockResolvedValueOnce(refusal);
+    await userEvent.click(await screen.findByRole('button', { name: 'Check the file' }));
+    expect(vi.mocked(send).mock.lastCall?.[2]).toMatchObject({
+      rows: [
+        { name: 'Amna Khan', classId: 'g5a' },
+        { name: 'Bilal Ahmed', place: { className: 'panchvi', section: 'b' } },
+      ],
+    });
+    expect(await screen.findByText(/1 of 2 rows cannot be imported/)).toBeTruthy();
+    expect(screen.getByText(/class 'panchvi' section 'b' does not exist — 1 row/)).toBeTruthy();
+    expect(screen.getByText('Row 2 Bilal Ahmed (panchvi · b)')).toBeTruthy();
+    expect(screen.getByText(/your free trial has 0 of 50 places left/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download the rows that failed/ })).toBeTruthy();
+
+    // Asked to, it adds them with no class instead: the file's class is no longer sent.
+    await userEvent.click(screen.getByRole('checkbox', { name: /with no class/ }));
+    vi.mocked(send).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        valid: 2,
+        errors: [],
+        flags: [],
+        noClass: 1,
+        enrolment: { free: false, trial: 'none', placesLeft: null, limit: 50 },
+        quotes: [{ id: 'q', label: 'Q-12', status: 'submitted', students: 2, campus: 'Main' }],
+        created: [],
+      },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Check the file' }));
+    const sent = vi.mocked(send).mock.lastCall?.[2] as { rows: object[] };
+    expect(sent.rows[1]).toEqual({ name: 'Bilal Ahmed', username: 'bilal.ahmed' });
+  });
+
+  it('writes the refused rows back as a file the import reads', () => {
+    const csv = failedRowsCsv(
+      [
+        { name: 'Ok Row', username: 'ok.row' },
+        {
+          name: '=cmd()',
+          username: 'taken.name',
+          place: { className: 'Grade 1', section: 'B' },
+          guardian: { phone: '+92 300 1234567' },
+        },
+      ],
+      [
+        { row: 2, field: 'username', message: 'that username is taken' },
+        { row: 0, message: 'ignored' },
+      ],
+    );
+    const [head, line, end] = csv.replace('\uFEFF', '').split('\r\n');
+    expect(head).toBe(
+      'Student name,Class,Section,Campus,Username,Guardian name,Guardian email,Guardian phone,Admission no,Gender,Date of birth,Address,Reason',
+    );
+    expect(line).toBe("'=cmd(),Grade 1,B,,,,,+92 300 1234567,,,,,that username is taken");
+    expect(end).toBe('');
   });
 
   it('says there is nothing to review when the tab holds no file', async () => {

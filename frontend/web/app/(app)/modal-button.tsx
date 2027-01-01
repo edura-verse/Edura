@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { type HintText, hintAttrs, hintProps } from '../../lib/hints';
 import { Icon, type IconName } from '../icons';
 
@@ -24,20 +24,34 @@ export function ModalButton({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
+  // The pop-up closes on save, so what was saved is said outside it, for a few seconds.
+  const [saved, setSaved] = useState('');
 
   useEffect(() => {
     const d = dialog.current;
-    const close = () => d?.close();
+    const close = (e: Event) => {
+      d?.close();
+      const text = (e as CustomEvent<unknown>).detail;
+      if (typeof text === 'string') setSaved(text);
+    };
     d?.addEventListener('saved', close);
     return () => d?.removeEventListener('saved', close);
   }, []);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(''), 4000);
+    return () => clearTimeout(t);
+  }, [saved]);
 
   return (
     <>
       <button
         type="button"
         className={className}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          setSaved('');
+          dialog.current?.showModal();
+        }}
         {...hintAttrs(hint)}
       >
         {icon && <Icon name={icon} size={18} />} {label}
@@ -63,6 +77,13 @@ export function ModalButton({
         </div>
         {children}
       </dialog>
+      {saved && (
+        <span className="toasts" role="status">
+          <span className="toast">
+            <span className="toast-body">{saved}</span>
+          </span>
+        </span>
+      )}
     </>
   );
 }

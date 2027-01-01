@@ -8,7 +8,7 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   // Edura's own pages only: microphone for voice messages, camera and location for staff face
-  // check-in and students' presence ping.
+  // check-in.
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self)' },
   {
     key: 'Content-Security-Policy',
@@ -46,6 +46,17 @@ const config: NextConfig = {
   // API address private and makes session cookies and the backend's Origin check same-origin.
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_ORIGIN}/v1/:path*` }];
+  },
+  // Pages that have been taken out of the portal: old bookmarks and stored notification links.
+  async redirects() {
+    const gone: [string, string][] = [
+      ['/requisitions/:path*', '/approvals'],
+      ['/admin/approval-rules/:path*', '/approvals'],
+      ['/admin/background-tasks', '/dashboard'],
+      ['/attendance/:path*', '/academics/attendance'],
+      ['/academics/phones', '/academics/attendance'],
+    ];
+    return gone.map(([source, destination]) => ({ source, destination, permanent: false }));
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

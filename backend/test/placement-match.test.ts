@@ -4,6 +4,7 @@ import {
   norm,
   type Pick,
   type Places,
+  whyNotPlaced,
 } from '../src/modules/people/application/placement-match.js';
 
 const places: Places = {
@@ -79,5 +80,26 @@ describe('matching class, section and campus', () => {
       entry === 'Mian Campus' ? options.indexOf('Main Campus') + 1 : null;
     const [m] = await matchPlaces([w('Grade 5 A', '', 'Mian Campus')], places, null, pick);
     expect(m).toMatchObject({ campusId: 'main', classId: 'g5a', how: 'ai' });
+  });
+
+  it('never puts a named section into another one', async () => {
+    // "Grade 6" has only section A at City Campus: "B" is not it (QA round 2, issue 11).
+    const only: Pick = async (_e, options) => options.findIndex((o) => o.startsWith('Grade 6')) + 1;
+    const [m] = await matchPlaces([w('Grade 6', 'B', 'City Campus')], places, null, only);
+    expect(m).toMatchObject({ classId: null, how: 'none' });
+  });
+
+  it('says why a row has no class', () => {
+    expect(whyNotPlaced(w('Grade 6', 'B', 'City Campus'), places)).toBe(
+      "section 'B' does not exist for class 'Grade 6' in City Campus",
+    );
+    expect(whyNotPlaced(w('Grade 2', 'A', ''), places)).toBe(
+      "class 'Grade 2' section 'A' does not exist",
+    );
+    expect(whyNotPlaced(w('Grade 2', '', ''), places)).toBe("class 'Grade 2' does not exist");
+    expect(whyNotPlaced(w('Grade 9', '', 'Lahore'), places)).toBe("campus 'Lahore' does not exist");
+    expect(whyNotPlaced(w('Grade 5', 'B', ''), places)).toBe(
+      "no Edura class is chosen for 'Grade 5 B'",
+    );
   });
 });

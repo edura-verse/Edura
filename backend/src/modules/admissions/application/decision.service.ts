@@ -145,7 +145,7 @@ export class AdmissionDecisionService extends TenantService {
           sql`select decision_approval from admission_settings`,
         )
       ).rows;
-      // Off in Admission Settings, or switched off for this kind on the Approval Rules page: decide at once.
+      // Off in Admission Settings, or switched off for this kind by a saved approval rule: decide at once.
       if (!s?.decision_approval || !(await isApprovalRequired(tx, ADMISSION_DECISION_KIND))) {
         await applyDecision(tx, a.institutionId, id, input.decision, a.userId, note);
         return { status: 'decided' as const, decision: input.decision };

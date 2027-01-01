@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { fmtDate, pkr, todayPk } from '../../../../lib/format';
 import { apiGet, requirePermission } from '../../../../lib/session';
+import { DateInput } from '../../../date-input';
 import { PageHead, Stat, Table } from '../../ui';
 
 export const metadata = { title: 'Finance Reports' };
@@ -124,11 +125,11 @@ export default async function Reports({
         )}
         <label>
           From
-          <input name="from" type="date" defaultValue={from} required />
+          <DateInput name="from" defaultValue={from} required />
         </label>
         <label>
           To
-          <input name="to" type="date" defaultValue={to} required />
+          <DateInput name="to" defaultValue={to} required />
         </label>
         <button type="submit" className="btn">
           Show

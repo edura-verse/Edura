@@ -138,7 +138,7 @@ export const phoneSightings = pgTable(
   ],
 );
 
-/** Devices that belong to the school (classroom tablets): their sessions never raise phone alerts. */
+/** Devices once marked as the school's own. Unused since the phone alerts were removed; kept with the data. */
 export const schoolDevices = pgTable(
   'school_devices',
   {

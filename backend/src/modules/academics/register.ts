@@ -11,7 +11,7 @@ import { loadVersion, publishVersion, reopenVersion } from './timetable-gen/appl
 // os-s7: the timetable generator's approval kind and background job.
 
 // Publishing a timetable is approved by someone who can manage academics (the institute may edit
-// the rule, or switch it off, under Approval Rules). The approval's hooks run in the decision's own
+// the rule, or switch it off, with a saved rule). The approval's hooks run in the decision's own
 // transaction, so a version is published completely or not at all.
 registerApprovalKind({
   kind: 'timetable_publish',

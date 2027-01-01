@@ -78,6 +78,18 @@ export const importRow = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9._-]{2,29}$/),
   classId: z.string().uuid().optional(),
+  /**
+   * What the file says about where the student goes. A row that names a class and has no `classId`
+   * is refused with the reason; it is never added without a class by accident.
+   */
+  place: z
+    .object({
+      className: z.string().max(100),
+      section: z.string().max(100),
+      campus: z.string().max(100),
+    })
+    .partial()
+    .optional(),
   guardian: guardianForm.optional(),
   profile: z.unknown().optional(),
   /** "Already added?" ticked: add it although a student of that name is in the class. */

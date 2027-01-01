@@ -687,7 +687,7 @@ export class LeaveService extends TenantService {
         to: input.to,
         days,
       });
-      // Who decides is the approvals engine's business (Admin > Approval Rules); with approval switched off
+      // Who decides is the approvals engine's business (a saved rule, else one leave:approve holder); with approval switched off
       // for leave the application is approved on the spot.
       if (await isApprovalRequired(tx, 'leave')) {
         await requestApproval(tx, a, { kind: 'leave', subjectId: id, summary, campusId });

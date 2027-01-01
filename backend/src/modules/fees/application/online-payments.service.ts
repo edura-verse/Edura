@@ -345,7 +345,7 @@ export class OnlinePaymentsService extends TenantService {
         providerRef: ref?.provider_ref,
         amountMinor: it.amountMinor,
         createdAt: Math.floor(Date.now() / 1000),
-        reason: outcome === 'fail' ? 'The sandbox payer declined' : undefined,
+        reason: outcome === 'fail' ? 'The test payment was declined' : undefined,
       }),
     );
     await this.handleWebhook('sandbox', a.institutionId, {

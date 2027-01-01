@@ -213,7 +213,7 @@ export class FeeReportsController {
     await this.recon.ignore(actorOf(a), id.parse(lid));
   }
 
-  // ── Large-adjustment threshold (who approves is set in Approval Rules) ──
+  // ── Large-adjustment threshold (a finance:manage holder decides) ──
   @RequirePermission('finance:read')
   @Get('fees/adjustment-threshold')
   threshold(@Auth() a: AuthContext) {

@@ -184,15 +184,34 @@ function about(type: string, id: string): SQL {
   return sql``;
 }
 
+/**
+ * Who reads what (QA round 2, issue 22). Whoever manages the organization's settings (the Super
+ * Admin, an Institute Administrator) reads everything. Anyone else reads only their own campus or
+ * campuses: never an organization-wide entry. Incident entries follow the incident's own privacy:
+ * its reporter, its assigned reviewer and whoever manages incidents.
+ */
+const fullAudit = (a: AuthContext) => a.permissions.has('settings:manage');
+
+const readable = (a: AuthContext): SQL => {
+  const parts: SQL[] = [sql`true`];
+  // Inside a campus the database already hides other campuses; this drops organization-wide rows.
+  if (!fullAudit(a)) parts.push(sql`l.campus_id is not null`);
+  if (!a.permissions.has('incidents:manage'))
+    parts.push(sql`(l.entity_type is distinct from 'incident' or exists (
+      select 1 from incidents i where i.id::text = l.entity_id
+        and (i.reporter_user_id = ${a.userId} or i.reviewer_user_id = ${a.userId})))`);
+  return sql.join(parts, sql` and `);
+};
+
 /** Read-only. The audit table has no update or delete grant, and this controller has no write route. */
 @Controller('audit')
 export class AuditController {
   constructor(@Inject(Db) private readonly db: Db) {}
 
   /** One page, newest first, plus one extra row so the caller knows whether there is a next page. */
-  private rows(tx: Tx, f: Filters) {
+  private rows(tx: Tx, auth: AuthContext, f: Filters) {
     const [beforeAt, beforeId] = f.before?.split('|') ?? [];
-    return tx.execute<Raw>(sql`${SELECT} where true
+    return tx.execute<Raw>(sql`${SELECT} where ${readable(auth)}
       ${f.action ? sql`and l.action like ${`${f.action}%`}` : sql``}
       ${f.entityType ? sql`and l.entity_type = ${f.entityType}` : sql``}
       ${f.entityId ? sql`and l.entity_id = ${f.entityId}` : sql``}
@@ -210,7 +229,7 @@ export class AuditController {
   list(@Auth() auth: AuthContext, @Query() raw: unknown) {
     const f = q.parse(raw);
     return this.db.withTenant(tenantCtx(actorOf(auth)), async (tx) =>
-      (await this.rows(tx, f)).rows.slice(0, f.limit).map(shape),
+      (await this.rows(tx, auth, f)).rows.slice(0, f.limit).map(shape),
     );
   }
 
@@ -220,7 +239,7 @@ export class AuditController {
   log(@Auth() auth: AuthContext, @Query() raw: unknown) {
     const f = q.parse(raw);
     return this.db.withTenant(tenantCtx(actorOf(auth)), async (tx) => {
-      const all = (await this.rows(tx, f)).rows;
+      const all = (await this.rows(tx, auth, f)).rows;
       const rows = all.slice(0, f.limit).map(shape);
       const last = rows.at(-1);
       // People who changed something (signing in alone does not count, or every student would
@@ -229,11 +248,13 @@ export class AuditController {
       const actors = (
         await tx.execute<{ id: string; name: string }>(sql`
           select u.id, u.display_name as name from audit_log l join users u on u.id = l.actor_user_id
-          where l.at > now() - interval '180 days' and l.action not like 'auth.%'
+          where l.at > now() - interval '180 days' and l.action not like 'auth.%' and ${readable(auth)}
           group by u.id, u.display_name order by max(l.at) desc limit 300`)
       ).rows;
       return {
         rows,
+        /** What this reader is shown, so the page can say so. */
+        scope: fullAudit(auth) ? ('organization' as const) : ('campus' as const),
         next: all.length > f.limit && last ? `${last.at}|${last.id}` : null,
         areas: [
           ...AREAS.map(({ key, label }) => ({ key, label })),
@@ -253,8 +274,8 @@ export class AuditController {
     return this.db.withTenant(tenantCtx(actorOf(auth)), async (tx) =>
       (
         await tx.execute<Raw>(sql`${SELECT}
-          where (l.entity_type = ${t} and l.entity_id = ${i})
-          ${about(t, i)}
+          where ((l.entity_type = ${t} and l.entity_id = ${i})
+          ${about(t, i)}) and ${readable(auth)}
           order by l.at desc, l.id desc limit 100`)
       ).rows.map(shape),
     );

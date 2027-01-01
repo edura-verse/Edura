@@ -32,8 +32,6 @@ export interface CampusLocation {
   requireWifi: boolean;
   staffArriveBy: string | null;
   lateGraceMin: number;
-  schoolStarts: string | null;
-  schoolEnds: string | null;
 }
 
 export interface CampusRow {
@@ -194,8 +192,6 @@ export class CampusesService {
           requireWifi: campuses.requireWifi,
           staffArriveBy: campuses.staffArriveBy,
           lateGraceMin: campuses.lateGraceMin,
-          schoolStarts: campuses.schoolStarts,
-          schoolEnds: campuses.schoolEnds,
         })
         .from(campuses)
         .orderBy(campuses.createdAt),

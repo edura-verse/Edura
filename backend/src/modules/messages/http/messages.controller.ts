@@ -1,12 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
   Inject,
   Param,
   Post,
+  Put,
   Query,
   Res,
 } from '@nestjs/common';
@@ -28,6 +30,26 @@ const HEARTBEAT_MS = 20_000; // under the API's 30 s socket timeout and Next's p
 const STREAM_MS = 5 * 60_000;
 const id = z.string().uuid();
 const body = z.string().trim().min(1).max(4000);
+const to = { campusId: id.optional() };
+/** `kind` left out means a role, as the first version of this screen sent it. */
+const audience = z.preprocess(
+  (v) => (v && typeof v === 'object' && !('kind' in v) ? { ...v, kind: 'role' } : v),
+  z.discriminatedUnion('kind', [
+    z.object({ ...to, kind: z.literal('role'), roleId: id }),
+    z.object({ ...to, kind: z.enum(['staff', 'guardians', 'students']) }),
+    z.object({ ...to, kind: z.enum(['class', 'class_guardians']), classId: id }),
+    z.object({
+      ...to,
+      kind: z.enum(['year', 'year_guardians']),
+      year: z.string().trim().min(1).max(100),
+    }),
+    z.object({ ...to, kind: z.literal('group'), groupId: id }),
+  ]),
+);
+const group = z.object({
+  name: z.string().trim().min(1).max(60),
+  userIds: z.array(id).max(1000),
+});
 /** A message: text, a file I uploaded (the text is then its caption), or both. */
 const message = z
   .object({ body: z.string().trim().max(4000).default(''), fileId: id.optional() })
@@ -129,6 +151,13 @@ export class MessagesController {
     return serve(reply, range, await this.svc.file(actorOf(a), id.parse(fid)));
   }
 
+  /** What this server can do, so the screen offers only that (QA round 2, issue 26). */
+  @SessionOnly()
+  @Get('abilities')
+  abilities() {
+    return this.svc.abilities();
+  }
+
   @SessionOnly()
   @Get('recipients')
   recipients(@Auth() a: AuthContext, @Query('q') q?: string) {
@@ -217,19 +246,54 @@ export class MessagesController {
     await this.svc.typing(actorOf(a), id.parse(tid));
   }
 
-  /** Roles and campuses I can message as a group (both empty unless I run a campus or more). */
+  /** What I can send one message to (nothing for students and guardians). */
   @SessionOnly()
   @Get('broadcast/options')
   broadcastOptions(@Auth() a: AuthContext) {
     return this.svc.broadcastOptions(actorOf(a));
   }
 
+  /** How many people a choice reaches, before anything is sent. */
+  @SessionOnly()
+  @Post('broadcast/preview')
+  @HttpCode(200)
+  preview(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.svc.preview(actorOf(a), audience.parse(raw));
+  }
+
   @SessionOnly()
   @Post('broadcast')
   @HttpCode(201)
   broadcast(@Auth() a: AuthContext, @Body() raw: unknown) {
-    const b = z.object({ roleId: id, campusId: id.optional(), body }).parse(raw);
-    return this.svc.broadcast(actorOf(a), b.roleId, b.campusId, b.body);
+    const to = audience.parse(raw);
+    return this.svc.broadcast(actorOf(a), to, z.object({ body }).parse(raw).body);
+  }
+
+  /** My own lists of people. */
+  @SessionOnly()
+  @Get('groups')
+  groups(@Auth() a: AuthContext) {
+    return this.svc.groups(actorOf(a));
+  }
+
+  @SessionOnly()
+  @Post('groups')
+  @HttpCode(201)
+  addGroup(@Auth() a: AuthContext, @Body() raw: unknown) {
+    return this.svc.saveGroup(actorOf(a), group.parse(raw));
+  }
+
+  @SessionOnly()
+  @Put('groups/:groupId')
+  setGroup(@Auth() a: AuthContext, @Param('groupId') gid: string, @Body() raw: unknown) {
+    return this.svc.saveGroup(actorOf(a), group.parse(raw), id.parse(gid));
+  }
+
+  @SessionOnly()
+  @Delete('groups/:groupId')
+  @HttpCode(204)
+  async removeGroup(@Auth() a: AuthContext, @Param('groupId') gid: string) {
+    await this.svc.deleteGroup(actorOf(a), id.parse(gid));
   }
 
   /** Super admin only: every conversation in the organization (spec §6). Each call is audited. */

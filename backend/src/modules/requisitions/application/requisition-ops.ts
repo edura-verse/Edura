@@ -42,7 +42,7 @@ export async function applyRequisitionDecision(
     kind: 'announcement',
     title: `Requisition ${to}`,
     body: `${r.title}${to === 'rejected' && reason ? `: ${reason}` : ''}`,
-    link: '/requisitions',
+    link: '/approvals',
     campusId: r.campus,
   });
 }

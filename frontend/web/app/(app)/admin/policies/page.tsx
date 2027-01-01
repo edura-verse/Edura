@@ -1,41 +1,70 @@
 import { fmtDay } from '../../../../lib/format';
-import { apiGet, requirePermission } from '../../../../lib/session';
-import { Card, PageHead } from '../../ui';
+import { apiGet, requireSession } from '../../../../lib/session';
+import { Card, PageHead, Pill } from '../../ui';
+import { type Policy, PolicyActions, PolicyForm, type Role } from './policy-forms';
 
 export const metadata = { title: 'Policies' };
 
-interface Policy {
-  id: string;
-  title: string;
-  body: string;
-  createdAt: string;
+interface List {
+  /** May add, replace and remove policies. */
+  manage: boolean;
+  roles: Role[];
+  policies: Policy[];
 }
 
-/** os-s10: the policy documents head office copied into this institute. */
+/** The institute's policy documents: its own, and copies head office shared. */
 export default async function Policies() {
-  await requirePermission('settings:read');
-  const list = (await apiGet<Policy[]>('/policies')) ?? [];
+  await requireSession();
+  const data = (await apiGet<List>('/policies')) ?? { manage: false, roles: [], policies: [] };
+  const name = new Map(data.roles.map((r) => [r.key, r.name]));
   return (
     <div className="stack narrow-page">
       <PageHead
         title="Policies"
-        sub="Policy documents your head office shared with this institute, for example the conduct, fee or attendance policy."
+        sub="The school's policy documents, for example the conduct, fee or attendance policy."
       />
-      {!list.length && (
-        <p className="empty-state card">
-          Head office has not shared any policy with this institute yet.
-        </p>
+      {!data.policies.length && (
+        <div className="empty-state card">
+          <h2>No policies yet</h2>
+          <p>
+            {data.manage
+              ? 'Add one: write it here, or attach a PDF or Word file.'
+              : 'Nothing has been shared with you.'}
+          </p>
+        </div>
       )}
-      {list.map((p) => (
+      {data.policies.map((p) => (
         <Card key={p.id} title={p.title}>
-          <p className="hint">Received {fmtDay(p.createdAt)}</p>
-          <div>
-            {p.body.split(/\n{2,}/).map((para) => (
-              <p key={para}>{para}</p>
-            ))}
+          <div className="stack-sm">
+            <p className="row wrap">
+              <span className="hint">
+                Version {p.version} · {fmtDay(p.createdAt)}
+              </span>
+              {data.manage &&
+                (p.roles.length ? (
+                  p.roles.map((k) => <Pill key={k}>{name.get(k) ?? k}</Pill>)
+                ) : (
+                  <Pill>All staff</Pill>
+                ))}
+            </p>
+            {p.body && <p className="policy-text">{p.body}</p>}
+            {p.fileName && (
+              <p>
+                <a className="btn small secondary" href={`/api/policies/${p.id}/file`} download>
+                  Open file
+                </a>{' '}
+                <span className="hint">{p.fileName}</span>
+              </p>
+            )}
+            {data.manage && <PolicyActions policy={p} roles={data.roles} />}
           </div>
         </Card>
       ))}
+      {data.manage && (
+        <Card title="Add a policy">
+          <PolicyForm roles={data.roles} />
+        </Card>
+      )}
     </div>
   );
 }

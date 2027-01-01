@@ -137,7 +137,6 @@ Every error is `application/problem+json` (RFC 9457):
 | `APPROVAL_NOT_ELIGIBLE` | 403 | `PERMISSION_DENIED` | You are not an approver for the current step of this request |
 | `APPROVAL_SAME_APPROVER` | 403 | `PERMISSION_DENIED` | Each step needs a different approver; you already approved an earlier step |
 | `JOB_KIND_UNKNOWN` | 400 | `INVALID_ARGUMENT` | That kind of background task is not registered |
-| `JOB_NOT_RETRYABLE` | 409 | `FAILED_PRECONDITION` | Only a failed or dead task can be retried |
 | `PROVIDER_SECRETS_NOT_CONFIGURED` | 503 | `UNAVAILABLE` | Provider credentials cannot be stored: the server has no secrets key |
 | `WEBHOOK_SIGNATURE_INVALID` | 401 | `UNAUTHENTICATED` | The webhook signature is not valid |
 | `WEBHOOK_TOO_OLD` | 400 | `INVALID_ARGUMENT` | The webhook is outside the allowed time window |
@@ -262,7 +261,7 @@ Every error is `application/problem+json` (RFC 9457):
 | `COMMS_TEMPLATE_INVALID` | 400 | `INVALID_ARGUMENT` | The message template is not valid |
 | `COMMS_NO_RECIPIENTS` | 400 | `INVALID_ARGUMENT` | The audience has nobody in it |
 | `COMMS_CHANNEL_NOT_READY` | 409 | `FAILED_PRECONDITION` | A chosen channel is not set up and switched on |
-| `COMMS_SANDBOX_REFUSED` | 403 | `PERMISSION_DENIED` | The sandbox provider cannot be used in production |
+| `COMMS_SANDBOX_REFUSED` | 403 | `PERMISSION_DENIED` | Test mode cannot be used on the live service |
 | `COMMS_CAMPAIGN_STATE` | 409 | `FAILED_PRECONDITION` | That change is not allowed from the campaign’s current status |
 | `MEETING_LOCKED` | 403 | `PERMISSION_DENIED` | The teacher has locked this meeting |
 | `MEETING_NOT_IN_ROOM` | 409 | `FAILED_PRECONDITION` | Join the meeting before doing this |

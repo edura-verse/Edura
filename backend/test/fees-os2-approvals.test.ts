@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ALL_CAMPUSES } from '../src/platform/db/db.js';
 import { addMember, PASSWORD, seedTenant, type Tenant } from './fixtures.js';
 import { harness } from './harness.js';
+import { resetRule, saveRule } from './saved-rule.js';
 
 type H = Awaited<ReturnType<typeof harness>>;
 let h: H;
@@ -10,6 +12,7 @@ let owner: string;
 let clerk: string;
 let boss: string;
 const uuid = () => crypto.randomUUID();
+const inT = () => ({ tenantId: T.institutionId, actorUserId: T.ownerUserId, campus: ALL_CAMPUSES });
 const raw = <R>(fn: Parameters<H['db']['withPlatform']>[1]) =>
   h.db.withPlatform({ actor: 't', action: 't', reason: 't' }, fn as never) as Promise<R>;
 const FEES = ['fees:read', 'fees:manage', 'finance:read', 'finance:manage'] as const;
@@ -141,14 +144,10 @@ describe('fee approvals through the engine', () => {
     expect(await refunds(v.id)).toBe(0);
   }, 60_000);
 
-  it('above PKR 50,000 a second step needs an approvals:manage holder', async () => {
+  it('a refund of any size is one finance decision: no amount is chosen for the school', async () => {
     const { v } = await paidVoucher(100_000);
     const r = await refund(clerk, v.id, 6_000_000);
-    const ap = await approvalOf('fee_refund', r.id);
-    await h.ok(decide(boss, ap, 'approve')); // step 1 (finance:manage)
-    expect(await refunds(v.id)).toBe(0); // still waiting
-    expect((await decide(boss, ap, 'approve')).statusCode).toBeGreaterThanOrEqual(400); // boss cannot do step 2
-    await h.ok(decide(owner, ap, 'approve')); // owner holds approvals:manage
+    await h.ok(decide(boss, await approvalOf('fee_refund', r.id), 'approve'));
     expect(await refunds(v.id)).toBe(1);
   }, 60_000);
 
@@ -235,8 +234,8 @@ describe('fee approvals through the engine', () => {
 
   it('when the institute switches approval off for refunds, they are recorded at once', async () => {
     const { v, balance } = await paidVoucher(1000);
-    await h.ok(
-      h.call('PUT', '/approvals/rules/fee_refund', owner, {
+    await h.db.withTenant(inT(), (tx) =>
+      saveRule(tx, T.institutionId, T.ownerUserId, 'fee_refund', {
         steps: [{ permission: 'finance:manage' }],
         active: false,
       }),
@@ -247,7 +246,7 @@ describe('fee approvals through the engine', () => {
       expect(await refunds(v.id)).toBe(1);
       expect(await balance()).toBe(30_000);
     } finally {
-      await h.ok(h.call('DELETE', '/approvals/rules/fee_refund', owner));
+      await h.db.withTenant(inT(), (tx) => resetRule(tx, 'fee_refund'));
     }
     // Back on: waits again.
     expect((await refund(clerk, v.id, 10_000)).status).toBe('pending');

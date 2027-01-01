@@ -12,7 +12,7 @@ import '../results/leaderboard.dart' show rowsOf;
 
 /// Approvals (GET /approvals): what is waiting for your decision, what you asked for, and what was
 /// decided. The website's Approvals page, on the phone: list, one request with its timeline, then
-/// Approve or Reject (a reason is required) and Withdraw. Approval Rules and Background Tasks stay on
+/// Approve or Reject (a reason is required) and Withdraw. Everything else stays on
 /// the website. The backend decides who may do what; the app only shows what it allows.
 typedef Json = Map<String, dynamic>;
 

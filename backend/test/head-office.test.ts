@@ -319,9 +319,13 @@ describe('shared library: copies, so tenancy stays strict', () => {
       200,
     );
     expect(again).toMatchObject({ copied: false, alreadyCopied: true });
-    const seen = await h.ok<{ title: string }[]>(h.call('GET', '/policies', I2.cookie));
+    const { policies: seen } = await h.ok<{ policies: { title: string }[] }>(
+      h.call('GET', '/policies', I2.cookie),
+    );
     expect(seen.map((p) => p.title)).toEqual(['Code of conduct']);
-    expect(await h.ok<unknown[]>(h.call('GET', '/policies', I1.cookie))).toHaveLength(0);
+    expect(
+      (await h.ok<{ policies: unknown[] }>(h.call('GET', '/policies', I1.cookie))).policies,
+    ).toHaveLength(0);
     const rows = await asPlatform(h, (tx) =>
       tx.execute<{ n: number }>(sql`select count(*)::int as n from institute_policies`),
     );

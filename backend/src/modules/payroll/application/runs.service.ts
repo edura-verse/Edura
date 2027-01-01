@@ -614,7 +614,7 @@ export class PayrollRunsService extends TenantService {
       ).rows;
       const net = Number(run.net_minor);
       const summary = `${run.kind === 'adjustment' ? 'Payroll correction' : 'Payroll'} ${periodLabel(run.period)} · ${c?.name ?? ''} · ${run.staff_count} staff · net ${pkr(net)}`;
-      // The institute may have switched approval off for payroll runs (Approval Rules): then the
+      // The institute may have switched approval off for payroll runs (a saved rule): then the
       // submitter's own submission is the decision.
       const request = (await isApprovalRequired(tx, 'payroll_run'))
         ? await requestApproval(tx, a, {

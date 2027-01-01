@@ -7,15 +7,13 @@ import {
   Inject,
   Param,
   Post,
-  Put,
   Query,
   Res,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Auth, type AuthContext, RequirePermission, SessionOnly } from '../authz/access.js';
+import { Auth, type AuthContext, SessionOnly } from '../authz/access.js';
 import { actorOf } from '../authz/actor.js';
-import { PERMISSIONS } from '../authz/permissions.js';
 import { type ExportColumn, sendExport } from '../export/table-export.js';
 import { parseList } from '../http/list-query.js';
 import { APPROVAL_LIST, ApprovalsService, type ApprovalView } from './approvals.service.js';
@@ -72,31 +70,6 @@ export class ApprovalsController {
   }
 
   // Static routes before ':id'.
-  @RequirePermission('approvals:manage')
-  @Get('rules')
-  rules(@Auth() a: AuthContext) {
-    return this.svc.rules(actor(a));
-  }
-
-  /** Every permission a step may name (for the Approval Rules form). */
-  @RequirePermission('approvals:manage')
-  @Get('rules/permissions')
-  permissions() {
-    return PERMISSIONS;
-  }
-
-  @RequirePermission('approvals:manage')
-  @Put('rules/:kind')
-  saveRule(@Auth() a: AuthContext, @Param('kind') kind: string, @Body() raw: unknown) {
-    return this.svc.saveRule(actor(a), kind, raw);
-  }
-
-  @RequirePermission('approvals:manage')
-  @Delete('rules/:kind')
-  resetRule(@Auth() a: AuthContext, @Param('kind') kind: string) {
-    return this.svc.resetRule(actor(a), kind);
-  }
-
   @SessionOnly()
   @Get('delegations')
   delegations(@Auth() a: AuthContext) {

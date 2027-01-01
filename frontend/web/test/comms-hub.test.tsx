@@ -37,8 +37,8 @@ it('a delivery state is always words: delivered, failed, unknown', () => {
 
 it('the sandbox banner says nothing is really sent', () => {
   render(<SandboxBanner />);
-  expect(screen.getByRole('status').textContent).toContain('SANDBOX');
-  expect(screen.getByRole('status').textContent).toContain('Nothing is sent');
+  expect(screen.getByRole('status').textContent).toContain('Test mode');
+  expect(screen.getByRole('status').textContent).toContain('nothing is sent');
 });
 
 it('preferences: each outside channel is a switch, with the reason when it cannot work', () => {

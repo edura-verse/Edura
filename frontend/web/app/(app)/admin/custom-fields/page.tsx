@@ -1,6 +1,6 @@
 import { apiGet, requirePermission } from '../../../../lib/session';
-import { DataForm } from '../../kit';
 import { Card, PageHead } from '../../ui';
+import { AddField } from './add-field';
 import { FieldList, type Row } from './field-list';
 
 export const metadata = { title: 'Custom Fields' };
@@ -25,35 +25,7 @@ export default async function CustomFieldsPage() {
         <Card key={audience} title={title}>
           <FieldList rows={lists[i] ?? []} />
           <h3>Add a field</h3>
-          <DataForm
-            endpoint="/custom-fields"
-            extra={{ audience }}
-            submit="Add field"
-            fields={[
-              { name: 'label', label: 'Name', required: true, maxLength: 60 },
-              {
-                name: 'type',
-                label: 'Type',
-                type: 'select',
-                required: true,
-                options: [
-                  { value: 'text', label: 'Text' },
-                  { value: 'number', label: 'Number' },
-                  { value: 'date', label: 'Date' },
-                  { value: 'boolean', label: 'Yes / No' },
-                  { value: 'choice', label: 'Choice from a list' },
-                ],
-              },
-              {
-                name: 'optionsText',
-                label: 'Choices',
-                type: 'textarea',
-                maxLength: 3000,
-                hint: 'Only for a choice: one per line, at least two.',
-              },
-              { name: 'required', label: 'Must be filled in', type: 'checkbox' },
-            ]}
-          />
+          <AddField audience={audience} />
         </Card>
       ))}
     </div>

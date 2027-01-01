@@ -1146,7 +1146,7 @@ describe('providers and the sandbox', () => {
       )
     ).channels.find((c) => c.channel === 'email');
     expect(email?.ready).toBe(false);
-    expect(email?.problem).toContain('api key');
+    expect(email?.problem).toBe('The Resend API key has not been entered.');
     // A campaign on a channel that is not ready is refused with the reason.
     const r = await campaign({ channels: ['email'] });
     expect(r.statusCode).toBe(409);
@@ -1183,6 +1183,13 @@ describe('providers and the sandbox', () => {
     await expect(
       prod.save(actor, 'sms', { provider: 'sandbox', enabled: false }),
     ).rejects.toMatchObject({ code: 'COMMS_SANDBOX_REFUSED' });
+    // With no SMS service to choose, the screen says so instead of offering a switch (QA issue 28).
+    const live = await prod.list(actor);
+    expect(live.channels.find((c) => c.channel === 'sms')).toMatchObject({
+      options: [],
+      ready: false,
+      problem: 'Edura cannot send SMS yet, so SMS messages are not delivered.',
+    });
     await h.ok(setSandbox('sms'), 204);
     const opts = await h.ok<{ channels: { channel: string; sandbox: boolean; ready: boolean }[] }>(
       h.call('GET', '/communications/options', h.adminA),

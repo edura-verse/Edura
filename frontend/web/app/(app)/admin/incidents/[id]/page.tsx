@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, can, requirePermission } from '../../../../../lib/session';
 import { DataForm } from '../../../kit';
+import { personChoices } from '../../../person-choices';
 import { Card, opts, PageHead, Pill } from '../../../ui';
 
 export const metadata = { title: 'Incident' };
@@ -76,13 +77,9 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
                 {
                   name: 'reviewerUserId',
                   label: 'Staff member',
-                  type: 'select',
+                  type: 'search',
                   required: true,
-                  options: opts(
-                    staff,
-                    (p) => p.id,
-                    (p) => p.name,
-                  ),
+                  options: personChoices(staff),
                 },
               ]}
             />

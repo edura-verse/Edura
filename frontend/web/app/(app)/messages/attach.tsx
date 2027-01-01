@@ -106,12 +106,25 @@ export function Composer({ id, to }: { id?: string; to?: string }) {
   const [touch, setTouch] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [rec, setRec] = useState<number | null>(null); // seconds recorded, while recording
+  // Whether this server can take files at all: off, the buttons say so instead of failing.
+  const [files, setFiles] = useState(true);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const recorder = useRef<{ r: MediaRecorder; start: number; keep: boolean } | null>(null);
   const seq = useRef(0);
   const typedAt = useRef(0);
 
   useEffect(() => setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false), []);
+  useEffect(() => {
+    let gone = false;
+    Promise.resolve()
+      .then(() => fetch('/api/messages/abilities', { credentials: 'same-origin' }))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((a: { files?: boolean } | null) => !gone && a?.files === false && setFiles(false))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, []);
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) =>
@@ -152,7 +165,7 @@ export function Composer({ id, to }: { id?: string; to?: string }) {
       setErr(
         data.code === 'AUTHZ_PERMISSION_DENIED' && thread
           ? 'You can no longer send messages to this person, but you can still read this conversation.'
-          : messageFor(data.code, OWN),
+          : `That message did not send. ${messageFor(data.code, OWN)} What you wrote is still here.`,
       );
       return null;
     }
@@ -294,6 +307,12 @@ export function Composer({ id, to }: { id?: string; to?: string }) {
 
   return (
     <>
+      {!files && (
+        <p className={s.off} id="files-off">
+          File sending is not set up on this server, so you cannot attach files or record voice
+          messages. Ask your Edura administrator to set up file storage.
+        </p>
+      )}
       {err && (
         <p role="alert" className={s.err}>
           {err}
@@ -372,7 +391,9 @@ export function Composer({ id, to }: { id?: string; to?: string }) {
               aria-label="Attach"
               aria-haspopup="menu"
               aria-expanded={menu}
-              disabled={sending}
+              aria-describedby={files ? undefined : 'files-off'}
+              title={files ? undefined : 'File sending is not set up on this server'}
+              disabled={sending || !files}
               onClick={(e) => {
                 e.stopPropagation();
                 setMenu((m) => !m);
@@ -445,7 +466,9 @@ export function Composer({ id, to }: { id?: string; to?: string }) {
               type="button"
               className={s.send}
               aria-label="Record voice message"
-              disabled={busy}
+              aria-describedby={files ? undefined : 'files-off'}
+              title={files ? undefined : 'File sending is not set up on this server'}
+              disabled={busy || !files}
               onClick={() => void startVoice()}
             >
               <Glyph name="mic" />

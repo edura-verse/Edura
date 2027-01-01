@@ -34,7 +34,7 @@ export class PermanentJobError extends Error {}
 export type JobHandler<P = unknown> = (ctx: JobContext<P>) => Promise<void>;
 
 export interface JobOptions<P = unknown> {
-  /** Shown on the Background Tasks page. Default: the kind. */
+  /** What the task is called. Default: the kind. */
   title?: string;
   /** Validates the payload when the job is enqueued and again when it runs. */
   payload?: z.ZodType<P>;

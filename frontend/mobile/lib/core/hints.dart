@@ -47,22 +47,6 @@ class Hints {
   /// attendance.take
   static const attendanceTake = 'Opens the attendance register to mark today\'s attendance.';
 
-  /// attendance.mark.present
-  static const attendanceMarkPresent = 'Marks the student present.';
-
-  /// attendance.mark.late
-  static const attendanceMarkLate = 'Marks the student late. Late counts as attended.';
-
-  /// attendance.mark.absent
-  static const attendanceMarkAbsent = 'Marks the student absent.';
-
-  /// attendance.mark.leave
-  static const attendanceMarkLeave = 'Marks the student on leave: an approved absence.';
-
-  /// attendance.subject.save (with ⓘ)
-  static const attendanceSubjectSave =
-      'Saves this lesson\'s marks; you can change them later. When this is the class teacher\'s lesson (or, failing that, the day\'s first lesson) it also saves the class\'s full-day attendance, and asks you to confirm first.';
-
   /// attendance.staff.check_in
   static const attendanceStaffCheckIn = 'Records that you have arrived today, with the time.';
 
@@ -118,6 +102,13 @@ class Hints {
 
   /// students.import.add
   static const studentsImportAdd = 'Adds everyone in the file who passed the check.';
+
+  /// students.import.failed
+  static const studentsImportFailed =
+      'Saves the rows that were left out, each with its reason, to correct and upload again.';
+
+  /// students.import.quotes
+  static const studentsImportQuotes = 'Opens the quotes for the students who are waiting for payment.';
 
   /// students.import.passwords (with ⓘ)
   static const studentsImportPasswords =

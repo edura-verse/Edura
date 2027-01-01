@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
+import { Combobox } from '../../combobox';
+import { personChoices } from '../person-choices';
 
 interface Option {
   id: string;
@@ -32,6 +34,8 @@ export function AwardForm({ studentId }: { studentId?: string }) {
       .catch(() => setCourses([]));
   }, [studentId]);
   useEffect(() => {
+    // A student of the last course is not a choice in the next one.
+    setStudent((s) => (studentId ? s : ''));
     if (!courseId) return setStudents([]);
     void fetch(`/api/courses/${courseId}`, { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : { students: [] }))
@@ -39,7 +43,7 @@ export function AwardForm({ studentId }: { studentId?: string }) {
         setStudents(c.students.map((s) => ({ id: s.userId, name: s.name }))),
       )
       .catch(() => setStudents([]));
-  }, [courseId]);
+  }, [courseId, studentId]);
 
   return (
     <section className="card quiz-form">
@@ -80,16 +84,17 @@ export function AwardForm({ studentId }: { studentId?: string }) {
                   ))}
                 </select>
               </label>
+              {/* biome-ignore lint/a11y/noLabelWithoutControl: the picker inside is the control */}
               <label>
                 Student
-                <select required value={student} onChange={(e) => setStudent(e.target.value)}>
-                  <option value="">Choose a student…</option>
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                {/* A new course means a new list: the key starts the picker again. */}
+                <Combobox
+                  key={`${courseId}-${students.length}`}
+                  required
+                  options={personChoices(students)}
+                  placeholder="Type a student's name"
+                  onChange={([id]) => setStudent(id ?? '')}
+                />
               </label>
             </>
           )}

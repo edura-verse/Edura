@@ -28,8 +28,8 @@ export default async function PayPage({ params }: { params: Promise<{ intentId: 
     <div className="stack narrow-page">
       {i.sandbox && (
         <p role="note" className="alert">
-          <strong>SANDBOX.</strong> This is a test payment page. No real money moves, and it is only
-          available in testing environments.
+          <strong>Test mode:</strong> this is a test payment page. No real money moves, and it is
+          only available in testing environments.
         </p>
       )}
       <section className="card card-body stack-sm">

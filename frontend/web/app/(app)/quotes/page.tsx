@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { fmtDate, pkr } from '../../../lib/format';
 import { apiGet, requirePermission } from '../../../lib/session';
 import { Icon } from '../../icons';
+import { ActionButton } from '../kit';
 import { type Owed, TrialOwedCard } from '../trial-owed';
 import { PageHead, Table } from '../ui';
 import { QUOTE_STATUS, type Quote } from './quote-types';
@@ -10,10 +11,12 @@ export const metadata = { title: 'Quotes' };
 
 export default async function QuotesPage() {
   const session = await requirePermission('people:manage');
-  const [quotes, owed] = await Promise.all([
+  const [quotes, owed, unquoted] = await Promise.all([
     apiGet<Quote[]>('/quotes').then((r) => r ?? []),
     apiGet<Owed[]>('/quotes/trial-owed').then((r) => r ?? []),
+    apiGet<{ userIds: string[] }[]>('/quotes/waiting').then((r) => r ?? []),
   ]);
+  const stuck = unquoted.reduce((n, c) => n + c.userIds.length, 0);
   const owner = session.roles.includes('owner');
   const waiting = quotes.filter((q) => q.status === 'awaiting_owner').length;
   return (
@@ -31,6 +34,14 @@ export default async function QuotesPage() {
         <p className="notice">
           {waiting} quote{waiting === 1 ? ' is' : 's are'} waiting for your approval before going to
           Edura.
+        </p>
+      )}
+      {stuck > 0 && (
+        <p className="notice">
+          <span>
+            {stuck} student{stuck === 1 ? ' is' : 's are'} waiting for payment and on no quote.
+          </span>{' '}
+          <ActionButton label="Create quote" endpoint="/quotes/waiting" />
         </p>
       )}
       {owed.length > 0 && <TrialOwedCard owed={owed} />}

@@ -428,7 +428,7 @@ export const ERROR_CATALOG = {
   COMMS_CHANNEL_NOT_READY: { status: 409, title: 'A chosen channel is not set up and switched on' }, // os-s6
   COMMS_SANDBOX_REFUSED: {
     status: 403,
-    title: 'The sandbox provider cannot be used in production',
+    title: 'Test mode cannot be used on the live service',
   }, // os-s6
   COMMS_CAMPAIGN_STATE: {
     status: 409,
@@ -497,7 +497,6 @@ export const ERROR_CATALOG = {
     title: 'Each step needs a different approver; you already approved an earlier step',
   }, // os-s1
   JOB_KIND_UNKNOWN: { status: 400, title: 'That kind of background task is not registered' }, // os-s1
-  JOB_NOT_RETRYABLE: { status: 409, title: 'Only a failed or dead task can be retried' }, // os-s1
   PROVIDER_SECRETS_NOT_CONFIGURED: {
     status: 503,
     title: 'Provider credentials cannot be stored: the server has no secrets key',

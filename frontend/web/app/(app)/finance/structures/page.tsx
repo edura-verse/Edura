@@ -1,6 +1,7 @@
 import { pkr, todayPk } from '../../../../lib/format';
 import { apiClasses, apiGet, can, requirePermission } from '../../../../lib/session';
 import { ActionButton, DataForm } from '../../kit';
+import { personChoices } from '../../person-choices';
 import { campusCol, opts, PageHead, Pill, SideCard, Table } from '../../ui';
 
 export const metadata = { title: 'Fee Structures' };
@@ -113,12 +114,8 @@ export default async function Structures() {
                   {
                     name: 'studentUserId',
                     label: 'or one student',
-                    type: 'select',
-                    options: opts(
-                      students ?? [],
-                      (c) => c.userId,
-                      (c) => c.name,
-                    ),
+                    type: 'search',
+                    options: personChoices(students ?? []),
                   },
                 ]}
               />

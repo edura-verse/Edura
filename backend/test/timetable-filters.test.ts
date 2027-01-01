@@ -88,3 +88,15 @@ describe('timetable filters combine', () => {
     expect(await count({})).toBe(0);
   });
 });
+
+describe('the bell times', () => {
+  it('a student reads them (their timetable is drawn from them) but cannot change them', async () => {
+    const k = await h.student(h.adminA);
+    const me = await h.signIn({ school: h.A.slug, username: k.username }, k.tempPassword);
+    const periods = await h.ok<{ id: string }[]>(h.call('GET', '/timetable/periods', me));
+    expect(periods.map((p) => p.id)).toEqual(expect.arrayContaining([ids.p1, ids.p2]));
+    const add = { periodNo: 23, name: 'F3', startsAt: '07:00', endsAt: '07:30' };
+    expect((await h.call('POST', '/timetable/periods', me, add)).statusCode).toBe(403);
+    expect((await h.call('GET', '/timetable/view?classId=' + ids.c1, me)).statusCode).toBe(403);
+  });
+});

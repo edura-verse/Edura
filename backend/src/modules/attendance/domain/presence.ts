@@ -75,8 +75,3 @@ export function lateness(localTime: string, arriveBy: string | null, graceMin: n
   if (over <= graceMin * 60) return { late: false, minutes: 0 };
   return { late: true, minutes: Math.floor(over / 60) };
 }
-
-/** Phones and tablets by user agent. iPadOS "desktop" Safari is caught by the page's touch report. */
-export function isPhoneUa(ua: string | undefined | null): boolean {
-  return /Mobi|Android|iPhone|iPad|iPod|Tablet|Silk|Kindle|Opera Mini|IEMobile/i.test(ua ?? '');
-}
