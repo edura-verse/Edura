@@ -20,6 +20,7 @@ import {
   INPUTS,
   type Inputs,
   isKind,
+  isQuestionKind,
   KIND_LABEL,
   type Kind,
   LONG_KINDS,
@@ -39,6 +40,7 @@ import { buildPrompt, buildRegenerate, type Prompt, repair } from '../domain/pro
 import { clean } from '../domain/scrub.js';
 import { promptOf, similarInBank } from './bank.js';
 import { AiSettingsService } from './settings.service.js';
+import { readSource } from './source.js';
 
 const MINUTE = 60_000;
 /** A queued or running generation this old was lost (restart, crash): shown as failed, can be retried. */
@@ -70,6 +72,13 @@ type Row = {
 };
 const COLS = sql`id, kind, title, status, inputs, output, error_code, error_message, model, created_at::text, updated_at::text, owner_user_id`;
 
+/** A PDF's text stays on the server: the page asks for a running draft every few seconds. */
+function withoutText(inputs: Record<string, unknown>) {
+  if (!inputs.source) return inputs;
+  const { text: _, ...source } = inputs.source as Record<string, unknown>;
+  return { ...inputs, source };
+}
+
 /** What a client sees. Always carries the label; `output` only once the run is done. */
 const view = (r: Row, full = true) => ({
   id: r.id,
@@ -82,7 +91,7 @@ const view = (r: Row, full = true) => ({
   errorMessage: r.error_message,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
-  ...(full ? { inputs: r.inputs, output: r.output } : {}),
+  ...(full ? { inputs: withoutText(r.inputs), output: r.output } : {}),
 });
 
 /** A refusal from the AI service -> the error a person is shown. */
@@ -150,6 +159,8 @@ export const activeGenerationService = () => latest;
 export class GenerationService extends TenantService {
   private readonly log = new Logger('ai-tools');
   private readonly perUser: RateLimiter;
+  /** Reading a PDF costs the server time even though no model is asked. */
+  private readonly perReader: RateLimiter;
   private readonly inflight = new Map<string, Promise<unknown>>();
   private readonly nameCache = new Map<string, { at: number; names: string[] }>();
 
@@ -161,7 +172,18 @@ export class GenerationService extends TenantService {
   ) {
     super(db);
     this.perUser = new RateLimiter(env.AI_USER_PER_MINUTE, MINUTE);
+    this.perReader = new RateLimiter(env.AI_USER_PER_MINUTE * 2, MINUTE);
     latest = this;
+  }
+
+  // ── read a PDF ────────────────────────────────────────────────────────
+
+  /** The text of a PDF to write a test from, for somebody who may use the AI tools. */
+  async readPdf(s: Actor, bytes: Uint8Array, name: string, range: { from?: number; to?: number }) {
+    await this.tenant(s, (tx) => this.settings.assertUsable(tx, s));
+    const r = this.perReader.check(s.userId);
+    if (!r.allowed) throw new AppError('RATE_LIMITED', undefined, r.retryAfterS);
+    return readSource(bytes, name, range);
   }
 
   // ── create ────────────────────────────────────────────────────────────
@@ -514,7 +536,7 @@ export class GenerationService extends TenantService {
     });
     const { r, quota } = ctx;
     const kind = r.kind as Kind;
-    if (kind !== 'lesson_plan' && kind !== 'worksheet' && kind !== 'exam_questions')
+    if (kind !== 'lesson_plan' && !isQuestionKind(kind))
       throw new AppError('VALIDATION_FAILED', [
         { path: 'part', message: 'this kind has no parts to rewrite' },
       ]);
@@ -596,8 +618,7 @@ export class GenerationService extends TenantService {
     if (!campusId) throw new AppError('CAMPUS_NOT_SELECTED');
     return this.tenant(s, async (tx) => {
       const r = await this.mine(tx, s, id);
-      if (r.status !== 'done' || (r.kind !== 'worksheet' && r.kind !== 'exam_questions'))
-        throw new AppError('AI_NOT_READY');
+      if (r.status !== 'done' || !isQuestionKind(r.kind)) throw new AppError('AI_NOT_READY');
       const set = r.output as QuestionSet;
       const chosen = set.questions.filter((q) => !o.questionIds || o.questionIds.includes(q.id));
       if (!chosen.length)
@@ -639,8 +660,7 @@ export class GenerationService extends TenantService {
   print(s: Actor, id: string, withKey: boolean) {
     return this.tenant(s, async (tx) => {
       const r = await this.mine(tx, s, id);
-      if (r.status !== 'done' || (r.kind !== 'worksheet' && r.kind !== 'exam_questions'))
-        throw new AppError('AI_NOT_READY');
+      if (r.status !== 'done' || !isQuestionKind(r.kind)) throw new AppError('AI_NOT_READY');
       const set = r.output as QuestionSet;
       const i = r.inputs as { gradeLevel?: string; subject?: string };
       const [org] = (

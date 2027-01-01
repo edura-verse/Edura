@@ -12,6 +12,7 @@ import {
   paperInput,
 } from '../../results/application/papers.service.js';
 import { analyse, type BPaper, scaleMarks } from '../domain/balance.js';
+import { isQuestionKind } from '../domain/kinds.js';
 import type { QuestionSet } from '../domain/outputs.js';
 import { promptOf, SIMILAR_AT, similarAmong, similarInBank } from './bank.js';
 import { GenerationService } from './generation.service.js';
@@ -215,8 +216,7 @@ export class ExamBuilderService extends TenantService {
     },
   ) {
     const g = await this.generations.get(s, generationId);
-    if (g.status !== 'done' || (g.kind !== 'exam_questions' && g.kind !== 'worksheet'))
-      throw new AppError('AI_NOT_READY');
+    if (g.status !== 'done' || !isQuestionKind(g.kind)) throw new AppError('AI_NOT_READY');
     const set = g.output as QuestionSet;
     const chosen = set.questions.filter(
       (q) => !pick.questionIds || pick.questionIds.includes(q.id),

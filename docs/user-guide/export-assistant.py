@@ -203,6 +203,7 @@ GATE = {
  "17.7": P("ai:use"),  # Template Library
  "17.8": P("settings:manage"),  # AI Settings
  "17.9": P("settings:manage"),  # Usage Analytics
+ "17.10": P("ai:use"),  # Quiz & Test Creator
  # 18. Head office and reports
  "18.3": P("org:reports"),  # Organization Dashboard
  "18.4": P("org:reports"),  # Campus Comparison
@@ -249,7 +250,7 @@ QR_GATE = {"Count the stock": "inventory:manage", "Give equipment to a teacher":
            "Split a voucher into installments": "fees:manage", "Give a student a scholarship or discount": "fees:read", "Refund a family": "finance:read",
            "Take one payment for several vouchers": "fees:manage", "See who has not paid": "finance:read", "Match the bank statement to payments": "finance:read",
            "Make the timetable automatically": "academics:manage", "Run payroll for the month": "payroll:manage",
-           "Draft a lesson plan with AI": "ai:use", "Make a worksheet with an answer key": "ai:use", "Add questions to an exam paper": "results:read",
+           "Draft a lesson plan with AI": "ai:use", "Make a worksheet with an answer key": "ai:use", "Make a test from a PDF": "ai:use", "Add questions to an exam paper": "results:read",
            "Limit or switch off the AI tools": "settings:manage", 
            
            # os-s3

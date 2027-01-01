@@ -5,21 +5,28 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { messageFor, send } from '../../../lib/client';
 import { AutoRefresh } from '../auto-refresh';
-import { AiBanner, type Generation, StatusPill } from './ai-bits';
+import { AiBanner, type Generation, isQuestionKind, StatusPill } from './ai-bits';
 import { OutputEditor } from './output-editor';
 import { OutputView } from './output-view';
 
 // os-s9: one generation: waiting, failed, or ready to read, edit, rewrite, save to the bank, print.
 
-const QUESTION_KINDS = ['worksheet', 'exam_questions'];
-
-export function GenerationPanel({ g, removed }: { g: Generation; removed: number }) {
+export function GenerationPanel({
+  g,
+  removed,
+  canQuiz = false,
+}: {
+  g: Generation;
+  removed: number;
+  /** May make assessments, and the plan has online quizzes. */
+  canQuiz?: boolean;
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const paper = g.inputs?.paper;
-  const questions = QUESTION_KINDS.includes(g.kind);
+  const questions = isQuestionKind(g.kind);
   const printable = questions || g.kind === 'lesson_plan';
 
   async function call(what: string, method: 'POST' | 'DELETE', path: string, body?: unknown) {
@@ -131,6 +138,11 @@ export function GenerationPanel({ g, removed }: { g: Generation; removed: number
       )}
       <div className="row no-print">
         {head}
+        {g.kind === 'quiz' && canQuiz && (
+          <Link className="btn small" href={`/assessments/new?generation=${g.id}`}>
+            Create online quiz
+          </Link>
+        )}
         <button type="button" className="btn small" onClick={() => setEditing(true)}>
           Edit
         </button>

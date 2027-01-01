@@ -1296,6 +1296,14 @@ export const FEATURES: Feature[] = [
       'Shows how much the AI tools were used over the last 7, 30 or 90 days: by tool, by person and by day, with the estimated cost.',
   },
   {
+    title: 'Quiz & Test Creator',
+    path: 'AI Teacher → Quiz & Test Creator',
+    href: '/ai/quiz',
+    perm: 'ai:use',
+    about:
+      'Writes a quiz or test from a PDF you upload, from what you ask for, or both, in the question types, numbers and marks you choose, with an answer key.',
+  },
+  {
     title: 'Reports',
     path: 'Reports → All Reports',
     href: '/reports',

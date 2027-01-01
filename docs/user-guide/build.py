@@ -1636,7 +1636,7 @@ chapter("Inventory and assets", "Stock, purchasing and equipment for the Enterpr
       "You know exactly what you are responsible for, and so does the school when you leave."),
 ])
 
-chapter("AI teacher tools", "Draft lesson plans, worksheets and exam questions in minutes. Part of the Enterprise plan; the AI always makes a draft and you decide what to use.", [
+chapter("AI teacher tools", "Draft lesson plans, worksheets, tests and exam questions in minutes. Part of the Enterprise plan; the AI always makes a draft and you decide what to use.", [
     F("AI Dashboard", "AI Teacher &rarr; AI Dashboard", "Teachers and administrators (Enterprise plan)",
       "The front door of the AI tools: how many generations your organization has left this month, shortcuts to every tool, and your latest drafts.",
       ["Open <b>AI Teacher &rarr; AI Dashboard</b>.",
@@ -1707,6 +1707,16 @@ chapter("AI teacher tools", "Draft lesson plans, worksheets and exam questions i
        "See which tools and which people used the most."],
       "You can see whether the AI tools are used and whether the allowance is enough.",
       "These are counts only: questions, answers and student information are never shown here."),
+    F("Quiz & Test Creator", "AI Teacher &rarr; Quiz &amp; Test Creator", "Teachers and administrators (Enterprise plan)",
+      "Writes a quiz or test from a PDF you upload, from what you ask for, or both, in the question types, numbers and marks you choose, with an answer key.",
+      ["Open <b>AI Teacher &rarr; Quiz &amp; Test Creator</b>.",
+       "To write from a file, choose your PDF (up to 20 MB and 300 pages). Edura says which pages it read. A long file does not fit in one go: set <b>From page</b> and <b>To page</b> and choose <b>Read these pages</b>. A scanned PDF has only pictures of pages and cannot be read.",
+       "Under <b>What should the test be?</b> say what you want, for example <i>\"A 20-minute test on photosynthesis. Keep the language simple.\"</i> You can leave it empty if you added a PDF.",
+       "Fill in the grade and subject, choose the question types, how many of each, the marks and the difficulty, then choose <b>Create the test</b>.",
+       "Check every question and its answer. <b>Edit</b> changes or removes questions; <b>Print</b> and <b>Print answer key</b> give you a paper test; <b>Save to question bank</b> keeps questions for later.",
+       "To give it online, choose <b>Create online quiz</b>, then the class and course. The questions open in the quiz builder, not saved yet: choose <b>Create quiz</b>, then <b>Save questions</b>, and <b>Open quiz to students</b> when you are ready."],
+      "A test on exactly the pages you taught, ready to print or to take online and be marked.",
+      "Only the words of the PDF are read, not its pictures, and the file is not kept. The text is sent to the AI with phone numbers, CNIC numbers, email addresses and the names of people in your organization removed, and it stays with your saved draft. In a test with many tables of numbers, a long run of digits can be removed as if it were a phone number. An online quiz counts whole marks, so this tool does not offer half marks. Each test counts as one of your organization's AI generations for the month."),
 ])
 
 chapter("Head office and reports", "Reports for every institute, and the pages a Super Admin uses to run several institutes and campuses together.", [
@@ -1855,6 +1865,7 @@ chapter("How do I...? Quick reference", "Find the right page fast.", [
         ["See my own HR documents", "HR &rarr; My HR Record", "Staff"],
         ["Draft a lesson plan with AI", "AI Teacher &rarr; Lesson Planner", "Teacher"],
         ["Make a worksheet with an answer key", "AI Teacher &rarr; Worksheet Generator", "Teacher"],
+        ["Make a test from a PDF", "AI Teacher &rarr; Quiz &amp; Test Creator", "Teacher"],
         ["Add questions to an exam paper", "Results &rarr; Exam Papers &rarr; open the paper &rarr; Add questions", "Teacher"],
         ["Limit or switch off the AI tools", "AI Teacher &rarr; AI Settings", "Owner, admin"],
         ["Download a report as a file", "Reports &rarr; All Reports &rarr; open a report &rarr; CSV, Excel or PDF", "Staff"],
@@ -1919,7 +1930,7 @@ chapter("Good to know and common questions", "Current limits, and answers to que
         ["Integrations", "API keys and webhooks are part of the Enterprise plan, and only the Owner and institute administrators manage them (Admin &rarr; Integrations). An API key can read but never change anything."],
         ["Leave and HR", "Leave (apply, approve, balances) is on every plan. The rest of HR (staff directory and HR records, exit and clearance, appraisals, HR letters) is part of the Standard plan and up. The HR Manager role is a ready-made role for the person who runs it."],
         ["Exited staff", "A staff member whose exit is completed cannot sign in again and their face check-in data is deleted. Their attendance, marks and letters stay. They come back only through Rehire on their HR record."],
-        ["AI teacher tools", "Lesson plans, worksheets, exam questions and the academic assistant are part of the Enterprise plan (AI Teacher in the menu). Every result is a draft marked <i>AI-generated draft, check before use</i> and nothing reaches students unless you print or use it. Your organization has a monthly allowance of generations. Only curriculum details are sent to the AI service; student names and records never are."],
+        ["AI teacher tools", "Lesson plans, worksheets, quizzes and tests, exam questions and the academic assistant are part of the Enterprise plan (AI Teacher in the menu). Every result is a draft marked <i>AI-generated draft, check before use</i> and nothing reaches students unless you print or use it. Your organization has a monthly allowance of generations. Only curriculum details are sent to the AI service; student names and records never are."],
         ["AI apps", "You can connect an AI app such as Claude or LM Studio to ask about your data (My Account &rarr; Connected AI Apps). It can only read, and only what you can see. Claude on the web and phone, and ChatGPT, cannot connect yet; they need a sign-in button that is still to come."],
     ]) + "<h3 class=\"plain\">Common questions</h3>" + "".join(
         f'<div class="qa"><b>{q}</b><p>{a}</p></div>' for q, a in [
@@ -2049,6 +2060,7 @@ LINKS = {
     "Template Library": "/ai/templates",
     "AI Settings": "/ai/settings",
     "Usage Analytics": "/ai/usage",
+    "Quiz & Test Creator": "/ai/quiz",
     "First sign-in and changing your password": "/account/password",
     "Two-step verification": "/security",
     "Your account page": "/account",

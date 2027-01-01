@@ -29,6 +29,12 @@ const TOOLS: { href: string; title: string; text: string; icon: IconName }[] = [
     icon: 'clipboard',
   },
   {
+    href: '/ai/quiz',
+    title: 'Quiz & Test Creator',
+    text: 'A test from your PDF, from what you ask for, or both.',
+    icon: 'assessments',
+  },
+  {
     href: '/ai/assistant',
     title: 'Academic Assistant',
     text: 'Explain a topic, plan revision, find activities, map outcomes.',

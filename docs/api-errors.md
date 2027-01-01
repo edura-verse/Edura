@@ -239,6 +239,7 @@ Every error is `application/problem+json` (RFC 9457):
 | `AI_BAD_OUTPUT` | 503 | `UNAVAILABLE` | The AI answered in a form that could not be used; nothing was saved |
 | `AI_DISABLED` | 403 | `PERMISSION_DENIED` | AI tools are switched off for you in AI Settings |
 | `AI_NOT_READY` | 409 | `FAILED_PRECONDITION` | That generation is still being written or has failed |
+| `AI_PDF_NO_TEXT` | 422 | `INVALID_ARGUMENT` | The PDF has no text that can be read (for example a scan); nothing was saved |
 | `LIBRARY_NO_COPIES` | 409 | `FAILED_PRECONDITION` | No copy of that book is available |
 | `LIBRARY_ALREADY_RETURNED` | 409 | `FAILED_PRECONDITION` | That loan has already been returned |
 | `LIBRARY_COPIES_IN_USE` | 409 | `FAILED_PRECONDITION` | More copies are on loan than the new total |

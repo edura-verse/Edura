@@ -16,6 +16,7 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, type AuthContext, RequirePermission } from '../../../platform/authz/access.js';
 import { actorIn, actorOf } from '../../../platform/authz/actor.js';
+import { AppError } from '../../../platform/errors/app-error.js';
 import { uuid } from '../../academics/http/schemas.js';
 import { RequireFeature } from '../../billing/http/require-feature.js';
 import { ExamBuilderService } from '../application/exam-builder.service.js';
@@ -25,6 +26,12 @@ import { TemplatesService, templateInput } from '../application/templates.servic
 import { UsageService } from '../application/usage.service.js';
 import { KINDS } from '../domain/kinds.js';
 
+const pageNo = z.coerce.number().int().min(1).max(300).optional();
+const sourceQuery = z.object({
+  name: z.string().trim().max(200).optional(),
+  from: pageNo,
+  to: pageNo,
+});
 const createBody = z.object({
   kind: z.enum(KINDS),
   inputs: z.record(z.string(), z.unknown()),
@@ -71,6 +78,16 @@ export class AiToolsController {
   @Get('status')
   status(@Auth() a: AuthContext) {
     return this.settings.status(actorOf(a));
+  }
+
+  /** Raw PDF bytes (Content-Type: application/octet-stream). Answers with its text; nothing is kept. */
+  @RequirePermission('ai:use')
+  @Post('source')
+  @HttpCode(200)
+  source(@Auth() a: AuthContext, @Body() body: unknown, @Query() raw: unknown) {
+    if (!Buffer.isBuffer(body) || body.length === 0) throw new AppError('UNSUPPORTED_MEDIA_TYPE');
+    const q = sourceQuery.parse(raw);
+    return this.gen.readPdf(actorOf(a), new Uint8Array(body), q.name || 'PDF', q);
   }
 
   // ── generations ─────────────────────────────────────────────────────

@@ -17,11 +17,16 @@ export const KIND_LABEL: Record<string, string> = {
   lesson_plan: 'Lesson plan',
   worksheet: 'Worksheet',
   exam_questions: 'Exam questions',
+  quiz: 'Quiz or test',
   explanation: 'Topic explanation',
   revision_plan: 'Revision plan',
   activities: 'Activity ideas',
   outcome_map: 'Outcome mapping',
 };
+
+/** The kinds whose output is a set of questions. */
+export const isQuestionKind = (kind: string) =>
+  kind === 'worksheet' || kind === 'exam_questions' || kind === 'quiz';
 
 /** The assistant kinds share one page (`/ai/assistant?kind=`). */
 export const ASSISTANT_KINDS = [

@@ -154,6 +154,7 @@ export const NAV: NavGroup[] = [
         feature: 'ai_teacher',
         perm: 'ai:use',
       },
+      { label: 'Quiz & Test Creator', href: '/ai/quiz', feature: 'ai_teacher', perm: 'ai:use' },
       { label: 'Academic Assistant', href: '/ai/assistant', feature: 'ai_teacher', perm: 'ai:use' },
       { label: 'Exam Builder', href: '/results/papers', feature: 'ai_teacher', perm: 'ai:use' },
       {

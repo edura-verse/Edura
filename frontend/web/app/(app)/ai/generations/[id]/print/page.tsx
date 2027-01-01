@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { apiGet, hasFeature, requirePermission } from '../../../../../../lib/session';
 import { PrintButton } from '../../../../people-ui';
 import { PaperView, type PrintData } from '../../../../results/papers/paper-view';
-import { AI_LABEL, type Generation } from '../../../ai-bits';
+import { AI_LABEL, type Generation, isQuestionKind } from '../../../ai-bits';
 import { OutputView } from '../../../output-view';
 
 export const metadata = { title: 'Print AI draft' };
@@ -21,7 +21,7 @@ export default async function PrintGeneration({
   const key = (await searchParams).key === '1';
   const g = await apiGet<Generation>(`/ai-tools/generations/${id}`);
   if (!g || g.status !== 'done') notFound();
-  const questions = g.kind === 'worksheet' || g.kind === 'exam_questions';
+  const questions = isQuestionKind(g.kind);
   const sheet = questions
     ? await apiGet<PrintData>(`/ai-tools/generations/${id}/print${key ? '?key=1' : ''}`)
     : null;

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { apiGet, hasFeature, requirePermission } from '../../../../../lib/session';
+import { apiGet, can, hasFeature, requirePermission } from '../../../../../lib/session';
 import { PageHead } from '../../../ui';
 import { type Generation, NotInPlan } from '../../ai-bits';
 import { GenerationPanel } from '../../generation-panel';
@@ -31,7 +31,11 @@ export default async function GenerationPage({
           </Link>
         }
       />
-      <GenerationPanel g={g} removed={removed} />
+      <GenerationPanel
+        g={g}
+        removed={removed}
+        canQuiz={can(s, 'assessments:manage') && hasFeature(s, 'learning')}
+      />
     </div>
   );
 }

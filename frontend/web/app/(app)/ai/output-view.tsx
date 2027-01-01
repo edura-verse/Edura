@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { describeSolution, pieces, typeLabel } from '../../../lib/quiz';
+import { isQuestionKind } from './ai-bits';
 
 // os-s9: how a finished generation reads, one layout per kind. Used on the generation page and on
 // the print page (no rewrite buttons there).
@@ -248,9 +249,7 @@ export function OutputView({
     <article className="ai-doc stack-sm">
       <h2>{o.title}</h2>
       {kind === 'lesson_plan' && <Lesson o={o} rw={rewrite} />}
-      {(kind === 'worksheet' || kind === 'exam_questions') && (
-        <Questions o={o} rw={rewrite} showKey={withKey} />
-      )}
+      {isQuestionKind(kind) && <Questions o={o} rw={rewrite} showKey={withKey} />}
       {kind === 'explanation' && <Explanation o={o} />}
       {kind === 'revision_plan' && <Revision o={o} />}
       {kind === 'activities' && <Activities o={o} />}

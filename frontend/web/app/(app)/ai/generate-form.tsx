@@ -1,9 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, Fragment, useRef, useState } from 'react';
 import { fieldProblems, messageFor, send } from '../../../lib/client';
 import { CampusChoice } from '../kit';
+import { isQuestionKind } from './ai-bits';
+import { type Source, SourceField } from './source-field';
 
 // os-s9: one form for every kind of generation. Only curriculum inputs are asked for; the notes box
 // is free text and is cleaned of phone numbers, CNICs and email addresses on the server.
@@ -41,6 +43,8 @@ const LABELS: Record<string, string> = {
   count: 'How many',
   minutes: 'Minutes',
   activities: 'Activities',
+  prompt: 'What the test should be',
+  source: 'PDF',
 };
 
 const lines = (s: string) =>
@@ -51,7 +55,13 @@ const lines = (s: string) =>
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String).join('\n') : '');
 
-function collect(kind: string, f: FormData, parts: Part[], paper?: unknown): Inputs {
+function collect(
+  kind: string,
+  f: FormData,
+  parts: Part[],
+  paper?: unknown,
+  source?: Source | null,
+): Inputs {
   const s = (k: string) => String(f.get(k) ?? '').trim();
   const n = (k: string) => Number(f.get(k));
   const base = {
@@ -69,6 +79,14 @@ function collect(kind: string, f: FormData, parts: Part[], paper?: unknown): Inp
       return { ...base, parts, difficulty: s('difficulty') };
     case 'exam_questions':
       return { ...base, parts, difficulty: s('difficulty'), ...(paper ? { paper } : {}) };
+    case 'quiz':
+      return {
+        ...base,
+        prompt: s('prompt'),
+        parts,
+        difficulty: s('difficulty'),
+        ...(source ? { source } : {}),
+      };
     case 'explanation':
       return { ...base, depth: s('depth') };
     case 'revision_plan':
@@ -109,7 +127,12 @@ export function GenerateForm({
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const questions = kind === 'worksheet' || kind === 'exam_questions';
+  const [source, setSource] = useState<Source | null>(null);
+  const [reading, setReading] = useState(false);
+  const questions = isQuestionKind(kind);
+  const quiz = kind === 'quiz';
+  // Topic and language sit side by side on the test creator only.
+  const Pair = quiz ? 'div' : Fragment;
   const total = parts.reduce((n, p) => n + p.count * p.marks, 0);
   const count = parts.reduce((n, p) => n + p.count, 0);
   const num = (k: string, fallback: number) => Number(initial[k] ?? fallback);
@@ -123,7 +146,7 @@ export function GenerateForm({
     const title = String(f.get('title') ?? '').trim();
     const res = await send('POST', '/ai-tools/generations', {
       kind,
-      inputs: collect(kind, f, parts, paper),
+      inputs: collect(kind, f, parts, paper, source),
       idempotencyKey: key,
       ...(title ? { title } : {}),
       ...(campusId ? { campusId } : {}),
@@ -163,6 +186,27 @@ export function GenerateForm({
   return (
     <form ref={form} onSubmit={onSubmit} className="form card card-body">
       <CampusChoice kind="one" />
+      {quiz && (
+        <>
+          <SourceField source={source} onSource={setSource} onBusy={setReading} />
+          <label>
+            What should the test be?
+            <textarea
+              name="prompt"
+              rows={3}
+              maxLength={2000}
+              required={!source}
+              defaultValue={str(initial.prompt)}
+              placeholder="e.g. A 20-minute test on photosynthesis. Keep the language simple."
+            />
+            <span className="hint">
+              Needed if there is no PDF. Phone numbers, CNIC numbers, email addresses and the names
+              of people in your organization are removed from this and from the PDF before anything
+              is sent.
+            </span>
+          </label>
+        </>
+      )}
       <div className="grid-2">
         <label>
           Grade or class
@@ -185,32 +229,36 @@ export function GenerateForm({
           />
         </label>
       </div>
-      <label>
-        Topic
-        <input
-          name="topic"
-          required
-          maxLength={200}
-          defaultValue={str(initial.topic)}
-          placeholder="e.g. The water cycle"
-        />
-      </label>
-      <label>
-        Language
-        <select name="language" defaultValue={str(initial.language) || 'en'}>
-          <option value="en">English</option>
-          <option value="ur">Urdu</option>
-        </select>
-      </label>
-      <label>
-        Learning objectives (one per line{kind === 'outcome_map' ? ', required' : ', optional'})
-        <textarea
-          name="objectives"
-          rows={3}
-          required={kind === 'outcome_map'}
-          defaultValue={list(initial.objectives)}
-        />
-      </label>
+      <Pair {...(quiz ? { className: 'grid-2' } : {})}>
+        <label>
+          {quiz ? 'Topic (optional)' : 'Topic'}
+          <input
+            name="topic"
+            required={!quiz}
+            maxLength={200}
+            defaultValue={str(initial.topic)}
+            placeholder="e.g. The water cycle"
+          />
+        </label>
+        <label>
+          Language
+          <select name="language" defaultValue={str(initial.language) || 'en'}>
+            <option value="en">English</option>
+            <option value="ur">Urdu</option>
+          </select>
+        </label>
+      </Pair>
+      {!quiz && (
+        <label>
+          Learning objectives (one per line{kind === 'outcome_map' ? ', required' : ', optional'})
+          <textarea
+            name="objectives"
+            rows={3}
+            required={kind === 'outcome_map'}
+            defaultValue={list(initial.objectives)}
+          />
+        </label>
+      )}
 
       {kind === 'lesson_plan' && (
         <label>
@@ -230,7 +278,7 @@ export function GenerateForm({
         <fieldset className="stack-sm">
           <legend>Questions</legend>
           {parts.map((p, i) => (
-            <div key={p.type} className="row">
+            <div key={p.type} className={quiz ? 'row quiz-part' : 'row'}>
               <select
                 aria-label="Question type"
                 value={p.type}
@@ -256,9 +304,9 @@ export function GenerateForm({
               <input
                 aria-label="Marks for each question"
                 type="number"
-                min={0.5}
+                min={quiz ? 1 : 0.5}
                 max={20}
-                step={0.5}
+                step={quiz ? 1 : 0.5}
                 value={p.marks}
                 onChange={(e) => setPart(i, { marks: Number(e.target.value) })}
               />
@@ -374,14 +422,17 @@ export function GenerateForm({
         </label>
       )}
 
-      <label>
-        Notes for the AI (optional)
-        <textarea name="notes" rows={2} maxLength={1000} defaultValue={str(initial.notes)} />
-        <span className="hint">
-          Do not type student names or contact details. Phone numbers, CNIC numbers, email addresses
-          and the names of people in your organization are removed before anything is sent.
-        </span>
-      </label>
+      {!quiz && (
+        <label>
+          Notes for the AI (optional)
+          <textarea name="notes" rows={2} maxLength={1000} defaultValue={str(initial.notes)} />
+          <span className="hint">
+            Do not type student names or contact details. Phone numbers, CNIC numbers, email
+            addresses and the names of people in your organization are removed before anything is
+            sent.
+          </span>
+        </label>
+      )}
       <label>
         Name in Saved Generations (optional)
         <input name="title" maxLength={200} />
@@ -417,7 +468,7 @@ export function GenerateForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" className="btn" disabled={busy}>
+        <button type="submit" className="btn" disabled={busy || reading}>
           {busy ? 'Working…' : submit}
         </button>
       </div>
